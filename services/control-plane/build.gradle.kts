@@ -1,0 +1,66 @@
+plugins {
+    java
+    id("org.springframework.boot") version "4.2.1"
+    id("io.spring.dependency-management") version "1.1.7"
+    id("com.diffplug.spotless") version "8.12.0"
+    id("org.jsonschema2pojo") version "1.3.3"
+}
+
+group = "io.github.gumwoo"
+version = "0.0.1-SNAPSHOT"
+
+java {
+    toolchain {
+        languageVersion = JavaLanguageVersion.of(21)
+    }
+}
+
+repositories {
+    mavenCentral()
+}
+
+extra["springModulithVersion"] = "2.2.0"
+
+dependencies {
+    implementation("org.springframework.boot:spring-boot-starter-actuator")
+    implementation("org.springframework.boot:spring-boot-starter-flyway")
+    implementation("org.springframework.boot:spring-boot-starter-jdbc")
+    implementation("org.springframework.boot:spring-boot-starter-validation")
+    implementation("org.springframework.boot:spring-boot-starter-webmvc")
+    implementation("org.flywaydb:flyway-database-postgresql")
+    implementation("org.springframework.modulith:spring-modulith-starter-core")
+    implementation("com.networknt:json-schema-validator:3.0.9")
+    runtimeOnly("org.postgresql:postgresql")
+    testImplementation("org.springframework.boot:spring-boot-starter-webmvc-test")
+    testImplementation("org.springframework.boot:spring-boot-testcontainers")
+    testImplementation("org.springframework.modulith:spring-modulith-starter-test")
+    testImplementation("org.testcontainers:testcontainers-junit-jupiter")
+    testImplementation("org.testcontainers:testcontainers-postgresql")
+    testRuntimeOnly("org.junit.platform:junit-platform-launcher")
+}
+
+dependencyManagement {
+    imports {
+        mavenBom("org.springframework.modulith:spring-modulith-bom:${property("springModulithVersion")}")
+    }
+}
+
+// 계약(contracts/)이 기준이다. Java 타입은 빌드할 때마다 생성하고 커밋하지 않는다.
+jsonSchema2Pojo {
+    setSource(files("../../contracts"))
+    targetPackage = "io.github.gumwoo.defenseloop.contract"
+    includeAdditionalProperties = false
+    useTitleAsClassname = true
+}
+
+spotless {
+    java {
+        palantirJavaFormat("2.103.0")
+        removeUnusedImports()
+        targetExclude("build/**")
+    }
+}
+
+tasks.withType<Test> {
+    useJUnitPlatform()
+}

@@ -1,0 +1,65 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/gumwoo/DefenseLoop/contracts/analysis-result.schema.json",
+  "title": "AnalysisResult",
+  "description": "분석 에이전트가 사건 하나에 대해 반환하는 결과(v0 초안). 모델 구조화 출력, Python 파싱, Java 검증이 모두 이 파일을 쓴다.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["incidentId", "riskLevel", "findings", "templateId", "impactScope", "uncertainty"],
+  "properties": {
+    "incidentId": {
+      "type": "string"
+    },
+    "riskLevel": {
+      "type": "string",
+      "enum": ["LOW", "MEDIUM", "HIGH", "CRITICAL"]
+    },
+    "findings": {
+      "description": "근거별 핵심 판단. 해석 정확도는 이 필드를 정답과 비교해 잰다.",
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "#/$defs/Finding"
+      }
+    },
+    "templateId": {
+      "description": "허용 템플릿 ID. 사람 판단이 필요하면 MANUAL_REQUIRED.",
+      "type": "string"
+    },
+    "impactScope": {
+      "description": "영향받는 자산 ID 목록.",
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "uncertainty": {
+      "type": "string",
+      "enum": ["LOW", "MEDIUM", "HIGH"]
+    }
+  },
+  "$defs": {
+    "Finding": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["field", "value", "evidenceIds"],
+      "properties": {
+        "field": {
+          "description": "판단 항목. 예: kevListed, affectedVersion, assetExposed, matchedRule.",
+          "type": "string"
+        },
+        "value": {
+          "type": "string"
+        },
+        "evidenceIds": {
+          "description": "이 판단의 근거 ID. 검색 결과 안에 있어야 한다.",
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    }
+  }
+}

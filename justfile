@@ -1,0 +1,79 @@
+# 모든 검사·생성·실행 명령은 여기에만 정의한다. 사람, Claude, lefthook, CI가 같은 레시피를 부른다.
+# Windows에서는 Git Bash(sh)가 PATH에 있어야 한다.
+
+control_plane := "services/control-plane"
+agent := "services/agent"
+console := "apps/console"
+
+default:
+    @just --list
+
+# 의존성 설치와 git hook 설치
+setup:
+    npm ci
+    cd {{agent}} && uv sync
+    npx lefthook install
+
+# 전 언어 포맷 적용
+fmt:
+    cd {{control_plane}} && ./gradlew spotlessApply -q
+    cd {{agent}} && uv run ruff format . && uv run ruff check --fix .
+    npx prettier --write . --log-level warn
+
+# 포맷 검사(고치지 않음)
+fmt-check:
+    cd {{control_plane}} && ./gradlew spotlessCheck -q
+    cd {{agent}} && uv run ruff format --check .
+    npx prettier --check . --log-level warn
+
+lint:
+    cd {{agent}} && uv run ruff check . && uv run mypy
+    cd {{console}} && npx eslint . && npx tsc --noEmit
+
+test:
+    cd {{control_plane}} && ./gradlew test
+    cd {{agent}} && uv run pytest
+
+# 파일 하나만 테스트한다. 예: just test-one services/agent/tests/test_analysis_result_contract.py
+test-one path:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    p="{{path}}"
+    case "$p" in
+      {{agent}}/*) cd {{agent}} && uv run pytest "${p#{{agent}}/}" ;;
+      {{control_plane}}/*) cd {{control_plane}} && ./gradlew test --tests "*.$(basename "$p" .java)" ;;
+      *) echo "test-one이 지원하지 않는 경로: $p" >&2; exit 1 ;;
+    esac
+
+# 모듈 경계 검사(Spring Modulith)
+arch:
+    cd {{control_plane}} && ./gradlew test --tests '*ModuleStructureTest'
+
+# contracts/에서 코드 생성. Java 타입은 Gradle 빌드가 만든다.
+gen:
+    cd {{agent}} && uv run datamodel-codegen
+
+# 생성물이 contracts/와 맞는지 검사
+gen-check: gen
+    #!/usr/bin/env bash
+    set -euo pipefail
+    dir={{agent}}/src/defenseloop_agent/generated
+    if ! git diff --quiet -- "$dir" || [ -n "$(git ls-files --others --exclude-standard -- "$dir")" ]; then
+      echo "생성 코드가 contracts/와 다르다. just gen 결과를 커밋한다." >&2
+      git status --short -- "$dir" >&2
+      exit 1
+    fi
+
+# 지금 바뀐 파일에서 새로 생긴 중복만 실패
+dup:
+    npx jscpd --changed --fail-on-new-clones
+
+# CI용: 기준 브랜치에 없던 중복만 실패
+dup-ci base="origin/main":
+    npx jscpd --baseline-from-ref {{base}} --fail-on-new-clones
+
+console-build:
+    cd {{console}} && npx next build
+
+# CI 필수 검사와 같은 내용
+check: fmt-check lint test gen-check dup

@@ -1,0 +1,14 @@
+{
+  "incidentId": "inc-0001",
+  "riskLevel": "HIGH",
+  "findings": [
+    {
+      "field": "kevListed",
+      "value": "true",
+      "evidenceIds": ["ev-kev-0001"]
+    }
+  ],
+  "templateId": "waf-block-path-v1",
+  "impactScope": ["asset-juice-shop"],
+  "uncertainty": "LOW"
+}

@@ -1,0 +1,12 @@
+{
+  "name": "defenseloop",
+  "private": true,
+  "workspaces": [
+    "apps/console"
+  ],
+  "devDependencies": {
+    "jscpd": "5.4.4",
+    "lefthook": "2.3.3",
+    "prettier": "3.10.3"
+  }
+}
