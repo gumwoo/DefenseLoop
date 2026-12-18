@@ -1,0 +1,15 @@
+{
+  "path": ["services", "apps", "contracts"],
+  "ignore": [
+    "**/generated/**",
+    "**/build/**",
+    "**/.next/**",
+    "**/out/**",
+    "**/node_modules/**",
+    "**/.venv/**",
+    "**/gradlew",
+    "**/gradlew.bat",
+    "**/gradle/wrapper/**"
+  ],
+  "minTokens": 50
+}

@@ -1,0 +1,13 @@
+spring:
+  application:
+    name: control-plane
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/defenseloop}
+    username: ${DB_USERNAME:defenseloop}
+    password: ${DB_PASSWORD:}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,prometheus

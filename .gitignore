@@ -1,0 +1,38 @@
+# 빌드 결과
+build/
+.gradle/
+bin/
+out/
+.next/
+next-env.d.ts
+*.tsbuildinfo
+node_modules/
+
+# Python
+.venv/
+__pycache__/
+.mypy_cache/
+.ruff_cache/
+.pytest_cache/
+
+# Terraform
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfplan
+
+# 시크릿과 개인 설정
+.env
+.env.*
+!.env.example
+CLAUDE.local.md
+.claude/settings.local.json
+
+# 도구 산출물
+.jscpd-baseline.json
+jscpd-report/
+.idea/
+*.iml
+.vscode/
+.DS_Store
+.claude/infra-guard.log

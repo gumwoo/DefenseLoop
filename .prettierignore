@@ -1,0 +1,10 @@
+# Java·Python은 각 언어 포매터가 맡는다.
+services/
+# 기획 문서는 원문 그대로 둔다.
+docs/planning/
+package-lock.json
+apps/console/.next/
+apps/console/out/
+apps/console/src/generated/
+# infra-change-guard 스킬에서 복사한 파일. 원본과 같게 둔다.
+.claude/hooks/infra-guard.mjs
