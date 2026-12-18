@@ -1,0 +1,455 @@
+# DefenseLoop 기술 선택 근거 (기획서 v0.4 부속)
+
+- 작성일: 2026-12-18
+- **지위: 기술 스택의 단일 기준 문서.** 기획서와 research 조사 문서의 기술 선택이 이 문서와 다르면 이 문서를 따른다. research 문서의 "채택" 표기는 조사 시점의 권고이며, 최종 결정은 아래 표와 각 절이다.
+- 상세 근거와 출처 URL: [research/platform-infra.md](research/platform-infra.md), [research/llm-stack.md](research/llm-stack.md), [research/security-opensource.md](research/security-opensource.md)
+- 표기 규칙
+  - **확인**: 2026-12-18에 원문(공식 문서·가격표·저장소)을 열어 확인한 사실
+  - **계산**: 확인한 단가·스펙에 가정을 넣어 산술한 값. 실측 아님
+  - **예측**: 근거는 있으나 측정 전인 판단
+  - **미확인**: 원문을 확인하지 못한 내용
+- 이 문서에는 구현·실측 결과가 없다. 모든 "재검토 조건"의 임계값은 실측 후 프로젝트가 정한다.
+
+### 조사 문서와 결론이 다른 항목
+
+| 기술 | 조사 문서 권고 | 최종 결정 | 이유 |
+|---|---|---|---|
+| Karpenter | 채택(llm-stack.md) | 제외, GPU 노드 2대 이상이면 재검토 | GPU 노드가 0 또는 1대라 MNG 스케줄로 충분(2-1) |
+| Kyverno | 채택(security-opensource.md) | 대안 | 가드레일은 VAP로 충분, 컨트롤러 운영 부담(3-3) |
+| Checkov | 채택(security-opensource.md) | 대안 | IaC 검사는 Trivy로 통합해 도구 수 최소화(6-3) |
+| Policy Assistant | 채택·보조(security-opensource.md) | 대안(선택) | 성숙도 미확인, netassert 실측이 기준(6-4) |
+
+## 0. 판단 기준
+
+모든 선택은 아래 순서로 판단했다. 앞 기준이 뒤 기준보다 우선한다.
+
+1. **안전 경계**: AI가 실행 권한을 갖지 않는다는 원칙, 최소 권한, 공급망 무결성을 해치지 않는가
+2. **1인·10주 운영 가능성**: 설치·운영·장애 대응을 혼자 감당할 수 있는가
+3. **측정 가능성**: 비교 실험을 같은 조건으로 재현하고 지표를 남길 수 있는가
+4. **비용**: 서울 리전 공식 단가 기준으로 실험 기간 비용이 감당 가능한가
+5. **내부망 이식성**: 외부 SaaS 없이 Private Cloud로 옮길 수 있는가
+6. **설명 가능성**: 면접에서 "직접 구성했고 왜 그랬는지" 말할 수 있는가
+
+공통 원칙: 처리량·규모 문제는 측정으로 필요가 확인될 때만 무거운 도구(Kafka, Temporal, KServe, 다중 GPU)를 도입한다. 그래서 항목마다 "재검토 조건"을 둔다.
+
+## 1. 요약
+
+| 영역 | 채택 | 비교 대안 | 제외 |
+|---|---|---|---|
+| 컴퓨트 | EKS Standard + Managed Node Group | EKS Auto Mode | ECS, Fargate, k3s(운영용) |
+| GPU 인스턴스 | g6.xlarge (L4) | g5.xlarge (A10G) | g6e 이상 |
+| GPU 노드 구성 | AL2023 NVIDIA AMI + device plugin + DCGM exporter | Auto Mode, NVIDIA DRA driver | GPU Operator |
+| IaC | Terraform | OpenTofu | CDK |
+| GitOps | Argo CD 자체 설치 | EKS 관리형 Argo CD, Flux | — |
+| CI 인증 | GitHub Actions OIDC | — | 장기 액세스 키 |
+| 브랜치 전략 | GitHub Flow(main + 짧은 작업 브랜치, squash merge) | — | Git Flow |
+| PR 자동 검증 | GitHub Actions CI, Dependabot, CodeQL, Secret scanning + push protection | — | 유료 AI 리뷰 봇 |
+| 워크로드 ID·시크릿 | EKS Pod Identity + ASCP | IRSA, External Secrets Operator | 노드 역할 권한 |
+| 관측 | kube-prometheus-stack + CloudWatch Logs(WAF) | Amazon Managed Prometheus/Grafana | Container Insights 중심 |
+| WAF | AWS WAF (Internal ALB) | Coraza + OWASP CRS | ModSecurity 신규 도입 |
+| NetworkPolicy 엔진 | VPC CNI + ClusterNetworkPolicy | Cilium, Calico | — |
+| K8s 가드레일 | ValidatingAdmissionPolicy | Kyverno, Gatekeeper | — |
+| Control plane | Spring Boot | FastAPI | NestJS |
+| 콘솔 | Next.js 정적 export | React + Vite | Next.js 서버 런타임 |
+| 실시간 전송 | SSE | — | WebSocket |
+| 워크플로 | PostgreSQL 상태 테이블 + SKIP LOCKED + Spring Modulith outbox | Temporal, db-scheduler, pgmq | Kafka/MSK |
+| 결정적 검증기 | Java 코드 + JSON Schema | OPA, Cedar | — |
+| 추론 서버 | vLLM | SGLang | TGI, NIM/TensorRT-LLM, Ollama |
+| 서빙 구조 | 단일 Deployment + 사이드카 프록시 | — | KServe, llm-d (MVP 단계) |
+| 기준 모델 | Qwen3-4B-Instruct-2507 | Qwen3.5-4B, Gemma 4 E4B, Foundation-Sec-8B(튜닝 없는 기준선) | EXAONE, HyperCLOVA X SEED, Llama 3.1 베이스 |
+| 파인튜닝 | HF Transformers + PEFT + TRL, bf16 LoRA 기본 | QLoRA, Unsloth | torchtune |
+| 구조화 출력 | vLLM JSON Schema + Pydantic + 결정적 검증 | — | Instructor 자동 재시도 |
+| 임베딩·검색 | bge-m3(TEI) + pgvector + PostgreSQL FTS + RRF | KURE-v1, Qwen3-Embedding, Qdrant | OpenSearch Serverless |
+| 평가 | 자체 golden set + pytest, promptfoo | garak, CTIBench | 공격 능력 벤치마크 |
+| 실험 추적 | MLflow | — | W&B |
+| LLM 관측 | Prometheus + Grafana | MLflow Tracing, Phoenix | Langfuse (MVP) |
+| 대상 앱 | OWASP Juice Shop | crAPI | DVWA, WebGoat |
+| WAF 시험 | go-ftw(실행) + 자체 정상·위험 요청 세트 + WAF 로그(판정) | GoTestWAF(외부 기준선) | CRS 회귀 테스트 그대로 사용 |
+| 스캐너 | ZAP(Automation Framework), Trivy | Grype/Syft, Checkov | Nikto, Docker Scout |
+| NetworkPolicy 검증 | netassert | Policy Assistant | cyclonus |
+| 취약점 데이터 | KEV + EPSS + cvelistV5(CISA-ADP 포함) | NVD 2.0, OSV, GHSA | — |
+| 사건 관리 | 직접 구현(최소 모델) | DefectDojo | TheHive, Shuffle, Tracecat, OpenCTI |
+| 공격 에뮬레이션 도구 | 사용 안 함 | — | Stratus Red Team, Atomic Red Team, Caldera |
+
+---
+
+## 2. 인프라
+
+### 2-1. 컴퓨트: EKS Standard + Managed Node Group
+
+- **결정**: EKS Standard 클러스터, CPU 노드 MNG + GPU 노드 MNG. GPU MNG는 평소 desired 0, 실험 시간에만 1.
+- **이유**
+  - 기술: S3 시나리오가 Kubernetes NetworkPolicy를 전제로 한다. ECS에는 같은 개념이 없다(확인).
+  - 비용: 제어면 0.10 USD/시간(확인, 서울). 10주 약 168 USD(계산). GPU를 평일 8시간×22일만 켜면 g6.xlarge 월 174.17 USD, 상시 가동 722.41 USD(계산).
+  - 설명 가능성: VPC CNI 정책 활성화, NVIDIA AMI, device plugin, GPU 노드 0↔1 스케줄을 직접 구성한다.
+- **선택하지 않은 대안**
+  - EKS Auto Mode: 운영 부담은 가장 적다. 그러나 g6.xlarge 관리비가 0.07719 USD/시간 더 붙고(확인, 인스턴스 가격의 약 7.8%), 노드가 최대 21일마다 교체된다(확인). 노드·애드온 구성을 직접 설명할 거리도 줄어든다.
+  - ECS/Fargate: NetworkPolicy 없음. Fargate는 VPC CNI 정책과 GPU 모두 불가(확인).
+  - k3s/kind: 제어면 요금은 0이지만 HA·업그레이드·IAM 연동을 직접 해야 한다. kind는 CI 테스트용으로만 쓴다.
+  - Karpenter: GPU 노드가 0 또는 1대라 빈 패킹 이득이 없다. MNG 스케줄로 충분하다.
+- **재검토 조건**: 1주차에 노드·애드온 구성이 일정을 2일 이상 밀면 Auto Mode로 전환한다. GPU 노드가 2대 이상 필요해지면 Karpenter를 검토한다.
+- **주의**: K8s 버전은 standard support 구간(1.35~1.37)으로 만든다. extended support는 합계 0.60 USD/시간(확인).
+
+### 2-2. GPU 인스턴스: g6.xlarge 우선, g5.xlarge와 "분석 1건당 비용"으로 비교
+
+- **확인한 사실(AWS 공식 요금 데이터, 2026-12-17 공시, 서울, Linux 온디맨드)**: g4dn.xlarge 0.647, g6.xlarge 0.9896, g5.xlarge 1.237, g6.2xlarge 1.20208, g6e.xlarge 2.288 USD/시간. g6는 L4 24GB(확인, AWS G6 페이지).
+- **이유**
+  - 비용: 24GB급 중 시간당 가장 싸다.
+  - 성능: 4B bf16 가중치 약 8GB, KV cache 토큰당 144KiB, 8K 시퀀스 1개 약 1.125GiB(계산). 24GB에 모델과 여러 동시 요청이 들어간다.
+- **선택하지 않은 대안**
+  - g4dn(T4 16GB): 가장 싸지만 bf16을 지원하지 않는 세대라 bf16 서빙·학습 비교가 어렵다(예측, 실험 전 확인 필요).
+  - g6e(L40S 48GB): 4B 모델에는 과하고 시간당 2.3배 비싸다.
+- **성능 주의(예측)**: 디코딩은 메모리 대역폭에 크게 좌우된다. L4 300GB/s, A10G 계열 600GB/s(NVIDIA 공식, llm-stack.md 인용)라 g5가 시간당 비싸도 처리량이 높아 건당 비용이 비슷하거나 낮을 수 있다. 그래서 실험 C에서 두 인스턴스를 "성공한 분석 1건당 비용"으로 비교하고 고른다.
+- **쿼터**: EC2 "Running On-Demand G and VT instances" 기본값은 0 vCPU다(확인, EC2 문서). 1주차에 쿼터 증가를 요청한다. 실제 계정 값은 미확인(로컬 AWS CLI SSO 토큰 만료).
+
+### 2-3. GPU 노드 구성: AL2023 NVIDIA AMI + NVIDIA device plugin + DCGM exporter
+
+- **이유**: AL2023 NVIDIA AMI에 드라이버와 toolkit이 이미 있다. device plugin만 추가하면 GPU 1장을 Pod 1개에 할당할 수 있다. DCGM exporter로 GPU 메모리·사용률을 Prometheus에 넣는다.
+- **선택하지 않은 대안**
+  - NVIDIA GPU Operator: 드라이버·toolkit을 다시 관리하므로 EKS AMI와 겹친다.
+  - NVIDIA DRA driver: AWS가 K8s 1.34 이상 신규 배포에 권장한다(llm-stack.md). 이 프로젝트는 GPU 1장을 Pod 1개가 통째로 쓰므로 DRA의 장점(세밀한 할당)이 없다. 이 판단을 ADR에 남긴다.
+- **재검토 조건**: GPU 공유(분할)나 다중 GPU가 필요해지면 DRA를 검토한다.
+
+### 2-4. IaC: Terraform
+
+- **이유**: 자료와 모듈 생태계가 가장 크다. 라이선스는 BUSL-1.1이지만 제3자에게 호스팅·임베드로 제공하지 않는 자체 운영 사용은 허용된다(확인, LICENSE의 Additional Use Grant).
+- **선택하지 않은 대안**: OpenTofu(MPL-2.0, CNCF Sandbox)는 이 프로젝트에서 기능 차이로 갈리는 지점을 찾지 못했다. 결정 근거는 자료량뿐이다. CDK는 CloudFormation 종속이고 Helm·K8s 리소스와 함께 관리할 때 이점이 적다.
+- **재검토 조건**: 결과물을 제3자에게 서비스 형태로 제공하게 되면 OpenTofu로 옮긴다.
+- **비용 근거 남기기**: Infracost로 PR마다 비용 차이를 기록한다(무료 범위는 미확인).
+
+### 2-5. GitOps: Argo CD 자체 설치
+
+- **이유**: S2(이미지 패치)를 Git 변경 → sync → 롤백 이력으로 보여 주기에 UI가 적합하다. 클러스터 자원 외 비용이 없다.
+- **선택하지 않은 대안**
+  - EKS 관리형 Argo CD: 서울 0.034799 USD/시간 + Application당 0.001726 USD/시간(확인). 운영은 줄지만 Argo CD를 직접 다루는 경험이 사라지고 IAM Identity Center 연동이 필요할 수 있다(미확인).
+  - Flux: CLI·CRD 중심이라 시연용 UI가 약하다.
+- **주의**: kube-prometheus-stack CRD가 커서 Argo CD sync에 `ServerSideApply=true`가 필요하다(차트 README).
+
+### 2-6. CI 인증과 공급망: GitHub Actions OIDC + 버전·digest 고정
+
+- **이유**: 장기 액세스 키를 없앤다. 보안 프로젝트의 CI에 필수다.
+- **실제 사고 근거(확인)**
+  - Trivy(CVE-2026-33634, 2026-03-19~23): 악성 v0.69.4 릴리스, trivy-action 77개 태그 중 76개 강제 교체, Docker Hub v0.69.5·v0.69.6 악성 이미지. digest로 고정한 사용자는 영향이 없었다.
+  - LiteLLM(2026-03-24): PyPI 1.82.7·1.82.8이 약 40분간 악성 배포. LiteLLM은 원인을 자사 CI의 Trivy 의존성으로 추정했다.
+- **결정**: GitHub Action은 커밋 SHA로, 컨테이너 이미지는 digest로, Python 패키지는 해시 고정(lock 파일)으로 지정한다. 스캐너 바이너리는 서명 검증 후 사용한다.
+- **주의**: 2026-07-15 이후 만든 저장소는 OIDC `sub` 클레임에 owner·repo의 불변 ID가 들어간다(platform-infra.md). 예전 예시의 신뢰 정책을 그대로 쓰면 AssumeRole이 실패할 수 있다.
+
+### 2-6-1. 브랜치 전략: GitHub Flow
+
+- **결정**: `main` 하나를 보호하고, `feat/`·`fix/`·`infra/`·`exp/`·`docs/` 작업 브랜치에서 PR을 열어 CI 통과 후 squash merge한다. 커밋 메시지는 Conventional Commits. 마일스톤(M1~M6)은 GitHub Milestones로 추적하고 끝나면 태그를 단다.
+- **이유**: 배포 대상이 하나이고 구 버전을 유지할 필요가 없다. Argo CD는 `main` 하나를 보고 배포하므로 "main = 배포 가능한 상태" 규칙이 GitOps와 맞는다. 1인 개발이라 머지 단계가 적을수록 손실이 적다.
+- **선택하지 않은 대안**: Git Flow(`develop`·`release`·`hotfix`)는 여러 버전을 동시에 유지할 때의 전략이다. 여기서는 같은 변경을 여러 번 머지하는 비용만 생긴다.
+- **보호 규칙**: main 직접 푸시 금지, PR 필수, 필수 CI 통과. 리뷰 승인은 필수로 두지 않는다(GitHub는 자기 PR 자기 승인을 허용하지 않아 1인 저장소에서는 병합이 막힘). 사람 리뷰는 PR 템플릿(변경 내용, 검증한 것·못 한 것, AWS 비용 영향, 관련 ADR)으로 대신한다.
+- **재검토 조건**: 팀원이 생기면 리뷰 승인 1건 필수를 추가한다.
+
+### 2-6-2. PR 자동 검증: 무료 도구만
+
+- **결정**: GitHub Actions CI(빌드·테스트, Trivy, `terraform fmt/validate`, 매니페스트 검증), Dependabot(version·security updates, GitHub Actions SHA 고정 포함), CodeQL, Secret scanning + push protection. 공개 저장소라 모두 추가 비용이 없다(가격 조건 원문 미확인).
+- **선택하지 않은 대안**: 유료 AI 리뷰 봇(Claude Code GitHub Action은 API 사용량 과금 등). 비용 대비 이점이 작고, 공개 저장소에서는 fork PR 내용으로 봇을 조종하는 프롬프트 인젝션 위험도 있다. PR 전 리뷰는 로컬 Claude Code의 `/code-review`로 대신한다.
+- **공개 저장소 안전 규칙**: 시크릿이 필요한 워크플로에 `pull_request_target`를 쓰지 않는다. AWS OIDC 신뢰 정책은 `main` 브랜치 또는 지정 environment로만 제한해 PR에서는 AWS 자격 증명을 받지 못하게 한다. 저장소가 2026-07-15 이후 생성이라 OIDC `sub` 클레임의 불변 ID 형식을 신뢰 정책에 반영한다.
+
+### 2-6-3. 개발 하네스·코드 품질 도구
+
+상세 설계와 출처는 [DefenseLoop_개발하네스_설계.md](DefenseLoop_개발하네스_설계.md). 여기에는 결정만 둔다.
+
+| 영역 | 채택 | 대안 | 이유 |
+|---|---|---|---|
+| 명령 진입점 | just | make | 명령 실행기 전용, 크로스플랫폼, CC0(확인). 레시피가 단순하면 make로 대체 가능 |
+| Java 포맷 | Spotless + palantir-java-format | google-java-format | Spotless가 둘 다 지원, 바뀐 파일만 검사(ratchet) 가능(확인) |
+| Python | ruff(format·check), mypy | — | 포맷·린트를 한 도구로 |
+| TypeScript | Prettier, typescript-eslint, `tsc` | — | — |
+| 모듈 경계 | Spring Modulith `verify()` + `allowedDependencies` | ArchUnit 직접 작성 | 이미 쓰는 Spring Modulith가 순환·내부 참조·허용 의존을 검사(확인). LLM 쪽 모듈 → 실행 모듈 의존을 빌드에서 차단 |
+| 계약 → 코드 | JSON Schema → datamodel-code-generator(Python), jsonschema2pojo + networknt 검증기(Java). springdoc OpenAPI → openapi-typescript(TS) | 언어별 수작업 타입 | 같은 타입을 언어마다 손으로 쓰는 중복 제거 |
+| 중복 탐지 | jscpd(새 중복만 실패) | PMD CPD | 한 도구로 Java·Python·TS, 기준선 기능, MIT(확인). CPD는 Java 외 언어를 위해 도구가 하나 더 필요 |
+| git hook | lefthook | pre-commit 프레임워크 | 단일 바이너리, MIT(확인). 도구 설치는 각 생태계가 이미 담당 |
+| AI 작업 규칙 | CLAUDE.md(짧게) + 경로별 `.claude/rules/` + hook·deny | AGENTS.md | Claude Code만 사용. 반드시 지킬 규칙은 hook으로(Claude Code 문서) |
+
+### 2-7. 워크로드 ID·시크릿: EKS Pod Identity + AWS Secrets Store CSI Provider
+
+- **이유**
+  - 안전: executor 서비스 계정을 WAF / GitOps / NetworkPolicy 3개로 나누고 각각 다른 권한을 준다. WAF executor는 특정 Web ACL ARN의 `GetWebACL`·`UpdateWebACL`만 갖는다.
+  - Pod Identity는 세션 태그(네임스페이스·서비스 계정)로 IAM 조건을 걸 수 있다. 역할이 잘못 공유돼도 권한이 넓어지지 않는다(확인, EKS 문서).
+  - ASCP는 시크릿을 파일로 마운트해서 Kubernetes Secret 사본이 etcd에 남지 않는다.
+- **선택하지 않은 대안**: IRSA는 세션 태그를 지원하지 않는다. External Secrets Operator는 K8s Secret으로 동기화하고, 2025-08 유지보수 인력 부족으로 릴리스를 멈춘 이력이 있다(현재 재개).
+- **제외**: 노드 인스턴스 역할에 권한 부여. 노드의 모든 Pod가 같은 권한을 갖게 된다.
+
+### 2-8. 관측: kube-prometheus-stack + CloudWatch Logs(WAF 로그 한정)
+
+- **이유**: vLLM `/metrics`(TTFT, 큐 대기, KV cache)와 애플리케이션 지표를 PromQL로 재현 가능하게 남기는 것이 실험의 핵심이다. 클러스터 자원 외 비용이 없고 내부망으로 옮기기 쉽다.
+- **선택하지 않은 대안**
+  - Amazon Managed Prometheus: 샘플 수만큼 비용이 늘어난다. 활성 시계열 5,000개·15초 수집이면 월 약 74 USD(계산, 가정 기반).
+  - Container Insights 중심: 인프라 지표는 좋지만 vLLM 커스텀 지표·비교 대시보드에는 Prometheus가 필요하다.
+- **라이선스 주의**: Grafana는 AGPL-3.0이다(확인). 내부 사용에는 문제가 없지만 기술 스택 표에 "Apache"로 쓰면 틀린다.
+
+---
+
+## 3. 보안 통제
+
+### 3-1. WAF: AWS WAF를 Internal ALB에 연결
+
+- **이유**
+  - 기술: executor가 다룰 API 계약이 문서로 명확하다. 이 계약 자체가 멱등성·동시성·롤백 설계의 재료다.
+    - `UpdateWebACL`은 변경 가능한 설정 전체를 교체한다(확인).
+    - `LockToken` 낙관적 잠금. 다른 변경이 끼어들면 `WAFOptimisticLockException`(확인).
+    - 변경 전파는 수 초~수 분(확인).
+    - Count 모드로 운영 트래픽을 먼저 관측하라고 권장한다(확인).
+  - Internal ALB 연결: WAF FAQ에 리전 리소스(ALB 등)에서 "internet-facing resources as well as internal resources"를 보호할 수 있다고 적혀 있다(확인). 실제 연결은 1주차 Terraform으로 실측한다.
+- **비용(확인)**
+  - 2027-01-31 사용분까지: Web ACL 5 USD/월 + 룰당 1 USD/월 + 100만 요청당 0.60 USD.
+  - 2027-02-01 사용분부터 요금 체계 변경: 보호 리소스당 0.01 USD/시간 + 100만 요청당 0.60 USD. Web ACL·룰 요금 폐지. 프로젝트 기간이 이 날짜를 걸치므로 비용 보고를 두 기간으로 나눈다.
+  - 예시(Web ACL 1, 룰 10, 관리형 그룹 1, 요청 100만): 현재 16.60 → 변경 후 7.90 USD/월(계산).
+- **선택하지 않은 대안**
+  - Coraza + OWASP CRS: 라이선스 비용 0이고 내부망 설명에 유리하다. 그러나 "관리형 WAF 정책을 안전하게 자동 변경"한다는 S1의 중심 서사가 약해진다. 같은 정책을 Coraza로 내보내는 이식성 실험은 선택 과제로 남긴다.
+  - ModSecurity: Trustwave 상용 지원이 2024-07-01에 끝났고 프로젝트는 OWASP로 이관돼 릴리스가 계속된다(확인). "EOL"이라고 단정하면 틀린다. 신규 도입 대상으로는 Coraza보다 이점이 없다.
+- **주의**: AWS 모범사례 가이드는 사설 ALB에 WAF를 붙이는 구성을 "비용 대비 흔치 않다"고 한다. 이 프로젝트는 내부 위협 시나리오를 재현하려고 의도적으로 붙인다. 이 긴장을 ADR에 적는다.
+
+### 3-2. NetworkPolicy 엔진: Amazon VPC CNI + ClusterNetworkPolicy
+
+- **이유**: 추가 컴포넌트가 없다. 관리자 정책(Admin tier)으로 "필수 통신은 Admin Accept, 금지 통신은 Admin Deny, 나머지만 executor가 만드는 네임스페이스 정책"이라는 3계층을 만들 수 있다. 네임스페이스 정책은 Admin의 Deny/Accept를 뒤집지 못한다(확인). "executor도 열 수 없는 경계"를 네트워크 수준에서 보여 준다.
+- **선택하지 않은 대안**
+  - Cilium(VPC CNI chaining): L7 정책과 Hubble 가시성이 매력이지만 chaining 모드에서는 L7 정책과 IPsec이 제한된다(확인, Cilium 문서).
+  - Calico: VPC CNI의 정책 기능과 충돌한다고 문서에 적혀 있다. 둘 중 하나만 써야 한다.
+- **주의(확인)**: VPC CNI v1.21.1 이상 사용(문서 간 표기 차이로 높은 쪽 선택). EC2 Linux 노드만 지원, Pod 이름 접두사 공유 문제, 서드파티 정책 엔진과 동시 사용 금지.
+- **한계**: NetworkPolicy는 L4(포트) 단위다. HTTP 경로 제한은 할 수 없으므로 경로 제한은 프록시가 맡는다(4-2 참고).
+
+### 3-3. Kubernetes 가드레일: ValidatingAdmissionPolicy
+
+- **이유**: Kubernetes 1.30부터 stable이고 별도 컨트롤러가 없다(확인). executor가 만드는 NetworkPolicy·Deployment에 "허용 네임스페이스·라벨 밖 변경 금지" 같은 가드레일을 클러스터 쪽에 한 겹 더 둔다. 적용 전에는 서버 측 dry-run으로 같은 정책을 미리 평가한다(dry-run 요청에도 VAP가 평가되는지는 1주차에 확인).
+- **선택하지 않은 대안**: Kyverno(CNCF Graduated)는 `kyverno test`로 오프라인 시험이 쉽고 mutate·generate 기능이 많다. 이 프로젝트 가드레일에는 기능이 과하고 컨트롤러 운영이 추가된다. Gatekeeper도 같은 이유로 대안에 둔다.
+- **재검토 조건**: 가드레일 규칙이 CEL로 표현하기 어려워지거나 클러스터 밖에서 정책 단위 테스트가 많이 필요해지면 Kyverno로 옮긴다.
+
+---
+
+## 4. 애플리케이션
+
+### 4-1. Control plane: Spring Boot
+
+- **이유**
+  - 안전: LLM을 다루는 Python 에이전트와 결정적 검증기·실행기를 다른 프로세스·언어에 둔다. "LLM 출력은 신뢰하지 않는 입력"이라는 경계를 구조로 보여 준다.
+  - 기술: Spring Modulith의 이벤트 발행 기록(outbox)과 db-scheduler starter를 쓸 수 있다.
+- **선택하지 않은 대안**: FastAPI는 언어를 통일할 수 있지만 control plane과 에이전트가 같은 런타임에 섞이기 쉽다. NestJS는 세 번째 언어만 늘어난다.
+
+### 4-2. 콘솔: Next.js 정적 export(`output: 'export'`)
+
+- **이유(안전)**: React Server Components의 비인증 RCE(CVE-2025-55182, CVSS 10.0)가 있었다. React 공지에 따르면 서버를 쓰지 않는 React 앱은 영향이 없다. 보안 플랫폼 콘솔이 또 하나의 공격면이 되지 않도록 서버 런타임을 두지 않는다. 권한 판단은 전부 Spring이 한다.
+- **선택하지 않은 대안**: React + Vite SPA는 기능상 동등하다. 기획서 변경을 최소로 하려고 Next.js를 유지한다.
+
+### 4-3. 실시간 전송: SSE
+
+- **이유**: 필요한 것은 서버→브라우저 단방향 상태 스트림이다. 승인 같은 명령은 REST POST로 분리한다. WebSocket은 양방향이 필요 없고 인증·재연결 코드만 늘어난다.
+- **주의(확인)**: ALB 유휴 타임아웃 기본 60초라 그보다 짧은 heartbeat가 필요하다. 재연결 시 브라우저가 보내는 `Last-Event-ID`에 outbox 이벤트 ID를 쓰면 누락 없이 이어 보낼 수 있다.
+
+### 4-4. 워크플로: PostgreSQL 상태 테이블 + `FOR UPDATE SKIP LOCKED` + Spring Modulith outbox
+
+- **이유**
+  - 기술: 상태 전이(`UPDATE … WHERE state = :expected`), job 청구, 감사 기록, 이벤트 발행을 한 DB 트랜잭션에 묶는다. 분산 트랜잭션이 없다.
+  - 비용: 이미 쓰는 PostgreSQL 외 추가 0.
+  - 재검증 대기(WAF 전파)와 주기 수집(KEV/EPSS)은 db-scheduler를 타이머 용도로만 쓴다.
+- **선택하지 않은 대안**
+  - Temporal: 사람 승인 대기·타이머·재시도가 1급 기능이라 요구사항에는 가장 잘 맞는다. 그러나 self-host는 서버 여러 개와 별도 저장소를 운영해야 하고, Cloud는 외부 SaaS라 내부망 지향과 충돌한다.
+  - Step Functions: 이 규모에서 비용은 거의 0이지만(4,000 전이 무료, 확인) 워크플로가 AWS에 묶이고 승인·감사 데이터가 앱 DB와 나뉜다.
+  - Kafka/MSK: MSK Serverless만 서울 0.92 USD/시간, 월 671.60 USD(계산). 처리량 요구가 없다.
+- **장애 복구 설계(SKIP LOCKED만으로는 부족)**: `SKIP LOCKED`는 청구 경합만 줄인다. 외부 호출과 전파 대기 때문에 청구를 바로 커밋하므로, 그 뒤 워커가 죽으면 작업이 `RUNNING`으로 남는다. 그래서 lease(`lease_expires_at`), heartbeat(소유자·시도 번호 조건부 연장), 만료 작업 재청구(`attempt` 증가, fencing), 외부 호출 전 의도 기록과 재수행 전 실제 상태 대조(reconcile)를 직접 구현한다. 상세는 기획서 10절. 이 부분이 Temporal이 기본 제공하는 기능을 직접 만드는 비용이며, 범위가 커지면 Temporal 재검토 근거가 된다.
+- **재검토 조건**: job 처리 지연 p95나 워커 경합이 목표를 넘으면 큐 분리를 검토한다. 워크플로 단계와 보상 트랜잭션이 크게 늘면 Temporal을 검토한다.
+
+### 4-5. 결정적 검증기: Java 코드 + JSON Schema + 표 기반 테스트
+
+- **이유**: 검증 항목이 10개 안팎이다(근거 ID 실재, 허용 템플릿, 대상 리소스 소유, 권한 범위, 변경 크기 상한). 형식은 JSON Schema로 먼저 거르고 의미는 코드로 검증하면 거부 사유를 테스트에서 정확히 단언할 수 있다. OWASP Excessive Agency의 "허용 여부는 LLM이 아니라 로직이 판정" 원칙과 같다.
+- **선택하지 않은 대안**: OPA/Rego는 정책과 코드를 나누는 이점이 있지만 정책 작성자가 개발자 본인 한 명이라 그 이점이 실현되지 않고 언어가 하나 더 는다. Cedar는 "누가 무엇을 승인할 수 있는가"(승인자 권한)에만 떼어 쓰는 선택지로 둔다.
+- **재검토 조건**: 규칙이 30개를 넘거나 두 서비스 이상이 같은 정책을 공유하면 OPA로 옮긴다.
+
+---
+
+## 5. AI·ML
+
+### 5-1. 추론 서버: vLLM
+
+- **이유**
+  - 측정 가능성: 서버 하나에서 `model` 이름만 바꿔 기본 모델과 LoRA 어댑터를 같은 조건으로 비교할 수 있다(A4 vs A5).
+  - 기술: JSON Schema 구조화 출력, TTFT·ITL·큐 시간·KV cache 사용률 Prometheus 메트릭(확인). Qwen3·Qwen3.5 모두 LoRA 지원 표시(확인, 지원 모델 표).
+- **선택하지 않은 대안**
+  - SGLang: v1.0.0이 나온 지 2주이고 하위 호환이 깨지는 변경이 있다(llm-stack.md). 시간이 남을 때 하는 선택 비교 실험으로 둔다.
+  - Hugging Face TGI: README에 maintenance mode라고 명시돼 있다(확인).
+  - NVIDIA NIM: 운영에 NVIDIA AI Enterprise 라이선스가 필요하다(llm-stack.md, GPU당 연 4,500 USD 또는 시간당 1 USD).
+  - TensorRT-LLM: 엔진 빌드 단계가 늘어나고 일부가 NVIDIA 라이선스다.
+  - Ollama/llama.cpp: 로컬 개발용으로만 쓴다. 다중 어댑터 서빙과 운영 메트릭이 약하다.
+
+### 5-2. 서빙 구조: 단일 Deployment + 같은 Pod의 사이드카 프록시
+
+- **결정**
+  - vLLM은 Pod 루프백(127.0.0.1)에만 바인딩한다.
+  - 같은 Pod의 프록시(Envoy 또는 nginx)가 두 포트를 연다.
+    - 추론 포트: `/v1/chat/completions`, `/v1/models`만 전달하고 인증을 확인한다.
+    - 메트릭 포트: `/metrics`만 전달한다.
+  - NetworkPolicy는 추론 포트를 분석 에이전트에게만, 메트릭 포트를 Prometheus에게만 연다.
+- **이유(안전)**: vLLM `--api-key`는 `/v1` 등만 보호하고 `/invocations`, `/metrics`, `/tokenize` 등은 인증 없이 열린다(확인). NetworkPolicy는 L4라 경로를 막지 못한다. 그래서 경로 제한은 프록시가, 출처 제한은 NetworkPolicy가 나눠 맡는다. vLLM 포트 자체가 Pod 밖에 노출되지 않으므로 Prometheus도 추론 경로를 호출할 수 없다.
+- **선택하지 않은 대안**
+  - 별도 Gateway Deployment: 이 구성도 가능하지만 vLLM 포트를 Pod 밖에 열어야 한다.
+  - LiteLLM proxy: 백엔드가 하나라 라우팅 이점이 없다.
+  - KServe, llm-d, vLLM production-stack: GPU 1장에 모델 1개면 라우팅·오토스케일 대상이 없다. llm-d 공개 벤치마크도 다중 GPU 기준이다(llm-stack.md).
+- **재검토 조건**: 모델이 2개 이상 상시 서빙되거나 GPU가 2장 이상이 되면 KServe를 검토한다.
+
+### 5-3. 기준 모델: Qwen3-4B-Instruct-2507
+
+- **이유**
+  - 기술: Apache-2.0, non-thinking 전용이라 짧은 JSON 출력에 맞다. 표준 Transformer 구조라 LoRA 학습·서빙 자료가 가장 많다(확인).
+  - 비용: 24GB GPU 한 장에 bf16 그대로 들어간다(계산).
+- **비교 대안**
+  - Qwen3.5-4B(Apache-2.0): 최신이지만 thinking이 기본이고 비전 인코더가 포함된다. vLLM LoRA는 지원하지만(확인), Unsloth 가이드가 QLoRA를 권장하지 않고 `transformers v5`가 필수다(확인). bf16 LoRA로만 비교한다.
+  - Gemma 4 E4B: Apache-2.0으로 바뀌었다(확인).
+  - Foundation-Sec-8B-Instruct: 보안 도메인 모델. 튜닝 없이 한 번 측정하는 기준선으로만 쓴다. Llama 3.1 파생이라 재배포 시 "Built with Llama" 표시 등 조건이 붙는다(llm-stack.md).
+- **제외**: EXAONE 4.0(비상업 라이선스), HyperCLOVA X SEED 14B(배포 모델 이름 조건, 24GB에 bf16으로 안 들어감), Llama 3.1을 베이스로 직접 튜닝(라이선스 조건).
+- **재검토 조건**: A4 기준선이 목표에 크게 못 미치면 9B급(24GB에서 bf16 LoRA 여유가 거의 없음, 예측)이나 비교 대안 중 상위 모델로 바꾼다.
+
+### 5-4. 파인튜닝: HF Transformers + PEFT + TRL, bf16 LoRA 기본 + QLoRA 비교
+
+- **이유**
+  - 기술: 표준 경로다. 결과 어댑터가 vLLM `--lora-modules`에 그대로 들어간다.
+  - 성능·메모리: Unsloth 가이드 기준 Qwen3.5-4B bf16 LoRA는 10GB다(확인, Unsloth 환경 수치). 24GB GPU라면 4B는 4비트 양자화 없이 학습할 수 있는 크기다(예측, 순수 PEFT 수치는 실측 필요).
+  - 학습과 서빙 조건 일치: QLoRA는 4비트 베이스에서 학습하고 서빙은 bf16 베이스에서 한다. bf16 LoRA는 이 차이가 없다.
+- **선택하지 않은 대안**
+  - QLoRA 고정: 메모리 이득이 4B에서는 필수가 아니고, Qwen3.5 계열에는 권장되지 않는다. 메모리·성능 비교군으로만 둔다.
+  - Unsloth: 속도 이점이 있어 비교군에 둔다. 코어만 쓰고 AGPL인 Studio UI는 쓰지 않는다.
+  - torchtune: 유지보수 종료(llm-stack.md).
+
+### 5-5. 구조화 출력: vLLM JSON Schema 강제 + Pydantic + 결정적 검증
+
+- **이유**: 형식은 디코딩 단계에서 강제하고, 의미는 Java 검증기가 다시 본다.
+- **선택하지 않은 대안**: Instructor의 자동 재시도는 쓰지 않는다. 재시도가 첫 응답 실패율을 가려서 "잘못된 출력 비율"이라는 핵심 지표를 측정할 수 없게 된다. 구 파라미터 `guided_json`은 vLLM v0.12.0에서 제거됐다(확인).
+
+### 5-6. 임베딩·검색: bge-m3(TEI) + pgvector + PostgreSQL FTS + RRF
+
+- **이유**
+  - bge-m3: MIT, 입력 8,192 토큰, 한·영 다국어, dense·sparse 동시 출력(llm-stack.md).
+  - TEI로 생성 모델과 분리해 서빙한다. 생성 모델 장애가 검색까지 멈추지 않는다.
+  - pgvector: 문서량이 수천~수만 건이라 별도 저장소가 필요 없다. RAG 근거와 감사 기록을 같은 DB·같은 ID 체계로 묶는다.
+  - 비용: 기존 DB 외 추가 0.
+- **선택하지 않은 대안**
+  - multilingual-e5: 입력 512 토큰에서 잘린다.
+  - OpenSearch Serverless: 서울 OCU당 0.293 USD/시간, 1개 상시면 월 213.89 USD(계산).
+  - Qdrant: 필터·멀티 벡터가 많아지면 전환 후보.
+  - 리랭커: 처음에는 넣지 않는다. 검색 평가(recall@k)가 부족할 때 bge-reranker-v2-m3를 추가한다.
+- **주의**: RDS의 pgvector는 0.8.6이라(확인) HNSW iterative scan을 직접 켜야 한다. PostgreSQL 기본 FTS의 한국어 처리 품질은 미확인이다.
+- **재검토 조건**: 검색 p95 목표 초과, HNSW 빌드 메모리 압박, 필터 결합 recall 미달 중 하나가 실측되면 전환을 검토한다.
+
+### 5-7. 평가: 자체 golden set + pytest, promptfoo
+
+- **이유**: 근거 평가를 세 지표로 나눈다. (1) 근거 ID 유효성: 인용 ID가 검색 결과 안에 있는지(결정적). (2) 근거 해석 정확도: 모델이 근거별 핵심 판단을 구조화 필드로 내고 golden set 정답 필드와 비교(결정적), 자유 서술은 표본을 사람이 검토. (3) 대응 추천 정확도: 템플릿 ID·파라미터·`MANUAL_REQUIRED` 판단을 정답과 비교. ID 검사만으로는 실제 근거를 잘못 해석한 경우를 잡지 못하기 때문이다. LLM judge는 주 지표로 쓰지 않는다. 내부망 모드에서는 judge도 같은 소형 모델이라 편향을 통제할 수 없다. promptfoo로 프롬프트 회귀와 프롬프트 인젝션 시험을 자동화한다.
+- **보조**: garak은 1회 스캔용. CTIBench는 CC BY-NC-SA라 학습에 섞지 않고 일반 보안 지식이 망가지지 않았는지 보는 평가 전용으로 쓴다.
+- **제외**: 공격 능력 벤치마크. 이 프로젝트는 방어 분석만 다룬다.
+- **가드 모델(Llama Guard, Qwen3Guard, NeMo Guardrails)을 넣지 않는 이유**: 유해 콘텐츠 분류기라서 "로그에 심긴 지시문이 잘못된 대응을 유도하는" 위협과 대상이 다르다. 그 위협은 허용 템플릿 + 결정적 검증기가 막는다.
+- **주의**: OpenAI가 2026-03 promptfoo 인수를 발표했다(llm-stack.md). 현재 MIT이므로 버전을 고정해 쓴다.
+
+### 5-8. 실험 추적: MLflow / LLM 관측: Prometheus + Grafana
+
+- **이유**: MLflow는 Apache-2.0이고 self-host 비용이 없다. 모델·데이터·프롬프트 버전과 평가 결과를 한곳에 묶는다. LLM 지표는 이미 쓰는 Prometheus로 충분하다.
+- **선택하지 않은 대안**
+  - W&B: 무료 self-host 플랜이 기업 사용을 금지한다(llm-stack.md).
+  - Langfuse: 저장소 4종이 필요해 1인 운영에 무겁다.
+  - Phoenix: Elastic License 2.0이다. trace UI가 필요해지면 MLflow Tracing을 먼저 검토한다.
+
+---
+
+## 6. 보안 검증 도구와 데이터
+
+### 6-1. 대상 앱: OWASP Juice Shop
+
+- **이유**: MIT, 단일 컨테이너, 활발한 릴리스(security-opensource.md). WAF 시험용 앱과 API 표면이 충분하다.
+- **선택하지 않은 대안**: crAPI는 API 시나리오가 풍부하지만 마이크로서비스 구조에 LLM 챗봇 의존이 있어 무겁다. DVWA·WebGoat는 API 표면이 약하다.
+
+### 6-2. WAF 시험: go-ftw + 자체 요청 세트 + WAF 로그
+
+- **결정**
+  - go-ftw cloud mode는 WAF 로그를 보지 않고 HTTP 상태 코드(차단 403 / 통과 2xx)만으로 판정한다(확인). 그래서 요청 실행기로만 쓴다.
+  - 최종 판정은 WAF 로그 기준(확인, AWS WAF 로그 필드 문서): 시험 ID 헤더로 요청과 로그를 묶고, Block은 `action = BLOCK` + `terminatingRuleId`가 기대 규칙일 때만 센다. 상태 코드 403만 보면 애플리케이션 자체의 403과 섞인다. go-ftw는 요청 실행·1차 확인용이다.
+  - Count 단계: Count 모드에서는 요청이 모두 통과한다. 매칭은 `nonTerminatingMatchingRules`에 `action: count`로 남으므로 이 목록으로 관측한다.
+  - 정상 요청 세트: 라이선스와 대표성을 함께 갖춘 공개 정상 HTTP 코퍼스는 찾지 못했다. Juice Shop의 OpenAPI와 E2E 흐름으로 업무 요청 세트를 만들고, 오탐을 잘 일으키는 정상 입력(특수문자 이름, 긴 본문 등)을 따로 넣는다. 생성 규칙으로 라벨을 정하고 manifest(시드, 해시)를 남긴다.
+- **비교 대안**: GoTestWAF를 버전 고정한 외부 기준선으로 한 번 측정한다. 오탐 세트로 정상 요청 통과율도 낸다.
+- **제외**: OWASP CRS 회귀 테스트를 그대로 쓰는 것. CRS 규칙 ID별 기대값으로 짜여 있어 AWS WAF에는 맞지 않는다.
+
+### 6-3. 스캐너: ZAP(Automation Framework), Trivy
+
+- **이유**: ZAP은 승인된 스캔 계획을 YAML로 고정해 재검사를 같은 조건으로 반복할 수 있다. Trivy는 이미지·IaC·K8s 설정을 한 도구로 본다(도구 수 최소화).
+- **비교 대안**: Grype/Syft로 S2 결과를 교차 검증한다(EPSS·KEV 우선순위 지원). Checkov는 IaC 전용 대안이다.
+- **제외**: Nikto(DB 라이선스 조건), Docker Scout(상용, 무료는 저장소 3개).
+- **안전 조건**: Trivy는 digest 고정·서명 검증 후 사용하고 DB는 내부 미러를 둔다(2-6의 사고 근거).
+
+### 6-4. NetworkPolicy 검증: netassert
+
+- **이유**: 출발지·목적지·포트·기대 결과를 YAML 매트릭스로 쓰고 실제 연결을 시험해 결과를 남긴다. S3의 적용 전후 비교 증거로 맞다.
+- **비교 대안**: Policy Assistant로 클러스터 없이 정책상 기대값을 계산하고, netassert 실측과 다르면 드리프트로 판정한다(성숙도 미확인, 선택).
+- **제외**: cyclonus는 개발이 Policy Assistant 쪽으로 옮겨갔다.
+- **주의**: netassert가 주입하는 임시 컨테이너가 Pod 스펙에 남으므로 시험 전용 프로브 Deployment를 쓴다.
+
+### 6-5. 취약점 데이터: KEV + EPSS + cvelistV5(CISA-ADP)
+
+- **이유**
+  - "실제 악용(KEV) / 악용 확률(EPSS) / CVE 원문 + CISA SSVC(cvelistV5)"의 세 축이 갖춰진다.
+  - NVD는 2026-04-15부터 KEV 등재 CVE, 연방정부 사용 소프트웨어, EO 14028 핵심 소프트웨어만 우선 보강하고 나머지는 "Lowest Priority"로 둔다(확인). 2026-03-01 이전 적체분은 "Not Scheduled"로 옮겼다. 그래서 NVD를 주 소스가 아닌 보조 소스로 둔다.
+  - 크기가 작아 내부망 스냅샷 반입이 쉽다: KEV 약 2MB(1,853건), EPSS 일일 CSV 약 3MB(gzip)(security-opensource.md).
+- **보조**: NVD 2.0(CVSS·CPE가 있을 때), OSV·GHSA(Juice Shop 의존성 같은 오픈소스 패키지 취약점).
+- **라이선스 주의**: CVE 목록은 CVE Program 이용약관을 따른다. EPSS는 출처 표기를 요청한다. OSV 일부 소스는 비상업 라이선스라 필요한 생태계만 받는다.
+
+### 6-6. 사건 관리: 최소 모델 직접 구현
+
+- **이유**: 이 포트폴리오의 가치는 "안전한 자동 대응 루프" 자체다. 사건·승인·실행·감사를 직접 설계해야 그 루프를 보여 줄 수 있다.
+- **비교 대안**: DefectDojo(BSD-3)를 Finding 저장소로 분리하는 안.
+- **제외**: TheHive 5(등록제, 기본 2 사용자), Shuffle·Wazuh(AGPL 포함), Tracecat(사람 승인 기능이 상용 EE), OpenCTI(규모 과함).
+
+### 6-7. 공격 에뮬레이션 도구: 사용 안 함
+
+- **이유**: Stratus Red Team·Atomic Red Team·Caldera는 탐지 검증용이다. 이 프로젝트는 통제 검증과 대응 루프가 범위다. 안전 범위를 넓히지 않는다.
+- **참고만**: Stratus Red Team의 warmup → detonate → revert → cleanup 수명주기는 롤백 설계 참고로만 쓴다.
+
+---
+
+## 7. 비용 요약 (계산, 가정 기반)
+
+가정: EKS 1개, t3.medium 2대 상시, g6.xlarge 월 176시간, NAT Gateway 1개, ALB 1개(LCU 제외), RDS db.t4g.small 1대, AWS WAF(현재 요금, Web ACL 1·룰 10·관리형 그룹 1·요청 100만). 스토리지·데이터 전송·로그 비용 제외. 단가는 서울 공식 요금(확인).
+
+| 항목 | 월 금액(USD, 계산값·실측 아님) |
+|---|---|
+| EKS 제어면 | 73.00 |
+| t3.medium × 2 | 75.92 |
+| g6.xlarge × 176시간 | 174.17 |
+| NAT Gateway(시간분) | 43.07 |
+| ALB(시간분) | 16.43 |
+| RDS db.t4g.small | 37.23 |
+| AWS WAF | 16.60 |
+| 합계 | 436.42 |
+
+GPU를 상시 켜면 g6.xlarge만 722.41 USD로 합계가 약 두 배가 된다(계산). 그래서 GPU 노드 0↔1 운영과 비용 알림이 비용 통제의 핵심이다. 실제 청구액은 Infracost(PR 단위)와 Cost Explorer(일 단위)로 따로 기록한다.
+
+### 7-1. 회차별 운영으로 바꾼 뒤의 비용
+
+위 표는 클러스터를 상시 운영하는 가정이다. 실제 계획은 로컬 개발 + AWS 회차별 apply→destroy다(기획서 15절). EKS 전체 스택 120시간 기준으로 GPU 24·48·72·120시간이면 66.86·90.61·114.36·161.86 USD다(계산, 실측 아님).
+
+### 7-2. 로컬 개발 환경 선택
+
+| 항목 | 채택 | 대안 | 이유 |
+|---|---|---|---|
+| 로컬 Kubernetes | kind | k3d | kind는 v0.24.0부터 NetworkPolicy를 기본 지원하고(확인, 릴리스 노트), CI 테스트에도 이미 쓴다(2-1). k3s도 내장 정책 컨트롤러가 있어 RAM이 부족하면 k3d로 바꾼다 |
+| 로컬 WAF | Coraza + OWASP CRS | — | 라이선스 비용 0, 로컬 컨테이너로 실행. AWS WAF와 결과가 같지 않으므로 실험 B 수치에는 쓰지 않는다(3-1) |
+| 로컬 추론 | Ollama(Windows 네이티브) | WSL2의 vLLM | NVIDIA GPU를 지원하는 Windows 네이티브 앱이라(확인, Ollama 문서) VRAM 8GB·RAM 16GB에서 모델 프로세스를 WSL 메모리 밖에 둔다. 구조화 출력은 OpenAI 호환 `response_format`으로 동작한다(확인, Ollama 문서). vLLM은 Windows를 기본 지원하지 않아 WSL에서만 돌아간다(확인, vLLM 설치 문서). 서빙 경로 자체(LoRA 로드, 구조화 출력 파라미터)를 확인할 때만 WSL vLLM을 쓴다 |
+| 로컬 학습 | QLoRA(Qwen3-4B-Instruct-2507), 파이프라인 확인용 | — | 8GB에서는 4B bf16 LoRA가 어렵다. 최종 A5는 클라우드 GPU의 bf16 LoRA로 학습해 5-4의 결정(학습·서빙 정밀도 일치)을 유지한다 |
+
+## 8. v0.3 미확인 4건 결과
+
+| 항목 | 결과 | 근거 |
+|---|---|---|
+| NVD 선별 보강 기준 | 확인. KEV 등재 CVE(1영업일 내 목표), 연방정부 사용 소프트웨어, EO 14028 핵심 소프트웨어. 나머지는 Lowest Priority, 2026-03-01 이전 적체분은 Not Scheduled. CNA가 점수를 준 CVE에는 NIST 별도 점수를 더 이상 기본 제공하지 않음 | NIST 2026-04-15 공지 |
+| Qwen3.5 LoRA 호환성 | vLLM LoRA 서빙 지원 확인. 학습은 QLoRA 비권장(Unsloth), `transformers v5` 필수. bf16 LoRA 4B 10GB(Unsloth 수치) | vLLM 지원 모델 표, Unsloth Qwen3.5 가이드 |
+| WAF + Internal ALB | 문서상 가능 확인("internal resources" 보호 가능). 실제 연결은 1주차 실측 | AWS WAF FAQ, 연결 가능 리소스 문서 |
+| AWS 공식 GPU 요금·쿼터 | 요금 확인(g6.xlarge 0.9896 USD/시간 등). G·VT 온디맨드 쿼터 기본값 0 vCPU 확인. 실험 계정의 실제 쿼터는 미확인 | AWS 요금 데이터(2026-12-17 공시), EC2 쿼터 문서 |
+
+## 9. 남은 미확인 (구현 중 확인)
+
+- AWS WAF 로그 단가와 로그 전달 지연
+- dry-run 요청에 ValidatingAdmissionPolicy가 평가되는지
+- 순수 HF PEFT로 Qwen3-4B bf16 LoRA·QLoRA 학습 시 실제 VRAM
+- g6·g5의 vLLM 실측 처리량과 콜드스타트 시간
+- g4dn(T4)의 bf16 지원 여부
+- PostgreSQL FTS 한국어 처리 품질
+- 서울 g6.xlarge Spot 가용성
+- Infracost 무료 범위, EKS 관리형 Argo CD의 IAM Identity Center 필수 여부
+- 일부 도구의 라이선스 원문(Karpenter, Argo CD, Flux, VPC CNI, CRS 등; 각 research 파일의 "미확인" 목록 참고)
