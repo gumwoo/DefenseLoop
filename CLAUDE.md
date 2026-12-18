@@ -1,13 +1,13 @@
 # DefenseLoop
 
 자체 호스팅 LLM으로 클라우드 보안 위협을 분석하고, 결정적 검증을 통과한 대응만 승인 후 적용하는 시스템.
-1인 개발, 2026-12-21 ~ 2027-02-26. 공개 저장소.
+1인 개발, 공개 저장소. 일정은 날짜 없이 개발계획 문서의 단계 순서로 진행한다.
 
 ## 기준 문서
 
 - 무엇을 만드는가: `docs/planning/DefenseLoop_프로젝트_기획서_v0.4.md`
 - 기술을 왜 골랐는가(유일한 기준): `docs/planning/DefenseLoop_기술선택_근거.md`. `research/`와 다르면 이 문서가 맞다.
-- 일정과 AWS 회차: `docs/planning/DefenseLoop_개발계획.md`
+- 단계 순서와 AWS 회차: `docs/planning/DefenseLoop_개발계획.md`
 - 하네스와 코드 규칙의 이유: `docs/planning/DefenseLoop_개발하네스_설계.md`
 - 기술 선택을 바꾸면 근거 문서를 같은 PR에서 고친다.
 
@@ -28,7 +28,7 @@
 - `services/agent`: Python 분석 에이전트(src 레이아웃, uv)
 - `apps/console`: Next.js 정적 export. 서버 런타임을 두지 않는다.
 - `contracts/`: 서비스 사이 데이터 형식의 원본. 타입을 손으로 다시 쓰지 않는다.
-- `infra/`, `deploy/`: Terraform과 Kubernetes 매니페스트(필요해지는 주차에 만든다)
+- `infra/`, `deploy/`: Terraform과 Kubernetes 매니페스트(필요해지는 단계에서 만든다)
 
 ## 코드에서 알 수 없는 규칙
 
