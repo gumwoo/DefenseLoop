@@ -1,0 +1,61 @@
+# 로컬 WAF: Coraza + OWASP CRS(Caddy). AWS에서는 이 자리에 Internal ALB + AWS WAF가 온다.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: coraza
+  namespace: lab
+  labels:
+    app: coraza
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: coraza
+  template:
+    metadata:
+      labels:
+        app: coraza
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: coraza
+          image: ghcr.io/coreruleset/coraza-crs:4.31.0-caddy-alpine-202612180712@sha256:e863ed82a374d5811e0cbce551dc5aa5a5f4114b5e42a34e9bf94c3bcd76479a
+          env:
+            - name: BACKEND
+              value: juice-shop.lab.svc.cluster.local:3000
+            - name: PORT
+              value: "8080"
+          ports:
+            - name: http
+              containerPort: 8080
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: false
+            capabilities:
+              drop: ["ALL"]
+              # 이미지의 caddy 실행 파일에 cap_net_bind_service 파일 권한이 붙어 있어, 없으면 실행이 거부된다.
+              add: ["NET_BIND_SERVICE"]
+          resources:
+            requests:
+              cpu: 50m
+              memory: 64Mi
+            limits:
+              memory: 256Mi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: coraza
+  namespace: lab
+spec:
+  selector:
+    app: coraza
+  ports:
+    - name: http
+      port: 8080
+      targetPort: http

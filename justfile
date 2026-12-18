@@ -75,5 +75,29 @@ dup-ci base="origin/main":
 console-build:
     cd {{console}} && npx next build
 
+# 로컬 kind 환경을 만들고 매니페스트를 적용한다. 다른 클러스터를 건드리지 않도록 context를 고정한다.
+local-up:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    ctx=kind-defenseloop
+    kind get clusters | grep -qx defenseloop || kind create cluster --config deploy/overlays/local/kind-cluster.yaml
+    kubectl --context $ctx apply -f deploy/base/namespaces.yaml
+    if ! kubectl --context $ctx -n defenseloop get secret postgres-credentials >/dev/null 2>&1; then
+      kubectl --context $ctx -n defenseloop create secret generic postgres-credentials \
+        --from-literal=password="$(head -c 24 /dev/urandom | base64 | tr -d '/+=')"
+    fi
+    kubectl --context $ctx apply -k deploy/overlays/local
+    kubectl --context $ctx -n lab rollout status deployment/juice-shop --timeout=300s
+    kubectl --context $ctx -n lab rollout status deployment/coraza --timeout=300s
+    kubectl --context $ctx -n defenseloop rollout status statefulset/postgres --timeout=300s
+
+# 로컬 환경 점검(NetworkPolicy, Coraza 차단, pgvector)
+local-check:
+    bash scripts/local-check.sh
+
+# 로컬 kind 클러스터를 지운다(DB 데이터도 지워진다)
+local-down:
+    kind delete cluster --name defenseloop
+
 # CI 필수 검사와 같은 내용
 check: fmt-check lint test gen-check dup
