@@ -74,6 +74,7 @@ defenseloop/
 - WAF 어댑터 인터페이스(조회·적용·검증·롤백) + Coraza 구현 + AWS 구현(`GetWebACL` → 스냅샷·해시 → `UpdateWebACL` with `LockToken` → `NextLockToken` 기록)
 - **AWS 미니 스택 회차**: Internal ALB + WAF 연결 실측, 전파 대기 시간 측정, 콘솔에서 동시 변경을 일으켜 `WAFOptimisticLockException` → `MANUAL_REQUIRED` 경로 확인, 롤백 해시 조건 확인
 - 로그 기준 판정기: 시험 ID로 요청-로그 연결, `action`·`terminatingRuleId`·`nonTerminatingMatchingRules` 판정. WAF 로그에 요청 헤더가 남는지 이 회차에서 확인
+- 미니 스택 회차에서 요청 세트를 AWS WAF로 보내기 전에 hold-out 계열을 고른다(`eval/dataset-size.md` 4절)
 - 완료 기준: M1
 
 ### 4단계: RAG·기준 모델·작업 복구 → M2
@@ -100,7 +101,7 @@ defenseloop/
 
 ### 7단계: 학습 데이터와 학습 파이프라인
 
-- 학습 데이터 검토·분할(hold-out 계열 분리), 데이터 누출 검사, 모델/데이터 카드
+- 학습 데이터 검토·분할(3단계에 고른 hold-out 계열 분리), 데이터 누출 검사, 모델/데이터 카드
 - 로컬 QLoRA(Qwen3-4B-Instruct-2507)로 데이터 형식·학습 루프·어댑터 로드 확인. 실제 VRAM·RAM 사용량 기록
 - **GPU 학습 회차**: gpu-standalone(또는 GPU 대여)에서 bf16 LoRA 학습. MLflow에 설정·데이터 버전·결과 기록
 - AWS WAF 요금 체계가 2027-02-01부터 바뀌므로 그 뒤의 회차 비용은 새 요금으로 다시 계산한다.
@@ -159,5 +160,4 @@ defenseloop/
 ## 7. 아직 정하지 않은 것
 
 - 공개 저장소에 올릴 데이터의 라이선스 확인(CTIBench 등 NC-SA 데이터는 평가 전용이라 저장소에 원본을 올리지 않는다)
-- 초기 평가 데이터 크기(1단계에서 결정)
 - GPU 대여 서비스를 쓸 경우 어느 서비스인지(가격·데이터 반출 조건 확인 후)
