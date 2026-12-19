@@ -1,0 +1,161 @@
+package io.github.gumwoo.defenseloop;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+import io.github.gumwoo.defenseloop.incident.IncidentState;
+import java.util.EnumSet;
+import java.util.Set;
+import java.util.UUID;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.context.annotation.Import;
+import org.springframework.dao.DataAccessException;
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.transaction.event.TransactionalEventListener;
+import org.springframework.transaction.support.TransactionTemplate;
+
+/**
+ * V1 마이그레이션이 만든 제약이 설계대로 막는지, outbox 테이블을 Spring Modulith가 쓸 수 있는지 확인한다.
+ * 테스트끼리 DB를 공유하므로 키는 매번 새로 만든다.
+ */
+@Import({TestcontainersConfiguration.class, SchemaV1Test.SampleListener.class})
+@SpringBootTest
+class SchemaV1Test {
+
+    record SampleEvent(String marker) {}
+
+    public static class SampleListener {
+
+        @TransactionalEventListener
+        public void on(SampleEvent event) {}
+    }
+
+    @Autowired
+    JdbcClient jdbc;
+
+    @Autowired
+    ApplicationEventPublisher events;
+
+    @Autowired
+    TransactionTemplate transaction;
+
+    @Test
+    void incidentStateConstraintAcceptsExactlyTheEnumValues() {
+        Set<IncidentState> changing =
+                EnumSet.of(IncidentState.APPLYING, IncidentState.VERIFYING, IncidentState.ROLLING_BACK);
+
+        for (IncidentState state : IncidentState.values()) {
+            insertIncident(state.name(), changing.contains(state) ? newAsset() : null);
+        }
+
+        assertThatThrownBy(() -> insertIncident("UNKNOWN", null))
+                .isInstanceOf(DataIntegrityViolationException.class)
+                .hasMessageContaining("incident_state_known");
+    }
+
+    @Test
+    void onlyOneIncidentChangesATargetAssetAtATime() {
+        String asset = newAsset();
+        UUID first = insertIncident("APPROVED", asset);
+        UUID second = insertIncident("APPROVED", asset);
+
+        assertThat(transition(first, "APPROVED", "APPLYING")).isEqualTo(1);
+        assertThatThrownBy(() -> transition(second, "APPROVED", "APPLYING"))
+                .isInstanceOf(DataIntegrityViolationException.class)
+                .hasMessageContaining("incident_one_change_per_target");
+
+        assertThat(transition(first, "APPLYING", "VERIFYING")).isEqualTo(1);
+        assertThatThrownBy(() -> transition(second, "APPROVED", "APPLYING"))
+                .hasMessageContaining("incident_one_change_per_target");
+
+        assertThat(transition(first, "VERIFYING", "RESOLVED")).isEqualTo(1);
+        assertThat(transition(second, "APPROVED", "APPLYING")).isEqualTo(1);
+    }
+
+    @Test
+    void conditionalTransitionDoesNothingWhenStateMoved() {
+        UUID incident = insertIncident("DETECTED", null);
+
+        assertThat(transition(incident, "DETECTED", "TRIAGED")).isEqualTo(1);
+        assertThat(transition(incident, "DETECTED", "TRIAGED")).isZero();
+    }
+
+    @Test
+    void changingIncidentMustHaveTarget() {
+        assertThatThrownBy(() -> insertIncident("APPLYING", null))
+                .isInstanceOf(DataIntegrityViolationException.class)
+                .hasMessageContaining("incident_changing_has_target");
+    }
+
+    @Test
+    void runningJobMustHoldLeaseAndStayWithinAttempts() {
+        assertThatThrownBy(() -> jdbc.sql("INSERT INTO job (kind, state, attempt) VALUES ('APPLY', 'RUNNING', 1)")
+                        .update())
+                .hasMessageContaining("job_running_has_lease");
+
+        assertThatThrownBy(() -> jdbc.sql("INSERT INTO job (kind, attempt, max_attempts) VALUES ('APPLY', 4, 3)")
+                        .update())
+                .hasMessageContaining("job_attempt_within_max");
+    }
+
+    @Test
+    void auditLogAndPolicySnapshotsAreAppendOnly() {
+        String asset = newAsset();
+        jdbc.sql(
+                        "INSERT INTO audit_log (actor, action, subject_type, subject_id) VALUES ('system:test', 'TEST', 'asset', ?)")
+                .param(asset)
+                .update();
+        jdbc.sql("INSERT INTO policy_revision (asset_id, kind, spec, spec_sha256) VALUES (?, 'BEFORE_CHANGE', '{}', ?)")
+                .params(asset, "a".repeat(64))
+                .update();
+
+        for (String table : new String[] {"audit_log", "policy_revision"}) {
+            assertThatThrownBy(() -> jdbc.sql("DELETE FROM " + table).update())
+                    .isInstanceOf(DataAccessException.class)
+                    .hasMessageContaining(table + " is append-only");
+        }
+        assertThatThrownBy(() ->
+                        jdbc.sql("UPDATE audit_log SET reason = 'changed'").update())
+                .hasMessageContaining("audit_log is append-only");
+    }
+
+    @Test
+    void outboxRecordsPublicationAndCompletesItAfterCommit() {
+        String marker = UUID.randomUUID().toString();
+
+        transaction.executeWithoutResult(status -> events.publishEvent(new SampleEvent(marker)));
+
+        Boolean completed = jdbc.sql(
+                        "SELECT completion_date IS NOT NULL FROM event_publication WHERE serialized_event LIKE ?")
+                .param("%" + marker + "%")
+                .query(Boolean.class)
+                .single();
+        assertThat(completed).isTrue();
+    }
+
+    private String newAsset() {
+        String id = "asset-" + UUID.randomUUID();
+        jdbc.sql("INSERT INTO asset (id, kind, name, environment) VALUES (?, 'WAF_WEB_ACL', 'test', 'LOCAL')")
+                .param(id)
+                .update();
+        return id;
+    }
+
+    private UUID insertIncident(String state, String targetAsset) {
+        return jdbc.sql("INSERT INTO incident (dedup_key, title, state, target_asset_id) VALUES (?, 'test', ?, ?)"
+                        + " RETURNING id")
+                .params(UUID.randomUUID().toString(), state, targetAsset)
+                .query(UUID.class)
+                .single();
+    }
+
+    private int transition(UUID incident, String expected, String next) {
+        return jdbc.sql("UPDATE incident SET state = ?, state_changed_at = now() WHERE id = ? AND state = ?")
+                .params(next, incident, expected)
+                .update();
+    }
+}
