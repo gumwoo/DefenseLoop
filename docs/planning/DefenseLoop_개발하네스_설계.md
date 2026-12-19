@@ -214,6 +214,7 @@ AGENTS.md는 여러 코딩 에이전트가 함께 읽는 공개 형식이고, Cl
   - 대안 pre-commit 프레임워크는 hook 도구 설치까지 관리해 주는 것이 장점이다(확인). 이 저장소의 도구는 Gradle·npm·uv가 이미 설치하므로 그 장점이 작고, Python 의존이 하나 늘어난다.
 - **CI 필수 검사**: `just check`(포맷, 린트, 타입, 테스트, Modulith 검증, 생성물 최신성, 새 중복), Trivy, `terraform validate`, CodeQL. Dependabot·Secret scanning은 저장소 설정으로 켠다(근거 문서 2-6-2).
 - CI는 로컬 hook과 같은 레시피를 부르므로, 로컬에서 통과하면 CI에서도 통과한다.
+- PR에서는 바뀐 경로에 해당하는 작업만 돈다(`scripts/ci-changes.sh`). 여러 작업이 함께 쓰는 파일(`contracts/`, `justfile`, CI 설정)이 바뀌거나 판정이 실패하면 전부 돈다. Trivy·중복·prettier와 `main` 푸시는 항상 전부 돈다. CodeQL은 문서만 바꾼 PR에서 건너뛴다. 필수 검사 작업은 건너뛰면 통과로 처리되므로, 워크플로 단위 `paths` 필터 대신 작업 단위 조건으로 거른다.
 
 ## 3. 규칙의 수명
 

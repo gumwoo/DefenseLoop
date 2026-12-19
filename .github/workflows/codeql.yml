@@ -1,7 +1,12 @@
 name: codeql
 
 on:
+  # 문서만 바꾼 PR은 분석하지 않는다. 필수 검사가 아니라 워크플로 단위로 걸러도 머지를 막지 않는다.
+  # main 푸시와 주간 실행은 거르지 않는다(이전 커밋 분석과 비교하려면 빠지는 커밋이 없어야 한다).
   pull_request:
+    paths-ignore:
+      - "docs/**"
+      - "**/*.md"
   push:
     branches: [main]
   schedule:

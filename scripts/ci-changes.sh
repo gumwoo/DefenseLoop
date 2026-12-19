@@ -1,0 +1,23 @@
+#!/usr/bin/env bash
+# PR이 바꾼 경로를 보고 CI에서 어떤 작업을 돌릴지 정한다. 출력은 GITHUB_OUTPUT 형식(key=true|false).
+# 사용: scripts/ci-changes.sh <git diff 인자...>   예: scripts/ci-changes.sh HEAD^1 HEAD
+# 애매하면 돌리는 쪽으로 둔다. 이 스크립트가 실패하면 CI는 모든 작업을 돌린다.
+set -euo pipefail
+
+# -z: 한글 같은 파일명을 따옴표로 감싸지 않게 한다(감싸면 아래 ^ 규칙에 안 걸린다).
+files=$(git diff -z --name-only "$@" | tr '\0' '\n')
+
+matches() { grep -qE "$1" <<<"$files"; }
+
+# 여러 작업이 함께 쓰는 것. 바뀌면 전부 돌린다.
+shared='^(contracts/|justfile$|\.github/workflows/ci\.yml$|scripts/ci-changes\.sh$)'
+
+decide() {
+  if matches "$shared" || matches "$2"; then echo "$1=true"; else echo "$1=false"; fi
+}
+
+# control-plane 테스트는 docs/design/의 상태 전이표를 읽는다(IncidentStateTest).
+decide control-plane '^(services/control-plane/|docs/design/)'
+decide agent '^services/agent/'
+# prettier는 저장소 전체를 보므로 console 작업에서 항상 돈다. 여기서는 eslint·tsc·next build만 정한다.
+decide console '^(apps/console/|package\.json$|package-lock\.json$)'

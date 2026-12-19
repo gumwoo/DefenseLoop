@@ -13,7 +13,32 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # PR에서 바뀐 경로에 맞는 작업만 돌린다. 기준은 scripts/ci-changes.sh, main 푸시는 전부 돌린다.
+  # 건너뛴 작업은 필수 검사에서 통과로 친다. 이 작업이 실패하면 출력이 비어서 아래 작업이 전부 돈다.
+  changes:
+    runs-on: ubuntu-latest
+    outputs:
+      control-plane: ${{ steps.paths.outputs.control-plane }}
+      agent: ${{ steps.paths.outputs.agent }}
+      console: ${{ steps.paths.outputs.console }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 2
+      - id: paths
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+        run: |
+          if [ "$EVENT_NAME" = pull_request ]; then
+            # PR 체크아웃은 기준 브랜치와의 머지 커밋이라 HEAD^1이 기준 브랜치 끝이다.
+            bash scripts/ci-changes.sh HEAD^1 HEAD | tee -a "$GITHUB_OUTPUT"
+          else
+            printf 'control-plane=true\nagent=true\nconsole=true\n' | tee -a "$GITHUB_OUTPUT"
+          fi
+
   control-plane:
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.control-plane != 'false' }}
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -29,6 +54,8 @@ jobs:
       - run: ./gradlew spotlessCheck test
 
   agent:
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.agent != 'false' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -38,7 +65,10 @@ jobs:
       - run: cd services/agent && uv run ruff format --check . && uv run ruff check . && uv run mypy && uv run pytest
       - run: just gen-check
 
+  # prettier는 저장소 전체(문서, 매니페스트 포함)를 보므로 항상 돌리고, 콘솔 빌드만 경로로 거른다.
   console:
+    needs: changes
+    if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -48,7 +78,8 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npx prettier --check .
-      - run: cd apps/console && npx eslint . && npx tsc --noEmit && npx next build
+      - if: needs.changes.outputs.console != 'false'
+        run: cd apps/console && npx eslint . && npx tsc --noEmit && npx next build
 
   duplication:
     if: github.event_name == 'pull_request'
