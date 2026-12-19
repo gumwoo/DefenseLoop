@@ -1,0 +1,10 @@
+# Trivy 예외. 항목마다 이유를 적는다.
+misconfigurations:
+  - id: KSV-0014
+    paths:
+      - "deploy/base/juice-shop.yaml"
+    statement: Juice Shop은 시작할 때 이미지 안의 /juice-shop/data에 SQLite DB를 만든다. 일부러 취약하게 만든 대상 앱이고 lab 네임스페이스에서 WAF 뒤에만 둔다.
+  - id: KSV-0014
+    paths:
+      - "deploy/overlays/local/coraza.yaml"
+    statement: coraza-crs 이미지의 entrypoint가 시작할 때 /etc/caddy, /opt/coraza/config의 설정 파일을 생성·수정한다. 로컬 전용 WAF다.

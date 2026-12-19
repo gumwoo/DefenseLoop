@@ -20,6 +20,7 @@
 - `just arch`: 모듈 경계 검사
 - `just gen`: `contracts/`에서 코드 생성
 - control-plane 통합 테스트(`ControlPlaneApplicationTests`)는 Docker가 떠 있어야 한다.
+- `just local-up` / `just local-check` / `just local-down`: 로컬 kind 환경(Juice Shop, Coraza, PostgreSQL). kubectl은 항상 `--context kind-defenseloop`로 부른다.
 
 ## 구조
 

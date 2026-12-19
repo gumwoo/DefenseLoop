@@ -1,0 +1,6 @@
+# just local-up이 쓰는 kind 클러스터 설정. kind는 v0.24.0부터 NetworkPolicy를 기본으로 집행한다.
+kind: Cluster
+apiVersion: kind.x-k8s.io/v1alpha4
+name: defenseloop
+nodes:
+  - role: control-plane
