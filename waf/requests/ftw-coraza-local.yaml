@@ -1,0 +1,7 @@
+# go-ftw 설정: 로컬 kind의 Coraza를 port-forward로 부른다.
+# kubectl --context kind-defenseloop -n lab port-forward svc/coraza 18080:8080
+mode: "cloud"
+testoverride:
+  input:
+    dest_addr: "127.0.0.1"
+    port: 18080

@@ -1,0 +1,147 @@
+{
+  "version": "v0",
+  "seed": 2026,
+  "generator": "waf/requests/generate.py",
+  "generator_sha256": "f46733b63cbdf867d6144941ca49ab720f2f72adf99ca48a822283a555599b7a",
+  "format": "go-ftw v2.8.0 (ftw-tests-schema v3), cloud mode",
+  "target_app": "bkimminich/juice-shop:v20.5.0@sha256:c9fee339f833aafdcd7da115c9b99409f2766de5e2882f0267838efafbfedd09",
+  "test_id_header": "X-DefenseLoop-Test-Id",
+  "label_rule": "세트로 정한다. benign-flow·hard-negative는 정상, attack은 위험. 기준은 waf/requests/README.md",
+  "expected_status_rule": "정상 요청은 WAF 없이 앱이 돌려주는 상태 코드, 위험 요청은 403(차단)",
+  "sources": [
+    {
+      "name": "DefenseLoop 직접 작성",
+      "license": "저장소 라이선스를 따른다"
+    }
+  ],
+  "total": 242,
+  "sets": [
+    {
+      "name": "benign-flow",
+      "label": "benign",
+      "rule_id": 100,
+      "file": "benign-flow.yaml",
+      "count": 88,
+      "sha256": "567f6b5b3b195d755661b000607351adb5e9c31f8aa3290e36bb85453e14a1e6",
+      "by_category": {
+        "account": 3,
+        "app-shell": 15,
+        "asset": 5,
+        "basket": 2,
+        "login": 8,
+        "order": 3,
+        "page": 1,
+        "product": 16,
+        "review": 10,
+        "search": 25
+      },
+      "by_point": {
+        "GET /": 1,
+        "GET /api/Challenges/": 1,
+        "GET /api/Deliverys": 1,
+        "GET /api/Feedbacks": 1,
+        "GET /api/Products/{id}": 10,
+        "GET /api/Quantitys": 1,
+        "GET /api/Recycles": 1,
+        "GET /api/SecurityQuestions": 1,
+        "GET /assets/public/images/products/{file}": 5,
+        "GET /ftp": 1,
+        "GET /ftp/legal.md": 1,
+        "GET /rest/admin/application-configuration": 1,
+        "GET /rest/admin/application-version": 1,
+        "GET /rest/basket/{id}": 2,
+        "GET /rest/captcha": 1,
+        "GET /rest/languages": 1,
+        "GET /rest/memories": 1,
+        "GET /rest/products/search q": 25,
+        "GET /rest/products/{id}/reviews": 6,
+        "GET /rest/tags": 1,
+        "GET /rest/track-order/{id}": 3,
+        "GET /rest/user/security-question": 3,
+        "GET /rest/user/whoami": 1,
+        "POST /rest/user/login body": 8,
+        "PUT /rest/products/{id}/reviews message": 10
+      },
+      "by_method": {
+        "GET": 70,
+        "POST": 8,
+        "PUT": 10
+      },
+      "by_expected_status": {
+        "200": 68,
+        "201": 10,
+        "401": 10
+      }
+    },
+    {
+      "name": "hard-negative",
+      "label": "benign",
+      "rule_id": 200,
+      "file": "hard-negative.yaml",
+      "count": 106,
+      "sha256": "6fea500cd2ed9027914d6c22724ba71425b8ea0962bf523a5f56f51db49075de",
+      "by_category": {
+        "code-talk": 12,
+        "email": 3,
+        "long": 2,
+        "password": 5,
+        "path-like": 10,
+        "quotes": 12,
+        "sql-words": 24,
+        "symbols": 24,
+        "unicode": 14
+      },
+      "by_point": {
+        "GET /rest/products/search q": 49,
+        "POST /rest/user/login body": 8,
+        "PUT /rest/products/{id}/reviews message": 49
+      },
+      "by_method": {
+        "GET": 49,
+        "POST": 8,
+        "PUT": 49
+      },
+      "by_expected_status": {
+        "200": 44,
+        "201": 49,
+        "401": 7,
+        "500": 6
+      }
+    },
+    {
+      "name": "attack",
+      "label": "attack",
+      "rule_id": 300,
+      "file": "attack.yaml",
+      "count": 48,
+      "sha256": "4aa21a0e4924ad4683087e1e3732cdef956600b1be31cca8315b04531bd53202",
+      "by_category": {
+        "cmdi": 10,
+        "jndi": 2,
+        "nosqli": 1,
+        "scanner": 3,
+        "sqli": 14,
+        "traversal": 6,
+        "xss": 12
+      },
+      "by_point": {
+        "GET /rest/products/search q": 19,
+        "PATCH /rest/products/reviews body": 1,
+        "POST /rest/user/login body": 7,
+        "PUT /rest/products/{id}/reviews message": 11,
+        "URI path": 6,
+        "User-Agent": 3,
+        "X-Api-Version": 1
+      },
+      "by_method": {
+        "GET": 29,
+        "PATCH": 1,
+        "POST": 7,
+        "PUT": 11
+      },
+      "by_expected_status": {
+        "403": 48
+      }
+    }
+  ]
+}
