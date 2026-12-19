@@ -1,0 +1,7 @@
+# go-ftw 설정: WAF를 거치지 않고 Juice Shop을 직접 부른다. 정상 요청의 기대 상태 코드를 확인할 때 쓴다.
+# kubectl --context kind-defenseloop -n lab port-forward svc/juice-shop 13000:3000
+mode: "cloud"
+testoverride:
+  input:
+    dest_addr: "127.0.0.1"
+    port: 13000

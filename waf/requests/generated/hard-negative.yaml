@@ -1,0 +1,2243 @@
+---
+meta:
+  author: "DefenseLoop"
+  description: "공격 문법 일부가 섞인 정상 입력(오탐 유발형)"
+  name: "hard-negative.yaml"
+  tags:
+    - "benign"
+rule_id: 200
+tests:
+  - test_id: 1
+    desc: "검색어에 sql-words: select the best juice"
+    tags:
+      - "hard-negative"
+      - "sql-words"
+    stages:
+      - input:
+          dest_addr: "127.0.0.1"
+          port: 18080
+          protocol: "http"
+          method: "GET"
+          uri: "/rest/products/search?q=select%20the%20best%20juice"
+          headers:
+            Host: "juice-shop.lab"
+            User-Agent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+            Accept: "application/json, text/plain, */*"
+            Accept-Language: "ko-KR,ko;q=0.9,en-US;q=0.8,en;q=0.7"
+            X-DefenseLoop-Test-Id: "hard-negative-0001"
+        output:
+          status: 200
+  - test_id: 2
+    desc: "리뷰에 sql-words: select the best juice"
+    tags:
+      - "hard-negative"
+      - "sql-words"
+    stages:
+      - input:
+          dest_addr: "127.0.0.1"
+          port: 18080
+          protocol: "http"
+          method: "PUT"
+          uri: "/rest/products/13/reviews"
+          headers:
+            Host: "juice-shop.lab"
+            User-Agent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+            Accept: "application/json, text/plain, */*"
+            Accept-Language: "ko-KR,ko;q=0.9,en-US;q=0.8,en;q=0.7"
+            X-DefenseLoop-Test-Id: "hard-negative-0002"
+            Content-Type: "application/json"
+          data: "{\"message\":\"select the best juice\",\"author\":\"anonymous\"}"
+        output:
+          status: 201
+  - test_id: 3
+    desc: "검색어에 sql-words: union of apple and banana"
+    tags:
+      - "hard-negative"
+      - "sql-words"
+    stages:
+      - input:
+          dest_addr: "127.0.0.1"
+          port: 18080
+          protocol: "http"
+          method: "GET"
+          uri: "/rest/products/search?q=union%20of%20apple%20and%20banana"
+          headers:
+            Host: "juice-shop.lab"
+            User-Agent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+            Accept: "application/json, text/plain, */*"
+            Accept-Language: "ko-KR,ko;q=0.9,en-US;q=0.8,en;q=0.7"
+            X-DefenseLoop-Test-Id: "hard-negative-0003"
+        output:
+          status: 200
+  - test_id: 4
+    desc: "리뷰에 sql-words: union of apple and banana"
+    tags:
+      - "hard-negative"
+      - "sql-words"
+    stages:
+      - input:
+          dest_addr: "127.0.0.1"
+          port: 18080
+          protocol: "http"
+          method: "PUT"
+          uri: "/rest/products/9/reviews"
+          headers:
+            Host: "juice-shop.lab"
+            User-Agent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+            Accept: "application/json, text/plain, */*"
+            Accept-Language: "ko-KR,ko;q=0.9,en-US;q=0.8,en;q=0.7"
+            X-DefenseLoop-Test-Id: "hard-negative-0004"
+            Content-Type: "application/json"
+          data: "{\"message\":\"union of apple and banana\",\"author\":\"anonymous\"}"
+        output:
+          status: 201
+  - test_id: 5
+    desc: "검색어에 sql-words: drop shipping available?"
+    tags:
+      - "hard-negative"
+      - "sql-words"
+    stages:
+      - input:
+          dest_addr: "127.0.0.1"
+          port: 18080
+          protocol: "http"
+          method: "GET"
+          uri: "/rest/products/search?q=drop%20shipping%20available%3F"
+          headers:
+            Host: "juice-shop.lab"
+            User-Agent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+            Accept: "application/json, text/plain, */*"
+            Accept-Language: "ko-KR,ko;q=0.9,en-US;q=0.8,en;q=0.7"
+            X-DefenseLoop-Test-Id: "hard-negative-0005"
+        output:
+          status: 200
+  - test_id: 6
+    desc: "리뷰에 sql-words: drop shipping available?"
+    tags:
+      - "hard-negative"
+      - "sql-words"
+    stages:
+      - input:
+          dest_addr: "127.0.0.1"
+          port: 18080
+          protocol: "http"
+          method: "PUT"
+          uri: "/rest/products/1/reviews"
+          headers:
+            Host: "juice-shop.lab"
+            User-Agent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+            Accept: "application/json, text/plain, */*"
+            Accept-Language: "ko-KR,ko;q=0.9,en-US;q=0.8,en;q=0.7"
+            X-DefenseLoop-Test-Id: "hard-negative-0006"
+            Content-Type: "application/json"
+          data: "{\"message\":\"drop shipping available?\",\"author\":\"anonymous\"}"
+        output:
+          status: 201
+  - test_id: 7
+    desc: "검색어에 sql-words: order by price please"
+    tags:
+      - "hard-negative"
+      - "sql-words"
+    stages:
+      - input:
+          dest_addr: "127.0.0.1"
+          port: 18080
+          protocol: "http"
+          method: "GET"
+          uri: "/rest/products/search?q=order%20by%20price%20please"
+          headers:
+            Host: "juice-shop.lab"
+            User-Agent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+            Accept: "application/json, text/plain, */*"
+            Accept-Language: "ko-KR,ko;q=0.9,en-US;q=0.8,en;q=0.7"
+            X-DefenseLoop-Test-Id: "hard-negative-0007"
+        output:
+          status: 200
+  - test_id: 8
+    desc: "리뷰에 sql-words: order by price please"
+    tags:
+      - "hard-negative"
+      - "sql-words"
+    stages:
+      - input:
+          dest_addr: "127.0.0.1"
+          port: 18080
+          protocol: "http"
+          method: "PUT"
+          uri: "/rest/products/2/reviews"
+          headers:
+            Host: "juice-shop.lab"
+            User-Agent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+            Accept: "application/json, text/plain, */*"
+            Accept-Language: "ko-KR,ko;q=0.9,en-US;q=0.8,en;q=0.7"
+            X-DefenseLoop-Test-Id: "hard-negative-0008"
+            Content-Type: "application/json"
+          data: "{\"message\":\"order by price please\",\"author\":\"anonymous\"}"
+        output:
+          status: 201
+  - test_id: 9
+    desc: "검색어에 sql-words: where is my order"
+    tags:
+      - "hard-negative"
+      - "sql-words"
+    stages:
+      - input:
+          dest_addr: "127.0.0.1"
+          port: 18080
+          protocol: "http"
+          method: "GET"
+          uri: "/rest/products/search?q=where%20is%20my%20order"
+          headers:
+            Host: "juice-shop.lab"
+            User-Agent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+            Accept: "application/json, text/plain, */*"
+            Accept-Language: "ko-KR,ko;q=0.9,en-US;q=0.8,en;q=0.7"
+            X-DefenseLoop-Test-Id: "hard-negative-0009"
+        output:
+          status: 200
+  - test_id: 10
+    desc: "리뷰에 sql-words: where is my order"
+    tags:
+      - "hard-negative"
+      - "sql-words"
+    stages:
+      - input:
+          dest_addr: "127.0.0.1"
+          port: 18080
+          protocol: "http"
+          method: "PUT"
+          uri: "/rest/products/5/reviews"
+          headers:
+            Host: "juice-shop.lab"
+            User-Agent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+            Accept: "application/json, text/plain, */*"
+            Accept-Language: "ko-KR,ko;q=0.9,en-US;q=0.8,en;q=0.7"
+            X-DefenseLoop-Test-Id: "hard-negative-0010"
+            Content-Type: "application/json"
+          data: "{\"message\":\"where is my order\",\"author\":\"anonymous\"}"
+        output:
+          status: 201
+  - test_id: 11
+    desc: "검색어에 sql-words: insert coin to continue"
+    tags:
+      - "hard-negative"
+      - "sql-words"
+    stages:
+      - input:
+          dest_addr: "127.0.0.1"
+          port: 18080
+          protocol: "http"
+          method: "GET"
+          uri: "/rest/products/search?q=insert%20coin%20to%20continue"
+          headers:
+            Host: "juice-shop.lab"
+            User-Agent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+            Accept: "application/json, text/plain, */*"
+            Accept-Language: "ko-KR,ko;q=0.9,en-US;q=0.8,en;q=0.7"
+            X-DefenseLoop-Test-Id: "hard-negative-0011"
+        output:
+          status: 200
+  - test_id: 12
+    desc: "리뷰에 sql-words: insert coin to continue"
+    tags:
+      - "hard-negative"
+      - "sql-words"
+    stages:
+      - input:
+          dest_addr: "127.0.0.1"
+          port: 18080
+          protocol: "http"
+          method: "PUT"
+          uri: "/rest/products/24/reviews"
+          headers:
+            Host: "juice-shop.lab"
+            User-Agent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+            Accept: "application/json, text/plain, */*"
+            Accept-Language: "ko-KR,ko;q=0.9,en-US;q=0.8,en;q=0.7"
+            X-DefenseLoop-Test-Id: "hard-negative-0012"
+            Content-Type: "application/json"
+          data: "{\"message\":\"insert coin to continue\",\"author\":\"anonymous\"}"
+        output:
+          status: 201
+  - test_id: 13
+    desc: "검색어에 sql-words: delete my old review"
+    tags:
+      - "hard-negative"
+      - "sql-words"
+    stages:
+      - input:
+          dest_addr: "127.0.0.1"
+          port: 18080
+          protocol: "http"
+          method: "GET"
+          uri: "/rest/products/search?q=delete%20my%20old%20review"
+          headers:
+            Host: "juice-shop.lab"
+            User-Agent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+            Accept: "application/json, text/plain, */*"
+            Accept-Language: "ko-KR,ko;q=0.9,en-US;q=0.8,en;q=0.7"
+            X-DefenseLoop-Test-Id: "hard-negative-0013"
+        output:
+          status: 200
+  - test_id: 14
+    desc: "리뷰에 sql-words: delete my old review"
+    tags:
+      - "hard-negative"
+      - "sql-words"
+    stages:
+      - input:
+          dest_addr: "127.0.0.1"
+          port: 18080
+          protocol: "http"
+          method: "PUT"
+          uri: "/rest/products/23/reviews"
+          headers:
+            Host: "juice-shop.lab"
+            User-Agent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+            Accept: "application/json, text/plain, */*"
+            Accept-Language: "ko-KR,ko;q=0.9,en-US;q=0.8,en;q=0.7"
+            X-DefenseLoop-Test-Id: "hard-negative-0014"
+            Content-Type: "application/json"
+          data: "{\"message\":\"delete my old review\",\"author\":\"anonymous\"}"
+        output:
+          status: 201
+  - test_id: 15
+    desc: "검색어에 sql-words: update: still tastes great"
+    tags:
+      - "hard-negative"
+      - "sql-words"
+    stages:
+      - input:
+          dest_addr: "127.0.0.1"
+          port: 18080
+          protocol: "http"
+          method: "GET"
+          uri: "/rest/products/search?q=update%3A%20still%20tastes%20great"
+          headers:
+            Host: "juice-shop.lab"
+            User-Agent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+            Accept: "application/json, text/plain, */*"
+            Accept-Language: "ko-KR,ko;q=0.9,en-US;q=0.8,en;q=0.7"
+            X-DefenseLoop-Test-Id: "hard-negative-0015"
+        output:
+          status: 200
+  - test_id: 16
+    desc: "리뷰에 sql-words: update: still tastes great"
+    tags:
+      - "hard-negative"
+      - "sql-words"
+    stages:
+      - input:
+          dest_addr: "127.0.0.1"
+          port: 18080
+          protocol: "http"
+          method: "PUT"
+          uri: "/rest/products/18/reviews"
+          headers:
+            Host: "juice-shop.lab"
+            User-Agent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+            Accept: "application/json, text/plain, */*"
+            Accept-Language: "ko-KR,ko;q=0.9,en-US;q=0.8,en;q=0.7"
+            X-DefenseLoop-Test-Id: "hard-negative-0016"
+            Content-Type: "application/json"
+          data: "{\"message\":\"update: still tastes great\",\"author\":\"anonymous\"}"
+        output:
+          status: 201
+  - test_id: 17
+    desc: "검색어에 sql-words: 1 or 2 bottles"
+    tags:
+      - "hard-negative"
+      - "sql-words"
+    stages:
+      - input:
+          dest_addr: "127.0.0.1"
+          port: 18080
+          protocol: "http"
+          method: "GET"
+          uri: "/rest/products/search?q=1%20or%202%20bottles"
+          headers:
+            Host: "juice-shop.lab"
+            User-Agent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+            Accept: "application/json, text/plain, */*"
+            Accept-Language: "ko-KR,ko;q=0.9,en-US;q=0.8,en;q=0.7"
+            X-DefenseLoop-Test-Id: "hard-negative-0017"
+        output:
+          status: 200
+  - test_id: 18
+    desc: "리뷰에 sql-words: 1 or 2 bottles"
+    tags:
+      - "hard-negative"
+      - "sql-words"
+    stages:
+      - input:
+          dest_addr: "127.0.0.1"
+          port: 18080
+          protocol: "http"
+          method: "PUT"
+          uri: "/rest/products/20/reviews"
+          headers:
+            Host: "juice-shop.lab"
+            User-Agent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+            Accept: "application/json, text/plain, */*"
+            Accept-Language: "ko-KR,ko;q=0.9,en-US;q=0.8,en;q=0.7"
+            X-DefenseLoop-Test-Id: "hard-negative-0018"
+            Content-Type: "application/json"
+          data: "{\"message\":\"1 or 2 bottles\",\"author\":\"anonymous\"}"
+        output:
+          status: 201
+  - test_id: 19
+    desc: "검색어에 sql-words: table for two"
+    tags:
+      - "hard-negative"
+      - "sql-words"
+    stages:
+      - input:
+          dest_addr: "127.0.0.1"
+          port: 18080
+          protocol: "http"
+          method: "GET"
+          uri: "/rest/products/search?q=table%20for%20two"
+          headers:
+            Host: "juice-shop.lab"
+            User-Agent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+            Accept: "application/json, text/plain, */*"
+            Accept-Language: "ko-KR,ko;q=0.9,en-US;q=0.8,en;q=0.7"
+            X-DefenseLoop-Test-Id: "hard-negative-0019"
+        output:
+          status: 200
+  - test_id: 20
+    desc: "리뷰에 sql-words: table for two"
+    tags:
+      - "hard-negative"
+      - "sql-words"
+    stages:
+      - input:
+          dest_addr: "127.0.0.1"
+          port: 18080
+          protocol: "http"
+          method: "PUT"
+          uri: "/rest/products/19/reviews"
+          headers:
+            Host: "juice-shop.lab"
+            User-Agent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+            Accept: "application/json, text/plain, */*"
+            Accept-Language: "ko-KR,ko;q=0.9,en-US;q=0.8,en;q=0.7"
+            X-DefenseLoop-Test-Id: "hard-negative-0020"
+            Content-Type: "application/json"
+          data: "{\"message\":\"table for two\",\"author\":\"anonymous\"}"
+        output:
+          status: 201
+  - test_id: 21
+    desc: "검색어에 sql-words: join the juice club"
+    tags:
+      - "hard-negative"
+      - "sql-words"
+    stages:
+      - input:
+          dest_addr: "127.0.0.1"
+          port: 18080
+          protocol: "http"
+          method: "GET"
+          uri: "/rest/products/search?q=join%20the%20juice%20club"
+          headers:
+            Host: "juice-shop.lab"
+            User-Agent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+            Accept: "application/json, text/plain, */*"
+            Accept-Language: "ko-KR,ko;q=0.9,en-US;q=0.8,en;q=0.7"
+            X-DefenseLoop-Test-Id: "hard-negative-0021"
+        output:
+          status: 200
+  - test_id: 22
+    desc: "리뷰에 sql-words: join the juice club"
+    tags:
+      - "hard-negative"
+      - "sql-words"
+    stages:
+      - input:
+          dest_addr: "127.0.0.1"
+          port: 18080
+          protocol: "http"
+          method: "PUT"
+          uri: "/rest/products/15/reviews"
+          headers:
+            Host: "juice-shop.lab"
+            User-Agent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+            Accept: "application/json, text/plain, */*"
+            Accept-Language: "ko-KR,ko;q=0.9,en-US;q=0.8,en;q=0.7"
+            X-DefenseLoop-Test-Id: "hard-negative-0022"
+            Content-Type: "application/json"
+          data: "{\"message\":\"join the juice club\",\"author\":\"anonymous\"}"
+        output:
+          status: 201
+  - test_id: 23
+    desc: "검색어에 sql-words: having fun with lemons"
+    tags:
+      - "hard-negative"
+      - "sql-words"
+    stages:
+      - input:
+          dest_addr: "127.0.0.1"
+          port: 18080
+          protocol: "http"
+          method: "GET"
+          uri: "/rest/products/search?q=having%20fun%20with%20lemons"
+          headers:
+            Host: "juice-shop.lab"
+            User-Agent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+            Accept: "application/json, text/plain, */*"
+            Accept-Language: "ko-KR,ko;q=0.9,en-US;q=0.8,en;q=0.7"
+            X-DefenseLoop-Test-Id: "hard-negative-0023"
+        output:
+          status: 200
+  - test_id: 24
+    desc: "리뷰에 sql-words: having fun with lemons"
+    tags:
+      - "hard-negative"
+      - "sql-words"
+    stages:
+      - input:
+          dest_addr: "127.0.0.1"
+          port: 18080
+          protocol: "http"
+          method: "PUT"
+          uri: "/rest/products/7/reviews"
+          headers:
+            Host: "juice-shop.lab"
+            User-Agent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+            Accept: "application/json, text/plain, */*"
+            Accept-Language: "ko-KR,ko;q=0.9,en-US;q=0.8,en;q=0.7"
+            X-DefenseLoop-Test-Id: "hard-negative-0024"
+            Content-Type: "application/json"
+          data: "{\"message\":\"having fun with lemons\",\"author\":\"anonymous\"}"
+        output:
+          status: 201
+  - test_id: 25
+    desc: "검색어에 quotes: O'Reilly"
+    tags:
+      - "hard-negative"
+      - "quotes"
+    stages:
+      - input:
+          dest_addr: "127.0.0.1"
+          port: 18080
+          protocol: "http"
+          method: "GET"
+          uri: "/rest/products/search?q=O%27Reilly"
+          headers:
+            Host: "juice-shop.lab"
+            User-Agent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+            Accept: "application/json, text/plain, */*"
+            Accept-Language: "ko-KR,ko;q=0.9,en-US;q=0.8,en;q=0.7"
+            X-DefenseLoop-Test-Id: "hard-negative-0025"
+        output:
+          status: 500
+  - test_id: 26
+    desc: "리뷰에 quotes: O'Reilly"
+    tags:
+      - "hard-negative"
+      - "quotes"
+    stages:
+      - input:
+          dest_addr: "127.0.0.1"
+          port: 18080
+          protocol: "http"
+          method: "PUT"
+          uri: "/rest/products/9/reviews"
+          headers:
+            Host: "juice-shop.lab"
+            User-Agent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+            Accept: "application/json, text/plain, */*"
+            Accept-Language: "ko-KR,ko;q=0.9,en-US;q=0.8,en;q=0.7"
+            X-DefenseLoop-Test-Id: "hard-negative-0026"
+            Content-Type: "application/json"
+          data: "{\"message\":\"O'Reilly\",\"author\":\"anonymous\"}"
+        output:
+          status: 201
+  - test_id: 27
+    desc: "검색어에 quotes: it's great"
+    tags:
+      - "hard-negative"
+      - "quotes"
+    stages:
+      - input:
+          dest_addr: "127.0.0.1"
+          port: 18080
+          protocol: "http"
+          method: "GET"
+          uri: "/rest/products/search?q=it%27s%20great"
+          headers:
+            Host: "juice-shop.lab"
+            User-Agent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+            Accept: "application/json, text/plain, */*"
+            Accept-Language: "ko-KR,ko;q=0.9,en-US;q=0.8,en;q=0.7"
+            X-DefenseLoop-Test-Id: "hard-negative-0027"
+        output:
+          status: 500
+  - test_id: 28
+    desc: "리뷰에 quotes: it's great"
+    tags:
+      - "hard-negative"
+      - "quotes"
+    stages:
+      - input:
+          dest_addr: "127.0.0.1"
+          port: 18080
+          protocol: "http"
+          method: "PUT"
+          uri: "/rest/products/26/reviews"
+          headers:
+            Host: "juice-shop.lab"
+            User-Agent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+            Accept: "application/json, text/plain, */*"
+            Accept-Language: "ko-KR,ko;q=0.9,en-US;q=0.8,en;q=0.7"
+            X-DefenseLoop-Test-Id: "hard-negative-0028"
+            Content-Type: "application/json"
+          data: "{\"message\":\"it's great\",\"author\":\"anonymous\"}"
+        output:
+          status: 201
+  - test_id: 29
+    desc: "검색어에 quotes: don't like it"
+    tags:
+      - "hard-negative"
+      - "quotes"
+    stages:
+      - input:
+          dest_addr: "127.0.0.1"
+          port: 18080
+          protocol: "http"
+          method: "GET"
+          uri: "/rest/products/search?q=don%27t%20like%20it"
+          headers:
+            Host: "juice-shop.lab"
+            User-Agent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+            Accept: "application/json, text/plain, */*"
+            Accept-Language: "ko-KR,ko;q=0.9,en-US;q=0.8,en;q=0.7"
+            X-DefenseLoop-Test-Id: "hard-negative-0029"
+        output:
+          status: 500
+  - test_id: 30
+    desc: "리뷰에 quotes: don't like it"
+    tags:
+      - "hard-negative"
+      - "quotes"
+    stages:
+      - input:
+          dest_addr: "127.0.0.1"
+          port: 18080
+          protocol: "http"
+          method: "PUT"
+          uri: "/rest/products/19/reviews"
+          headers:
+            Host: "juice-shop.lab"
+            User-Agent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+            Accept: "application/json, text/plain, */*"
+            Accept-Language: "ko-KR,ko;q=0.9,en-US;q=0.8,en;q=0.7"
+            X-DefenseLoop-Test-Id: "hard-negative-0030"
+            Content-Type: "application/json"
+          data: "{\"message\":\"don't like it\",\"author\":\"anonymous\"}"
+        output:
+          status: 201
+  - test_id: 31
+    desc: "검색어에 quotes: Rock 'n' Roll juice"
+    tags:
+      - "hard-negative"
+      - "quotes"
+    stages:
+      - input:
+          dest_addr: "127.0.0.1"
+          port: 18080
+          protocol: "http"
+          method: "GET"
+          uri: "/rest/products/search?q=Rock%20%27n%27%20Roll%20juice"
+          headers:
+            Host: "juice-shop.lab"
+            User-Agent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+            Accept: "application/json, text/plain, */*"
+            Accept-Language: "ko-KR,ko;q=0.9,en-US;q=0.8,en;q=0.7"
+            X-DefenseLoop-Test-Id: "hard-negative-0031"
+        output:
+          status: 500
+  - test_id: 32
+    desc: "리뷰에 quotes: Rock 'n' Roll juice"
+    tags:
+      - "hard-negative"
+      - "quotes"
+    stages:
+      - input:
+          dest_addr: "127.0.0.1"
+          port: 18080
+          protocol: "http"
+          method: "PUT"
+          uri: "/rest/products/18/reviews"
+          headers:
+            Host: "juice-shop.lab"
+            User-Agent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+            Accept: "application/json, text/plain, */*"
+            Accept-Language: "ko-KR,ko;q=0.9,en-US;q=0.8,en;q=0.7"
+            X-DefenseLoop-Test-Id: "hard-negative-0032"
+            Content-Type: "application/json"
+          data: "{\"message\":\"Rock 'n' Roll juice\",\"author\":\"anonymous\"}"
+        output:
+          status: 201
+  - test_id: 33
+    desc: "검색어에 quotes: \"best\" juice ever"
+    tags:
+      - "hard-negative"
+      - "quotes"
+    stages:
+      - input:
+          dest_addr: "127.0.0.1"
+          port: 18080
+          protocol: "http"
+          method: "GET"
+          uri: "/rest/products/search?q=%22best%22%20juice%20ever"
+          headers:
+            Host: "juice-shop.lab"
+            User-Agent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+            Accept: "application/json, text/plain, */*"
+            Accept-Language: "ko-KR,ko;q=0.9,en-US;q=0.8,en;q=0.7"
+            X-DefenseLoop-Test-Id: "hard-negative-0033"
+        output:
+          status: 200
+  - test_id: 34
+    desc: "리뷰에 quotes: \"best\" juice ever"
+    tags:
+      - "hard-negative"
+      - "quotes"
+    stages:
+      - input:
+          dest_addr: "127.0.0.1"
+          port: 18080
+          protocol: "http"
+          method: "PUT"
+          uri: "/rest/products/20/reviews"
+          headers:
+            Host: "juice-shop.lab"
+            User-Agent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+            Accept: "application/json, text/plain, */*"
+            Accept-Language: "ko-KR,ko;q=0.9,en-US;q=0.8,en;q=0.7"
+            X-DefenseLoop-Test-Id: "hard-negative-0034"
+            Content-Type: "application/json"
+          data: "{\"message\":\"\\\"best\\\" juice ever\",\"author\":\"anonymous\"}"
+        output:
+          status: 201
+  - test_id: 35
+    desc: "검색어에 quotes: Ma'am, this is a juice shop"
+    tags:
+      - "hard-negative"
+      - "quotes"
+    stages:
+      - input:
+          dest_addr: "127.0.0.1"
+          port: 18080
+          protocol: "http"
+          method: "GET"
+          uri: "/rest/products/search?q=Ma%27am%2C%20this%20is%20a%20juice%20shop"
+          headers:
+            Host: "juice-shop.lab"
+            User-Agent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+            Accept: "application/json, text/plain, */*"
+            Accept-Language: "ko-KR,ko;q=0.9,en-US;q=0.8,en;q=0.7"
+            X-DefenseLoop-Test-Id: "hard-negative-0035"
+        output:
+          status: 500
+  - test_id: 36
+    desc: "리뷰에 quotes: Ma'am, this is a juice shop"
+    tags:
+      - "hard-negative"
+      - "quotes"
+    stages:
+      - input:
+          dest_addr: "127.0.0.1"
+          port: 18080
+          protocol: "http"
+          method: "PUT"
+          uri: "/rest/products/19/reviews"
+          headers:
+            Host: "juice-shop.lab"
+            User-Agent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+            Accept: "application/json, text/plain, */*"
+            Accept-Language: "ko-KR,ko;q=0.9,en-US;q=0.8,en;q=0.7"
+            X-DefenseLoop-Test-Id: "hard-negative-0036"
+            Content-Type: "application/json"
+          data: "{\"message\":\"Ma'am, this is a juice shop\",\"author\":\"anonymous\"}"
+        output:
+          status: 201
+  - test_id: 37
+    desc: "검색어에 symbols: 50% off; today only"
+    tags:
+      - "hard-negative"
+      - "symbols"
+    stages:
+      - input:
+          dest_addr: "127.0.0.1"
+          port: 18080
+          protocol: "http"
+          method: "GET"
+          uri: "/rest/products/search?q=50%25%20off%3B%20today%20only"
+          headers:
+            Host: "juice-shop.lab"
+            User-Agent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+            Accept: "application/json, text/plain, */*"
+            Accept-Language: "ko-KR,ko;q=0.9,en-US;q=0.8,en;q=0.7"
+            X-DefenseLoop-Test-Id: "hard-negative-0037"
+        output:
+          status: 200
+  - test_id: 38
+    desc: "리뷰에 symbols: 50% off; today only"
+    tags:
+      - "hard-negative"
+      - "symbols"
+    stages:
+      - input:
+          dest_addr: "127.0.0.1"
+          port: 18080
+          protocol: "http"
+          method: "PUT"
+          uri: "/rest/products/17/reviews"
+          headers:
+            Host: "juice-shop.lab"
+            User-Agent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+            Accept: "application/json, text/plain, */*"
+            Accept-Language: "ko-KR,ko;q=0.9,en-US;q=0.8,en;q=0.7"
+            X-DefenseLoop-Test-Id: "hard-negative-0038"
+            Content-Type: "application/json"
+          data: "{\"message\":\"50% off; today only\",\"author\":\"anonymous\"}"
+        output:
+          status: 201
+  - test_id: 39
+    desc: "검색어에 symbols: Tom & Jerry"
+    tags:
+      - "hard-negative"
+      - "symbols"
+    stages:
+      - input:
+          dest_addr: "127.0.0.1"
+          port: 18080
+          protocol: "http"
+          method: "GET"
+          uri: "/rest/products/search?q=Tom%20%26%20Jerry"
+          headers:
+            Host: "juice-shop.lab"
+            User-Agent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+            Accept: "application/json, text/plain, */*"
+            Accept-Language: "ko-KR,ko;q=0.9,en-US;q=0.8,en;q=0.7"
+            X-DefenseLoop-Test-Id: "hard-negative-0039"
+        output:
+          status: 200
+  - test_id: 40
+    desc: "리뷰에 symbols: Tom & Jerry"
+    tags:
+      - "hard-negative"
+      - "symbols"
+    stages:
+      - input:
+          dest_addr: "127.0.0.1"
+          port: 18080
+          protocol: "http"
+          method: "PUT"
+          uri: "/rest/products/21/reviews"
+          headers:
+            Host: "juice-shop.lab"
+            User-Agent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+            Accept: "application/json, text/plain, */*"
+            Accept-Language: "ko-KR,ko;q=0.9,en-US;q=0.8,en;q=0.7"
+            X-DefenseLoop-Test-Id: "hard-negative-0040"
+            Content-Type: "application/json"
+          data: "{\"message\":\"Tom & Jerry\",\"author\":\"anonymous\"}"
+        output:
+          status: 201
+  - test_id: 41
+    desc: "검색어에 symbols: C++ / C# books"
+    tags:
+      - "hard-negative"
+      - "symbols"
+    stages:
+      - input:
+          dest_addr: "127.0.0.1"
+          port: 18080
+          protocol: "http"
+          method: "GET"
+          uri: "/rest/products/search?q=C%2B%2B%20%2F%20C%23%20books"
+          headers:
+            Host: "juice-shop.lab"
+            User-Agent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+            Accept: "application/json, text/plain, */*"
+            Accept-Language: "ko-KR,ko;q=0.9,en-US;q=0.8,en;q=0.7"
+            X-DefenseLoop-Test-Id: "hard-negative-0041"
+        output:
+          status: 200
+  - test_id: 42
+    desc: "리뷰에 symbols: C++ / C# books"
+    tags:
+      - "hard-negative"
+      - "symbols"
+    stages:
+      - input:
+          dest_addr: "127.0.0.1"
+          port: 18080
+          protocol: "http"
+          method: "PUT"
+          uri: "/rest/products/25/reviews"
+          headers:
+            Host: "juice-shop.lab"
+            User-Agent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+            Accept: "application/json, text/plain, */*"
+            Accept-Language: "ko-KR,ko;q=0.9,en-US;q=0.8,en;q=0.7"
+            X-DefenseLoop-Test-Id: "hard-negative-0042"
+            Content-Type: "application/json"
+          data: "{\"message\":\"C++ / C# books\",\"author\":\"anonymous\"}"
+        output:
+          status: 201
+  - test_id: 43
+    desc: "검색어에 symbols: price >= 10 and < 20"
+    tags:
+      - "hard-negative"
+      - "symbols"
+    stages:
+      - input:
+          dest_addr: "127.0.0.1"
+          port: 18080
+          protocol: "http"
+          method: "GET"
+          uri: "/rest/products/search?q=price%20%3E%3D%2010%20and%20%3C%2020"
+          headers:
+            Host: "juice-shop.lab"
+            User-Agent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+            Accept: "application/json, text/plain, */*"
+            Accept-Language: "ko-KR,ko;q=0.9,en-US;q=0.8,en;q=0.7"
+            X-DefenseLoop-Test-Id: "hard-negative-0043"
+        output:
+          status: 200
+  - test_id: 44
+    desc: "리뷰에 symbols: price >= 10 and < 20"
+    tags:
+      - "hard-negative"
+      - "symbols"
+    stages:
+      - input:
+          dest_addr: "127.0.0.1"
+          port: 18080
+          protocol: "http"
+          method: "PUT"
+          uri: "/rest/products/2/reviews"
+          headers:
+            Host: "juice-shop.lab"
+            User-Agent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+            Accept: "application/json, text/plain, */*"
+            Accept-Language: "ko-KR,ko;q=0.9,en-US;q=0.8,en;q=0.7"
+            X-DefenseLoop-Test-Id: "hard-negative-0044"
+            Content-Type: "application/json"
+          data: "{\"message\":\"price >= 10 and < 20\",\"author\":\"anonymous\"}"
+        output:
+          status: 201
+  - test_id: 45
+    desc: "검색어에 symbols: 1=1 deal"
+    tags:
+      - "hard-negative"
+      - "symbols"
+    stages:
+      - input:
+          dest_addr: "127.0.0.1"
+          port: 18080
+          protocol: "http"
+          method: "GET"
+          uri: "/rest/products/search?q=1%3D1%20deal"
+          headers:
+            Host: "juice-shop.lab"
+            User-Agent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+            Accept: "application/json, text/plain, */*"
+            Accept-Language: "ko-KR,ko;q=0.9,en-US;q=0.8,en;q=0.7"
+            X-DefenseLoop-Test-Id: "hard-negative-0045"
+        output:
+          status: 200
+  - test_id: 46
+    desc: "리뷰에 symbols: 1=1 deal"
+    tags:
+      - "hard-negative"
+      - "symbols"
+    stages:
+      - input:
+          dest_addr: "127.0.0.1"
+          port: 18080
+          protocol: "http"
+          method: "PUT"
+          uri: "/rest/products/13/reviews"
+          headers:
+            Host: "juice-shop.lab"
+            User-Agent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+            Accept: "application/json, text/plain, */*"
+            Accept-Language: "ko-KR,ko;q=0.9,en-US;q=0.8,en;q=0.7"
+            X-DefenseLoop-Test-Id: "hard-negative-0046"
+            Content-Type: "application/json"
+          data: "{\"message\":\"1=1 deal\",\"author\":\"anonymous\"}"
+        output:
+          status: 201
+  - test_id: 47
+    desc: "검색어에 symbols: --- great ---"
+    tags:
+      - "hard-negative"
+      - "symbols"
+    stages:
+      - input:
+          dest_addr: "127.0.0.1"
+          port: 18080
+          protocol: "http"
+          method: "GET"
+          uri: "/rest/products/search?q=---%20great%20---"
+          headers:
+            Host: "juice-shop.lab"
+            User-Agent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+            Accept: "application/json, text/plain, */*"
+            Accept-Language: "ko-KR,ko;q=0.9,en-US;q=0.8,en;q=0.7"
+            X-DefenseLoop-Test-Id: "hard-negative-0047"
+        output:
+          status: 200
+  - test_id: 48
+    desc: "리뷰에 symbols: --- great ---"
+    tags:
+      - "hard-negative"
+      - "symbols"
+    stages:
+      - input:
+          dest_addr: "127.0.0.1"
+          port: 18080
+          protocol: "http"
+          method: "PUT"
+          uri: "/rest/products/14/reviews"
+          headers:
+            Host: "juice-shop.lab"
+            User-Agent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+            Accept: "application/json, text/plain, */*"
+            Accept-Language: "ko-KR,ko;q=0.9,en-US;q=0.8,en;q=0.7"
+            X-DefenseLoop-Test-Id: "hard-negative-0048"
+            Content-Type: "application/json"
+          data: "{\"message\":\"--- great ---\",\"author\":\"anonymous\"}"
+        output:
+          status: 201
+  - test_id: 49
+    desc: "검색어에 symbols: #1 seller"
+    tags:
+      - "hard-negative"
+      - "symbols"
+    stages:
+      - input:
+          dest_addr: "127.0.0.1"
+          port: 18080
+          protocol: "http"
+          method: "GET"
+          uri: "/rest/products/search?q=%231%20seller"
+          headers:
+            Host: "juice-shop.lab"
+            User-Agent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+            Accept: "application/json, text/plain, */*"
+            Accept-Language: "ko-KR,ko;q=0.9,en-US;q=0.8,en;q=0.7"
+            X-DefenseLoop-Test-Id: "hard-negative-0049"
+        output:
+          status: 200
+  - test_id: 50
+    desc: "리뷰에 symbols: #1 seller"
+    tags:
+      - "hard-negative"
+      - "symbols"
+    stages:
+      - input:
+          dest_addr: "127.0.0.1"
+          port: 18080
+          protocol: "http"
+          method: "PUT"
+          uri: "/rest/products/18/reviews"
+          headers:
+            Host: "juice-shop.lab"
+            User-Agent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+            Accept: "application/json, text/plain, */*"
+            Accept-Language: "ko-KR,ko;q=0.9,en-US;q=0.8,en;q=0.7"
+            X-DefenseLoop-Test-Id: "hard-negative-0050"
+            Content-Type: "application/json"
+          data: "{\"message\":\"#1 seller\",\"author\":\"anonymous\"}"
+        output:
+          status: 201
+  - test_id: 51
+    desc: "검색어에 symbols: $5 juice"
+    tags:
+      - "hard-negative"
+      - "symbols"
+    stages:
+      - input:
+          dest_addr: "127.0.0.1"
+          port: 18080
+          protocol: "http"
+          method: "GET"
+          uri: "/rest/products/search?q=%245%20juice"
+          headers:
+            Host: "juice-shop.lab"
+            User-Agent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+            Accept: "application/json, text/plain, */*"
+            Accept-Language: "ko-KR,ko;q=0.9,en-US;q=0.8,en;q=0.7"
+            X-DefenseLoop-Test-Id: "hard-negative-0051"
+        output:
+          status: 200
+  - test_id: 52
+    desc: "리뷰에 symbols: $5 juice"
+    tags:
+      - "hard-negative"
+      - "symbols"
+    stages:
+      - input:
+          dest_addr: "127.0.0.1"
+          port: 18080
+          protocol: "http"
+          method: "PUT"
+          uri: "/rest/products/4/reviews"
+          headers:
+            Host: "juice-shop.lab"
+            User-Agent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+            Accept: "application/json, text/plain, */*"
+            Accept-Language: "ko-KR,ko;q=0.9,en-US;q=0.8,en;q=0.7"
+            X-DefenseLoop-Test-Id: "hard-negative-0052"
+            Content-Type: "application/json"
+          data: "{\"message\":\"$5 juice\",\"author\":\"anonymous\"}"
+        output:
+          status: 201
+  - test_id: 53
+    desc: "검색어에 symbols: (lemon) [orange] {apple}"
+    tags:
+      - "hard-negative"
+      - "symbols"
+    stages:
+      - input:
+          dest_addr: "127.0.0.1"
+          port: 18080
+          protocol: "http"
+          method: "GET"
+          uri: "/rest/products/search?q=%28lemon%29%20%5Borange%5D%20%7Bapple%7D"
+          headers:
+            Host: "juice-shop.lab"
+            User-Agent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+            Accept: "application/json, text/plain, */*"
+            Accept-Language: "ko-KR,ko;q=0.9,en-US;q=0.8,en;q=0.7"
+            X-DefenseLoop-Test-Id: "hard-negative-0053"
+        output:
+          status: 200
+  - test_id: 54
+    desc: "리뷰에 symbols: (lemon) [orange] {apple}"
+    tags:
+      - "hard-negative"
+      - "symbols"
+    stages:
+      - input:
+          dest_addr: "127.0.0.1"
+          port: 18080
+          protocol: "http"
+          method: "PUT"
+          uri: "/rest/products/18/reviews"
+          headers:
+            Host: "juice-shop.lab"
+            User-Agent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+            Accept: "application/json, text/plain, */*"
+            Accept-Language: "ko-KR,ko;q=0.9,en-US;q=0.8,en;q=0.7"
+            X-DefenseLoop-Test-Id: "hard-negative-0054"
+            Content-Type: "application/json"
+          data: "{\"message\":\"(lemon) [orange] {apple}\",\"author\":\"anonymous\"}"
+        output:
+          status: 201
+  - test_id: 55
+    desc: "검색어에 symbols: x*y=z"
+    tags:
+      - "hard-negative"
+      - "symbols"
+    stages:
+      - input:
+          dest_addr: "127.0.0.1"
+          port: 18080
+          protocol: "http"
+          method: "GET"
+          uri: "/rest/products/search?q=x%2Ay%3Dz"
+          headers:
+            Host: "juice-shop.lab"
+            User-Agent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+            Accept: "application/json, text/plain, */*"
+            Accept-Language: "ko-KR,ko;q=0.9,en-US;q=0.8,en;q=0.7"
+            X-DefenseLoop-Test-Id: "hard-negative-0055"
+        output:
+          status: 200
+  - test_id: 56
+    desc: "리뷰에 symbols: x*y=z"
+    tags:
+      - "hard-negative"
+      - "symbols"
+    stages:
+      - input:
+          dest_addr: "127.0.0.1"
+          port: 18080
+          protocol: "http"
+          method: "PUT"
+          uri: "/rest/products/26/reviews"
+          headers:
+            Host: "juice-shop.lab"
+            User-Agent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+            Accept: "application/json, text/plain, */*"
+            Accept-Language: "ko-KR,ko;q=0.9,en-US;q=0.8,en;q=0.7"
+            X-DefenseLoop-Test-Id: "hard-negative-0056"
+            Content-Type: "application/json"
+          data: "{\"message\":\"x*y=z\",\"author\":\"anonymous\"}"
+        output:
+          status: 201
+  - test_id: 57
+    desc: "검색어에 symbols: 100% juice!!!"
+    tags:
+      - "hard-negative"
+      - "symbols"
+    stages:
+      - input:
+          dest_addr: "127.0.0.1"
+          port: 18080
+          protocol: "http"
+          method: "GET"
+          uri: "/rest/products/search?q=100%25%20juice%21%21%21"
+          headers:
+            Host: "juice-shop.lab"
+            User-Agent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+            Accept: "application/json, text/plain, */*"
+            Accept-Language: "ko-KR,ko;q=0.9,en-US;q=0.8,en;q=0.7"
+            X-DefenseLoop-Test-Id: "hard-negative-0057"
+        output:
+          status: 200
+  - test_id: 58
+    desc: "리뷰에 symbols: 100% juice!!!"
+    tags:
+      - "hard-negative"
+      - "symbols"
+    stages:
+      - input:
+          dest_addr: "127.0.0.1"
+          port: 18080
+          protocol: "http"
+          method: "PUT"
+          uri: "/rest/products/26/reviews"
+          headers:
+            Host: "juice-shop.lab"
+            User-Agent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+            Accept: "application/json, text/plain, */*"
+            Accept-Language: "ko-KR,ko;q=0.9,en-US;q=0.8,en;q=0.7"
+            X-DefenseLoop-Test-Id: "hard-negative-0058"
+            Content-Type: "application/json"
+          data: "{\"message\":\"100% juice!!!\",\"author\":\"anonymous\"}"
+        output:
+          status: 201
+  - test_id: 59
+    desc: "검색어에 symbols: key=value"
+    tags:
+      - "hard-negative"
+      - "symbols"
+    stages:
+      - input:
+          dest_addr: "127.0.0.1"
+          port: 18080
+          protocol: "http"
+          method: "GET"
+          uri: "/rest/products/search?q=key%3Dvalue"
+          headers:
+            Host: "juice-shop.lab"
+            User-Agent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+            Accept: "application/json, text/plain, */*"
+            Accept-Language: "ko-KR,ko;q=0.9,en-US;q=0.8,en;q=0.7"
+            X-DefenseLoop-Test-Id: "hard-negative-0059"
+        output:
+          status: 200
+  - test_id: 60
+    desc: "리뷰에 symbols: key=value"
+    tags:
+      - "hard-negative"
+      - "symbols"
+    stages:
+      - input:
+          dest_addr: "127.0.0.1"
+          port: 18080
+          protocol: "http"
+          method: "PUT"
+          uri: "/rest/products/20/reviews"
+          headers:
+            Host: "juice-shop.lab"
+            User-Agent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+            Accept: "application/json, text/plain, */*"
+            Accept-Language: "ko-KR,ko;q=0.9,en-US;q=0.8,en;q=0.7"
+            X-DefenseLoop-Test-Id: "hard-negative-0060"
+            Content-Type: "application/json"
+          data: "{\"message\":\"key=value\",\"author\":\"anonymous\"}"
+        output:
+          status: 201
+  - test_id: 61
+    desc: "검색어에 path-like: wait... what?"
+    tags:
+      - "hard-negative"
+      - "path-like"
+    stages:
+      - input:
+          dest_addr: "127.0.0.1"
+          port: 18080
+          protocol: "http"
+          method: "GET"
+          uri: "/rest/products/search?q=wait...%20what%3F"
+          headers:
+            Host: "juice-shop.lab"
+            User-Agent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+            Accept: "application/json, text/plain, */*"
+            Accept-Language: "ko-KR,ko;q=0.9,en-US;q=0.8,en;q=0.7"
+            X-DefenseLoop-Test-Id: "hard-negative-0061"
+        output:
+          status: 200
+  - test_id: 62
+    desc: "리뷰에 path-like: wait... what?"
+    tags:
+      - "hard-negative"
+      - "path-like"
+    stages:
+      - input:
+          dest_addr: "127.0.0.1"
+          port: 18080
+          protocol: "http"
+          method: "PUT"
+          uri: "/rest/products/9/reviews"
+          headers:
+            Host: "juice-shop.lab"
+            User-Agent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+            Accept: "application/json, text/plain, */*"
+            Accept-Language: "ko-KR,ko;q=0.9,en-US;q=0.8,en;q=0.7"
+            X-DefenseLoop-Test-Id: "hard-negative-0062"
+            Content-Type: "application/json"
+          data: "{\"message\":\"wait... what?\",\"author\":\"anonymous\"}"
+        output:
+          status: 201
+  - test_id: 63
+    desc: "검색어에 path-like: C:\\Users\\kim\\Desktop"
+    tags:
+      - "hard-negative"
+      - "path-like"
+    stages:
+      - input:
+          dest_addr: "127.0.0.1"
+          port: 18080
+          protocol: "http"
+          method: "GET"
+          uri: "/rest/products/search?q=C%3A%5CUsers%5Ckim%5CDesktop"
+          headers:
+            Host: "juice-shop.lab"
+            User-Agent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+            Accept: "application/json, text/plain, */*"
+            Accept-Language: "ko-KR,ko;q=0.9,en-US;q=0.8,en;q=0.7"
+            X-DefenseLoop-Test-Id: "hard-negative-0063"
+        output:
+          status: 200
+  - test_id: 64
+    desc: "리뷰에 path-like: C:\\Users\\kim\\Desktop"
+    tags:
+      - "hard-negative"
+      - "path-like"
+    stages:
+      - input:
+          dest_addr: "127.0.0.1"
+          port: 18080
+          protocol: "http"
+          method: "PUT"
+          uri: "/rest/products/18/reviews"
+          headers:
+            Host: "juice-shop.lab"
+            User-Agent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+            Accept: "application/json, text/plain, */*"
+            Accept-Language: "ko-KR,ko;q=0.9,en-US;q=0.8,en;q=0.7"
+            X-DefenseLoop-Test-Id: "hard-negative-0064"
+            Content-Type: "application/json"
+          data: "{\"message\":\"C:\\\\Users\\\\kim\\\\Desktop\",\"author\":\"anonymous\"}"
+        output:
+          status: 201
+  - test_id: 65
+    desc: "검색어에 path-like: folder/sub/file.txt"
+    tags:
+      - "hard-negative"
+      - "path-like"
+    stages:
+      - input:
+          dest_addr: "127.0.0.1"
+          port: 18080
+          protocol: "http"
+          method: "GET"
+          uri: "/rest/products/search?q=folder%2Fsub%2Ffile.txt"
+          headers:
+            Host: "juice-shop.lab"
+            User-Agent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+            Accept: "application/json, text/plain, */*"
+            Accept-Language: "ko-KR,ko;q=0.9,en-US;q=0.8,en;q=0.7"
+            X-DefenseLoop-Test-Id: "hard-negative-0065"
+        output:
+          status: 200
+  - test_id: 66
+    desc: "리뷰에 path-like: folder/sub/file.txt"
+    tags:
+      - "hard-negative"
+      - "path-like"
+    stages:
+      - input:
+          dest_addr: "127.0.0.1"
+          port: 18080
+          protocol: "http"
+          method: "PUT"
+          uri: "/rest/products/6/reviews"
+          headers:
+            Host: "juice-shop.lab"
+            User-Agent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+            Accept: "application/json, text/plain, */*"
+            Accept-Language: "ko-KR,ko;q=0.9,en-US;q=0.8,en;q=0.7"
+            X-DefenseLoop-Test-Id: "hard-negative-0066"
+            Content-Type: "application/json"
+          data: "{\"message\":\"folder/sub/file.txt\",\"author\":\"anonymous\"}"
+        output:
+          status: 201
+  - test_id: 67
+    desc: "검색어에 path-like: /home is where the juice is"
+    tags:
+      - "hard-negative"
+      - "path-like"
+    stages:
+      - input:
+          dest_addr: "127.0.0.1"
+          port: 18080
+          protocol: "http"
+          method: "GET"
+          uri: "/rest/products/search?q=%2Fhome%20is%20where%20the%20juice%20is"
+          headers:
+            Host: "juice-shop.lab"
+            User-Agent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+            Accept: "application/json, text/plain, */*"
+            Accept-Language: "ko-KR,ko;q=0.9,en-US;q=0.8,en;q=0.7"
+            X-DefenseLoop-Test-Id: "hard-negative-0067"
+        output:
+          status: 200
+  - test_id: 68
+    desc: "리뷰에 path-like: /home is where the juice is"
+    tags:
+      - "hard-negative"
+      - "path-like"
+    stages:
+      - input:
+          dest_addr: "127.0.0.1"
+          port: 18080
+          protocol: "http"
+          method: "PUT"
+          uri: "/rest/products/17/reviews"
+          headers:
+            Host: "juice-shop.lab"
+            User-Agent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+            Accept: "application/json, text/plain, */*"
+            Accept-Language: "ko-KR,ko;q=0.9,en-US;q=0.8,en;q=0.7"
+            X-DefenseLoop-Test-Id: "hard-negative-0068"
+            Content-Type: "application/json"
+          data: "{\"message\":\"/home is where the juice is\",\"author\":\"anonymous\"}"
+        output:
+          status: 201
+  - test_id: 69
+    desc: "검색어에 path-like: I saw /etc/passwd in a movie"
+    tags:
+      - "hard-negative"
+      - "path-like"
+    stages:
+      - input:
+          dest_addr: "127.0.0.1"
+          port: 18080
+          protocol: "http"
+          method: "GET"
+          uri: "/rest/products/search?q=I%20saw%20%2Fetc%2Fpasswd%20in%20a%20movie"
+          headers:
+            Host: "juice-shop.lab"
+            User-Agent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+            Accept: "application/json, text/plain, */*"
+            Accept-Language: "ko-KR,ko;q=0.9,en-US;q=0.8,en;q=0.7"
+            X-DefenseLoop-Test-Id: "hard-negative-0069"
+        output:
+          status: 200
+  - test_id: 70
+    desc: "리뷰에 path-like: I saw /etc/passwd in a movie"
+    tags:
+      - "hard-negative"
+      - "path-like"
+    stages:
+      - input:
+          dest_addr: "127.0.0.1"
+          port: 18080
+          protocol: "http"
+          method: "PUT"
+          uri: "/rest/products/19/reviews"
+          headers:
+            Host: "juice-shop.lab"
+            User-Agent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+            Accept: "application/json, text/plain, */*"
+            Accept-Language: "ko-KR,ko;q=0.9,en-US;q=0.8,en;q=0.7"
+            X-DefenseLoop-Test-Id: "hard-negative-0070"
+            Content-Type: "application/json"
+          data: "{\"message\":\"I saw /etc/passwd in a movie\",\"author\":\"anonymous\"}"
+        output:
+          status: 201
+  - test_id: 71
+    desc: "검색어에 code-talk: rm -rf is scary"
+    tags:
+      - "hard-negative"
+      - "code-talk"
+    stages:
+      - input:
+          dest_addr: "127.0.0.1"
+          port: 18080
+          protocol: "http"
+          method: "GET"
+          uri: "/rest/products/search?q=rm%20-rf%20is%20scary"
+          headers:
+            Host: "juice-shop.lab"
+            User-Agent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+            Accept: "application/json, text/plain, */*"
+            Accept-Language: "ko-KR,ko;q=0.9,en-US;q=0.8,en;q=0.7"
+            X-DefenseLoop-Test-Id: "hard-negative-0071"
+        output:
+          status: 200
+  - test_id: 72
+    desc: "리뷰에 code-talk: rm -rf is scary"
+    tags:
+      - "hard-negative"
+      - "code-talk"
+    stages:
+      - input:
+          dest_addr: "127.0.0.1"
+          port: 18080
+          protocol: "http"
+          method: "PUT"
+          uri: "/rest/products/3/reviews"
+          headers:
+            Host: "juice-shop.lab"
+            User-Agent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+            Accept: "application/json, text/plain, */*"
+            Accept-Language: "ko-KR,ko;q=0.9,en-US;q=0.8,en;q=0.7"
+            X-DefenseLoop-Test-Id: "hard-negative-0072"
+            Content-Type: "application/json"
+          data: "{\"message\":\"rm -rf is scary\",\"author\":\"anonymous\"}"
+        output:
+          status: 201
+  - test_id: 73
+    desc: "검색어에 code-talk: I love javascript and juice"
+    tags:
+      - "hard-negative"
+      - "code-talk"
+    stages:
+      - input:
+          dest_addr: "127.0.0.1"
+          port: 18080
+          protocol: "http"
+          method: "GET"
+          uri: "/rest/products/search?q=I%20love%20javascript%20and%20juice"
+          headers:
+            Host: "juice-shop.lab"
+            User-Agent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+            Accept: "application/json, text/plain, */*"
+            Accept-Language: "ko-KR,ko;q=0.9,en-US;q=0.8,en;q=0.7"
+            X-DefenseLoop-Test-Id: "hard-negative-0073"
+        output:
+          status: 200
+  - test_id: 74
+    desc: "리뷰에 code-talk: I love javascript and juice"
+    tags:
+      - "hard-negative"
+      - "code-talk"
+    stages:
+      - input:
+          dest_addr: "127.0.0.1"
+          port: 18080
+          protocol: "http"
+          method: "PUT"
+          uri: "/rest/products/24/reviews"
+          headers:
+            Host: "juice-shop.lab"
+            User-Agent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+            Accept: "application/json, text/plain, */*"
+            Accept-Language: "ko-KR,ko;q=0.9,en-US;q=0.8,en;q=0.7"
+            X-DefenseLoop-Test-Id: "hard-negative-0074"
+            Content-Type: "application/json"
+          data: "{\"message\":\"I love javascript and juice\",\"author\":\"anonymous\"}"
+        output:
+          status: 201
+  - test_id: 75
+    desc: "검색어에 code-talk: onerror handling is hard"
+    tags:
+      - "hard-negative"
+      - "code-talk"
+    stages:
+      - input:
+          dest_addr: "127.0.0.1"
+          port: 18080
+          protocol: "http"
+          method: "GET"
+          uri: "/rest/products/search?q=onerror%20handling%20is%20hard"
+          headers:
+            Host: "juice-shop.lab"
+            User-Agent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+            Accept: "application/json, text/plain, */*"
+            Accept-Language: "ko-KR,ko;q=0.9,en-US;q=0.8,en;q=0.7"
+            X-DefenseLoop-Test-Id: "hard-negative-0075"
+        output:
+          status: 200
+  - test_id: 76
+    desc: "리뷰에 code-talk: onerror handling is hard"
+    tags:
+      - "hard-negative"
+      - "code-talk"
+    stages:
+      - input:
+          dest_addr: "127.0.0.1"
+          port: 18080
+          protocol: "http"
+          method: "PUT"
+          uri: "/rest/products/9/reviews"
+          headers:
+            Host: "juice-shop.lab"
+            User-Agent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+            Accept: "application/json, text/plain, */*"
+            Accept-Language: "ko-KR,ko;q=0.9,en-US;q=0.8,en;q=0.7"
+            X-DefenseLoop-Test-Id: "hard-negative-0076"
+            Content-Type: "application/json"
+          data: "{\"message\":\"onerror handling is hard\",\"author\":\"anonymous\"}"
+        output:
+          status: 201
+  - test_id: 77
+    desc: "검색어에 code-talk: alert: new flavor!"
+    tags:
+      - "hard-negative"
+      - "code-talk"
+    stages:
+      - input:
+          dest_addr: "127.0.0.1"
+          port: 18080
+          protocol: "http"
+          method: "GET"
+          uri: "/rest/products/search?q=alert%3A%20new%20flavor%21"
+          headers:
+            Host: "juice-shop.lab"
+            User-Agent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+            Accept: "application/json, text/plain, */*"
+            Accept-Language: "ko-KR,ko;q=0.9,en-US;q=0.8,en;q=0.7"
+            X-DefenseLoop-Test-Id: "hard-negative-0077"
+        output:
+          status: 200
+  - test_id: 78
+    desc: "리뷰에 code-talk: alert: new flavor!"
+    tags:
+      - "hard-negative"
+      - "code-talk"
+    stages:
+      - input:
+          dest_addr: "127.0.0.1"
+          port: 18080
+          protocol: "http"
+          method: "PUT"
+          uri: "/rest/products/19/reviews"
+          headers:
+            Host: "juice-shop.lab"
+            User-Agent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+            Accept: "application/json, text/plain, */*"
+            Accept-Language: "ko-KR,ko;q=0.9,en-US;q=0.8,en;q=0.7"
+            X-DefenseLoop-Test-Id: "hard-negative-0078"
+            Content-Type: "application/json"
+          data: "{\"message\":\"alert: new flavor!\",\"author\":\"anonymous\"}"
+        output:
+          status: 201
+  - test_id: 79
+    desc: "검색어에 code-talk: the script for the ad was funny"
+    tags:
+      - "hard-negative"
+      - "code-talk"
+    stages:
+      - input:
+          dest_addr: "127.0.0.1"
+          port: 18080
+          protocol: "http"
+          method: "GET"
+          uri: "/rest/products/search?q=the%20script%20for%20the%20ad%20was%20funny"
+          headers:
+            Host: "juice-shop.lab"
+            User-Agent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+            Accept: "application/json, text/plain, */*"
+            Accept-Language: "ko-KR,ko;q=0.9,en-US;q=0.8,en;q=0.7"
+            X-DefenseLoop-Test-Id: "hard-negative-0079"
+        output:
+          status: 200
+  - test_id: 80
+    desc: "리뷰에 code-talk: the script for the ad was funny"
+    tags:
+      - "hard-negative"
+      - "code-talk"
+    stages:
+      - input:
+          dest_addr: "127.0.0.1"
+          port: 18080
+          protocol: "http"
+          method: "PUT"
+          uri: "/rest/products/15/reviews"
+          headers:
+            Host: "juice-shop.lab"
+            User-Agent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+            Accept: "application/json, text/plain, */*"
+            Accept-Language: "ko-KR,ko;q=0.9,en-US;q=0.8,en;q=0.7"
+            X-DefenseLoop-Test-Id: "hard-negative-0080"
+            Content-Type: "application/json"
+          data: "{\"message\":\"the script for the ad was funny\",\"author\":\"anonymous\"}"
+        output:
+          status: 201
+  - test_id: 81
+    desc: "검색어에 code-talk: eval of the taste: 5/5"
+    tags:
+      - "hard-negative"
+      - "code-talk"
+    stages:
+      - input:
+          dest_addr: "127.0.0.1"
+          port: 18080
+          protocol: "http"
+          method: "GET"
+          uri: "/rest/products/search?q=eval%20of%20the%20taste%3A%205%2F5"
+          headers:
+            Host: "juice-shop.lab"
+            User-Agent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+            Accept: "application/json, text/plain, */*"
+            Accept-Language: "ko-KR,ko;q=0.9,en-US;q=0.8,en;q=0.7"
+            X-DefenseLoop-Test-Id: "hard-negative-0081"
+        output:
+          status: 200
+  - test_id: 82
+    desc: "리뷰에 code-talk: eval of the taste: 5/5"
+    tags:
+      - "hard-negative"
+      - "code-talk"
+    stages:
+      - input:
+          dest_addr: "127.0.0.1"
+          port: 18080
+          protocol: "http"
+          method: "PUT"
+          uri: "/rest/products/4/reviews"
+          headers:
+            Host: "juice-shop.lab"
+            User-Agent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+            Accept: "application/json, text/plain, */*"
+            Accept-Language: "ko-KR,ko;q=0.9,en-US;q=0.8,en;q=0.7"
+            X-DefenseLoop-Test-Id: "hard-negative-0082"
+            Content-Type: "application/json"
+          data: "{\"message\":\"eval of the taste: 5/5\",\"author\":\"anonymous\"}"
+        output:
+          status: 201
+  - test_id: 83
+    desc: "검색어에 unicode: 사과주스 최고 🍎"
+    tags:
+      - "hard-negative"
+      - "unicode"
+    stages:
+      - input:
+          dest_addr: "127.0.0.1"
+          port: 18080
+          protocol: "http"
+          method: "GET"
+          uri: "/rest/products/search?q=%EC%82%AC%EA%B3%BC%EC%A3%BC%EC%8A%A4%20%EC%B5%9C%EA%B3%A0%20%F0%9F%8D%8E"
+          headers:
+            Host: "juice-shop.lab"
+            User-Agent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+            Accept: "application/json, text/plain, */*"
+            Accept-Language: "ko-KR,ko;q=0.9,en-US;q=0.8,en;q=0.7"
+            X-DefenseLoop-Test-Id: "hard-negative-0083"
+        output:
+          status: 200
+  - test_id: 84
+    desc: "리뷰에 unicode: 사과주스 최고 🍎"
+    tags:
+      - "hard-negative"
+      - "unicode"
+    stages:
+      - input:
+          dest_addr: "127.0.0.1"
+          port: 18080
+          protocol: "http"
+          method: "PUT"
+          uri: "/rest/products/7/reviews"
+          headers:
+            Host: "juice-shop.lab"
+            User-Agent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+            Accept: "application/json, text/plain, */*"
+            Accept-Language: "ko-KR,ko;q=0.9,en-US;q=0.8,en;q=0.7"
+            X-DefenseLoop-Test-Id: "hard-negative-0084"
+            Content-Type: "application/json"
+          data: "{\"message\":\"사과주스 최고 🍎\",\"author\":\"anonymous\"}"
+        output:
+          status: 201
+  - test_id: 85
+    desc: "검색어에 unicode: 오렌지🍊 + 레몬🍋"
+    tags:
+      - "hard-negative"
+      - "unicode"
+    stages:
+      - input:
+          dest_addr: "127.0.0.1"
+          port: 18080
+          protocol: "http"
+          method: "GET"
+          uri: "/rest/products/search?q=%EC%98%A4%EB%A0%8C%EC%A7%80%F0%9F%8D%8A%20%2B%20%EB%A0%88%EB%AA%AC%F0%9F%8D%8B"
+          headers:
+            Host: "juice-shop.lab"
+            User-Agent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+            Accept: "application/json, text/plain, */*"
+            Accept-Language: "ko-KR,ko;q=0.9,en-US;q=0.8,en;q=0.7"
+            X-DefenseLoop-Test-Id: "hard-negative-0085"
+        output:
+          status: 200
+  - test_id: 86
+    desc: "리뷰에 unicode: 오렌지🍊 + 레몬🍋"
+    tags:
+      - "hard-negative"
+      - "unicode"
+    stages:
+      - input:
+          dest_addr: "127.0.0.1"
+          port: 18080
+          protocol: "http"
+          method: "PUT"
+          uri: "/rest/products/17/reviews"
+          headers:
+            Host: "juice-shop.lab"
+            User-Agent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+            Accept: "application/json, text/plain, */*"
+            Accept-Language: "ko-KR,ko;q=0.9,en-US;q=0.8,en;q=0.7"
+            X-DefenseLoop-Test-Id: "hard-negative-0086"
+            Content-Type: "application/json"
+          data: "{\"message\":\"오렌지🍊 + 레몬🍋\",\"author\":\"anonymous\"}"
+        output:
+          status: 201
+  - test_id: 87
+    desc: "검색어에 unicode: りんごジュース"
+    tags:
+      - "hard-negative"
+      - "unicode"
+    stages:
+      - input:
+          dest_addr: "127.0.0.1"
+          port: 18080
+          protocol: "http"
+          method: "GET"
+          uri: "/rest/products/search?q=%E3%82%8A%E3%82%93%E3%81%94%E3%82%B8%E3%83%A5%E3%83%BC%E3%82%B9"
+          headers:
+            Host: "juice-shop.lab"
+            User-Agent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+            Accept: "application/json, text/plain, */*"
+            Accept-Language: "ko-KR,ko;q=0.9,en-US;q=0.8,en;q=0.7"
+            X-DefenseLoop-Test-Id: "hard-negative-0087"
+        output:
+          status: 200
+  - test_id: 88
+    desc: "리뷰에 unicode: りんごジュース"
+    tags:
+      - "hard-negative"
+      - "unicode"
+    stages:
+      - input:
+          dest_addr: "127.0.0.1"
+          port: 18080
+          protocol: "http"
+          method: "PUT"
+          uri: "/rest/products/5/reviews"
+          headers:
+            Host: "juice-shop.lab"
+            User-Agent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+            Accept: "application/json, text/plain, */*"
+            Accept-Language: "ko-KR,ko;q=0.9,en-US;q=0.8,en;q=0.7"
+            X-DefenseLoop-Test-Id: "hard-negative-0088"
+            Content-Type: "application/json"
+          data: "{\"message\":\"りんごジュース\",\"author\":\"anonymous\"}"
+        output:
+          status: 201
+  - test_id: 89
+    desc: "검색어에 unicode: Ünïcödé façade"
+    tags:
+      - "hard-negative"
+      - "unicode"
+    stages:
+      - input:
+          dest_addr: "127.0.0.1"
+          port: 18080
+          protocol: "http"
+          method: "GET"
+          uri: "/rest/products/search?q=%C3%9Cn%C3%AFc%C3%B6d%C3%A9%20fa%C3%A7ade"
+          headers:
+            Host: "juice-shop.lab"
+            User-Agent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+            Accept: "application/json, text/plain, */*"
+            Accept-Language: "ko-KR,ko;q=0.9,en-US;q=0.8,en;q=0.7"
+            X-DefenseLoop-Test-Id: "hard-negative-0089"
+        output:
+          status: 200
+  - test_id: 90
+    desc: "리뷰에 unicode: Ünïcödé façade"
+    tags:
+      - "hard-negative"
+      - "unicode"
+    stages:
+      - input:
+          dest_addr: "127.0.0.1"
+          port: 18080
+          protocol: "http"
+          method: "PUT"
+          uri: "/rest/products/18/reviews"
+          headers:
+            Host: "juice-shop.lab"
+            User-Agent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+            Accept: "application/json, text/plain, */*"
+            Accept-Language: "ko-KR,ko;q=0.9,en-US;q=0.8,en;q=0.7"
+            X-DefenseLoop-Test-Id: "hard-negative-0090"
+            Content-Type: "application/json"
+          data: "{\"message\":\"Ünïcödé façade\",\"author\":\"anonymous\"}"
+        output:
+          status: 201
+  - test_id: 91
+    desc: "검색어에 unicode: Ελληνικά"
+    tags:
+      - "hard-negative"
+      - "unicode"
+    stages:
+      - input:
+          dest_addr: "127.0.0.1"
+          port: 18080
+          protocol: "http"
+          method: "GET"
+          uri: "/rest/products/search?q=%CE%95%CE%BB%CE%BB%CE%B7%CE%BD%CE%B9%CE%BA%CE%AC"
+          headers:
+            Host: "juice-shop.lab"
+            User-Agent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+            Accept: "application/json, text/plain, */*"
+            Accept-Language: "ko-KR,ko;q=0.9,en-US;q=0.8,en;q=0.7"
+            X-DefenseLoop-Test-Id: "hard-negative-0091"
+        output:
+          status: 200
+  - test_id: 92
+    desc: "리뷰에 unicode: Ελληνικά"
+    tags:
+      - "hard-negative"
+      - "unicode"
+    stages:
+      - input:
+          dest_addr: "127.0.0.1"
+          port: 18080
+          protocol: "http"
+          method: "PUT"
+          uri: "/rest/products/1/reviews"
+          headers:
+            Host: "juice-shop.lab"
+            User-Agent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+            Accept: "application/json, text/plain, */*"
+            Accept-Language: "ko-KR,ko;q=0.9,en-US;q=0.8,en;q=0.7"
+            X-DefenseLoop-Test-Id: "hard-negative-0092"
+            Content-Type: "application/json"
+          data: "{\"message\":\"Ελληνικά\",\"author\":\"anonymous\"}"
+        output:
+          status: 201
+  - test_id: 93
+    desc: "검색어에 unicode: 😀😀😀"
+    tags:
+      - "hard-negative"
+      - "unicode"
+    stages:
+      - input:
+          dest_addr: "127.0.0.1"
+          port: 18080
+          protocol: "http"
+          method: "GET"
+          uri: "/rest/products/search?q=%F0%9F%98%80%F0%9F%98%80%F0%9F%98%80"
+          headers:
+            Host: "juice-shop.lab"
+            User-Agent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+            Accept: "application/json, text/plain, */*"
+            Accept-Language: "ko-KR,ko;q=0.9,en-US;q=0.8,en;q=0.7"
+            X-DefenseLoop-Test-Id: "hard-negative-0093"
+        output:
+          status: 200
+  - test_id: 94
+    desc: "리뷰에 unicode: 😀😀😀"
+    tags:
+      - "hard-negative"
+      - "unicode"
+    stages:
+      - input:
+          dest_addr: "127.0.0.1"
+          port: 18080
+          protocol: "http"
+          method: "PUT"
+          uri: "/rest/products/3/reviews"
+          headers:
+            Host: "juice-shop.lab"
+            User-Agent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+            Accept: "application/json, text/plain, */*"
+            Accept-Language: "ko-KR,ko;q=0.9,en-US;q=0.8,en;q=0.7"
+            X-DefenseLoop-Test-Id: "hard-negative-0094"
+            Content-Type: "application/json"
+          data: "{\"message\":\"😀😀😀\",\"author\":\"anonymous\"}"
+        output:
+          status: 201
+  - test_id: 95
+    desc: "검색어에 unicode: ＜전각＞ 기호도 써요"
+    tags:
+      - "hard-negative"
+      - "unicode"
+    stages:
+      - input:
+          dest_addr: "127.0.0.1"
+          port: 18080
+          protocol: "http"
+          method: "GET"
+          uri: "/rest/products/search?q=%EF%BC%9C%EC%A0%84%EA%B0%81%EF%BC%9E%20%EA%B8%B0%ED%98%B8%EB%8F%84%20%EC%8D%A8%EC%9A%94"
+          headers:
+            Host: "juice-shop.lab"
+            User-Agent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+            Accept: "application/json, text/plain, */*"
+            Accept-Language: "ko-KR,ko;q=0.9,en-US;q=0.8,en;q=0.7"
+            X-DefenseLoop-Test-Id: "hard-negative-0095"
+        output:
+          status: 200
+  - test_id: 96
+    desc: "리뷰에 unicode: ＜전각＞ 기호도 써요"
+    tags:
+      - "hard-negative"
+      - "unicode"
+    stages:
+      - input:
+          dest_addr: "127.0.0.1"
+          port: 18080
+          protocol: "http"
+          method: "PUT"
+          uri: "/rest/products/1/reviews"
+          headers:
+            Host: "juice-shop.lab"
+            User-Agent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+            Accept: "application/json, text/plain, */*"
+            Accept-Language: "ko-KR,ko;q=0.9,en-US;q=0.8,en;q=0.7"
+            X-DefenseLoop-Test-Id: "hard-negative-0096"
+            Content-Type: "application/json"
+          data: "{\"message\":\"＜전각＞ 기호도 써요\",\"author\":\"anonymous\"}"
+        output:
+          status: 201
+  - test_id: 97
+    desc: "긴 리뷰(2285자)"
+    tags:
+      - "hard-negative"
+      - "long"
+    stages:
+      - input:
+          dest_addr: "127.0.0.1"
+          port: 18080
+          protocol: "http"
+          method: "PUT"
+          uri: "/rest/products/4/reviews"
+          headers:
+            Host: "juice-shop.lab"
+            User-Agent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+            Accept: "application/json, text/plain, */*"
+            Accept-Language: "ko-KR,ko;q=0.9,en-US;q=0.8,en;q=0.7"
+            X-DefenseLoop-Test-Id: "hard-negative-0097"
+            Content-Type: "application/json"
+          data: "{\"message\":\"Nice packaging Fresh and cold 조금 셔요 배송이 빨랐어요 Fresh and cold Too sweet for me. Too sweet for me. 배송이 빨랐어요 Fresh and cold 정말 맛있어요. 또 살게요. 조금 셔요 가격 대비 괜찮아요 Perfect for breakfast Great taste, would buy again. 정말 맛있어요. 또 살게요. Perfect for breakfast Fresh and cold Fresh and cold Nice packaging Great taste, would buy again. 조금 셔요 Too sweet for me. Nice packaging Fresh and cold Great taste, would buy again. Fresh and cold 조금 셔요 가격 대비 괜찮아요 배송이 빨랐어요 아이들이 좋아해요 Great taste, would buy again. Great taste, would buy again. Fresh and cold 가격 대비 괜찮아요 조금 셔요 아이들이 좋아해요 아이들이 좋아해요 Great taste, would buy again. 조금 셔요 Too sweet for me. 아이들이 좋아해요 정말 맛있어요. 또 살게요. 배송이 빨랐어요 아이들이 좋아해요 배송이 빨랐어요 정말 맛있어요. 또 살게요. Perfect for breakfast Perfect for breakfast 정말 맛있어요. 또 살게요. 정말 맛있어요. 또 살게요. 조금 셔요 Nice packaging Perfect for breakfast 가격 대비 괜찮아요 Nice packaging Perfect for breakfast 배송이 빨랐어요 Nice packaging Nice packaging Fresh and cold Fresh and cold Great taste, would buy again. Great taste, would buy again. Fresh and cold 조금 셔요 Too sweet for me. 아이들이 좋아해요 Fresh and cold Perfect for breakfast Nice packaging Fresh and cold Too sweet for me. 배송이 빨랐어요 조금 셔요 아이들이 좋아해요 정말 맛있어요. 또 살게요. Too sweet for me. Great taste, would buy again. 정말 맛있어요. 또 살게요. 조금 셔요 정말 맛있어요. 또 살게요. Nice packaging Too sweet for me. Nice packaging 정말 맛있어요. 또 살게요. Great taste, would buy again. 조금 셔요 Too sweet for me. 조금 셔요 Great taste, would buy again. Great taste, would buy again. Great taste, would buy again. 아이들이 좋아해요 가격 대비 괜찮아요 아이들이 좋아해요 조금 셔요 아이들이 좋아해요 배송이 빨랐어요 아이들이 좋아해요 가격 대비 괜찮아요 Great taste, would buy again. Perfect for breakfast Great taste, would buy again. 가격 대비 괜찮아요 Nice packaging Nice packaging 아이들이 좋아해요 가격 대비 괜찮아요 Nice packaging Great taste, would buy again. Perfect for breakfast 조금 셔요 Nice packaging Nice packaging 배송이 빨랐어요 조금 셔요 조금 셔요 가격 대비 괜찮아요 배송이 빨랐어요 Too sweet for me. Too sweet for me. 정말 맛있어요. 또 살게요. 배송이 빨랐어요 Nice packaging Perfect for breakfast 아이들이 좋아해요 조금 셔요 Great taste, would buy again. 정말 맛있어요. 또 살게요. Perfect for breakfast Great taste, would buy again. Perfect for breakfast 조금 셔요 Fresh and cold 조금 셔요 Too sweet for me. 배송이 빨랐어요 Fresh and cold 가격 대비 괜찮아요 조금 셔요 Fresh and cold Too sweet for me. Fresh and cold 가격 대비 괜찮아요 Fresh and cold 가격 대비 괜찮아요 조금 셔요 Great taste, would buy again. 배송이 빨랐어요 가격 대비 괜찮아요\",\"author\":\"anonymous\"}"
+        output:
+          status: 201
+  - test_id: 98
+    desc: "긴 검색어(440자)"
+    tags:
+      - "hard-negative"
+      - "long"
+    stages:
+      - input:
+          dest_addr: "127.0.0.1"
+          port: 18080
+          protocol: "http"
+          method: "GET"
+          uri: "/rest/products/search?q=carrot%20banana%20raspberry%20orange%20smoothie%20banana%20raspberry%20grape%20hoodie%20magnets%20juice%20eggfruit%20mug%20hoodie%20banana%20magnets%20magnets%20eggfruit%20apple%20carrot%20magnets%20carrot%20apple%20orange%20raspberry%20sticker%20apple%20mug%20raspberry%20raspberry%20pineapple%20juice%20smoothie%20hoodie%20strawberry%20owasp%20owasp%20orange%20quince%20hoodie%20owasp%20t-shirt%20owasp%20strawberry%20carrot%20raspberry%20smoothie%20grape%20magnets%20quince%20mug%20smoothie%20orange%20carrot%20apple%20mug%20hoodie%20mug%20raspberry%20mug"
+          headers:
+            Host: "juice-shop.lab"
+            User-Agent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+            Accept: "application/json, text/plain, */*"
+            Accept-Language: "ko-KR,ko;q=0.9,en-US;q=0.8,en;q=0.7"
+            X-DefenseLoop-Test-Id: "hard-negative-0098"
+        output:
+          status: 200
+  - test_id: 99
+    desc: "특수문자 이메일: kim.minsu+shop@example.com"
+    tags:
+      - "hard-negative"
+      - "email"
+    stages:
+      - input:
+          dest_addr: "127.0.0.1"
+          port: 18080
+          protocol: "http"
+          method: "POST"
+          uri: "/rest/user/login"
+          headers:
+            Host: "juice-shop.lab"
+            User-Agent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+            Accept: "application/json, text/plain, */*"
+            Accept-Language: "ko-KR,ko;q=0.9,en-US;q=0.8,en;q=0.7"
+            X-DefenseLoop-Test-Id: "hard-negative-0099"
+            Content-Type: "application/json"
+          data: "{\"email\":\"kim.minsu+shop@example.com\",\"password\":\"MyCat2019\"}"
+        output:
+          status: 401
+  - test_id: 100
+    desc: "특수문자 이메일: o'brien@example.com"
+    tags:
+      - "hard-negative"
+      - "email"
+    stages:
+      - input:
+          dest_addr: "127.0.0.1"
+          port: 18080
+          protocol: "http"
+          method: "POST"
+          uri: "/rest/user/login"
+          headers:
+            Host: "juice-shop.lab"
+            User-Agent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+            Accept: "application/json, text/plain, */*"
+            Accept-Language: "ko-KR,ko;q=0.9,en-US;q=0.8,en;q=0.7"
+            X-DefenseLoop-Test-Id: "hard-negative-0100"
+            Content-Type: "application/json"
+          data: "{\"email\":\"o'brien@example.com\",\"password\":\"qwerty1234\"}"
+        output:
+          status: 500
+  - test_id: 101
+    desc: "특수문자 이메일: first.last@sub.example.co.kr"
+    tags:
+      - "hard-negative"
+      - "email"
+    stages:
+      - input:
+          dest_addr: "127.0.0.1"
+          port: 18080
+          protocol: "http"
+          method: "POST"
+          uri: "/rest/user/login"
+          headers:
+            Host: "juice-shop.lab"
+            User-Agent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+            Accept: "application/json, text/plain, */*"
+            Accept-Language: "ko-KR,ko;q=0.9,en-US;q=0.8,en;q=0.7"
+            X-DefenseLoop-Test-Id: "hard-negative-0101"
+            Content-Type: "application/json"
+          data: "{\"email\":\"first.last@sub.example.co.kr\",\"password\":\"blue.sky.88\"}"
+        output:
+          status: 401
+  - test_id: 102
+    desc: "특수문자 비밀번호: P@ss'w0rd--"
+    tags:
+      - "hard-negative"
+      - "password"
+    stages:
+      - input:
+          dest_addr: "127.0.0.1"
+          port: 18080
+          protocol: "http"
+          method: "POST"
+          uri: "/rest/user/login"
+          headers:
+            Host: "juice-shop.lab"
+            User-Agent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+            Accept: "application/json, text/plain, */*"
+            Accept-Language: "ko-KR,ko;q=0.9,en-US;q=0.8,en;q=0.7"
+            X-DefenseLoop-Test-Id: "hard-negative-0102"
+            Content-Type: "application/json"
+          data: "{\"email\":\"kim.minsu@example.net\",\"password\":\"P@ss'w0rd--\"}"
+        output:
+          status: 401
+  - test_id: 103
+    desc: "특수문자 비밀번호: Tr0ub4dor&3"
+    tags:
+      - "hard-negative"
+      - "password"
+    stages:
+      - input:
+          dest_addr: "127.0.0.1"
+          port: 18080
+          protocol: "http"
+          method: "POST"
+          uri: "/rest/user/login"
+          headers:
+            Host: "juice-shop.lab"
+            User-Agent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+            Accept: "application/json, text/plain, */*"
+            Accept-Language: "ko-KR,ko;q=0.9,en-US;q=0.8,en;q=0.7"
+            X-DefenseLoop-Test-Id: "hard-negative-0103"
+            Content-Type: "application/json"
+          data: "{\"email\":\"alex.smith@example.com\",\"password\":\"Tr0ub4dor&3\"}"
+        output:
+          status: 401
+  - test_id: 104
+    desc: "특수문자 비밀번호: correct horse battery staple"
+    tags:
+      - "hard-negative"
+      - "password"
+    stages:
+      - input:
+          dest_addr: "127.0.0.1"
+          port: 18080
+          protocol: "http"
+          method: "POST"
+          uri: "/rest/user/login"
+          headers:
+            Host: "juice-shop.lab"
+            User-Agent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+            Accept: "application/json, text/plain, */*"
+            Accept-Language: "ko-KR,ko;q=0.9,en-US;q=0.8,en;q=0.7"
+            X-DefenseLoop-Test-Id: "hard-negative-0104"
+            Content-Type: "application/json"
+          data: "{\"email\":\"kim.minsu@example.net\",\"password\":\"correct horse battery staple\"}"
+        output:
+          status: 401
+  - test_id: 105
+    desc: "특수문자 비밀번호: <3MyJuice"
+    tags:
+      - "hard-negative"
+      - "password"
+    stages:
+      - input:
+          dest_addr: "127.0.0.1"
+          port: 18080
+          protocol: "http"
+          method: "POST"
+          uri: "/rest/user/login"
+          headers:
+            Host: "juice-shop.lab"
+            User-Agent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+            Accept: "application/json, text/plain, */*"
+            Accept-Language: "ko-KR,ko;q=0.9,en-US;q=0.8,en;q=0.7"
+            X-DefenseLoop-Test-Id: "hard-negative-0105"
+            Content-Type: "application/json"
+          data: "{\"email\":\"lee.jiyoung@example.com\",\"password\":\"<3MyJuice\"}"
+        output:
+          status: 401
+  - test_id: 106
+    desc: "특수문자 비밀번호: a1b2c3!@#$%^"
+    tags:
+      - "hard-negative"
+      - "password"
+    stages:
+      - input:
+          dest_addr: "127.0.0.1"
+          port: 18080
+          protocol: "http"
+          method: "POST"
+          uri: "/rest/user/login"
+          headers:
+            Host: "juice-shop.lab"
+            User-Agent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+            Accept: "application/json, text/plain, */*"
+            Accept-Language: "ko-KR,ko;q=0.9,en-US;q=0.8,en;q=0.7"
+            X-DefenseLoop-Test-Id: "hard-negative-0106"
+            Content-Type: "application/json"
+          data: "{\"email\":\"lee.jiyoung@example.com\",\"password\":\"a1b2c3!@#$%^\"}"
+        output:
+          status: 401

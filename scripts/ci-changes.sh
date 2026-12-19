@@ -18,6 +18,7 @@ decide() {
 
 # control-plane 테스트는 docs/design/의 상태 전이표를 읽는다(IncidentStateTest).
 decide control-plane '^(services/control-plane/|docs/design/)'
-decide agent '^services/agent/'
+# 요청 세트 생성기는 agent의 uv 환경으로 검사한다(just reqset-check).
+decide agent '^(services/agent/|waf/requests/)'
 # prettier는 저장소 전체를 보므로 console 작업에서 항상 돈다. 여기서는 eslint·tsc·next build만 정한다.
 decide console '^(apps/console/|package\.json$|package-lock\.json$)'

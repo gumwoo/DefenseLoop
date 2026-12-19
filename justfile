@@ -64,6 +64,25 @@ gen-check: gen
       exit 1
     fi
 
+# 정상·위험 요청 세트(go-ftw 시험 파일과 manifest)를 만든다
+reqset:
+    uv run --project {{agent}} python waf/requests/generate.py
+
+# 요청 세트 생성기 검사와, 커밋된 세트가 생성기 결과와 같은지 검사
+reqset-check: reqset
+    #!/usr/bin/env bash
+    set -euo pipefail
+    cfg={{agent}}/pyproject.toml
+    uv run --project {{agent}} ruff format --check --config "$cfg" waf/requests
+    uv run --project {{agent}} ruff check --config "$cfg" waf/requests
+    uv run --project {{agent}} mypy --strict waf/requests/generate.py
+    dir=waf/requests/generated
+    if ! git diff --quiet -- "$dir" || [ -n "$(git ls-files --others --exclude-standard -- "$dir")" ]; then
+      echo "요청 세트가 생성기 결과와 다르다. just reqset 결과를 커밋한다." >&2
+      git status --short -- "$dir" >&2
+      exit 1
+    fi
+
 # 지금 바뀐 파일에서 새로 생긴 중복만 실패
 dup:
     npx jscpd --changed --fail-on-new-clones
@@ -100,4 +119,4 @@ local-down:
     kind delete cluster --name defenseloop
 
 # CI 필수 검사와 같은 내용
-check: fmt-check lint test gen-check dup
+check: fmt-check lint test gen-check reqset-check dup
