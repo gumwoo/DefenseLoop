@@ -79,8 +79,17 @@ stateDiagram-v2
 
 - 전이는 `UPDATE incident SET state = :next … WHERE id = :id AND state = :expected`로만 한다. 바뀐 행이 0이면 다른 작업이 먼저 옮긴 것이므로 그 결과를 따른다.
 - 모든 전이는 같은 트랜잭션에서 `audit_log`에 `from_state`, `to_state`, `actor`, `reason`을 남긴다. `MANUAL_REQUIRED`로 갈 때 직전 상태는 이 `from_state`로 보존된다.
-- 리소스 잠금: 대상 자산 하나에 `APPLYING`·`VERIFYING`·`ROLLING_BACK` 사건은 하나만 있을 수 있다. DB의 부분 유니크 인덱스(`incident_one_change_per_target`)가 막으므로, `APPROVED → APPLYING`이 이 인덱스에 걸리면 사건은 `APPROVED`에 머물고 나중에 다시 시도한다.
+- 리소스 잠금: 대상 자산 하나에 `APPLYING`·`VERIFYING`·`ROLLING_BACK` 사건은 하나만 있을 수 있다. DB의 부분 유니크 인덱스(`incident_one_change_per_target`)가 막는다. 잠금 구간으로 들어가는 전이(`APPROVED → APPLYING`, `RESOLVED → ROLLING_BACK`)가 이 인덱스에 걸리면 사건은 원래 상태에 머물고 나중에 다시 시도한다.
 - 이 구간의 사건은 `target_asset_id`가 반드시 있다(`incident_changing_has_target`). NULL이면 유니크 인덱스를 빠져나가기 때문이다.
+- 구현은 [`IncidentTransitions`](../../services/control-plane/src/main/java/io/github/gumwoo/defenseloop/incident/IncidentTransitions.java)다.
+  - 결과는 네 가지다. `APPLIED`(바꾸고 감사 로그를 남김), `STALE`(다른 작업이 먼저 옮김), `NOT_FOUND`, `TARGET_BUSY`(잠금 인덱스에 걸림)다.
+  - 전이표에 없는 전이는 UPDATE 전에 예외로 막는다.
+  - 결과를 돌려받으면 호출한 쪽 트랜잭션은 계속 쓸 수 있다. 예외(전이표 위반, CHECK 위반 등)가 나면 호출한 쪽 트랜잭션은 롤백만 할 수 있다.
+  - `STALE`은 READ COMMITTED(PostgreSQL 기본)를 전제로 한다. 호출한 쪽이 REPEATABLE READ 이상이면 직렬화 실패 예외가 난다.
+  - `now()`는 트랜잭션 시작 시각이다. 한 트랜잭션에서 여러 번 전이하면 `state_changed_at`과 `audit_log.occurred_at`이 같으므로, 순서는 `audit_log.id`로 본다.
+  - 호출한 쪽에 트랜잭션이 있으면 거기에 참여한다. 그래서 lease를 확인하는 조건부 UPDATE(`job … WHERE lease_owner = ? AND attempt = ?`)와 같은 트랜잭션에 묶을 수 있다. 펜싱 조건은 호출한 쪽이 건다. 어느 모듈이 이 둘을 묶을지(`jobs`·`execution`은 지금 `incident`에 의존할 수 없다)는 작업 큐를 구현할 때 정한다.
+  - UPDATE는 savepoint 안에서 실행한다. PostgreSQL은 문장 하나가 실패하면 그 트랜잭션을 더 쓰지 못하는데, savepoint 덕분에 `TARGET_BUSY` 뒤에도 호출한 쪽 트랜잭션을 계속 쓸 수 있다.
+  - 감사 기록(`AuditLog.record`)은 트랜잭션 밖에서 부르면 예외가 난다.
 
 ## 기획서에 없어서 v1에서 정한 것
 
@@ -91,4 +100,4 @@ stateDiagram-v2
 
 ## 아직 정하지 않은 것
 
-- `ROLLED_BACK` 뒤에 다시 대응해야 할 때의 처리. `incident.dedup_key`가 유니크라 같은 탐지로 새 사건을 만들 수 없다. 2단계에서 상태 전이를 구현할 때 정한다.
+- `ROLLED_BACK` 뒤에 다시 대응해야 할 때의 처리. `incident.dedup_key`가 유니크라 같은 탐지로 새 사건을 만들 수 없다. 사건을 새로 만들지, 재개 전이(`ROLLED_BACK`에서 나가는 길)를 둘지 함께 정해야 한다. 탐지가 다시 들어오는 경로인 사건 등록(WAF 로그 수집)을 구현할 때 정한다.
