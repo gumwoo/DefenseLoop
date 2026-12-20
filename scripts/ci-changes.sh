@@ -22,3 +22,5 @@ decide control-plane '^(services/control-plane/|docs/design/)'
 decide agent '^(services/agent/|waf/requests/)'
 # prettier는 저장소 전체를 보므로 console 작업에서 항상 돈다. 여기서는 eslint·tsc·next build만 정한다.
 decide console '^(apps/console/|package\.json$|package-lock\.json$)'
+# mini-stack은 Juice Shop 이미지를 deploy/base에서 읽는다.
+decide infra '^(infra/|deploy/base/juice-shop\.yaml$)'

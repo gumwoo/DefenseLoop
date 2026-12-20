@@ -20,6 +20,10 @@ __pycache__/
 *.tfstate
 *.tfstate.*
 *.tfplan
+tfplan
+# 계정 ID 같은 값이 들어간다. 예시는 *.tfvars.example로 커밋한다.
+*.tfvars
+*.tfvars.json
 
 # 시크릿과 개인 설정
 .env

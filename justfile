@@ -118,5 +118,25 @@ local-check:
 local-down:
     kind delete cluster --name defenseloop
 
+# Terraform 포맷과 문법 검사. 자격 증명 없이 돈다.
+tf-check:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    terraform fmt -check -recursive infra/terraform
+    for dir in infra/terraform/*/; do
+      terraform -chdir="$dir" init -backend=false -input=false >/dev/null
+      terraform -chdir="$dir" validate
+    done
+
+# AWS 스택의 plan 파일만 만든다. apply·destroy 레시피는 두지 않는다(사람이 plan을 검토하고 직접 적용).
+# 예: just aws-plan mini-stack
+aws-plan stack profile="defenseloop":
+    #!/usr/bin/env bash
+    set -euo pipefail
+    cd infra/terraform/{{stack}}
+    export AWS_PROFILE={{profile}}
+    terraform init -input=false
+    terraform plan -input=false -out={{stack}}.tfplan
+
 # CI 필수 검사와 같은 내용
-check: fmt-check lint test gen-check reqset-check dup
+check: fmt-check lint test gen-check reqset-check tf-check dup

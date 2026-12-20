@@ -1,0 +1,50 @@
+variable "region" {
+  description = "배포 리전"
+  type        = string
+  default     = "ap-northeast-2"
+}
+
+variable "allowed_account_ids" {
+  description = "이 스택을 만들 수 있는 AWS 계정 ID. 공개 저장소라 커밋하지 않는 terraform.tfvars에 둔다."
+  type        = list(string)
+
+  validation {
+    condition     = length(var.allowed_account_ids) > 0 && alltrue([for id in var.allowed_account_ids : can(regex("^[0-9]{12}$", id))])
+    error_message = "12자리 AWS 계정 ID를 하나 이상 넣는다."
+  }
+}
+
+variable "vpc_cidr" {
+  description = "미니 스택 VPC 대역"
+  type        = string
+  default     = "10.20.0.0/16"
+}
+
+variable "instance_type" {
+  description = "Juice Shop을 돌리고 요청 세트를 보내는 인스턴스. AMI 아키텍처는 이 값에서 정한다."
+  type        = string
+  default     = "t4g.small"
+}
+
+variable "managed_rule_groups" {
+  description = "Web ACL에 처음 넣는 AWS 관리형 규칙 그룹(우선순위는 목록 순서)"
+  type        = list(string)
+  default = [
+    "AWSManagedRulesCommonRuleSet",
+    "AWSManagedRulesSQLiRuleSet",
+    "AWSManagedRulesKnownBadInputsRuleSet",
+    "AWSManagedRulesUnixRuleSet",
+  ]
+}
+
+variable "managed_rules_count_only" {
+  description = "true면 관리형 규칙 그룹을 Count로 둔다(막지 않고 로그에만 남김). 만들 때만 적용된다."
+  type        = bool
+  default     = false
+}
+
+variable "waf_log_retention_days" {
+  description = "WAF 로그 보관 일수. 스택을 지우면 로그 그룹도 지워지므로 결과는 destroy 전에 내보낸다."
+  type        = number
+  default     = 7
+}
