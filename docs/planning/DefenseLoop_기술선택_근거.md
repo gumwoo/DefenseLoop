@@ -100,7 +100,7 @@
   - g4dn(T4 16GB): 가장 싸지만 bf16을 지원하지 않는 세대라 bf16 서빙·학습 비교가 어렵다(예측, 실험 전 확인 필요).
   - g6e(L40S 48GB): 4B 모델에는 과하고 시간당 2.3배 비싸다.
 - **성능 주의(예측)**: 디코딩은 메모리 대역폭에 크게 좌우된다. L4 300GB/s, A10G 계열 600GB/s(NVIDIA 공식, llm-stack.md 인용)라 g5가 시간당 비싸도 처리량이 높아 건당 비용이 비슷하거나 낮을 수 있다. 그래서 실험 C에서 두 인스턴스를 "성공한 분석 1건당 비용"으로 비교하고 고른다.
-- **쿼터**: EC2 "Running On-Demand G and VT instances" 기본값은 0 vCPU다(확인, EC2 문서). 1주차에 쿼터 증가를 요청한다. 실제 계정 값은 미확인(로컬 AWS CLI SSO 토큰 만료).
+- **쿼터**: EC2 "Running On-Demand G and VT instances" 기본값은 0 vCPU다(확인, EC2 문서). 실험 계정의 서울 리전 적용값도 0 vCPU였다(확인, 2026-12-20 Service Quotas 조회). 같은 날 8 vCPU 증가를 요청했고, AWS가 지원 케이스를 열어 검토 중이다(승인 전).
 
 ### 2-3. GPU 노드 구성: AL2023 NVIDIA AMI + NVIDIA device plugin + DCGM exporter
 
@@ -193,7 +193,7 @@
     - `LockToken` 낙관적 잠금. 다른 변경이 끼어들면 `WAFOptimisticLockException`(확인).
     - 변경 전파는 수 초~수 분(확인).
     - Count 모드로 운영 트래픽을 먼저 관측하라고 권장한다(확인).
-  - Internal ALB 연결: WAF FAQ에 리전 리소스(ALB 등)에서 "internet-facing resources as well as internal resources"를 보호할 수 있다고 적혀 있다(확인). 실제 연결은 1주차 Terraform으로 실측한다.
+  - Internal ALB 연결: WAF FAQ에 리전 리소스(ALB 등)에서 "internet-facing resources as well as internal resources"를 보호할 수 있다고 적혀 있다(확인). 실제 연결은 미니 스택 회차(개발계획 3단계)에서 apply로 실측한다. 1단계에서는 연결까지 들어간 `plan`만 만들었다(`infra/terraform/mini-stack`).
 - **비용(확인)**
   - 2027-01-31 사용분까지: Web ACL 5 USD/월 + 룰당 1 USD/월 + 100만 요청당 0.60 USD.
   - 2027-02-01 사용분부터 요금 체계 변경: 보호 리소스당 0.01 USD/시간 + 100만 요청당 0.60 USD. Web ACL·룰 요금 폐지. 프로젝트 기간이 이 날짜를 걸치므로 비용 보고를 두 기간으로 나눈다.
@@ -439,8 +439,8 @@ GPU를 상시 켜면 g6.xlarge만 722.41 USD로 합계가 약 두 배가 된다(
 |---|---|---|
 | NVD 선별 보강 기준 | 확인. KEV 등재 CVE(1영업일 내 목표), 연방정부 사용 소프트웨어, EO 14028 핵심 소프트웨어. 나머지는 Lowest Priority, 2026-03-01 이전 적체분은 Not Scheduled. CNA가 점수를 준 CVE에는 NIST 별도 점수를 더 이상 기본 제공하지 않음 | NIST 2026-04-15 공지 |
 | Qwen3.5 LoRA 호환성 | vLLM LoRA 서빙 지원 확인. 학습은 QLoRA 비권장(Unsloth), `transformers v5` 필수. bf16 LoRA 4B 10GB(Unsloth 수치) | vLLM 지원 모델 표, Unsloth Qwen3.5 가이드 |
-| WAF + Internal ALB | 문서상 가능 확인("internal resources" 보호 가능). 실제 연결은 1주차 실측 | AWS WAF FAQ, 연결 가능 리소스 문서 |
-| AWS 공식 GPU 요금·쿼터 | 요금 확인(g6.xlarge 0.9896 USD/시간 등). G·VT 온디맨드 쿼터 기본값 0 vCPU 확인. 실험 계정의 실제 쿼터는 미확인 | AWS 요금 데이터(2026-12-17 공시), EC2 쿼터 문서 |
+| WAF + Internal ALB | 문서상 가능 확인("internal resources" 보호 가능). 실제 연결은 3단계 미니 스택 회차에서 실측 | AWS WAF FAQ, 연결 가능 리소스 문서 |
+| AWS 공식 GPU 요금·쿼터 | 요금 확인(g6.xlarge 0.9896 USD/시간 등). G·VT 온디맨드 쿼터 기본값 0 vCPU 확인. 실험 계정 적용값도 0 vCPU 확인, 8 vCPU 증가 요청은 검토 중 | AWS 요금 데이터(2026-12-17 공시), EC2 쿼터 문서, Service Quotas 조회(2026-12-20) |
 
 ## 9. 남은 미확인 (구현 중 확인)
 

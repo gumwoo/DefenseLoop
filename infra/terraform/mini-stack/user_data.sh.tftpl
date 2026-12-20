@@ -1,0 +1,15 @@
+#!/bin/bash
+# Amazon Linux 2023에 Docker를 설치하고 Juice Shop을 3000번 포트로 띄운다.
+set -euo pipefail
+
+dnf install -y docker
+systemctl enable --now docker
+
+# user_data는 한 번만 돈다. 이미지 받기가 잠깐 실패해도 대상이 계속 비지 않게 다시 시도한다.
+for attempt in 1 2 3 4 5; do
+  docker pull ${juice_shop_image} && break
+  [ "$attempt" -eq 5 ] && exit 1
+  sleep 15
+done
+
+docker run -d --name juice-shop --restart unless-stopped -p 3000:3000 ${juice_shop_image}

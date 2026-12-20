@@ -8,3 +8,11 @@ misconfigurations:
     paths:
       - "deploy/overlays/local/coraza.yaml"
     statement: coraza-crs 이미지의 entrypoint가 시작할 때 /etc/caddy, /opt/coraza/config의 설정 파일을 생성·수정한다. 로컬 전용 WAF다.
+  - id: AWS-0054
+    paths:
+      - "infra/terraform/mini-stack/alb.tf"
+    statement: 미니 스택 ALB는 내부(internal) ALB이고 요청 세트는 같은 VPC의 인스턴스에서만 보낸다. 사설 인증서 없이 WAF 동작만 재는 실험용 스택이라 HTTP 리스너만 둔다. 매일 destroy한다.
+  - id: AWS-0104
+    paths:
+      - "infra/terraform/mini-stack/app.tf"
+    statement: NAT Gateway 없이 인스턴스가 패키지·컨테이너 이미지·SSM에 닿도록 443 송신만 연다. 수신은 ALB 보안 그룹에서 오는 3000번만 허용한다.
