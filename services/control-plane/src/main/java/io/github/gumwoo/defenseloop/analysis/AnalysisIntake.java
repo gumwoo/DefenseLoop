@@ -1,0 +1,160 @@
+package io.github.gumwoo.defenseloop.analysis;
+
+import static io.github.gumwoo.defenseloop.incident.IncidentState.*;
+
+import io.github.gumwoo.defenseloop.evidence.IncidentEvidence;
+import io.github.gumwoo.defenseloop.incident.IncidentState;
+import io.github.gumwoo.defenseloop.incident.IncidentTransitions;
+import io.github.gumwoo.defenseloop.incident.ResponsePlans;
+import io.github.gumwoo.defenseloop.incident.ResponsePlans.LockedIncident;
+import io.github.gumwoo.defenseloop.validation.PlanValidator;
+import io.github.gumwoo.defenseloop.validation.ValidationContext;
+import io.github.gumwoo.defenseloop.validation.ValidationContext.TargetAsset;
+import io.github.gumwoo.defenseloop.validation.ValidationResult;
+import io.github.gumwoo.defenseloop.validation.Violation;
+import io.github.gumwoo.defenseloop.validation.Violation.Code;
+import java.nio.charset.StandardCharsets;
+import java.util.Comparator;
+import java.util.EnumSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
+import java.util.UUID;
+import java.util.stream.Collectors;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+/**
+ * 모델이 쓴 분석 결과를 받아 저장하고, 검증하고, 사건을 옮긴다. 규칙은 docs/design/approval-flow.md를 따른다.
+ *
+ * <p>세 가지를 사건 행을 잠근 한 트랜잭션에서 한다. 따로 하면 검증하는 사이 다시 분석된 사건이, 검증하지 않은 분석 결과로 VALIDATED가 될 수 있다.
+ */
+@Service
+public class AnalysisIntake {
+
+    public enum Outcome {
+        /** 검증을 통과했다. 사람의 승인을 기다린다. */
+        VALIDATED,
+        /** 대응안이 없거나 검증에서 거절됐다. 이유는 감사 로그에 있다. */
+        MANUAL_REQUIRED,
+        /** 사건이 분석을 기다리는 상태(TRIAGED)가 아니다. 아무것도 저장하지 않았다. */
+        STALE,
+        NOT_FOUND
+    }
+
+    private static final String ANALYSIS = "system:analysis";
+    private static final String VALIDATOR = "system:validator";
+
+    // 대응안이라고 볼 수 없는 결과. PROPOSED를 거치지 않는다(상태 머신의 TRIAGED -> MANUAL_REQUIRED).
+    private static final Set<Code> NO_PROPOSAL =
+            EnumSet.of(Code.SCHEMA_INVALID, Code.MANUAL_REQUIRED_SELECTED, Code.TARGET_MISSING);
+
+    private static final int MAX_VIOLATIONS_IN_REASON = 10;
+
+    private final JdbcClient jdbc;
+    private final ResponsePlans plans;
+    private final IncidentTransitions transitions;
+    private final IncidentEvidence evidence;
+    private final PlanValidator validator;
+
+    AnalysisIntake(
+            JdbcClient jdbc,
+            ResponsePlans plans,
+            IncidentTransitions transitions,
+            IncidentEvidence evidence,
+            PlanValidator validator) {
+        this.jdbc = jdbc;
+        this.plans = plans;
+        this.transitions = transitions;
+        this.evidence = evidence;
+        this.validator = validator;
+    }
+
+    /**
+     * 분석 결과 하나를 받는다. 호출한 쪽에 트랜잭션이 있으면 거기에 참여한다.
+     *
+     * @param raw 모델이 쓴 원문. 계약에 맞지 않아도 된다.
+     */
+    @Transactional
+    public Outcome receive(UUID incidentId, String raw) {
+        Optional<LockedIncident> incident = plans.lock(incidentId);
+        if (incident.isEmpty()) {
+            return Outcome.NOT_FOUND;
+        }
+        if (incident.get().state() != TRIAGED) {
+            return Outcome.STALE;
+        }
+        String targetAssetId = incident.get().targetAssetId();
+        String text = storable(raw);
+        ValidationResult result = validator.validate(text, context(incidentId, targetAssetId));
+        UUID analysisResultId = store(incidentId, text, targetAssetId);
+        plans.replace(incidentId, analysisResultId);
+
+        List<Violation> violations =
+                result instanceof ValidationResult.Rejected rejected ? rejected.violations() : List.of();
+        if (violations.stream().map(Violation::code).anyMatch(NO_PROPOSAL::contains)) {
+            move(incidentId, TRIAGED, MANUAL_REQUIRED, ANALYSIS, "no proposal: " + describe(violations));
+            return Outcome.MANUAL_REQUIRED;
+        }
+        move(incidentId, TRIAGED, PROPOSED, ANALYSIS, "analysis result " + analysisResultId);
+        if (!violations.isEmpty()) {
+            move(incidentId, PROPOSED, MANUAL_REQUIRED, VALIDATOR, "rejected: " + describe(violations));
+            return Outcome.MANUAL_REQUIRED;
+        }
+        move(incidentId, PROPOSED, VALIDATED, VALIDATOR, "all rules passed");
+        return Outcome.VALIDATED;
+    }
+
+    private ValidationContext context(UUID incidentId, String targetAssetId) {
+        Map<String, String> kindByAsset = jdbc
+                .sql("SELECT id, kind FROM asset")
+                .query((rs, row) -> Map.entry(rs.getString("id"), rs.getString("kind")))
+                .list()
+                .stream()
+                .collect(Collectors.toMap(Map.Entry::getKey, Map.Entry::getValue));
+        TargetAsset target =
+                targetAssetId == null ? null : new TargetAsset(targetAssetId, kindByAsset.get(targetAssetId));
+        return new ValidationContext(incidentId.toString(), evidence.idsOf(incidentId), kindByAsset.keySet(), target);
+    }
+
+    private UUID store(UUID incidentId, String text, String targetAssetId) {
+        return jdbc.sql("""
+                        INSERT INTO analysis_result (incident_id, raw, target_asset_id)
+                        VALUES (:incidentId, :raw, :targetAssetId)
+                        RETURNING id
+                        """)
+                .param("incidentId", incidentId)
+                .param("raw", text)
+                .param("targetAssetId", targetAssetId)
+                .query(UUID.class)
+                .single();
+    }
+
+    private void move(UUID incidentId, IncidentState from, IncidentState to, String actor, String reason) {
+        IncidentTransitions.Result result = transitions.transition(incidentId, from, to, actor, reason);
+        if (result != IncidentTransitions.Result.APPLIED) {
+            throw new IllegalStateException("locked incident was not moved: " + result);
+        }
+    }
+
+    /**
+     * PostgreSQL TEXT에 넣을 수 있는 글자로 바꾼다. NUL과 짝이 없는 surrogate는 넣지 못한다. 검증하기 전에 바꿔서, 검증한 글자와 저장한 글자가 늘
+     * 같게 한다.
+     */
+    private static String storable(String raw) {
+        return new String(raw.getBytes(StandardCharsets.UTF_8), StandardCharsets.UTF_8).replace('\0', '\uFFFD');
+    }
+
+    /** 규칙 코드와 위치만 쓴다. 모델이 쓴 문자열은 들어가지 않는다. 대응안이 아닌 이유가 개수에 묻히지 않게 앞에 쓴다. */
+    private static String describe(List<Violation> violations) {
+        String shown = violations.stream()
+                .sorted(Comparator.comparing(violation -> !NO_PROPOSAL.contains(violation.code())))
+                .limit(MAX_VIOLATIONS_IN_REASON)
+                .map(violation -> (violation.code() + " " + violation.path()).strip())
+                .collect(Collectors.joining(", "));
+        int hidden = violations.size() - MAX_VIOLATIONS_IN_REASON;
+        return hidden > 0 ? shown + " (+" + hidden + " more)" : shown;
+    }
+}

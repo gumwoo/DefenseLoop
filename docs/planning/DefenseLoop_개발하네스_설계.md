@@ -78,7 +78,7 @@
 |---|---|---|
 | `incident` | 사건, 상태 머신, 승인 | `audit` |
 | `evidence` | 근거 저장, 검색 결과 ID 체계 | — |
-| `analysis` | 분석 에이전트 호출, LLM 출력 수신 | `incident`, `evidence` |
+| `analysis` | 분석 에이전트 호출, LLM 출력 수신·저장, 검증기 호출과 전이 | `incident`, `evidence`, `validation` |
 | `validation` | 결정적 검증기, 허용 템플릿 | `evidence`, `contract`(계약에서 생성한 타입) |
 | `execution` | WAF·GitOps·NetworkPolicy 어댑터, reconcile | `validation::approved-plan`(named interface)만 |
 | `jobs` | 작업 큐, lease, heartbeat | — |

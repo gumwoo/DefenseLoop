@@ -84,7 +84,7 @@ outbox는 근거 4-4대로 "상태 변경과 이벤트 발행을 한 트랜잭�
 - 콘솔이 쓸 `data` 형식의 타입. 콘솔 REST API는 OpenAPI에서 TS 타입을 생성하기로 했는데(하네스 설계 문서), SSE의 `data`는 OpenAPI에 잘 드러나지 않는다. 콘솔을 만들 때 `contracts/`의 JSON Schema로 옮길지 정한다.
 - 콘솔의 REST 응답에 사건별 마지막 `sequence`를 넣을지. 위 `sequence` 규칙으로 중복을 거르려면 REST로 받은 상태에도 그 값이 있어야 한다. 콘솔 REST API를 만들 때 정한다.
 - 경계 지연 감시. 경계가 오래 멈추면 로그나 지표로 알리고, DB에 `idle_in_transaction_session_timeout`을 둘지 정한다.
-- 사건 전이 이벤트 발행(outbox). 첫 소비자가 생길 때 붙인다. 지금 보이는 후보는 사건이 `PROPOSED`가 되면 검증 작업을 등록하는 것이다([결정적 검증기](plan-validation.md)를 부르는 쪽을 만들 때).
+- 사건 전이 이벤트 발행(outbox). 첫 소비자가 생길 때 붙인다. 검증은 분석 결과를 받는 트랜잭션에서 바로 하므로 필요하지 않았다([분석 결과 수신과 승인](approval-flow.md)). 다음 후보는 사건이 `APPROVED`가 되면 적용 작업을 등록하는 것이다(3단계).
 
 ## 참고
 
