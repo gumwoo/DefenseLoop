@@ -1,0 +1,203 @@
+package io.github.gumwoo.defenseloop.waflog;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+import io.github.gumwoo.defenseloop.TestcontainersConfiguration;
+import java.io.BufferedReader;
+import java.io.IOException;
+import java.io.StringReader;
+import java.sql.Timestamp;
+import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
+import java.util.List;
+import java.util.Map;
+import java.util.Random;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
+import org.springframework.context.annotation.Import;
+import org.springframework.dao.DataAccessException;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
+
+/** waf_event는 이 테스트만 쓰므로 테스트마다 비운다. */
+@Import(TestcontainersConfiguration.class)
+@SpringBootTest
+@ExtendWith(OutputCaptureExtension.class)
+class WafLogIngestTest {
+
+    @Autowired
+    WafLogIngest ingest;
+
+    @Autowired
+    JdbcClient jdbc;
+
+    @BeforeEach
+    void clear() {
+        jdbc.sql("DELETE FROM waf_event").update();
+    }
+
+    private IngestResult ingest(WafLogFormat format, String text) throws IOException {
+        return ingest.ingest(format, new BufferedReader(new StringReader(text)));
+    }
+
+    private Map<String, Object> row(String testId) {
+        return jdbc.sql("SELECT * FROM waf_event WHERE test_id = :testId")
+                .param("testId", testId)
+                .query()
+                .singleRow();
+    }
+
+    private static JsonNode json(Object jsonb) {
+        return JsonMapper.shared().readTree(jsonb.toString());
+    }
+
+    private int count() {
+        return jdbc.sql("SELECT count(*) FROM waf_event").query(Integer.class).single();
+    }
+
+    @Test
+    void ingestingTheSameLogTwiceStoresEachEventOnce() throws IOException {
+        String log = Fixtures.text("coraza-audit.log");
+
+        assertThat(ingest(WafLogFormat.CORAZA_AUDIT_JSON, log)).isEqualTo(new IngestResult(6, 0, 3, 0));
+        assertThat(ingest(WafLogFormat.CORAZA_AUDIT_JSON, log)).isEqualTo(new IngestResult(0, 6, 3, 0));
+        assertThat(count()).isEqualTo(6);
+    }
+
+    @Test
+    void corazaRowKeepsTheFieldsTheJudgeReads() throws IOException {
+        ingest(WafLogFormat.CORAZA_AUDIT_JSON, Fixtures.text("coraza-audit.log"));
+
+        Map<String, Object> row = row("attack-sqli-001");
+        assertThat(row)
+                .containsEntry("source", "CORAZA_AUDIT_JSON")
+                .containsEntry("source_event_id", "erWZSBXsCVMgKaqg")
+                .containsEntry("action", "BLOCK")
+                .containsEntry("terminating_rule_id", "949110")
+                .containsEntry("http_method", "GET")
+                .containsEntry("path", "/rest/products/search")
+                .containsEntry("query", "q=%27%20OR%201%3D1--")
+                .containsEntry("client_ip", "192.168.0.1");
+        assertThat(row.get("terminating_rule_type")).isNull();
+        assertThat(row.get("web_acl_id")).isNull();
+        assertThat(((Timestamp) row.get("occurred_at")).toInstant())
+                .isEqualTo(OffsetDateTime.of(2026, 12, 21, 6, 33, 57, 760938000, ZoneOffset.UTC)
+                        .toInstant());
+        JsonNode matched = json(row.get("matched_rules"));
+        assertThat(matched).hasSize(1);
+        assertThat(matched.get(0).get("ruleId").stringValue()).isEqualTo("942100");
+        assertThat(json(row.get("rate_based_rules"))).isEmpty();
+        assertThat(json(row.get("labels"))).isEmpty();
+        assertThat(jdbc.sql("SELECT count(*) FROM waf_event WHERE test_id IS NULL")
+                        .query(Integer.class)
+                        .single())
+                .isEqualTo(1);
+    }
+
+    @Test
+    void awsRowKeepsRateGroupAndLabelFields() throws IOException {
+        ingest(WafLogFormat.AWS_WAF, Fixtures.text("aws-waf.log"));
+
+        Map<String, Object> rate = row("rate-burst-001");
+        assertThat(rate)
+                .containsEntry("terminating_rule_type", "RATE_BASED")
+                .containsEntry("terminating_rule_id", "lab-rate-limit");
+        JsonNode limit = json(rate.get("rate_based_rules")).get(0);
+        assertThat(limit.get("limitKey").stringValue()).isEqualTo("IP");
+        assertThat(limit.get("maxRateAllowed").longValue()).isEqualTo(100);
+        assertThat(limit.get("evaluationWindowSec").longValue()).isEqualTo(60);
+
+        Map<String, Object> counted = row("hard-negative-003");
+        assertThat(counted).containsEntry("action", "ALLOW");
+        JsonNode matched = json(counted.get("matched_rules"));
+        assertThat(matched).hasSize(2);
+        assertThat(matched.get(1).get("overriddenAction").stringValue()).isEqualTo("BLOCK");
+        assertThat(matched.get(1).get("ruleGroupId").stringValue()).isEqualTo("AWS#AWSManagedRulesSQLiRuleSet");
+        assertThat(json(counted.get("labels")).get(1).stringValue()).isEqualTo("lab:hard-negative");
+
+        assertThat(row("attack-xss-001")).containsEntry("terminating_group_rule_id", "CrossSiteScripting_BODY");
+    }
+
+    @Test
+    void badLinesAreCountedAndTheRestIsStored(CapturedOutput output) throws IOException {
+        String[] good = Fixtures.text("aws-waf.log").split("\n");
+        String log = String.join(
+                "\n",
+                good[0],
+                "{\"ATTACKER-MARKER\":",
+                good[1],
+                "",
+                "{\"httpRequest\":{\"uri\":\"ATTACKER-MARKER\"}}",
+                good[2]);
+
+        assertThat(ingest(WafLogFormat.AWS_WAF, log)).isEqualTo(new IngestResult(3, 0, 1, 2));
+        assertThat(count()).isEqualTo(3);
+        assertThat(output).contains("rejected AWS_WAF log line 2: not valid JSON");
+        assertThat(output).contains("rejected AWS_WAF log line 5: missing timestamp");
+        assertThat(output).doesNotContain("ATTACKER-MARKER");
+    }
+
+    /** 같은 글자를 반복하면 PostgreSQL이 압축해 인덱스 크기 한도에 걸리지 않으므로 압축되지 않는 값을 쓴다. */
+    private static String incompressible(int length) {
+        String alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789";
+        Random random = new Random(42);
+        StringBuilder value = new StringBuilder(length);
+        for (int i = 0; i < length; i++) {
+            value.append(alphabet.charAt(random.nextInt(alphabet.length())));
+        }
+        return value.toString();
+    }
+
+    @Test
+    void attackerControlledValuesAreStoredWithoutStoppingTheBatch() throws IOException {
+        String coraza = Fixtures.lines("coraza-audit.log").stream()
+                .filter(l -> l.contains("\"attack-sqli-001\""))
+                .findFirst()
+                .orElseThrow()
+                .replace("\"attack-sqli-001\"", "\"" + incompressible(3000) + "\"")
+                .replace("q=%27%20OR%201%3D1--", "q=\\u0000\\ud800")
+                .replace("erWZSBXsCVMgKaqg", "longTestIdLine01");
+
+        assertThat(ingest(WafLogFormat.CORAZA_AUDIT_JSON, coraza + "\n" + Fixtures.text("coraza-audit.log")))
+                .isEqualTo(new IngestResult(7, 0, 3, 0));
+        Map<String, Object> row = jdbc.sql(
+                        "SELECT test_id, query FROM waf_event WHERE source_event_id = 'longTestIdLine01'")
+                .query()
+                .singleRow();
+        assertThat(row.get("test_id")).isNull();
+        assertThat(row.get("query")).isEqualTo("q=\uFFFD?");
+    }
+
+    @Test
+    void awsRecordsThatShareARequestIdAreAllStored() throws IOException {
+        String log = Fixtures.text("aws-waf.log")
+                .replace("\"lab-req-0001\"", "\"null\"")
+                .replace("\"lab-req-0002\"", "\"null\"")
+                .replace("\"lab-req-0003\"", "\"" + incompressible(3000) + "\"");
+
+        assertThat(ingest(WafLogFormat.AWS_WAF, log)).isEqualTo(new IngestResult(3, 0, 0, 0));
+        assertThat(ingest(WafLogFormat.AWS_WAF, log)).isEqualTo(new IngestResult(0, 3, 0, 0));
+        assertThat(count()).isEqualTo(3);
+    }
+
+    @Test
+    void databaseErrorStopsTheBatchButKeepsTheLinesBeforeIt() {
+        List<String> lines = Fixtures.lines("coraza-audit.log").stream()
+                .filter(l -> l.contains("\"transaction\""))
+                .toList();
+        // WAF가 만든 값(transaction.id)이 유니크 인덱스 한도를 넘는 경우. 파서는 거절하지 않고 DB 오류가 그대로 올라온다.
+        String broken = lines.get(1).replaceFirst("\"id\":\"[A-Za-z]+\"", "\"id\":\"" + incompressible(3000) + "\"");
+
+        assertThatThrownBy(() ->
+                        ingest(WafLogFormat.CORAZA_AUDIT_JSON, String.join("\n", lines.get(0), broken, lines.get(2))))
+                .isInstanceOf(DataAccessException.class);
+        assertThat(count()).isEqualTo(1);
+    }
+}

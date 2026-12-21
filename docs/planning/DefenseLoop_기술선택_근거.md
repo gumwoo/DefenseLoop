@@ -54,6 +54,7 @@
 | 실시간 전송 | SSE | — | WebSocket |
 | 워크플로 | PostgreSQL 상태 테이블 + SKIP LOCKED + Spring Modulith outbox | Temporal, db-scheduler, pgmq | Kafka/MSK |
 | 결정적 검증기 | Java 코드 + JSON Schema | OPA, Cedar | — |
+| WAF 로그 수집 | control-plane 모듈(Java) | 별도 수집 프로세스(Fluent Bit, Vector) | 분석 에이전트(Python), Coraza OCSF 출력 |
 | 추론 서버 | vLLM | SGLang | TGI, NIM/TensorRT-LLM, Ollama |
 | 서빙 구조 | 단일 Deployment + 사이드카 프록시 | — | KServe, llm-d (MVP 단계) |
 | 기준 모델 | Qwen3-4B-Instruct-2507 | Qwen3.5-4B, Gemma 4 E4B, Foundation-Sec-8B(튜닝 없는 기준선) | EXAONE, HyperCLOVA X SEED, Llama 3.1 베이스 |
@@ -258,6 +259,18 @@
 - **이유**: 검증 항목이 10개 안팎이다(근거 ID 실재, 허용 템플릿, 대상 리소스 소유, 권한 범위, 변경 크기 상한). 형식은 JSON Schema로 먼저 거르고 의미는 코드로 검증하면 거부 사유를 테스트에서 정확히 단언할 수 있다. OWASP Excessive Agency의 "허용 여부는 LLM이 아니라 로직이 판정" 원칙과 같다.
 - **선택하지 않은 대안**: OPA/Rego는 정책과 코드를 나누는 이점이 있지만 정책 작성자가 개발자 본인 한 명이라 그 이점이 실현되지 않고 언어가 하나 더 는다. Cedar는 "누가 무엇을 승인할 수 있는가"(승인자 권한)에만 떼어 쓰는 선택지로 둔다.
 - **재검토 조건**: 규칙이 30개를 넘거나 두 서비스 이상이 같은 정책을 공유하면 OPA로 옮긴다.
+
+### 4-6. WAF 로그 수집: control-plane 모듈
+
+- **결정**: Coraza 감사 로그와 AWS WAF 로그를 control-plane의 `waflog` 모듈이 같은 내부 이벤트로 정규화해 저장한다. 분석 에이전트는 control-plane이 고른 필드만 받는다. 필드 대응과 처리 규칙은 `docs/design/waf-log-ingest.md`에 있다.
+- **이유**
+  - 안전: WAF 로그의 경로·쿼리·헤더는 공격자가 쓴 문자열이다. 이 입력을 처음 파싱하고 저장하는 쪽을 LLM 프로세스와 떼어 둔다(4-1의 경계). 클라우드 로그에 넣은 지시문으로 LLM 디버깅 에이전트를 공격한 LogJack(arXiv 2604.15368, 단일 저자 프리프린트)은 8개 모델 가운데 6개에서 원격 코드 실행(`curl | bash` 등)이 성공했다고 보고했다. 입력 쪽 가드레일은 공격 페이로드 32개 가운데 Azure Prompt Shield가 1개, GCP Model Armor가 0개를 잡았고, AWS Bedrock Guardrails는 도구 결과를 검사하지 않아 측정하지 못했다. 에이전트가 AWS 로그 읽기 자격 증명을 갖지 않아도 된다(OWASP LLM01:2025의 최소 권한).
+  - 구조: 기획서 4절 구조도(보안 로그 → control plane)와 같다. 3단계의 로그 기준 판정기와 사건 생성이 같은 쪽에 있어 한 트랜잭션에 묶을 수 있다. 주기 수집(KEV/EPSS)을 control-plane에 두기로 한 4-4와도 같다.
+- **선택하지 않은 대안**
+  - 분석 에이전트(Python): 요청 세트 도구와 언어가 같지만 위 두 이유에 어긋난다.
+  - 별도 수집 프로세스(Fluent Bit, Vector): 대량 로그에 강하지만 운영할 구성요소가 늘고, 결국 control-plane DB로 넣어야 한다.
+  - Coraza의 OCSF 출력: 로컬 쪽 변환을 Coraza에 맡길 수 있다. 그러나 AWS WAF 로그는 OCSF가 아니어서(Security Lake를 거쳐야 OCSF가 된다) 변환기는 어차피 control-plane에 하나 있어야 한다. 또 coraza v3 3.4.0~3.8.1에는 OCSF 형식에서 감사 로그 부분에 H가 있고 K가 없으면 panic하는 결함(GHSA-94qx-v882-xgh3)이 있고, 로컬 이미지의 Coraza가 v3.8.1이다(`caddy build-info`로 확인). 지금 설정은 K를 넣어 이 조건에 걸리지 않지만, 부분 설정 하나로 panic이 나는 경로는 피한다. JSON 형식을 쓴다.
+- **재검토 조건**: 로그량을 주기 조회로 따라가지 못하면 Firehose → S3와 별도 수집 프로세스로 옮긴다.
 
 ---
 

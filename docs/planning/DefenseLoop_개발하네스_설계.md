@@ -83,6 +83,7 @@
 | `execution` | WAF·GitOps·NetworkPolicy 어댑터, reconcile | `validation::approved-plan`(named interface)만 |
 | `jobs` | 작업 큐, lease, heartbeat | — |
 | `collector` | KEV·EPSS·cvelistV5·NVD 수집 | `evidence` |
+| `waflog` | WAF 로그(Coraza, AWS WAF) 정규화·저장 | — |
 | `audit` | 감사 기록 | — |
 
 - **이 구조가 하는 일**: `analysis`(LLM 쪽)에서 `execution`으로 가는 의존 자체가 테스트에서 실패한다. "AI는 실행 권한이 없다"는 기획서의 핵심 원칙이 문서가 아니라 빌드에서 지켜진다. `execution`은 검증기를 통과한 계획 타입(named interface)만 받을 수 있다.
