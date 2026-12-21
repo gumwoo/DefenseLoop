@@ -237,7 +237,8 @@
 ### 4-3. 실시간 전송: SSE
 
 - **이유**: 필요한 것은 서버→브라우저 단방향 상태 스트림이다. 승인 같은 명령은 REST POST로 분리한다. WebSocket은 양방향이 필요 없고 인증·재연결 코드만 늘어난다.
-- **주의(확인)**: ALB 유휴 타임아웃 기본 60초라 그보다 짧은 heartbeat가 필요하다. 재연결 시 브라우저가 보내는 `Last-Event-ID`에 outbox 이벤트 ID를 쓰면 누락 없이 이어 보낼 수 있다.
+- **주의(확인)**: ALB 유휴 타임아웃 기본 60초라 그보다 짧은 heartbeat가 필요하다.
+- **재연결 위치(2026-12-21 변경)**: 재연결 시 브라우저가 보내는 `Last-Event-ID`로 이어 보낼 위치는 `audit_log`의 (트랜잭션 ID, 행 ID)로 정한다. 처음엔 outbox 이벤트 ID를 쓰려 했다. 그러나 Spring Modulith 2.2.0의 발행 기록(`event_publication`)은 리스너마다 행이 생기고 ID가 무작위 UUID이며, 완료된 기록은 설정에 따라 지워져 이어 읽을 순서가 없다(2026-12-21 jar 확인). outbox는 4-4의 용도(상태 변경과 이벤트 발행을 한 트랜잭션에 묶기)로 남는다. 읽는 규칙은 [docs/design/incident-events.md](../design/incident-events.md).
 
 ### 4-4. 워크플로: PostgreSQL 상태 테이블 + `FOR UPDATE SKIP LOCKED` + Spring Modulith outbox
 
