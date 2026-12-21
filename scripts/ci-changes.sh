@@ -5,7 +5,8 @@
 set -euo pipefail
 
 # -z: 한글 같은 파일명을 따옴표로 감싸지 않게 한다(감싸면 아래 ^ 규칙에 안 걸린다).
-files=$(git diff -z --name-only "$@" | tr '\0' '\n')
+# --no-renames: 파일을 옮기면 새 경로만 나오므로, 원래 경로도 바뀐 것으로 본다.
+files=$(git diff -z --no-renames --name-only "$@" | tr '\0' '\n')
 
 matches() { grep -qE "$1" <<<"$files"; }
 
@@ -16,7 +17,7 @@ decide() {
   if matches "$shared" || matches "$2"; then echo "$1=true"; else echo "$1=false"; fi
 }
 
-# control-plane 테스트는 docs/design/의 상태 전이표를 읽는다(IncidentStateTest).
+# control-plane 테스트는 docs/design/의 상태 전이표와 검증 규칙표를 읽는다(IncidentStateTest, PlanValidatorTest).
 decide control-plane '^(services/control-plane/|docs/design/)'
 # 요청 세트 생성기는 agent의 uv 환경으로 검사한다(just reqset-check).
 decide agent '^(services/agent/|waf/requests/)'

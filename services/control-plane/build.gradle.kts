@@ -54,6 +54,14 @@ jsonSchema2Pojo {
     useTitleAsClassname = true
 }
 
+// 검증기가 실행 중에 계약 스키마를 읽는다.
+tasks.processResources {
+    from("../../contracts") {
+        include("*.schema.json")
+        into("contracts")
+    }
+}
+
 spotless {
     java {
         palantirJavaFormat("2.103.0")
@@ -64,4 +72,7 @@ spotless {
 
 tasks.withType<Test> {
     useJUnitPlatform()
+    // 설계 문서의 표와 계약 예시를 읽는 테스트가 있다. 그 파일만 바뀌어도 다시 돌린다.
+    inputs.dir("../../docs/design")
+    inputs.dir("../../contracts")
 }

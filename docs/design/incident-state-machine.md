@@ -8,45 +8,45 @@
 
 ## 상태
 
-| 상태              | 뜻                                                         |
-| ----------------- | ---------------------------------------------------------- |
-| `DETECTED`        | 탐지 이벤트가 사건으로 등록됨                              |
-| `TRIAGED`         | 자산을 특정하고 근거를 붙여 분석할 준비가 됨               |
-| `PROPOSED`        | 분석 결과(템플릿, 대상 자산)가 계약 스키마를 통과해 저장됨 |
-| `VALIDATED`       | 결정적 검증기를 통과함                                     |
-| `APPROVED`        | 사람이 승인함                                              |
-| `APPLYING`        | 실행기가 대상 정책을 바꾸는 중                             |
-| `VERIFYING`       | 전파를 확인하고 재검증하는 중                              |
-| `RESOLVED`        | 재검증을 통과함                                            |
-| `ROLLING_BACK`    | 변경 전 스냅샷으로 되돌리는 중                             |
-| `ROLLED_BACK`     | 되돌림을 마침(종료 상태)                                   |
-| `MANUAL_REQUIRED` | 자동 처리를 멈추고 사람이 처리함                           |
+| 상태              | 뜻                                                                          |
+| ----------------- | --------------------------------------------------------------------------- |
+| `DETECTED`        | 탐지 이벤트가 사건으로 등록됨                                               |
+| `TRIAGED`         | 자산을 특정하고 근거를 붙여 분석할 준비가 됨                                |
+| `PROPOSED`        | 분석 결과가 계약 스키마를 통과해 저장되고, control-plane이 대상 자산을 정함 |
+| `VALIDATED`       | 결정적 검증기를 통과함                                                      |
+| `APPROVED`        | 사람이 승인함                                                               |
+| `APPLYING`        | 실행기가 대상 정책을 바꾸는 중                                              |
+| `VERIFYING`       | 전파를 확인하고 재검증하는 중                                               |
+| `RESOLVED`        | 재검증을 통과함                                                             |
+| `ROLLING_BACK`    | 변경 전 스냅샷으로 되돌리는 중                                              |
+| `ROLLED_BACK`     | 되돌림을 마침(종료 상태)                                                    |
+| `MANUAL_REQUIRED` | 자동 처리를 멈추고 사람이 처리함                                            |
 
 ## 전이표
 
-| 현재              | 다음              | 언제                                                                              |
-| ----------------- | ----------------- | --------------------------------------------------------------------------------- |
-| `DETECTED`        | `TRIAGED`         | 자산을 특정하고 근거를 붙임                                                       |
-| `DETECTED`        | `MANUAL_REQUIRED` | 자산을 특정할 수 없음                                                             |
-| `TRIAGED`         | `PROPOSED`        | 분석 결과가 계약 스키마를 통과함                                                  |
-| `TRIAGED`         | `MANUAL_REQUIRED` | 분석 실패·타임아웃, 모델이 `MANUAL_REQUIRED`를 고름, 근거 없음                    |
-| `PROPOSED`        | `VALIDATED`       | 결정적 검증 통과(근거 ID 실재, 허용 템플릿, 대상 소유, 변경 크기)                 |
-| `PROPOSED`        | `MANUAL_REQUIRED` | 결정적 검증 실패                                                                  |
-| `VALIDATED`       | `APPROVED`        | 승인자가 승인                                                                     |
-| `VALIDATED`       | `MANUAL_REQUIRED` | 승인자가 반려                                                                     |
-| `APPROVED`        | `APPLYING`        | 대상 자산 잠금을 얻음                                                             |
-| `APPROVED`        | `MANUAL_REQUIRED` | 적용 전에 사람이 중단함                                                           |
-| `APPLYING`        | `VERIFYING`       | 적용 성공, 또는 재수행 전 대조(reconcile)로 이미 반영된 것을 확인                 |
-| `APPLYING`        | `PROPOSED`        | 승인 당시 기준 사양 해시와 현재 사양 해시가 다름(다시 검증·승인)                  |
-| `APPLYING`        | `MANUAL_REQUIRED` | `LockToken` 충돌 재시도 실패, reconcile 결과가 어느 사양과도 다름, 최대 시도 초과 |
-| `VERIFYING`       | `RESOLVED`        | 재검증 통과                                                                       |
-| `VERIFYING`       | `ROLLING_BACK`    | 재검증 실패 기준에 도달                                                           |
-| `VERIFYING`       | `MANUAL_REQUIRED` | 전파 확인 최대 대기 시간 초과                                                     |
-| `RESOLVED`        | `ROLLING_BACK`    | 승인된 롤백 요청                                                                  |
-| `ROLLING_BACK`    | `ROLLED_BACK`     | 스냅샷으로 되돌리고 해시를 확인함                                                 |
-| `ROLLING_BACK`    | `MANUAL_REQUIRED` | 현재 사양이 우리가 적용한 사양과 달라 자동 롤백하지 않음                          |
-| `MANUAL_REQUIRED` | `TRIAGED`         | 사람이 재분석을 요청                                                              |
-| `MANUAL_REQUIRED` | `RESOLVED`        | 사람이 처리 완료로 닫음                                                           |
+| 현재              | 다음              | 언제                                                                                     |
+| ----------------- | ----------------- | ---------------------------------------------------------------------------------------- |
+| `DETECTED`        | `TRIAGED`         | 자산을 특정하고 근거를 붙임                                                              |
+| `DETECTED`        | `MANUAL_REQUIRED` | 자산을 특정할 수 없음                                                                    |
+| `TRIAGED`         | `PROPOSED`        | 분석 결과가 계약 스키마를 통과함                                                         |
+| `TRIAGED`         | `MANUAL_REQUIRED` | 분석 실패·타임아웃, 모델이 `MANUAL_REQUIRED`를 고름, 근거 없음, 대상 자산을 정할 수 없음 |
+| `PROPOSED`        | `VALIDATED`       | [결정적 검증](plan-validation.md) 통과                                                   |
+| `PROPOSED`        | `MANUAL_REQUIRED` | 결정적 검증 실패                                                                         |
+| `VALIDATED`       | `APPROVED`        | 승인자가 승인                                                                            |
+| `VALIDATED`       | `MANUAL_REQUIRED` | 승인자가 반려                                                                            |
+| `APPROVED`        | `APPLYING`        | 대상 자산 잠금을 얻음                                                                    |
+| `APPROVED`        | `MANUAL_REQUIRED` | 적용 전에 사람이 중단함                                                                  |
+| `APPLYING`        | `VERIFYING`       | 적용 성공, 또는 재수행 전 대조(reconcile)로 이미 반영된 것을 확인                        |
+| `APPLYING`        | `PROPOSED`        | 승인 당시 기준 사양 해시와 현재 사양 해시가 다름(다시 검증·승인)                         |
+| `APPLYING`        | `MANUAL_REQUIRED` | `LockToken` 충돌 재시도 실패, reconcile 결과가 어느 사양과도 다름, 최대 시도 초과        |
+| `VERIFYING`       | `RESOLVED`        | 재검증 통과                                                                              |
+| `VERIFYING`       | `ROLLING_BACK`    | 재검증 실패 기준에 도달                                                                  |
+| `VERIFYING`       | `MANUAL_REQUIRED` | 전파 확인 최대 대기 시간 초과                                                            |
+| `RESOLVED`        | `ROLLING_BACK`    | 승인된 롤백 요청                                                                         |
+| `ROLLING_BACK`    | `ROLLED_BACK`     | 스냅샷으로 되돌리고 해시를 확인함                                                        |
+| `ROLLING_BACK`    | `MANUAL_REQUIRED` | 현재 사양이 우리가 적용한 사양과 달라 자동 롤백하지 않음                                 |
+| `MANUAL_REQUIRED` | `TRIAGED`         | 사람이 재분석을 요청                                                                     |
+| `MANUAL_REQUIRED` | `RESOLVED`        | 사람이 처리 완료로 닫음                                                                  |
 
 ```mermaid
 stateDiagram-v2
