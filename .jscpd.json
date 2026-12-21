@@ -11,5 +11,6 @@
     "**/gradlew.bat",
     "**/gradle/wrapper/**"
   ],
-  "minTokens": 50
+  "minTokens": 50,
+  "ignorePattern": ["import\\s+(static\\s+)?[\\w.*]+;"]
 }
