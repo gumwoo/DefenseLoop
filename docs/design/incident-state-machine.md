@@ -87,7 +87,7 @@ stateDiagram-v2
   - 결과를 돌려받으면 호출한 쪽 트랜잭션은 계속 쓸 수 있다. 예외(전이표 위반, CHECK 위반 등)가 나면 호출한 쪽 트랜잭션은 롤백만 할 수 있다.
   - `STALE`은 READ COMMITTED(PostgreSQL 기본)를 전제로 한다. 호출한 쪽이 REPEATABLE READ 이상이면 직렬화 실패 예외가 난다.
   - `now()`는 트랜잭션 시작 시각이다. 한 트랜잭션에서 여러 번 전이하면 `state_changed_at`과 `audit_log.occurred_at`이 같으므로, 순서는 `audit_log.id`로 본다.
-  - 호출한 쪽에 트랜잭션이 있으면 거기에 참여한다. 그래서 lease를 확인하는 조건부 UPDATE(`job … WHERE lease_owner = ? AND attempt = ?`)와 같은 트랜잭션에 묶을 수 있다. 펜싱 조건은 호출한 쪽이 건다. 어느 모듈이 이 둘을 묶을지(`jobs`·`execution`은 지금 `incident`에 의존할 수 없다)는 작업 큐를 구현할 때 정한다.
+  - 호출한 쪽에 트랜잭션이 있으면 거기에 참여한다. 그래서 lease를 확인하는 조건부 UPDATE(`JobQueue.succeed`, [작업 큐](job-queue.md)의 "완료와 펜싱")와 같은 트랜잭션에 묶을 수 있다. 펜싱 조건은 호출한 쪽이 건다. 어느 모듈이 이 둘을 묶을지(`jobs`·`execution`은 지금 `incident`에 의존할 수 없다)는 사건 상태를 바꾸는 첫 워커를 만들 때 정한다.
   - UPDATE는 savepoint 안에서 실행한다. PostgreSQL은 문장 하나가 실패하면 그 트랜잭션을 더 쓰지 못하는데, savepoint 덕분에 `TARGET_BUSY` 뒤에도 호출한 쪽 트랜잭션을 계속 쓸 수 있다.
   - 감사 기록(`AuditLog.record`)은 트랜잭션 밖에서 부르면 예외가 난다.
 
