@@ -34,6 +34,7 @@ public class IncidentTransitions {
     }
 
     static final String ACTION = "INCIDENT_TRANSITION";
+    static final String SUBJECT_TYPE = "incident";
     private static final String LOCK_INDEX = "incident_one_change_per_target";
 
     private final JdbcClient jdbc;
@@ -62,8 +63,8 @@ public class IncidentTransitions {
         if (reason == null || reason.isBlank()) {
             throw new IllegalArgumentException("reason is required");
         }
-        AuditEntry entry =
-                new AuditEntry(actor, ACTION, "incident", incidentId.toString(), expected.name(), next.name(), reason);
+        AuditEntry entry = new AuditEntry(
+                actor, ACTION, SUBJECT_TYPE, incidentId.toString(), expected.name(), next.name(), reason);
 
         int updated;
         try {
