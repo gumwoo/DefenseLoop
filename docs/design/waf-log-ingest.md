@@ -1,0 +1,100 @@
+# WAF 로그 수집
+
+로컬 Coraza 감사 로그와 AWS WAF 로그를 같은 내부 이벤트(`waf_event`)로 바꿔 저장하는 규칙이다. 3단계 로그 기준 판정기가 이 이벤트를 시험 ID로 찾아 요청마다 차단·허용과 걸린 규칙을 판정한다.
+
+- 구현은 `waflog` 모듈이다. [`WafLogIngest`](../../services/control-plane/src/main/java/io/github/gumwoo/defenseloop/waflog/WafLogIngest.java)가 줄을 읽고, [`CorazaAuditLogParser`](../../services/control-plane/src/main/java/io/github/gumwoo/defenseloop/waflog/CorazaAuditLogParser.java)와 [`AwsWafLogParser`](../../services/control-plane/src/main/java/io/github/gumwoo/defenseloop/waflog/AwsWafLogParser.java)가 [`WafEvent`](../../services/control-plane/src/main/java/io/github/gumwoo/defenseloop/waflog/WafEvent.java)로 바꾼다. 테이블은 [`V3__waf_event.sql`](../../services/control-plane/src/main/resources/db/migration/V3__waf_event.sql)이다.
+- 분석 에이전트(Python)가 아니라 control-plane에 둔 이유는 기술선택 근거 4-6절에 있다. 이 문서는 지금 코드가 하는 일, 이 코드를 부르는 쪽이 지킬 규칙, 아직 남은 일을 적는다.
+- 이벤트는 control-plane 안에서만 쓴다. 다른 서비스로 넘기게 되면 그때 `contracts/`에 스키마를 만든다.
+- 아래의 Coraza·PostgreSQL 동작 수치는 로컬 Docker로 한 번 돌린 [실험](../../experiments/probe-waf-log-ingest/README.md)의 원자료에서 왔다.
+
+## 입력
+
+`ingest(format, lines)`는 줄 단위 텍스트를 끝까지 읽는다. 형식은 부르는 쪽이 정한다. 내용을 보고 형식을 추측하지 않는다.
+
+### Coraza 감사 로그(`CORAZA_AUDIT_JSON`)
+
+- coraza-crs 이미지의 표준 출력을 그대로 넣는다. 시작 메시지와 Caddy 로그 같은, 감사 로그가 아닌 줄은 건너뛴다.
+  - `{`로 시작하지 않는 줄은 경고 없이 건너뛴 줄로 센다. `kubectl logs --timestamps`나 CRI 로그 파일처럼 줄 앞에 접두사가 붙은 출력은 접두사를 떼고 넣어야 한다. 그대로 넣으면 감사 로그가 하나도 저장되지 않는다.
+  - CRI 로그 파일은 긴 줄을 나눈다. containerd는 `max_container_log_line_size`(기본 16384바이트)보다 긴 줄을 여러 줄로 나누고(containerd CRI 설정 문서), CRI 로그 형식은 나뉜 조각에 `P`, 마지막 조각에 `F` 태그를 붙인다(kubelet CRI 로깅 설계 문서). 접두사만 떼고 넣으면 첫 조각은 JSON이 아니어서 거절되고 나머지 조각은 건너뛴다. 감사 줄의 길이는 요청을 보낸 쪽이 늘릴 수 있다. 실험에서 헤더 이름이 16,000자인 요청의 감사 줄은 20,079바이트였다. 그래서 이 출력을 읽는 쪽은 `P` 조각을 이어 붙인 뒤 넣어야 한다. 실제 kind 노드에서 나뉘는 모습은 아직 보지 않았다.
+- 감사 로그 설정은 local 오버레이(`deploy/overlays/local/coraza.yaml`)에 넣었다.
+  - `CORAZA_AUDIT_ENGINE=On`: 모든 요청을 남긴다. 이미지 기본값 `RelevantOnly`는 규칙에 걸렸거나 응답 상태가 기본 패턴 `^(?:5|4[0-9][0-35-9])`(5xx, 그리고 404·414처럼 끝자리가 4인 것을 뺀 4xx)에 맞는 요청만 남긴다. 기본값으로 띄운 이미지에 요청 7건을 보냈을 때 감사 기록은 차단된 2건(403)과 500 응답 2건, 모두 4건이었다. 200으로 통과한 3건은 남지 않았다. 정상 요청이 허용됐는지 로그로 확인하려면 `On`이어야 한다. `On`에서는 같은 7건이 모두 남았다.
+  - `CORAZA_AUDIT_LOG_PARTS=ABFHKZ`: 걸린 규칙(K)을 넣는다. 기본값 `ABIJDEFHZ`에는 K가 없어 규칙 메시지의 `data`가 `null`이고 규칙 ID를 읽을 수 없다. 파서는 이런 기록을 거절한다. 요청·응답 본문(C, E, I)과 업로드 파일 정보(J)는 판정에 쓰지 않으므로 뺐다. 기본값에서는 500 응답의 본문(E)이 기록에 들어갔다. 본문을 빼도 K의 `data`(`Matched Data: … found within ARGS:json.email: …`)에는 규칙에 걸린 인자 값이 그대로 남는다. 이 모듈은 규칙 ID만 옮기고 이 값은 저장하지 않지만, 원본 표준 출력에는 남는다.
+  - 위 두 값으로 띄운 이미지(uid 1000, 권한은 `NET_BIND_SERVICE`만)에서 감사 로그가 표준 출력에 나오는 것을 Docker로 확인했다([실험](../../experiments/probe-waf-log-ingest/README.md)). kind 클러스터에 적용한 확인은 아직 하지 않았다.
+- 형식은 JSON이다. Coraza에도 OCSF 출력이 있지만 AWS 로그 변환기가 어차피 필요하고, 이미지의 Coraza(v3.8.1)에는 OCSF 형식에서 부분 설정에 따라 panic하는 결함(GHSA-94qx-v882-xgh3)이 있어 쓰지 않는다(근거 4-6절).
+
+### AWS WAF 로그(`AWS_WAF`)
+
+- 한 줄에 기록 하나다. 빈 줄은 건너뛴다.
+- CloudWatch Logs·S3·Firehose 같은 전달 경로에서 기록을 꺼내 한 줄씩 넣는 일은 부르는 쪽이 한다(아래 "아직 하지 않은 것").
+- 테스트의 AWS 로그는 합성이다. AWS WAF 개발자 안내서의 필드 설명과 예시 구조를 따르고, 이 저장소의 시험 ID와 AWS 문서의 예시 계정(111122223333)을 넣었다. 실제 로그와 맞는지는 3단계 AWS 회차에서 확인한다.
+
+## 필드 대응
+
+| 이벤트 필드                 | Coraza                                                                                      | AWS WAF                                                                                                                       |
+| --------------------------- | ------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| `source_event_id`           | `transaction.id`                                                                            | 기록 줄(앞뒤 공백 제외)의 SHA-256(아래)                                                                                       |
+| `occurred_at`               | `transaction.unix_timestamp`(나노초)                                                        | `timestamp`(밀리초)                                                                                                           |
+| `test_id`                   | `request.headers`에서 이름이 `x-defenseloop-test-id`인 헤더의 첫 값(형식이 맞을 때만, 아래) | `httpRequest.headers`에서 이름이 같은 첫 헤더의 값(같은 조건)                                                                 |
+| `action`                    | `is_interrupted`면 `BLOCK`, 아니면 `ALLOW`                                                  | `action`                                                                                                                      |
+| `terminating_rule_id`       | 차단한 규칙의 `data.id`(아래)                                                               | `terminatingRuleId`                                                                                                           |
+| `terminating_rule_type`     | 없음                                                                                        | `terminatingRuleType`                                                                                                         |
+| `terminating_group_rule_id` | 없음                                                                                        | 규칙 그룹이 요청을 끝냈을 때 그 그룹의 `terminatingRule.ruleId`(아래)                                                         |
+| `matched_rules`             | 차단한 규칙을 뺀 `messages[].data.id`                                                       | `nonTerminatingMatchingRules[]`, `ruleGroupList[].nonTerminatingMatchingRules[]`, 요청을 끝내지 않은 그룹의 `terminatingRule` |
+| `rate_based_rules`          | 없음                                                                                        | `rateBasedRuleList[]`의 `rateBasedRuleId`, 이름, `limitKey`, `maxRateAllowed`, `evaluationWindowSec`                          |
+| `labels`                    | 없음                                                                                        | `labels[].name`                                                                                                               |
+| `http_method`               | `request.method`                                                                            | `httpRequest.httpMethod`                                                                                                      |
+| `path`, `query`             | `request.uri`를 첫 `?`에서 나눈 앞뒤(뒤가 비어 있으면 null)                                 | `httpRequest.uri`, `httpRequest.args`(빈 문자열이면 null)                                                                     |
+| `client_ip`                 | `transaction.client_ip`                                                                     | `httpRequest.clientIp`                                                                                                        |
+| `web_acl_id`                | 없음                                                                                        | `webaclId`(필드 설명은 GUID, 문서 예시는 ARN)                                                                                 |
+
+- 헤더 이름은 대소문자를 가리지 않는다.
+- Coraza는 요청 헤더 이름을 JSON 키로 남긴다. Jackson 기본값은 키를 50,000자까지만 받아 그보다 긴 헤더 이름 하나로 감사 줄 전체가 거절되므로, 키 한도를 문자열 값과 같게(1억 자) 올렸다. 지금 이미지는 Caddy가 헤더 이름 24,000자 요청을 431로 돌려보내 이 경우가 WAF까지 오지 않지만(16,000자는 통과), 파서가 앞단 프록시 설정에 기대지 않게 했다.
+- 시험 ID 헤더는 누구나 보낼 수 있다. 값이 시험 ID 형식(영숫자로 시작하고 영숫자·점·밑줄·하이픈만, 128자 이하)이 아니면 `test_id`를 null로 두고 이벤트는 그대로 저장한다. 형식 검사가 없으면 긴 값 하나로 수집이 멈춘다. 인덱스가 걸린 TEXT 열에 압축되지 않는 무작위 3,000자를 넣으면 `index row size 3016 exceeds btree version 4 maximum 2704`로 INSERT가 실패하고, 같은 글자를 반복한 3,000자는 44바이트로 압축돼 저장된다([실험](../../experiments/probe-waf-log-ingest/README.md)). `ingest`는 DB 오류를 그대로 올리므로 같은 묶음을 다시 넣어도 그 줄에서 다시 멈춘다.
+- Coraza
+  - 감사 로그에는 규칙마다 차단했는지를 나타내는 필드가 없다. `is_interrupted`가 참일 때, `error_message`가 `[client "…"] Coraza: Access denied`로 시작하는 첫 메시지의 규칙을 차단 규칙으로 본다. 메시지 뒤쪽에는 요청 값이 들어가므로(`[data "Matched Data: …"]`) 앞부분에만 맞춘다. 그런 메시지가 없으면 `terminating_rule_id`는 null이다.
+  - 이 판정은 Coraza의 메시지 문구에 기댄다. 문구가 바뀌면 차단 규칙이 경고 없이 null이 된다. 같은 표준 출력의 Caddy 줄(`"msg":"WAF rule violation detected"`)에는 `unique_id`(감사 로그의 `transaction.id`와 같다), `rule_id`, `"action":"deny"`가 구조화돼 있다. 두 줄을 이어 읽어야 해서 지금은 쓰지 않는다. 판정기는 `BLOCK`인데 `terminating_rule_id`가 null인 이벤트를 이상으로 다뤄야 한다.
+  - CRS 기본 설정(이상 점수 방식)에서는 차단을 949110 같은 평가 규칙이 내리고, 실제로 걸린 탐지 규칙(942100 등)은 `matched_rules`에 들어간다. 판정기는 둘 다 봐야 한다.
+  - 규칙마다 동작을 남기지 않아 `matched_rules[].action`은 null이다.
+  - 차단한 요청은 `response.status`가 0으로 남아(Caddy는 403을 보냈다) 응답 상태는 옮기지 않았다.
+- AWS
+  - `terminatingRuleId`는 아무 규칙도 요청을 끝내지 않으면 `Default_Action`이다. 규칙 그룹이 끝냈으면 그룹을 가리킨다. 필드 설명은 이때 `ruleGroupId`와 같다고 하지만, 문서 예시에는 Web ACL 안의 참조 이름(`RG-Reference`)과 ARN 형식의 `ruleGroupId`가 따로 나온다. 관리형 그룹도 Web ACL의 규칙 이름(mini-stack은 `AWSManagedRulesCommonRuleSet`)과 `ruleGroupId`가 다를 것으로 본다(추정, 3단계에서 실제 로그로 확인).
+  - 그룹 안에서 끝낸 규칙은 `terminating_group_rule_id`에 따로 둔다. `terminatingRuleType`이 `GROUP`이나 `MANAGED_RULE_GROUP`일 때만 채운다. `terminatingRule`이 있는 그룹이 하나면 그 그룹의 규칙이다. 둘 이상이면 `ruleGroupId`가 `terminatingRuleId`와 같은 그룹만 고르고, 그런 그룹이 없으면 고르지 않고 null로 둔다. 어느 그룹이 끝냈는지 로그만으로 가릴 수 없는데, 틀린 규칙을 차단 규칙으로 적는 것보다 비워 두는 편이 판정기에 안전하다.
+  - 고르지 않은 그룹에 있는 `terminatingRule`은 AWS가 남긴 동작 그대로 `matched_rules`에 넣는다. 그룹 전체를 Count로 덮어쓰면(mini-stack의 `managed_rules_count_only`) AWS가 "막았을 규칙"을 이 자리에 남길 수 있는데, 받은 문서로는 확인하지 못했다. 이때 `ALLOW` 이벤트의 `matched_rules`에 동작이 `BLOCK`인 규칙이 들어간다. 3단계 회차에서 실제 로그로 확인한다.
+  - 규칙 그룹 안의 규칙을 Count로 덮어쓰면 원래 동작이 `overriddenAction`에 남는다. 오탐을 볼 때 "Count가 아니었으면 막혔을 요청"을 가릴 수 있어 `matched_rules[].overriddenAction`으로 옮긴다.
+  - `rateBasedRuleList`는 Web ACL에서 평가한 속도 기반 규칙 전부다. 이 요청이 속도 규칙에 막혔는지는 `terminating_rule_type = 'RATE_BASED'`로 본다. 평가하지 못한 규칙은 `rateBasedRuleId`가 `NO_EVALUATION_PERFORMED`다.
+  - `evaluationWindowSec`가 문서 예시에 문자열로 나온다. 정수와 숫자로 된 문자열을 모두 받고 그 밖의 값은 null로 둔다.
+  - `labels`는 AWS가 처음 100개만 남긴다.
+  - 옮기지 않는 것: `excludedRules`(규칙 그룹 안의 규칙을 제외했을 때의 목록. 필드 설명으로는 제외한 규칙에 걸린 것이 여기 남는 것으로 읽히지만 확인하지 못했다. 이 저장소의 Terraform은 규칙 제외를 쓰지 않는다), `terminatingRuleMatchDetails`·`ruleMatchDetails`(일치한 요청 값), 헤더 전체, `country`.
+
+## 처리 규칙
+
+- 같은 `(source, source_event_id)`가 이미 있으면 넣지 않고 `duplicates`로 센다. 중간에 실패한 묶음은 처음부터 다시 넣으면 된다.
+  - 시험 ID는 유니크가 아니다. 같은 시험을 다시 보내거나, WAF에 닿는 누군가가 같은 시험 ID 헤더를 붙이면(시험 ID는 예측할 수 있다) 같은 `test_id`의 이벤트가 여럿 생긴다. 판정기는 시험 ID 하나에 이벤트 하나를 가정하지 말고, 보낸 시각과 요청 내용으로 자기 요청을 골라야 한다.
+  - Coraza `transaction.id`는 Coraza가 요청마다 만든다(표본에서 영문 16자).
+  - AWS는 `httpRequest.requestId` 대신 기록 줄(앞뒤 공백 제외)의 SHA-256을 키로 쓴다. `requestId`는 ALB 앞에서는 trace ID인데(AWS 문서) 클라이언트가 보낸 `X-Amzn-Trace-Id`가 얼마나 반영되는지 확인하지 못했고, 문서 예시(ALB)에는 문자열 `"null"`이 나온다. 이 값을 키로 쓰면 서로 다른 요청이 같은 키가 되어 뒤의 요청이 중복으로 버려지거나(공격자가 자기 요청을 로그에서 지우는 경로), 긴 값이 유니크 인덱스 한도에 걸려 수집이 멈춘다. 같은 기록을 다시 넣으면 줄이 그대로 같으므로 중복은 걸러진다. 대신 같은 기록이 바이트가 다르게(필드 순서 등) 다시 오면 두 번 저장된다. `requestId`는 저장하지 않는다.
+- 줄마다 따로 커밋한다. `ingest`는 트랜잭션을 열지 않는다.
+- 공격자가 쓴 값 때문에 줄을 거절하지 않는다. 거절하면 그 요청이 로그에서 사라진다. 거절은 WAF가 만드는 값이 없거나 틀린 경우에만 한다.
+- 이벤트로 보이지만 다음에 해당하면 그 줄을 거절(`rejected`)하고 다음 줄로 간다.
+  - JSON 객체가 아니다.
+  - Coraza `transaction.id`, 시각(양의 정수, AWS는 9999년 말까지), 동작(AWS `action`, Coraza `is_interrupted`)이 없거나 형식이 틀리다. AWS는 `httpRequest`가 없거나 걸린 규칙에 `ruleId`가 없어도 거절한다.
+  - Coraza 메시지에 규칙 데이터(부분 K)가 없다.
+- 그 밖의 선택 필드가 없거나 형식이 틀리면 null이나 빈 목록으로 둔다.
+- 문자열의 NUL 문자는 U+FFFD로 바꿔 저장한다. PostgreSQL은 문자 타입에 NUL을 저장하지 못한다(PostgreSQL 문서 8.3절). 바꾸지 않으면 INSERT가 `invalid byte sequence for encoding "UTF8": 0x00`으로 실패한다([실험](../../experiments/probe-waf-log-ingest/README.md)).
+- 짝이 없는 UTF-16 서로게이트(JSON의 `\ud800`)는 거절하지 않는다. JDBC 드라이버가 `?`로 바꿔 저장한다.
+- DB 오류는 예외로 올라간다. 그 앞 줄까지는 저장돼 있다. 공격자가 쓴 값으로는 DB 오류가 나지 않게 위의 처리를 둔다.
+- `occurred_at`은 마이크로초까지만 남는다(PostgreSQL `timestamptz`).
+
+## 공격자가 쓴 값
+
+- `path`, `query`, `test_id`는 요청을 보낸 쪽이 쓴 문자열이다. 이 모듈은 이 값을 해석하지 않고 정해진 열에 그대로 넣는다.
+- 거절 로그(WARN)에는 형식, 줄 번호, 정해진 이유 문구만 남긴다. 로그 값과 JSON 파서의 오류 메시지는 넣지 않는다.
+- 이 값을 LLM에 넘길 때의 처리는 분석 단계에서 정한다. 로그에 심긴 지시문이 잘못된 대응을 유도하는 위협은 허용 템플릿과 결정적 검증기가 막는다(근거 5-7절). 이 모듈은 그 일을 하지 않는다.
+
+## 아직 하지 않은 것
+
+- 전달 경로. 지금은 `ingest`를 부르는 쪽이 없다.
+  - 로컬: kind의 Coraza 컨테이너 출력을 가져와 넣는 경로. 3단계 판정기와 같이 붙인다. 접두사를 떼고 16KiB에서 나뉜 줄을 이어 붙여야 한다(위 "입력").
+  - AWS: CloudWatch Logs 조회. 3단계 AWS 회차에서 실제 로그 형식(특히 요청 헤더가 남는지)과 함께 확인한다.
+- 사건 증거 연결. `evidence.source`에 `WAF_LOG`가 이미 있다. 사건에 붙일 때 이벤트를 증거로 연결한다.
+- 보존 기간과 삭제.
+- 처리량. 줄마다 INSERT 한 번이다. 측정하지 않았다.

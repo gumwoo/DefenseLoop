@@ -1,0 +1,176 @@
+{
+  "default": {
+    "env": {},
+    "auditRecords": 4,
+    "requests": {
+      "benign-flow-001": {
+        "statusSent": 200,
+        "audit": null
+      },
+      "benign-flow-002": {
+        "statusSent": 200,
+        "audit": null
+      },
+      "attack-sqli-001": {
+        "statusSent": 403,
+        "audit": {
+          "isInterrupted": true,
+          "loggedResponseStatus": 0,
+          "ruleIds": [null, null],
+          "lineBytes": 2196,
+          "longestHeaderName": 21
+        }
+      },
+      "attack-xss-001": {
+        "statusSent": 403,
+        "audit": {
+          "isInterrupted": true,
+          "loggedResponseStatus": 0,
+          "ruleIds": [null, null, null, null, null],
+          "lineBytes": 4684,
+          "longestHeaderName": 21
+        }
+      },
+      "hard-negative-001": {
+        "statusSent": 200,
+        "audit": null
+      },
+      "hard-negative-002": {
+        "statusSent": 500,
+        "audit": {
+          "isInterrupted": false,
+          "loggedResponseStatus": 500,
+          "ruleIds": [],
+          "lineBytes": 3071,
+          "longestHeaderName": 21
+        }
+      },
+      "missing-001": {
+        "statusSent": 500,
+        "audit": {
+          "isInterrupted": false,
+          "loggedResponseStatus": 500,
+          "ruleIds": [],
+          "lineBytes": 4284,
+          "longestHeaderName": 21
+        }
+      }
+    },
+    "headerNameLength": {}
+  },
+  "on-abfhkz": {
+    "env": {
+      "CORAZA_AUDIT_ENGINE": "On",
+      "CORAZA_AUDIT_LOG_PARTS": "ABFHKZ"
+    },
+    "auditRecords": 11,
+    "requests": {
+      "benign-flow-001": {
+        "statusSent": 200,
+        "audit": {
+          "isInterrupted": false,
+          "loggedResponseStatus": 200,
+          "ruleIds": [],
+          "lineBytes": 1180,
+          "longestHeaderName": 21
+        }
+      },
+      "benign-flow-002": {
+        "statusSent": 200,
+        "audit": {
+          "isInterrupted": false,
+          "loggedResponseStatus": 200,
+          "ruleIds": [],
+          "lineBytes": 1171,
+          "longestHeaderName": 21
+        }
+      },
+      "attack-sqli-001": {
+        "statusSent": 403,
+        "audit": {
+          "isInterrupted": true,
+          "loggedResponseStatus": 0,
+          "ruleIds": [942100, 949110],
+          "lineBytes": 4067,
+          "longestHeaderName": 21
+        }
+      },
+      "attack-xss-001": {
+        "statusSent": 403,
+        "audit": {
+          "isInterrupted": true,
+          "loggedResponseStatus": 0,
+          "ruleIds": [941100, 941110, 941160, 941390, 949110],
+          "lineBytes": 15334,
+          "longestHeaderName": 21
+        }
+      },
+      "hard-negative-001": {
+        "statusSent": 200,
+        "audit": {
+          "isInterrupted": false,
+          "loggedResponseStatus": 200,
+          "ruleIds": [],
+          "lineBytes": 1181,
+          "longestHeaderName": 21
+        }
+      },
+      "hard-negative-002": {
+        "statusSent": 500,
+        "audit": {
+          "isInterrupted": false,
+          "loggedResponseStatus": 500,
+          "ruleIds": [],
+          "lineBytes": 1154,
+          "longestHeaderName": 21
+        }
+      },
+      "missing-001": {
+        "statusSent": 500,
+        "audit": {
+          "isInterrupted": false,
+          "loggedResponseStatus": 500,
+          "ruleIds": [],
+          "lineBytes": 1091,
+          "longestHeaderName": 21
+        }
+      }
+    },
+    "headerNameLength": {
+      "header-name-1000": {
+        "statusSent": 403,
+        "audit": {
+          "isInterrupted": true,
+          "loggedResponseStatus": 0,
+          "ruleIds": [942100, 949110],
+          "lineBytes": 5079,
+          "longestHeaderName": 1000
+        }
+      },
+      "header-name-12000": {
+        "statusSent": 403,
+        "audit": {
+          "isInterrupted": true,
+          "loggedResponseStatus": 0,
+          "ruleIds": [942100, 949110],
+          "lineBytes": 16079,
+          "longestHeaderName": 12000
+        }
+      },
+      "header-name-16000": {
+        "statusSent": 403,
+        "audit": {
+          "isInterrupted": true,
+          "loggedResponseStatus": 0,
+          "ruleIds": [942100, 949110],
+          "lineBytes": 20079,
+          "longestHeaderName": 16000
+        }
+      },
+      "header-name-24000": {
+        "statusSent": 431,
+        "audit": null
+      }
+    }
+  }
+}

@@ -30,6 +30,12 @@ spec:
               value: juice-shop.lab.svc.cluster.local:3000
             - name: PORT
               value: "8080"
+            # WAF 로그 수집(docs/design/waf-log-ingest.md): 모든 요청을 남기고(기본값 RelevantOnly는 걸린 요청과 일부 오류 응답만 남긴다),
+            # 걸린 규칙(K)을 넣고 요청·응답 본문(C, E, I)과 업로드 파일 정보(J)는 뺀다. K의 Matched Data에는 규칙에 걸린 인자 값이 그대로 남는다.
+            - name: CORAZA_AUDIT_ENGINE
+              value: "On"
+            - name: CORAZA_AUDIT_LOG_PARTS
+              value: ABFHKZ
           ports:
             - name: http
               containerPort: 8080

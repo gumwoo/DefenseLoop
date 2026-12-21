@@ -1,0 +1,23 @@
+=> CREATE TABLE t (v text);
+CREATE TABLE
+=> CREATE INDEX t_v_idx ON t (v);
+CREATE INDEX
+=> INSERT INTO t VALUES (repeat('a', 3000));
+INSERT 0 1
+=> SELECT pg_column_size(v) AS stored_bytes FROM t;
+ stored_bytes 
+--------------
+           44
+(1 row)
+=> SELECT setseed(0.42);
+ setseed 
+---------
+ 
+(1 row)
+=> INSERT INTO t SELECT string_agg(substr('ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789', floor(random() * 62)::int + 1, 1), '') FROM generate_series(1, 3000);
+ERROR:  index row size 3016 exceeds btree version 4 maximum 2704 for index "t_v_idx"
+DETAIL:  Index row references tuple (0,2) in relation "t".
+HINT:  Values larger than 1/3 of a buffer page cannot be indexed.
+Consider a function index of an MD5 hash of the value, or use full text indexing.
+=> SELECT convert_from('\x6100'::bytea, 'UTF8');
+ERROR:  invalid byte sequence for encoding "UTF8": 0x00
