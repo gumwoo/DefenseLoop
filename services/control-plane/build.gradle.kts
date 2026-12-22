@@ -36,6 +36,8 @@ dependencies {
     testImplementation("org.springframework.boot:spring-boot-starter-security-test")
     testImplementation("org.springframework.boot:spring-boot-starter-webmvc-test")
     testImplementation("org.springframework.boot:spring-boot-testcontainers")
+    // 콘솔 API의 OpenAPI 문서를 테스트에서만 만든다. 실행 jar에는 들어가지 않는다.
+    testImplementation("org.springdoc:springdoc-openapi-starter-webmvc-api:3.3.0")
     testImplementation("org.springframework.modulith:spring-modulith-starter-test")
     testImplementation("org.testcontainers:testcontainers-junit-jupiter")
     testImplementation("org.testcontainers:testcontainers-postgresql")
@@ -74,8 +76,9 @@ spotless {
 
 tasks.withType<Test> {
     useJUnitPlatform()
-    // 설계 문서의 표, 계약 예시, 비밀번호 생성 스크립트를 쓰는 테스트가 있다. 그 파일만 바뀌어도 다시 돌린다.
+    // 설계 문서의 표, 계약 예시, 비밀번호 생성 스크립트, 콘솔 API 문서를 쓰는 테스트가 있다. 그 파일만 바뀌어도 다시 돌린다.
     inputs.dir("../../docs/design")
     inputs.dir("../../contracts")
     inputs.file("../../scripts/console-login.py")
+    inputs.file("../../apps/console/src/generated/openapi.json")
 }

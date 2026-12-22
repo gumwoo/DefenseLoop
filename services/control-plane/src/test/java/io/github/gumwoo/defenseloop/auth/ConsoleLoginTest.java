@@ -49,6 +49,8 @@ import org.springframework.test.web.servlet.MockMvc;
             "defenseloop.auth.accounts[1].id=auditor",
             "defenseloop.auth.accounts[1].role=AUDITOR",
             "defenseloop.auth.accounts[1].password-hash=" + ConsoleLogin.PASSWORD_HASH,
+            // 콘솔 정적 export 자리. export가 만들지 않는 이름(secret.txt)과 열지 않는 이름(404.html)도 둔다.
+            "spring.web.resources.static-locations=classpath:/console-static/",
         })
 @AutoConfigureMockMvc
 @Timeout(30) // 막혀야 할 SSE가 열리면 본문이 끝나지 않는다. 기다리지 않고 실패하게 한다.
@@ -74,7 +76,7 @@ class ConsoleLoginTest {
 
     @Test
     void loginGivesTheAccountAndItsRole() throws Exception {
-        assertThat(browser.state().get("user").isNull()).isTrue();
+        assertThat(browser.state().has("user")).isFalse();
 
         assertThat(browser.login("operator", ConsoleLogin.PASSWORD)).isEqualTo(204);
 
@@ -87,7 +89,7 @@ class ConsoleLoginTest {
     void wrongAccountOrPasswordIsRefusedTheSameWay(String id, String password) throws Exception {
         assertThat(browser.login(id, password)).isEqualTo(401);
 
-        assertThat(browser.state().get("user").isNull()).isTrue();
+        assertThat(browser.state().has("user")).isFalse();
     }
 
     /** 로그인 전에 심어 둔 세션 ID가 로그인한 세션이 되면 안 된다. */
@@ -100,7 +102,7 @@ class ConsoleLoginTest {
 
         assertThat(browser.cookie()).isNotEmpty().isNotEqualTo(before);
         assertThat(browser.send(logoutWithOldToken.DELETE()).statusCode()).isEqualTo(403);
-        assertThat(browser.state().get("user").isNull()).isFalse();
+        assertThat(browser.state().has("user")).isTrue();
     }
 
     @Test
@@ -191,7 +193,7 @@ class ConsoleLoginTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"/api/incidents/events", "/api/anything", "/", "/login", "/error"})
+    @ValueSource(strings = {"/api/incidents/events", "/api/anything", "/login", "/error"})
     void nothingButTheSessionIsOpenWithoutLogin(String path) throws Exception {
         HttpResponse<String> response = browser.send(HttpRequest.newBuilder(URI.create(origin + path)));
 
@@ -204,6 +206,33 @@ class ConsoleLoginTest {
         assertThat(browser.send(HttpRequest.newBuilder(URI.create(origin + path)))
                         .statusCode())
                 .isEqualTo(401);
+    }
+
+    /** 로그인 화면도 콘솔 정적 파일이라 로그인 없이 받는다. 있는 파일이라도 export가 만드는 이름이 아니면 열지 않는다. */
+    @ParameterizedTest
+    @CsvSource({
+        "/, 200",
+        "/index.html, 200",
+        "/__next._tree.txt, 200",
+        "/_next/static/console.css, 200",
+        "/secret.txt, 401",
+        "/404.html, 401"
+    })
+    void onlyConsoleFilesAreOpenWithoutLogin(String path, int expected) throws Exception {
+        HttpResponse<String> response = browser.send(HttpRequest.newBuilder(URI.create(origin + path)));
+
+        assertThat(response.statusCode()).isEqualTo(expected);
+        assertThat(response.headers().allValues("Set-Cookie")).isEmpty();
+    }
+
+    @Test
+    void consoleFilesAreReadOnly() throws Exception {
+        browser.login("operator", ConsoleLogin.PASSWORD);
+
+        assertThat(browser.send(browser.withCsrf(
+                                HttpRequest.newBuilder(URI.create(origin + "/")).POST(BodyPublishers.noBody())))
+                        .statusCode())
+                .isEqualTo(403);
     }
 
     /** 404는 접근 규칙을 지나 대응안을 찾았다는 뜻이다. */

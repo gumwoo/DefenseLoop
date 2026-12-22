@@ -6,7 +6,8 @@
   - 받기: `analysis` 모듈의 [`AnalysisIntake`](../../services/control-plane/src/main/java/io/github/gumwoo/defenseloop/analysis/AnalysisIntake.java)
   - 승인·반려: `incident` 모듈의 [`ResponsePlans`](../../services/control-plane/src/main/java/io/github/gumwoo/defenseloop/incident/ResponsePlans.java)와 [`ResponsePlanController`](../../services/control-plane/src/main/java/io/github/gumwoo/defenseloop/incident/ResponsePlanController.java)
   - 테이블: [`V4__analysis_result.sql`](../../services/control-plane/src/main/resources/db/migration/V4__analysis_result.sql)
-- 지금 `AnalysisIntake`를 부르는 것은 테스트뿐이다. 에이전트 연결은 4단계 이후다.
+- 지금 `AnalysisIntake`를 부르는 것은 테스트와 로컬 샘플([`LocalSamples`](../../services/control-plane/src/test/java/io/github/gumwoo/defenseloop/LocalSamples.java), `just control-plane-run`으로 띄울 때)뿐이다. 에이전트 연결은 4단계 이후다.
+- 승인자가 보는 화면과 조회 API는 [콘솔](console.md)에 있다.
 
 ## 분석 결과 받기
 
@@ -71,10 +72,8 @@
 
 ## 아직 하지 않은 것
 
-- 사건과 분석 결과를 손으로 넣는 방법. 사건은 SQL로 넣을 수 있지만 분석 결과를 넣을 입구가 앱에 없어, 지금은 테스트 밖에서 `VALIDATED`까지 갈 수 없다. 콘솔에서 확인할 때 함께 만든다.
-- 승인자가 볼 조회 API(`GET /api/incidents/{id}`). 콘솔과 함께 만든다.
 - 재분석 요청(`MANUAL_REQUIRED → TRIAGED`)과 사람이 닫기(`MANUAL_REQUIRED → RESOLVED`) API.
 - 대상 자산을 정하는 방법. 지금은 사건을 넣는 쪽이 `incident.target_asset_id`를 채운다. 비어 있으면 `MANUAL_REQUIRED`로 간다.
 - `APPLYING → PROPOSED`로 돌아온 사건의 재검증. `AnalysisIntake`는 `TRIAGED`에서만 받는다. 3단계 WAF 어댑터와 함께 만든다.
   - 이때 대응안 ID를 새로 줘야 한다. 같은 분석 결과를 새 행으로 복사하고 `analysis_result_id`를 옮기면 된다. ID를 그대로 쓰면 첫 승인 전에 열어 둔 화면의 요청이 다시 통과해, 바뀐 사양을 보지 않은 승인이 된다.
-- `incident.risk_level`. 분석 결과의 `riskLevel`을 옮기지 않는다. 콘솔 목록을 만들 때 정한다.
+- `incident.risk_level`을 채우지 않는다. 콘솔은 읽을 때 대응안 원문에서 `riskLevel`을 꺼내 보여 준다([콘솔](console.md)의 "조회 API"). 칼럼을 쓸 곳(정렬, 검색)이 생기면 그때 옮긴다.

@@ -62,7 +62,7 @@
 ## 아직 정하지 않은 것
 
 - `succeed`와 사건 상태 전이를 한 트랜잭션에 묶을 모듈.
-  - 지금 `jobs`는 의존하는 모듈이 없다. `incident`는 `audit`에만 의존한다. 둘 다 부르려면 어느 모듈인가의 `allowedDependencies`를 바꿔야 한다.
+  - 지금 `jobs`는 의존하는 모듈이 없다. `incident`는 `audit`, `validation`, `contract`에 의존한다. 둘 다 부르려면 어느 모듈인가의 `allowedDependencies`를 바꿔야 한다.
   - 사건 상태를 바꾸는 첫 워커를 만들 때 정하고, ADR로 남긴다.
 - `TARGET_BUSY`로 롤백한 작업을 다시 하는 방법. 재시도·지연 실행과 함께 정한다.
 - 작업 상태 변화를 감사 로그에 남길지. 재시도가 붙어 시도마다의 기록이 필요해지면 다시 정한다.

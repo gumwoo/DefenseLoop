@@ -43,6 +43,7 @@
 | `just test` / `just test-one <경로>` | 전체 / 파일 하나(Claude가 자기 작업을 확인할 때) |
 | `just arch` | Spring Modulith `verify()` 테스트 |
 | `just gen` / `just gen-check` | 계약 → 코드 생성 / 생성물이 최신인지 검사 |
+| `just gen-api` | control-plane 코드로 콘솔 API 문서(OpenAPI)를 다시 쓰고 콘솔 타입을 만든다. Docker 필요 |
 | `just dup` | jscpd(새 중복만 실패) |
 | `just check` | 위 검사 전부. CI 필수 검사와 같은 내용 |
 | `just check-changed` | 바뀐 파일 범위만 빠르게. Stop hook용 |
@@ -98,10 +99,10 @@
 | 계약 | 기준 파일 | 생성·검증 |
 |---|---|---|
 | LLM 분석 결과(에이전트 → control-plane) | `contracts/analysis-result.schema.json`(JSON Schema 2020-12) | Python: datamodel-code-generator로 Pydantic v2 모델 생성(MIT, 결정적 생성, 확인). Java: networknt json-schema-validator로 수신 JSON을 같은 스키마로 검증(Apache-2.0, Draft 2020-12 지원, 확인) 후 jsonschema2pojo로 생성한 타입에 매핑(Apache-2.0, Jackson 3 지원, 확인). vLLM·Ollama에 보내는 `response_format`도 같은 파일을 쓴다 |
-| 콘솔 REST API(control-plane → 콘솔) | Spring 코드에서 springdoc-openapi가 만든 OpenAPI | openapi-typescript로 TS 타입 생성(MIT, OpenAPI 3.0·3.1, 런타임 의존 없음, 확인). springdoc v3.x는 Spring Boot 4 계열 대응(확인) |
+| 콘솔 REST API(control-plane → 콘솔) | Spring 코드에서 springdoc-openapi가 만든 OpenAPI. 테스트(`ConsoleApiDocumentTest`)가 `apps/console/src/generated/openapi.json`으로 써서 커밋한다 | openapi-typescript로 TS 타입 생성(MIT, OpenAPI 3.0·3.1, 런타임 의존 없음, 확인). springdoc v3.x는 Spring Boot 4 계열 대응(확인). springdoc은 테스트 의존성이라 실행 jar에 들어가지 않는다 |
 | DB 스키마 | Flyway 마이그레이션 | 코드 생성 없음 |
 
-- **생성물 처리**: 생성 코드는 `generated/` 폴더에 커밋한다. 읽기 쉽고 Claude가 바로 참조할 수 있다. CI의 `just gen-check`가 "다시 생성했을 때 차이가 없는지"를 검사한다. 생성물은 포맷·린트·중복 검사에서 제외하고, 손으로 고치지 못하게 L7 hook으로 막는다.
+- **생성물 처리**: 생성 코드는 `generated/` 폴더에 커밋한다. 읽기 쉽고 Claude가 바로 참조할 수 있다. `just gen-check`(CI에서는 바뀐 영역에 따라 `just gen-agent-check`, `just gen-console-check`)가 "다시 생성했을 때 차이가 없는지"를 검사한다. 콘솔 API 문서는 원본이 Java 코드라, 문서가 코드와 같은지는 control-plane 테스트(`ConsoleApiDocumentTest`)가 검사한다. 생성물은 포맷·린트·중복 검사에서 제외하고, 손으로 고치지 못하게 L7 hook으로 막는다.
 - **LLM 출력 스키마 하나로 세 곳을 묶는 효과**: 모델에 강제하는 형식(구조화 출력), Python이 파싱하는 타입, Java 검증기가 받는 타입이 항상 같다. 기획서의 "형식은 디코딩에서 강제, 의미는 Java 검증기"가 같은 파일 위에서 동작한다.
 - **미확인**: jsonschema2pojo가 Java record를 생성하는지는 확인하지 못했다. record가 안 되면 생성 클래스를 그대로 쓰고, 도메인 로직은 생성 타입에 넣지 않는다.
 

@@ -1,0 +1,430 @@
+{
+  "openapi" : "3.1.0",
+  "info" : {
+    "title" : "OpenAPI definition",
+    "version" : "v0"
+  },
+  "paths" : {
+    "/api/incidents" : {
+      "get" : {
+        "operationId" : "list",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/IncidentList"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "incident-controller" ]
+      }
+    },
+    "/api/incidents/events" : {
+      "get" : {
+        "operationId" : "events",
+        "parameters" : [ {
+          "in" : "header",
+          "name" : "Last-Event-ID",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "lastEventId",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "text/event-stream" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/SseEmitter"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "incident-event-controller" ]
+      }
+    },
+    "/api/incidents/{id}" : {
+      "get" : {
+        "operationId" : "detail",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/IncidentDetail"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "incident-controller" ]
+      }
+    },
+    "/api/response-plans/{id}/approve" : {
+      "post" : {
+        "operationId" : "approve",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/DecisionRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        },
+        "tags" : [ "response-plan-controller" ]
+      }
+    },
+    "/api/response-plans/{id}/reject" : {
+      "post" : {
+        "operationId" : "reject",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/DecisionRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        },
+        "tags" : [ "response-plan-controller" ]
+      }
+    },
+    "/api/session" : {
+      "get" : {
+        "operationId" : "session",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Session"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "session-controller" ]
+      }
+    }
+  },
+  "components" : {
+    "schemas" : {
+      "AnalysisResult" : {
+        "type" : "object",
+        "properties" : {
+          "findings" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/Finding"
+            }
+          },
+          "impactScope" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "incidentId" : {
+            "type" : "string"
+          },
+          "riskLevel" : {
+            "type" : "string",
+            "enum" : [ "LOW", "MEDIUM", "HIGH", "CRITICAL" ]
+          },
+          "templateId" : {
+            "type" : "string"
+          },
+          "uncertainty" : {
+            "type" : "string",
+            "enum" : [ "LOW", "MEDIUM", "HIGH" ]
+          }
+        }
+      },
+      "AssetRef" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string"
+          },
+          "kind" : {
+            "type" : "string"
+          },
+          "name" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "id", "kind", "name" ]
+      },
+      "Csrf" : {
+        "type" : "object",
+        "properties" : {
+          "header" : {
+            "type" : "string"
+          },
+          "token" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "header", "token" ]
+      },
+      "DecisionRequest" : {
+        "type" : "object",
+        "properties" : {
+          "reason" : {
+            "type" : "string",
+            "maxLength" : 1000,
+            "minLength" : 0,
+            "pattern" : "[^\\x00]*"
+          }
+        },
+        "required" : [ "reason" ]
+      },
+      "Finding" : {
+        "type" : "object",
+        "properties" : {
+          "evidenceIds" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "field" : {
+            "type" : "string"
+          },
+          "value" : {
+            "type" : "string"
+          }
+        }
+      },
+      "HistoryEntry" : {
+        "type" : "object",
+        "properties" : {
+          "action" : {
+            "type" : "string"
+          },
+          "actor" : {
+            "type" : "string"
+          },
+          "fromState" : {
+            "type" : "string",
+            "enum" : [ "DETECTED", "TRIAGED", "PROPOSED", "VALIDATED", "APPROVED", "APPLYING", "VERIFYING", "RESOLVED", "ROLLING_BACK", "ROLLED_BACK", "MANUAL_REQUIRED" ]
+          },
+          "occurredAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "reason" : {
+            "type" : "string"
+          },
+          "sequence" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "subjectType" : {
+            "type" : "string"
+          },
+          "toState" : {
+            "type" : "string",
+            "enum" : [ "DETECTED", "TRIAGED", "PROPOSED", "VALIDATED", "APPROVED", "APPLYING", "VERIFYING", "RESOLVED", "ROLLING_BACK", "ROLLED_BACK", "MANUAL_REQUIRED" ]
+          }
+        },
+        "required" : [ "action", "actor", "occurredAt", "sequence", "subjectType" ]
+      },
+      "IncidentDetail" : {
+        "type" : "object",
+        "properties" : {
+          "createdAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "history" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/HistoryEntry"
+            }
+          },
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "plan" : {
+            "$ref" : "#/components/schemas/ResponsePlan"
+          },
+          "source" : {
+            "$ref" : "#/components/schemas/AssetRef"
+          },
+          "state" : {
+            "type" : "string",
+            "enum" : [ "DETECTED", "TRIAGED", "PROPOSED", "VALIDATED", "APPROVED", "APPLYING", "VERIFYING", "RESOLVED", "ROLLING_BACK", "ROLLED_BACK", "MANUAL_REQUIRED" ]
+          },
+          "stateChangedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "target" : {
+            "$ref" : "#/components/schemas/AssetRef"
+          },
+          "title" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "createdAt", "history", "id", "state", "stateChangedAt", "title" ]
+      },
+      "IncidentList" : {
+        "type" : "object",
+        "properties" : {
+          "incidents" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/IncidentSummary"
+            }
+          },
+          "truncated" : {
+            "type" : "boolean"
+          }
+        },
+        "required" : [ "incidents", "truncated" ]
+      },
+      "IncidentSummary" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "riskLevel" : {
+            "type" : "string",
+            "enum" : [ "LOW", "MEDIUM", "HIGH", "CRITICAL" ]
+          },
+          "state" : {
+            "type" : "string",
+            "enum" : [ "DETECTED", "TRIAGED", "PROPOSED", "VALIDATED", "APPROVED", "APPLYING", "VERIFYING", "RESOLVED", "ROLLING_BACK", "ROLLED_BACK", "MANUAL_REQUIRED" ]
+          },
+          "stateChangedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "target" : {
+            "$ref" : "#/components/schemas/AssetRef"
+          },
+          "title" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "id", "state", "stateChangedAt", "title" ]
+      },
+      "ResponsePlan" : {
+        "type" : "object",
+        "properties" : {
+          "analysis" : {
+            "$ref" : "#/components/schemas/AnalysisResult"
+          },
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "raw" : {
+            "type" : "string"
+          },
+          "receivedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "targetAssetId" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "id", "raw", "receivedAt" ]
+      },
+      "Session" : {
+        "type" : "object",
+        "properties" : {
+          "csrf" : {
+            "$ref" : "#/components/schemas/Csrf"
+          },
+          "user" : {
+            "$ref" : "#/components/schemas/User"
+          }
+        },
+        "required" : [ "csrf" ]
+      },
+      "SseEmitter" : {
+        "type" : "object",
+        "properties" : {
+          "timeout" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }
+      },
+      "User" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string"
+          },
+          "role" : {
+            "type" : "string",
+            "enum" : [ "SECURITY_OPERATOR", "AUDITOR" ]
+          }
+        },
+        "required" : [ "id", "role" ]
+      }
+    }
+  }
+}

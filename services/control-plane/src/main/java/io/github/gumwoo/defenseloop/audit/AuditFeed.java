@@ -1,6 +1,9 @@
 package io.github.gumwoo.defenseloop.audit;
 
+import java.sql.ResultSet;
+import java.sql.SQLException;
 import java.time.OffsetDateTime;
+import java.util.Collection;
 import java.util.List;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
@@ -62,16 +65,42 @@ public class AuditFeed {
                 .param("txId", Long.toString(after.txId()))
                 .param("id", after.id())
                 .param("limit", limit)
-                .query((rs, row) -> new AuditRecord(
-                        new AuditPosition(Long.parseLong(rs.getString("tx_id")), rs.getLong("id")),
-                        rs.getObject("occurred_at", OffsetDateTime.class).toInstant(),
-                        rs.getString("actor"),
-                        rs.getString("action"),
-                        rs.getString("subject_type"),
-                        rs.getString("subject_id"),
-                        rs.getString("from_state"),
-                        rs.getString("to_state"),
-                        rs.getString("reason")))
+                .query((rs, row) -> record(rs))
                 .list();
+    }
+
+    /**
+     * subjectType의 subjectIds에 대한 기록을 행 ID 순으로 돌려준다. 콘솔의 사건 기록이다.
+     *
+     * <p>이어 읽기용이 아니다. 지금 커밋된 기록을 한 번 읽으므로 경계를 보지 않는다. 같은 대상 안에서는 행 ID 순서가 기록한 순서다.
+     */
+    public List<AuditRecord> history(String subjectType, Collection<String> subjectIds) {
+        if (subjectIds.isEmpty()) {
+            return List.of();
+        }
+        return jdbc.sql("""
+                        SELECT tx_id::text AS tx_id, id, occurred_at, actor, action, subject_type, subject_id,
+                               from_state, to_state, reason
+                        FROM audit_log
+                        WHERE subject_type = :subjectType AND subject_id IN (:subjectIds)
+                        ORDER BY id
+                        """)
+                .param("subjectType", subjectType)
+                .param("subjectIds", subjectIds)
+                .query((rs, row) -> record(rs))
+                .list();
+    }
+
+    private static AuditRecord record(ResultSet rs) throws SQLException {
+        return new AuditRecord(
+                new AuditPosition(Long.parseLong(rs.getString("tx_id")), rs.getLong("id")),
+                rs.getObject("occurred_at", OffsetDateTime.class).toInstant(),
+                rs.getString("actor"),
+                rs.getString("action"),
+                rs.getString("subject_type"),
+                rs.getString("subject_id"),
+                rs.getString("from_state"),
+                rs.getString("to_state"),
+                rs.getString("reason"));
     }
 }

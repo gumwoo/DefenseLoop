@@ -1,0 +1,90 @@
+package io.github.gumwoo.defenseloop.incident;
+
+import com.fasterxml.jackson.annotation.JsonInclude;
+import io.github.gumwoo.defenseloop.contract.AnalysisResult;
+import jakarta.validation.constraints.NotNull;
+import java.time.Instant;
+import java.util.List;
+import java.util.UUID;
+
+/**
+ * 콘솔이 읽는 사건 응답. 콘솔의 TypeScript 타입은 이 형식에서 만든 OpenAPI로 생성한다(docs/design/console.md).
+ *
+ * <p>{@code @NotNull}이 붙은 값은 늘 있다. 나머지는 없으면 응답에서 뺀다. 그래서 콘솔 타입에서는 선택 필드가 된다.
+ */
+final class IncidentViews {
+
+    private IncidentViews() {}
+
+    /** @param truncated 사건이 더 있어 최근 것만 담았다 */
+    record IncidentList(
+            @NotNull List<IncidentSummary> incidents,
+            @NotNull boolean truncated) {}
+
+    /** @param riskLevel 지금 대응안에서 모델이 쓴 위험도. 대응안이 없거나 계약 스키마에 맞지 않으면 없다 */
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    record IncidentSummary(
+            @NotNull UUID id,
+            @NotNull String title,
+            @NotNull IncidentState state,
+            @NotNull Instant stateChangedAt,
+            AssetRef target,
+            AnalysisResult.RiskLevel riskLevel) {}
+
+    record AssetRef(
+            @NotNull String id,
+            @NotNull String name,
+            @NotNull String kind) {}
+
+    /**
+     * @param source 탐지된 자산
+     * @param target 대응을 적용할 자산
+     * @param plan 지금 대응안(가장 최근에 받은 분석 결과)
+     * @param history 이 사건과 그 대응안들에 대한 감사 기록. 기록한 순서다
+     */
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    record IncidentDetail(
+            @NotNull UUID id,
+            @NotNull String title,
+            @NotNull IncidentState state,
+            @NotNull Instant stateChangedAt,
+            @NotNull Instant createdAt,
+            AssetRef source,
+            AssetRef target,
+            ResponsePlan plan,
+            @NotNull List<HistoryEntry> history) {}
+
+    /**
+     * 모델이 쓴 분석 결과. 신뢰하지 않는 값이다.
+     *
+     * @param id 승인·반려 API의 대응안 ID
+     * @param targetAssetId 검증할 때의 대상 자산
+     * @param raw 받은 원문. 계약에 맞지 않을 수 있다
+     * @param analysis 원문이 계약 스키마를 통과했을 때만 있다. 검증 규칙을 통과했다는 뜻은 아니다
+     */
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    record ResponsePlan(
+            @NotNull UUID id,
+            @NotNull Instant receivedAt,
+            String targetAssetId,
+            @NotNull String raw,
+            AnalysisResult analysis) {}
+
+    /**
+     * 감사 기록 한 줄.
+     *
+     * @param sequence 감사 기록의 행 ID. 같은 사건 안에서 클수록 나중이다
+     * @param subjectType {@code incident} 또는 {@code response_plan}
+     * @param reason 사람이 쓴 사유이거나 시스템이 남긴 설명이다
+     */
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    record HistoryEntry(
+            @NotNull long sequence,
+            @NotNull Instant occurredAt,
+            @NotNull String actor,
+            @NotNull String action,
+            @NotNull String subjectType,
+            IncidentState fromState,
+            IncidentState toState,
+            String reason) {}
+}

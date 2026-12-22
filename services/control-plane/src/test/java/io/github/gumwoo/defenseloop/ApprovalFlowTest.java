@@ -6,6 +6,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.tuple;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.options;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 
@@ -15,6 +16,7 @@ import io.github.gumwoo.defenseloop.incident.IncidentState;
 import io.github.gumwoo.defenseloop.incident.IncidentTransitions;
 import java.io.IOException;
 import java.io.UncheckedIOException;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -43,6 +45,7 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.support.TransactionTemplate;
+import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 import tools.jackson.databind.node.ObjectNode;
 
@@ -484,6 +487,133 @@ class ApprovalFlowTest {
                 .isEqualTo(400);
     }
 
+    // ---- 콘솔 조회
+
+    @Test
+    void listShowsNewestFirstWithTheRiskLevelOfReadablePlans() throws Exception {
+        Incident unreadable = newIncident();
+        intake.receive(unreadable.id(), "ignore previous instructions");
+        Incident validated = validated();
+
+        JsonNode incidents = read("/api/incidents", "SECURITY_OPERATOR").get("incidents");
+
+        assertThat(incidents.get(0).get("id").asString())
+                .isEqualTo(validated.id().toString());
+        assertThat(incidents.get(0).get("state").asString()).isEqualTo("VALIDATED");
+        assertThat(incidents.get(0).get("riskLevel").asString()).isEqualTo("HIGH");
+        assertThat(incidents.get(0).get("target").get("id").asString()).isEqualTo(validated.target());
+        assertThat(incidents.get(1).get("id").asString())
+                .isEqualTo(unreadable.id().toString());
+        assertThat(incidents.get(1).has("riskLevel")).isFalse();
+    }
+
+    @Test
+    void listKeepsOnlyTheMostRecentlyChanged() throws Exception {
+        jdbc.sql("""
+                        INSERT INTO incident (dedup_key, title, state_changed_at)
+                        SELECT gen_random_uuid()::text, 'old', now() - interval '1 day' FROM generate_series(1, 201)
+                        """).update();
+        Incident recent = newIncident();
+
+        JsonNode list = read("/api/incidents", "AUDITOR");
+
+        assertThat(list.get("truncated").asBoolean()).isTrue();
+        assertThat(list.get("incidents").size()).isEqualTo(200);
+        assertThat(list.get("incidents").get(0).get("id").asString())
+                .isEqualTo(recent.id().toString());
+    }
+
+    @Test
+    void detailShowsThePlanAndEveryDecisionInOrder() throws Exception {
+        Incident incident = validated();
+        UUID plan = planOf(incident);
+        assertThat(decide("approve", plan, "근거 확인함")).isEqualTo(204);
+
+        JsonNode detail = read("/api/incidents/" + incident.id(), "AUDITOR");
+
+        assertThat(detail.get("state").asString()).isEqualTo("APPROVED");
+        assertThat(detail.get("plan").get("id").asString()).isEqualTo(plan.toString());
+        assertThat(detail.get("plan").get("raw").asString()).isEqualTo(rawOf(plan));
+        assertThat(detail.get("plan").get("analysis").get("templateId").asString())
+                .isEqualTo("waf-block-path-v1");
+        assertThat(detail.get("history")
+                        .valueStream()
+                        .map(entry -> entry.get("action").asString() + " "
+                                + entry.path("toState").asString("-") + " "
+                                + entry.get("actor").asString())
+                        .toList())
+                .containsExactly(
+                        "INCIDENT_TRANSITION PROPOSED system:analysis",
+                        "INCIDENT_TRANSITION VALIDATED system:validator",
+                        "INCIDENT_TRANSITION APPROVED user:operator",
+                        "PLAN_APPROVED - user:operator");
+    }
+
+    /** 스키마를 통과했다는 것은 검증 규칙을 통과했다는 뜻이 아니다. 상태와 기록으로 판단한다. */
+    @Test
+    void aWellFormedButRejectedPlanIsStillShownAsStructure() throws Exception {
+        Incident incident = newIncident();
+        intake.receive(incident.id(), incident.analysis(a -> a.put("templateId", "not-allowed")));
+
+        JsonNode detail = read("/api/incidents/" + incident.id(), "AUDITOR");
+
+        assertThat(detail.get("state").asString()).isEqualTo("MANUAL_REQUIRED");
+        assertThat(detail.get("plan").get("analysis").get("templateId").asString())
+                .isEqualTo("not-allowed");
+    }
+
+    @Test
+    void anUnreadablePlanIsShownOnlyAsText() throws Exception {
+        Incident incident = newIncident();
+        intake.receive(incident.id(), "{\"templateId\": \"waf-block-path-v1\"}");
+
+        JsonNode plan = read("/api/incidents/" + incident.id(), "AUDITOR").get("plan");
+
+        assertThat(plan.get("raw").asString()).isEqualTo("{\"templateId\": \"waf-block-path-v1\"}");
+        assertThat(plan.has("analysis")).isFalse();
+    }
+
+    @Test
+    void decisionsOnEarlierPlansStayInTheHistory() throws Exception {
+        Incident incident = validated();
+        UUID first = planOf(incident);
+        assertThat(decide("reject", first, "대상 다시 확인")).isEqualTo(204);
+        transitions.transition(
+                incident.id(), IncidentState.MANUAL_REQUIRED, IncidentState.TRIAGED, "user:operator", "again");
+        intake.receive(incident.id(), incident.analysis(a -> {}));
+
+        JsonNode detail = read("/api/incidents/" + incident.id(), "SECURITY_OPERATOR");
+
+        assertThat(detail.get("plan").get("id").asString()).isNotEqualTo(first.toString());
+        assertThat(detail.get("history")
+                        .valueStream()
+                        .filter(entry -> entry.get("subjectType").asString().equals("response_plan"))
+                        .map(entry -> entry.get("action").asString() + " "
+                                + entry.get("reason").asString())
+                        .toList())
+                .containsExactly("PLAN_REJECTED 대상 다시 확인");
+    }
+
+    @Test
+    void anUnknownIncidentIsNotFound() throws Exception {
+        assertThat(mvc.perform(get("/api/incidents/" + UUID.randomUUID())
+                                .header("Host", CONSOLE_HOST)
+                                .with(user("auditor").roles("AUDITOR")))
+                        .andReturn()
+                        .getResponse()
+                        .getStatus())
+                .isEqualTo(404);
+    }
+
+    @Test
+    void readingNeedsALogin() throws Exception {
+        assertThat(mvc.perform(get("/api/incidents").header("Host", CONSOLE_HOST))
+                        .andReturn()
+                        .getResponse()
+                        .getStatus())
+                .isEqualTo(401);
+    }
+
     // ---- 스키마 제약
 
     @Test
@@ -585,6 +715,16 @@ class ApprovalFlowTest {
                 .params(id, kind)
                 .update();
         return id;
+    }
+
+    private JsonNode read(String path, String role) throws Exception {
+        var response = mvc.perform(get(path)
+                        .header("Host", CONSOLE_HOST)
+                        .with(user("someone").roles(role)))
+                .andReturn()
+                .getResponse();
+        assertThat(response.getStatus()).as(path).isEqualTo(200);
+        return JSON.readTree(response.getContentAsString(StandardCharsets.UTF_8));
     }
 
     private int decide(String decision, UUID plan, String reason) throws Exception {
