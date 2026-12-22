@@ -1,0 +1,22 @@
+tests:
+  - stages:
+      - input:
+          method: "GET"
+          uri: "/attack-0001"
+          headers:
+            Host: "juice-shop.lab"
+            X-DefenseLoop-Test-Id: "attack-0001"
+  - stages:
+      - input:
+          method: "GET"
+          uri: "/attack-0002"
+          headers:
+            Host: "juice-shop.lab"
+            X-DefenseLoop-Test-Id: "attack-0002"
+  - stages:
+      - input:
+          method: "GET"
+          uri: "/attack-0003"
+          headers:
+            Host: "juice-shop.lab"
+            X-DefenseLoop-Test-Id: "attack-0003"

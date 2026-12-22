@@ -15,21 +15,31 @@ import io.github.gumwoo.defenseloop.incident.PlanProposed;
 import io.github.gumwoo.defenseloop.incident.ResponsePlans;
 import io.github.gumwoo.defenseloop.jobs.JobQueue;
 import io.github.gumwoo.defenseloop.validation.ResponseTemplate;
+import io.github.gumwoo.defenseloop.waflog.RequestRules;
+import io.github.gumwoo.defenseloop.waflog.SimulatedWaf;
 import io.github.gumwoo.defenseloop.waflog.WafLogFormat;
 import io.github.gumwoo.defenseloop.waflog.WafLogIngest;
+import io.github.gumwoo.defenseloop.waflog.WafLogSource;
 import java.io.BufferedReader;
 import java.io.IOException;
 import java.io.StringReader;
 import java.io.UncheckedIOException;
+import java.net.URI;
 import java.time.Duration;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.function.Consumer;
 import java.util.function.Supplier;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.context.properties.bind.Bindable;
 import org.springframework.boot.context.properties.bind.Binder;
@@ -40,6 +50,7 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
 import org.springframework.core.env.Environment;
 import org.springframework.core.io.ByteArrayResource;
+import org.springframework.core.io.Resource;
 import org.springframework.dao.DataAccessException;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -50,6 +61,7 @@ import org.springframework.transaction.support.TransactionTemplate;
         properties = {
             "defenseloop.response.poll-interval=1h",
             "defenseloop.response.max-rule-changes=3",
+            "defenseloop.response.request-set=classpath:small-request-set/manifest.json",
             "defenseloop.response.normal-request-rules.asset-fake-waf=classpath:normal-request-rules.json"
         })
 class ResponseWorkerTest {
@@ -62,6 +74,11 @@ class ResponseWorkerTest {
         @Bean
         FakeWaf fakeWaf() {
             return new FakeWaf();
+        }
+
+        @Bean
+        WafLogSource fakeWafLogs(FakeWaf waf, WafLogIngest ingest) {
+            return waf.traffic.logs(FakeWaf.ASSET, ingest);
         }
     }
 
@@ -102,6 +119,15 @@ class ResponseWorkerTest {
 
     @Autowired
     RulePlanner planner;
+
+    @Autowired
+    Replays replays;
+
+    @Autowired
+    WafLogSource logs;
+
+    @Autowired
+    RequestRules requestRules;
 
     @Autowired
     WafLogIngest wafLog;
@@ -347,15 +373,10 @@ class ResponseWorkerTest {
     /** 기준이 없는 것을 비어 있는 것으로 보면 정상 요청에 걸리는 규칙까지 차단하게 된다. */
     @Test
     void wafWithoutRulesOfNormalRequestsDoesNotStart() {
-        Duration ok = Duration.ofSeconds(1);
-
-        assertThatThrownBy(() -> new NormalRequestRules(
-                        new ResponseConfiguration.Properties(ok, ok, ok, 1, Map.of()), List.of(waf)))
+        assertThatThrownBy(() -> new NormalRequestRules(withNormalRules(Map.of()), List.of(waf)))
                 .hasMessageContaining("no file for asset-fake-waf");
         assertThatThrownBy(() -> new NormalRequestRules(
-                        new ResponseConfiguration.Properties(
-                                ok, ok, ok, 1, Map.of(FakeWaf.ASSET, new ByteArrayResource("{}".getBytes()))),
-                        List.of(waf)))
+                        withNormalRules(Map.of(FakeWaf.ASSET, new ByteArrayResource("{}".getBytes()))), List.of(waf)))
                 .hasMessageContaining("no rules in");
     }
 
@@ -373,19 +394,31 @@ class ResponseWorkerTest {
                 .containsExactly(
                         new Revision("BEFORE_CHANGE", "{}"),
                         new Revision("APPLIED", "{\"BLOCK\":\"[941100, 941110]\"}"));
-        assertThat(jobs()).containsExactly(new Job("APPLY", "SUCCEEDED"), new Job("CONFIRM_PROPAGATION", "READY"));
+        assertThat(jobs())
+                .containsExactly(
+                        new Job("APPLY", "SUCCEEDED"),
+                        new Job("BASELINE", "SUCCEEDED"),
+                        new Job("CHANGE_POLICY", "SUCCEEDED"),
+                        new Job("CONFIRM_PROPAGATION", "READY"));
 
         makeDue();
         runDue();
 
-        assertThat(stateOf(incident)).isEqualTo("VERIFYING"); // 재검증은 아직 없다.
-        assertThat(jobs()).containsExactly(new Job("APPLY", "SUCCEEDED"), new Job("CONFIRM_PROPAGATION", "SUCCEEDED"));
+        assertThat(stateOf(incident)).isEqualTo("RESOLVED");
+        assertThat(jobs())
+                .containsExactly(
+                        new Job("APPLY", "SUCCEEDED"),
+                        new Job("BASELINE", "SUCCEEDED"),
+                        new Job("CHANGE_POLICY", "SUCCEEDED"),
+                        new Job("CONFIRM_PROPAGATION", "SUCCEEDED"),
+                        new Job("REVERIFY", "SUCCEEDED"));
         assertThat(history(incident))
                 .map(line -> line.replaceAll("약 \\d+초", "약 N초"))
                 .containsExactly(
                         "INCIDENT_TRANSITION APPLYING 적용 시작",
                         "INCIDENT_TRANSITION VERIFYING WAF 정책 변경. 켜지기를 기다림",
-                        "POLICY_ACTIVE null 정책을 바꾼 지 약 N초 뒤에 확인");
+                        "POLICY_ACTIVE null 정책을 바꾼 지 약 N초 뒤에 확인",
+                        "INCIDENT_TRANSITION RESOLVED 재검증 통과: 정상 요청 2건 모두 통과, 공격 요청 3건 가운데 차단 0 → 1건");
     }
 
     @Test
@@ -617,15 +650,23 @@ class ResponseWorkerTest {
     void intervalsMustBePositive() {
         Duration ok = Duration.ofSeconds(1);
         for (Duration wrong : List.of(Duration.ZERO, Duration.ofSeconds(-5))) {
-            assertThatThrownBy(() -> new ResponseConfiguration.Properties(wrong, ok, ok, 1, Map.of()))
-                    .hasMessageContaining("confirm-interval");
-            assertThatThrownBy(() -> new ResponseConfiguration.Properties(ok, wrong, ok, 1, Map.of()))
-                    .hasMessageContaining("max-propagation-wait");
-            assertThatThrownBy(() -> new ResponseConfiguration.Properties(ok, ok, wrong, 1, Map.of()))
-                    .hasMessageContaining("busy-retry-interval");
+            assertThatThrownBy(() -> intervals(wrong, ok, ok, ok)).hasMessageContaining("confirm-interval");
+            assertThatThrownBy(() -> intervals(ok, wrong, ok, ok)).hasMessageContaining("max-propagation-wait");
+            assertThatThrownBy(() -> intervals(ok, ok, wrong, ok)).hasMessageContaining("max-log-wait");
+            assertThatThrownBy(() -> intervals(ok, ok, ok, wrong)).hasMessageContaining("busy-retry-interval");
         }
-        assertThatThrownBy(() -> new ResponseConfiguration.Properties(ok, ok, ok, 0, Map.of()))
+        assertThatThrownBy(() -> new ResponseConfiguration.Properties(ok, ok, ok, ok, 0, Map.of(), null))
                 .hasMessageContaining("max-rule-changes");
+    }
+
+    private static ResponseConfiguration.Properties intervals(
+            Duration confirm, Duration propagation, Duration log, Duration busy) {
+        return new ResponseConfiguration.Properties(confirm, propagation, log, busy, 1, Map.of(), null);
+    }
+
+    private static ResponseConfiguration.Properties withNormalRules(Map<String, Resource> files) {
+        Duration ok = Duration.ofSeconds(1);
+        return new ResponseConfiguration.Properties(ok, ok, ok, ok, 1, files, null);
     }
 
     /** 기다리는 사이 사람이 중단하고, 다시 분석한 대응안을 승인했다. 옛 대응안의 작업은 쓰지 않아야 한다. */
@@ -661,13 +702,13 @@ class ResponseWorkerTest {
             return new ChangeResult.Applied(waf.current());
         });
 
-        assertThatThrownBy(() -> worker.runNext())
+        assertThatThrownBy(this::runDue)
                 .isInstanceOf(IllegalStateException.class)
                 .hasMessageContaining("lease is lost");
 
         assertThat(stateOf(incident)).isEqualTo("APPLYING");
         assertThat(revisions(incident)).containsExactly(new Revision("BEFORE_CHANGE", "{}"));
-        assertThat(jobs()).containsExactly(new Job("APPLY", "RUNNING"));
+        assertThat(jobs()).last().isEqualTo(new Job("CHANGE_POLICY", "RUNNING"));
     }
 
     /** 바꿀 WAF가 설정되지 않은 환경에서는 승인된 사건과 작업을 그대로 둔다. */
@@ -675,7 +716,17 @@ class ResponseWorkerTest {
     void workerWithoutAnyWafLeavesTheJobs() {
         Incident incident = approved();
 
-        new ResponseWorker(queue, plans, transitions, audit, policies, planner, List.of(), properties, transaction)
+        new ResponseWorker(
+                        queue,
+                        plans,
+                        transitions,
+                        audit,
+                        policies,
+                        planner,
+                        replays,
+                        List.of(),
+                        properties,
+                        transaction)
                 .poll();
 
         assertThat(stateOf(incident)).isEqualTo("APPROVED");
@@ -720,10 +771,7 @@ class ResponseWorkerTest {
 
         assertThat(stateOf(incident)).isEqualTo("VERIFYING");
         assertThat(jobs())
-                .containsExactly(
-                        new Job("APPLY", "SUCCEEDED"),
-                        new Job("CONFIRM_PROPAGATION", "SUCCEEDED"),
-                        new Job("CONFIRM_PROPAGATION", "READY"));
+                .endsWith(new Job("CONFIRM_PROPAGATION", "SUCCEEDED"), new Job("CONFIRM_PROPAGATION", "READY"));
         assertThat(delayOfReadyJob("CONFIRM_PROPAGATION")).isEqualTo(properties.confirmInterval());
         assertThat(waf.writes).containsExactly("apply");
     }
@@ -809,7 +857,7 @@ class ResponseWorkerTest {
         runDue();
 
         assertThat(waf.writes).containsExactly("apply");
-        assertThat(stateOf(incident)).isEqualTo("VERIFYING");
+        assertThat(stateOf(incident)).isEqualTo("RESOLVED");
     }
 
     @Test
@@ -837,7 +885,520 @@ class ResponseWorkerTest {
         assertHandedOver(incident, "WAF 정책을 되돌렸는지 알 수 없음. 지금 정책 확인 필요");
     }
 
+    // ---- 바꾸기 전 기준과 재검증
+
+    /** 같은 요청을 바꾸기 전과 켜진 뒤에 한 번씩 보내고, 시험 ID는 보낼 때마다 다르다. */
+    @Test
+    void sameRequestsAreSentBeforeAndAfterTheChange() {
+        Incident incident = resolved();
+
+        assertThat(jdbc.sql("""
+                        SELECT r.id::text AS replay, p.kind, q.request_id, q.attack, q.status, count(e.id) AS events
+                        FROM replay r
+                        JOIN policy_revision p ON p.id = r.policy_revision_id
+                        JOIN replay_request q ON q.replay_id = r.id
+                        LEFT JOIN waf_event e ON e.test_id = q.test_id
+                        WHERE p.incident_id = ?
+                        GROUP BY r.id, p.kind, q.request_id, q.attack, q.status
+                        ORDER BY r.started_at, q.request_id
+                        """)
+                        .param(incident.id())
+                        .query((rs, row) -> "%s %s %s %d %d"
+                                .formatted(
+                                        rs.getString("kind"),
+                                        rs.getString("request_id"),
+                                        rs.getBoolean("attack"),
+                                        rs.getInt("status"),
+                                        rs.getInt("events")))
+                        .list())
+                .containsExactly(
+                        "BEFORE_CHANGE attack-0001 true 200 1",
+                        "BEFORE_CHANGE attack-0002 true 200 1",
+                        "BEFORE_CHANGE attack-0003 true 200 1",
+                        "BEFORE_CHANGE benign-0001 false 200 1",
+                        "BEFORE_CHANGE benign-0002 false 200 1",
+                        "APPLIED attack-0001 true 403 1",
+                        "APPLIED attack-0002 true 200 1",
+                        "APPLIED attack-0003 true 200 1",
+                        "APPLIED benign-0001 false 200 1",
+                        "APPLIED benign-0002 false 200 1");
+    }
+
+    /** 앱은 통과한 요청의 시험 ID를 본다. 그것으로 아직 보내지 않은 요청의 시험 ID를 알 수 있으면 결과를 꾸밀 수 있다. */
+    @Test
+    void testIdDoesNotTellTheIdsOfOtherRequests() {
+        resolved();
+
+        assertThat(jdbc.sql("SELECT left(test_id, 36) FROM replay_request")
+                        .query(String.class)
+                        .list())
+                .doesNotHaveDuplicates()
+                .allSatisfy(id -> assertThat(UUID.fromString(id)).isNotNull());
+    }
+
+    @Test
+    void normalRequestThatIsNowBlockedRollsThePolicyBack() {
+        waf.rulesOf("benign-0001", List.of("941110"));
+        Incident incident = applied();
+
+        makeDue();
+        runDue();
+
+        assertThat(stateOf(incident)).isEqualTo("ROLLED_BACK");
+        assertThat(history(incident))
+                .endsWith(
+                        "INCIDENT_TRANSITION ROLLING_BACK 재검증 실패: 통과하던 정상 요청 1건이 막힘",
+                        "INCIDENT_TRANSITION ROLLED_BACK 변경 전 정책으로 되돌림");
+        assertThat(waf.current().spec()).isEqualTo("{}");
+        assertThat(revisions(incident)).last().isEqualTo(new Revision("ROLLED_BACK", "{}"));
+    }
+
+    /** 바꾼 규칙과 상관없는 공격이라도 전에 막히던 것이 통과하면 되돌린다. */
+    @Test
+    void attackThatIsNoLongerBlockedRollsThePolicyBack() {
+        waf.actuallyBlocks("930120");
+        Incident incident = applied();
+        waf.actuallyBlocks("941100");
+
+        makeDue();
+        runDue();
+
+        assertThat(stateOf(incident)).isEqualTo("ROLLED_BACK");
+        assertThat(history(incident)).contains("INCIDENT_TRANSITION ROLLING_BACK 재검증 실패: 막히던 공격 요청 1건이 통과함");
+    }
+
+    /** 나빠진 것이 없으면 되돌리지 않는다. 되돌리면 막고 있던 다른 공격까지 통과한다. */
+    @Test
+    void attackThatStillPassesIsHandedOverWithThePolicyKept() {
+        Incident incident = applied();
+        waf.actuallyBlocks();
+
+        makeDue();
+        runDue();
+
+        assertThat(waf.writes).containsExactly("apply");
+        assertHandedOver(incident, "재검증에서 확인할 것이 남음: 바꾼 규칙에 걸리는 공격 요청 1건을 그 규칙이 막지 않음. 바꾼 정책은 그대로 둠");
+    }
+
+    /** 기준을 재지 못하면 나빠졌는지 알 수 없으므로 정책을 바꾸지 않는다. */
+    @Test
+    void policyIsNotChangedWithoutACompleteBaseline() {
+        waf.rulesOf("benign-0002", null);
+        Incident incident = approved();
+
+        runDue();
+
+        assertThat(stateOf(incident)).isEqualTo("APPLYING");
+        assertThat(delayOfReadyJob("CHANGE_POLICY")).isEqualTo(properties.confirmInterval());
+
+        ageReplays(properties.maxLogWait().minusSeconds(30));
+        makeDue();
+        runDue();
+        assertThat(stateOf(incident)).isEqualTo("APPLYING");
+
+        ageReplays(Duration.ofSeconds(30));
+        makeDue();
+        runDue();
+
+        assertThat(waf.writes).isEmpty();
+        assertHandedOver(incident, "요청 1건의 WAF 로그를 찾지 못해 재검증 기준을 재지 못함. 적용하지 않음");
+    }
+
+    @Test
+    void lateLogOfTheBaselineIsWaitedFor() {
+        waf.rulesOf("benign-0002", null);
+        Incident incident = approved();
+        runDue();
+        ingestPassed(lastTestId("benign-0002"));
+
+        makeDue();
+        runDue();
+
+        assertThat(stateOf(incident)).isEqualTo("VERIFYING");
+    }
+
+    /** 누가 시험 ID를 따라 붙였으면 어느 쪽이 보낸 요청의 로그인지 알 수 없다. */
+    @Test
+    void requestWithTwoLogsHasNoResult() {
+        Incident incident = approved();
+        assertThat(worker.runNext()).isTrue();
+        assertThat(worker.runNext()).isTrue();
+        ingestPassed(lastTestId("benign-0002"));
+
+        runDue();
+
+        assertThat(waf.writes).isEmpty();
+        assertThat(stateOf(incident)).isEqualTo("APPLYING");
+    }
+
+    /** 앞서 되돌린 정책이 아직 켜지지 않았으면 옛 정책으로 잰 기준이 된다. */
+    @Test
+    void baselineIsNotMeasuredUntilTheCurrentPolicyIsActive() {
+        Incident incident = approved();
+        waf.propagation(() -> Propagation.PENDING);
+
+        runDue();
+
+        assertThat(stateOf(incident)).isEqualTo("APPLYING");
+        assertThat(replaysOf(incident)).isZero();
+        assertThat(delayOfReadyJob("BASELINE")).isEqualTo(properties.confirmInterval());
+
+        waf.propagation(() -> Propagation.ACTIVE);
+        makeDue();
+        runDue();
+
+        assertThat(stateOf(incident)).isEqualTo("VERIFYING");
+    }
+
+    @Test
+    void policyIsNotChangedWhenTheCurrentOneNeverBecomesActive() {
+        Incident incident = approved();
+        waf.propagation(() -> Propagation.PENDING);
+        runDue();
+        backdate(incident, "BEFORE_CHANGE", "beforeId", "5 minutes");
+
+        makeDue();
+        runDue();
+
+        assertThat(waf.writes).isEmpty();
+        assertHandedOver(incident, "WAF가 지금 정책으로 검사하는 것을 확인하지 못해 적용하지 않음");
+    }
+
+    @Test
+    void policyChangedBeforeTheBaselineIsPlannedAgain() {
+        Incident incident = proposed("942270");
+        runDue();
+        approve(incident);
+        waf.propagation(() -> Propagation.CHANGED);
+
+        runDue();
+
+        assertThat(waf.writes).isEmpty();
+        assertThat(replaysOf(incident)).isZero();
+        assertThat(stateOf(incident)).isEqualTo("VALIDATED");
+        assertThat(withCurrentPlan(incident).plan()).isNotEqualTo(incident.plan());
+    }
+
+    /** 기준을 재는 동안 바뀐 정책 위에 쓰면 기준과 다른 정책에서 바꾼 것이 된다. */
+    @Test
+    void policyChangedWhileTheBaselineIsMeasuredIsPlannedAgain() {
+        Incident incident = proposed("942270");
+        runDue();
+        approve(incident);
+        assertThat(worker.runNext()).isTrue();
+        assertThat(worker.runNext()).isTrue();
+        waf.changeOutside("{\"BLOCK\":\"[941100]\"}");
+
+        runDue();
+
+        assertThat(waf.writes).isEmpty();
+        assertThat(stateOf(incident)).isEqualTo("VALIDATED");
+    }
+
+    @Test
+    void incompleteLogAfterTheChangeIsHandedOverWithThePolicyKept() {
+        Incident incident = applied();
+        waf.rulesOf("attack-0003", null);
+
+        makeDue();
+        runDue();
+
+        assertThat(stateOf(incident)).isEqualTo("VERIFYING");
+        assertThat(delayOfReadyJob("REVERIFY")).isEqualTo(properties.confirmInterval());
+
+        ageReplays(properties.maxLogWait());
+        makeDue();
+        runDue();
+
+        assertThat(waf.writes).containsExactly("apply");
+        assertHandedOver(incident, "요청 1건의 WAF 로그를 찾지 못해 재검증하지 못함. 바꾼 정책은 그대로 둠");
+    }
+
+    /** 정상 요청이 막힌 것이 보였으면 나머지 로그를 기다리는 동안 계속 막아 두지 않는다. */
+    @Test
+    void rollbackDoesNotWaitForTheRestOfTheLog() {
+        waf.rulesOf("benign-0001", List.of("941110"));
+        Incident incident = applied();
+        waf.rulesOf("attack-0003", null);
+
+        makeDue();
+        runDue();
+
+        assertThat(stateOf(incident)).isEqualTo("ROLLED_BACK");
+    }
+
+    @Test
+    void policyChangedDuringTheRetestIsLeftAlone() {
+        waf.rulesOf("benign-0001", List.of("941110"));
+        Incident incident = retested();
+        waf.propagation(() -> Propagation.CHANGED);
+
+        runDue();
+
+        assertThat(waf.writes).containsExactly("apply");
+        assertHandedOver(incident, "재검증하는 동안 다른 쪽이 WAF 정책을 바꿈");
+    }
+
+    @Test
+    void incidentIsNotResolvedUnlessThePolicyIsStillActive() {
+        Incident incident = retested();
+        waf.propagation(() -> Propagation.PENDING);
+
+        runDue();
+
+        assertThat(stateOf(incident)).isEqualTo("VERIFYING");
+        assertThat(jobs()).last().isEqualTo(new Job("REVERIFY", "READY"));
+
+        ageReplays(properties.maxLogWait());
+        makeDue();
+        runDue();
+
+        assertHandedOver(incident, "재검증한 뒤 WAF가 바꾼 정책으로 검사하는 것을 확인하지 못함. 바꾼 정책은 그대로 둠");
+    }
+
+    /** 멈춘 사건의 작업이 WAF에 공격 요청을 보내면 안 된다. */
+    @Test
+    void nothingIsSentForAnIncidentStoppedByAPerson() {
+        Incident incident = approved();
+        assertThat(worker.runNext()).isTrue();
+        setState(incident, "MANUAL_REQUIRED");
+        runDue();
+        assertThat(replaysOf(incident)).isZero();
+        assertThat(jobs()).last().isEqualTo(new Job("BASELINE", "FAILED"));
+
+        Incident other = applied();
+        setState(other, "MANUAL_REQUIRED");
+        makeDue();
+        runDue();
+        assertThat(replaysOf(other)).isEqualTo(1);
+        assertThat(jobs()).last().isEqualTo(new Job("CONFIRM_PROPAGATION", "FAILED"));
+    }
+
+    @Test
+    void policyIsNotWrittenForAnIncidentStoppedWhileTheBaselineIsMeasured() {
+        Incident incident = approved();
+        assertThat(worker.runNext()).isTrue();
+        assertThat(worker.runNext()).isTrue();
+        setState(incident, "MANUAL_REQUIRED");
+
+        runDue();
+
+        assertThat(waf.writes).isEmpty();
+        assertThat(jobs()).last().isEqualTo(new Job("CHANGE_POLICY", "FAILED"));
+    }
+
+    /** 나빠진 것을 봤으면 정책이 켜져 있는지 다시 확인될 때까지 기다리지 않는다. */
+    @Test
+    void worseResultRollsBackWithoutWaitingForTheCheck() {
+        waf.rulesOf("benign-0001", List.of("941110"));
+        Incident incident = retested();
+        waf.propagation(() -> Propagation.PENDING);
+
+        runDue();
+
+        assertThat(stateOf(incident)).isEqualTo("ROLLED_BACK");
+    }
+
+    /** 로그를 모은 뒤에 확인해야, 보내고 모으는 동안 정책이 바뀐 것을 안다. */
+    @Test
+    void policyIsCheckedAfterTheLogsAreCollected() {
+        Incident incident = retested();
+        String retested = lastTestId("benign-0001");
+        waf.propagation(
+                () -> requestRules.byTestId(List.of(retested)).isEmpty() ? Propagation.ACTIVE : Propagation.CHANGED);
+
+        runDue();
+
+        assertHandedOver(incident, "재검증하는 동안 다른 쪽이 WAF 정책을 바꿈");
+    }
+
+    /** 기준을 잰 뒤 요청 세트가 다른 앱으로 바뀌어 다시 떴다. 시험 ID가 같아도 다른 요청일 수 있다. */
+    @Test
+    void differentRequestSetsAreNotCompared() {
+        waf.rulesOf("benign-0001", List.of("941110"));
+        Incident incident = applied();
+        jdbc.sql("UPDATE replay SET request_set_sha256 = repeat('0', 64)").update();
+
+        makeDue();
+        runDue();
+
+        assertThat(waf.writes).containsExactly("apply");
+        assertHandedOver(incident, "기준을 잰 뒤 요청 세트가 바뀌어 전후를 견줄 수 없음. 바꾼 정책은 그대로 둠");
+    }
+
+    /** 보내는 도중에 앱이 죽어도, 이미 보낸 요청의 시험 ID는 남아 있어야 한다. */
+    @Test
+    void testIdsAreStoredBeforeTheRequestsAreSent() {
+        applied();
+        List<Integer> stored = new CopyOnWriteArrayList<>();
+        SimulatedWaf receiver = new SimulatedWaf(
+                requestId -> {
+                    stored.add(jdbc.sql("SELECT count(*) FROM replay_request"
+                                    + " WHERE replay_id = ? AND request_id = ? AND duration_ms IS NULL")
+                            .params(lastReplay(), requestId)
+                            .query(Integer.class)
+                            .single());
+                    return List.of();
+                },
+                Set::of);
+        FakeWaf target = new FakeWaf() {
+            @Override
+            public URI entryUrl() {
+                return receiver.url();
+            }
+        };
+        UUID revision = jdbc.sql("SELECT policy_revision_id FROM replay LIMIT 1")
+                .query(UUID.class)
+                .single();
+
+        replaysOf(target, logs).send(revision, target);
+
+        assertThat(stored).isNotEmpty().containsOnly(1);
+        assertThat(jdbc.sql("SELECT status FROM replay_request WHERE replay_id = ? AND duration_ms IS NOT NULL")
+                        .param(lastReplay())
+                        .query(Integer.class)
+                        .list())
+                .hasSameSizeAs(stored)
+                .containsOnly(200);
+        target.traffic.close();
+        receiver.close();
+    }
+
+    @Test
+    void logsAreAskedForSinceTheReplayStarted() {
+        applied();
+        ageReplays(Duration.ofSeconds(60));
+        List<Duration> asked = new ArrayList<>();
+
+        replaysOf(waf, logSource(asked::add)).result(lastReplay(), FakeWaf.ASSET);
+
+        assertThat(asked)
+                .singleElement()
+                .satisfies(period -> assertThat(period).isGreaterThanOrEqualTo(Duration.ofSeconds(60)));
+    }
+
+    @Test
+    void resolvedIncidentReleasesTheTarget() {
+        resolved();
+        Incident next = approve(withChange(insertIncident(FakeWaf.ASSET), waf.current()));
+
+        runDue();
+
+        assertThat(stateOf(next)).isEqualTo("VERIFYING");
+    }
+
+    /** 로그를 가져올 곳이 없으면 승인된 대응이 모두 기준을 재지 못하고 멈춘다. */
+    @Test
+    void wafWithoutALogSourceDoesNotStart() {
+        assertThatThrownBy(() -> replaysOf(waf)).hasMessageContaining("no WAF log source for asset-fake-waf");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"https://waf.test:8443", "http://waf.test"})
+    void wafThatRequestsCannotBeSentToDoesNotStart(String url) {
+        FakeWaf other = new FakeWaf() {
+            @Override
+            public URI entryUrl() {
+                return URI.create(url);
+            }
+        };
+
+        assertThatThrownBy(() -> replaysOf(other, logs))
+                .hasMessageContaining("entry URL of asset-fake-waf must be http with a port");
+        other.traffic.close();
+    }
+
+    /** 다음 확인 때 다시 가져온다. 여기서 예외가 나가면 작업이 RUNNING에 남아 자산이 잠긴 채가 된다. */
+    @Test
+    void failureToFetchTheLogIsNotAnError() {
+        applied();
+        WafLogSource broken = logSource(period -> {
+            throw new IllegalStateException("API server is down");
+        });
+
+        assertThat(replaysOf(waf, broken).result(lastReplay(), FakeWaf.ASSET).complete())
+                .isTrue(); // 이미 저장한 로그로 답한다.
+    }
+
     // ---- 준비
+
+    private Incident resolved() {
+        Incident incident = applied();
+        makeDue();
+        runDue();
+        assertThat(stateOf(incident)).isEqualTo("RESOLVED");
+        return incident;
+    }
+
+    /** 바꾼 정책이 켜진 것을 확인하고 세트를 다시 보낸 뒤, 판정하기 전. */
+    private Incident retested() {
+        Incident incident = applied();
+        makeDue();
+        assertThat(worker.runNext()).isTrue();
+        assertThat(replaysOf(incident)).isEqualTo(2);
+        return incident;
+    }
+
+    /** 요청 세트를 보낸 때를 앞당긴다. */
+    private void ageReplays(Duration by) {
+        jdbc.sql("UPDATE replay SET started_at = started_at - make_interval(secs => ?)")
+                .param(by.toSeconds())
+                .update();
+    }
+
+    private int replaysOf(Incident incident) {
+        return jdbc.sql("SELECT count(*) FROM replay r JOIN policy_revision p ON p.id = r.policy_revision_id"
+                        + " WHERE p.incident_id = ?")
+                .param(incident.id())
+                .query(Integer.class)
+                .single();
+    }
+
+    private Replays replaysOf(FakeWaf target, WafLogSource... sources) {
+        return new Replays(new RequestSet(properties), List.of(target), List.of(sources), requestRules, jdbc);
+    }
+
+    private static WafLogSource logSource(Consumer<Duration> collect) {
+        return new WafLogSource() {
+            @Override
+            public String assetId() {
+                return FakeWaf.ASSET;
+            }
+
+            @Override
+            public void collect(Duration period) {
+                collect.accept(period);
+            }
+        };
+    }
+
+    private UUID lastReplay() {
+        return jdbc.sql("SELECT id FROM replay ORDER BY started_at DESC LIMIT 1")
+                .query(UUID.class)
+                .single();
+    }
+
+    private String lastTestId(String requestId) {
+        return jdbc.sql("SELECT test_id FROM replay_request WHERE replay_id = ? AND request_id = ?")
+                .params(lastReplay(), requestId)
+                .query(String.class)
+                .single();
+    }
+
+    /** 아무 규칙에도 걸리지 않고 통과한 요청의 로그. */
+    private void ingestPassed(String testId) {
+        ingest("""
+                {"transaction": {"id": "%s", "unix_timestamp": 1, "is_interrupted": false, \
+                "request": {"headers": {"x-defenseloop-test-id": ["%s"]}}}, "messages": []}""".formatted(UUID.randomUUID(), testId));
+    }
+
+    private void ingest(String line) {
+        try {
+            wafLog.ingest(WafLogFormat.CORAZA_AUDIT_JSON, new BufferedReader(new StringReader(line)));
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+    }
 
     private static Supplier<ChangeResult> fail() {
         return () -> {
@@ -863,11 +1424,7 @@ class ResponseWorkerTest {
     private Incident propose(Incident incident, boolean interrupted, String messages) {
         String log = """
                 {"transaction": {"id": "%s", "unix_timestamp": 1, "is_interrupted": %s}, "messages": [%s]}""".formatted(incident.id(), interrupted, messages);
-        try {
-            wafLog.ingest(WafLogFormat.CORAZA_AUDIT_JSON, new BufferedReader(new StringReader(log)));
-        } catch (IOException e) {
-            throw new UncheckedIOException(e);
-        }
+        ingest(log);
         jdbc.sql("""
                         WITH event AS (SELECT id FROM waf_event WHERE source_event_id = :incident::text),
                              log AS (
@@ -933,23 +1490,33 @@ class ResponseWorkerTest {
         return appliedBefore("5 minutes");
     }
 
-    /** 정책을 쓴 지 age가 지난 사건. 정책 사양은 고칠 수 없으므로, 그때 적용한 행을 새로 넣고 작업이 그 행을 보게 한다. */
+    /** 정책을 쓴 지 age가 지난 사건. */
     private Incident appliedBefore(String age) {
         Incident incident = applied();
+        backdate(incident, "APPLIED", "appliedId", age);
+        return incident;
+    }
+
+    /** 정책 사양은 고칠 수 없으므로, age 전에 남긴 행을 새로 넣고 기다리는 작업이 그 행을 보게 한다. */
+    private void backdate(Incident incident, String kind, String payloadField, String age) {
         jdbc.sql("""
                         WITH old AS (
                             INSERT INTO policy_revision
                                 (asset_id, incident_id, kind, spec, spec_sha256, lock_token, created_at)
                             SELECT asset_id, incident_id, kind, spec, spec_sha256, lock_token, now() - CAST(:age AS interval)
                             FROM policy_revision
-                            WHERE incident_id = :incident AND kind = 'APPLIED'
+                            WHERE incident_id = :incident AND kind = :kind
                             RETURNING id
                         )
-                        UPDATE job SET payload = jsonb_set(payload, '{appliedId}', to_jsonb(old.id::text))
+                        UPDATE job SET payload = jsonb_set(payload, ARRAY[:field], to_jsonb(old.id::text))
                         FROM old
-                        WHERE job.incident_id = :incident AND job.kind = 'CONFIRM_PROPAGATION'
-                        """).param("incident", incident.id()).param("age", age).update();
-        return incident;
+                        WHERE job.incident_id = :incident AND job.state = 'READY'
+                        """)
+                .param("incident", incident.id())
+                .param("kind", kind)
+                .param("field", payloadField)
+                .param("age", age)
+                .update();
     }
 
     private Incident insertIncident(String target) {

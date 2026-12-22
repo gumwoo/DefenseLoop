@@ -16,25 +16,32 @@ import org.springframework.util.Assert;
 class ResponseConfiguration {
 
     /**
-     * @param confirmInterval 쓴 정책이 WAF에 켜졌는지 다시 볼 때까지의 간격
+     * @param confirmInterval 쓴 정책이 WAF에 켜졌는지, WAF 로그가 다 왔는지 다시 볼 때까지의 간격
      * @param maxPropagationWait 정책을 쓴 뒤 이 시간이 지나도 켜지지 않으면 되돌린다
+     * @param maxLogWait 요청 세트를 보내기 시작한 뒤 이 시간이 지나도 WAF 로그가 다 오지 않으면 사람에게 넘긴다
      * @param busyRetryInterval 같은 자산을 다른 사건이 바꾸는 중일 때 다시 시도할 때까지의 간격
      * @param maxRuleChanges 대응안 하나가 바꿀 수 있는 규칙 수. 넘으면 사람에게 넘긴다
      * @param normalRequestRules WAF(자산 ID)마다 정상 요청에 걸린 규칙을 적은 파일
+     * @param requestSet 재검증에 보낼 요청 세트의 manifest.json. 세트 파일은 같은 폴더에 있다
      */
     @ConfigurationProperties("defenseloop.response")
     record Properties(
             @DefaultValue("5s") Duration confirmInterval,
             @DefaultValue("5m") Duration maxPropagationWait,
+            @DefaultValue("5m") Duration maxLogWait,
             @DefaultValue("30s") Duration busyRetryInterval,
             @DefaultValue("10") int maxRuleChanges,
-            @DefaultValue Map<String, Resource> normalRequestRules) {
+            @DefaultValue Map<String, Resource> normalRequestRules,
+
+            @DefaultValue("classpath:requests/manifest.json")
+            Resource requestSet) {
 
         // 잘못된 값은 정책을 쓴 뒤가 아니라 시작할 때 막는다.
         Properties {
             Assert.isTrue(confirmInterval.isPositive(), "defenseloop.response.confirm-interval must be positive");
             Assert.isTrue(
                     maxPropagationWait.isPositive(), "defenseloop.response.max-propagation-wait must be positive");
+            Assert.isTrue(maxLogWait.isPositive(), "defenseloop.response.max-log-wait must be positive");
             Assert.isTrue(busyRetryInterval.isPositive(), "defenseloop.response.busy-retry-interval must be positive");
             Assert.isTrue(maxRuleChanges > 0, "defenseloop.response.max-rule-changes must be positive");
         }

@@ -68,6 +68,10 @@ tasks.processResources {
     from("../../policies") {
         into("policies")
     }
+    // 재검증에 보내는 정상·위험 요청 세트(docs/design/reverification.md).
+    from("../../waf/requests/generated") {
+        into("requests")
+    }
 }
 
 spotless {

@@ -1,0 +1,15 @@
+tests:
+  - stages:
+      - input:
+          method: "GET"
+          uri: "/benign-0001"
+          headers:
+            Host: "juice-shop.lab"
+            X-DefenseLoop-Test-Id: "benign-0001"
+  - stages:
+      - input:
+          method: "GET"
+          uri: "/benign-0002"
+          headers:
+            Host: "juice-shop.lab"
+            X-DefenseLoop-Test-Id: "benign-0002"

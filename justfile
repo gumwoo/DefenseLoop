@@ -133,7 +133,7 @@ control-plane-run env=".env" profiles="local":
     done < <(tr -d '\r' < "{{env}}" | grep -E '^CONSOLE_[A-Z]+_PASSWORD_HASH=' || true)
     cd {{control_plane}} && ./gradlew bootTestRun --args='--spring.profiles.active={{profiles}}'
 
-# just local-up을 먼저 돌린다. Coraza는 http://127.0.0.1:18090에서도 부를 수 있다. 실행기 토큰은 8시간 뒤 끝나므로 그 뒤에는 다시 띄운다.
+# just local-up을 먼저 돌린다. Coraza는 http://127.0.0.1:18090에서도 부를 수 있다. 실행기와 로그 읽기 토큰은 8시간 뒤 끝나므로 그 뒤에는 다시 띄운다.
 # control-plane을 로컬 kind의 Coraza에 연결해 띄운다. 승인하면 WAF 정책이 실제로 바뀐다.
 control-plane-run-kind env=".env":
     #!/usr/bin/env bash
@@ -143,8 +143,9 @@ control-plane-run-kind env=".env":
     CORAZA_KUBERNETES_URL=$(cluster server)
     CORAZA_KUBERNETES_CA=$(cluster certificate-authority-data)
     CORAZA_TOKEN=$(kubectl --context $ctx -n defenseloop create token waf-executor --duration=8h)
+    CORAZA_LOG_TOKEN=$(kubectl --context $ctx -n defenseloop create token waf-log-reader --duration=8h)
     CORAZA_WAF_URL=http://127.0.0.1:18090
-    export CORAZA_KUBERNETES_URL CORAZA_KUBERNETES_CA CORAZA_TOKEN CORAZA_WAF_URL
+    export CORAZA_KUBERNETES_URL CORAZA_KUBERNETES_CA CORAZA_TOKEN CORAZA_LOG_TOKEN CORAZA_WAF_URL
     kubectl --context $ctx -n lab port-forward service/coraza 18090:8080 >/dev/null &
     forward=$!
     trap "kill $forward 2>/dev/null || true" EXIT

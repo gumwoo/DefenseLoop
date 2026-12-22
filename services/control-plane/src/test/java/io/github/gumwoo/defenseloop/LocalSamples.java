@@ -6,14 +6,21 @@ import io.github.gumwoo.defenseloop.execution.CorazaAdapter;
 import io.github.gumwoo.defenseloop.execution.WafAdapter;
 import io.github.gumwoo.defenseloop.incident.IncidentState;
 import io.github.gumwoo.defenseloop.incident.IncidentTransitions;
+import io.github.gumwoo.defenseloop.waflog.SimulatedWaf;
 import io.github.gumwoo.defenseloop.waflog.WafLogFormat;
 import io.github.gumwoo.defenseloop.waflog.WafLogIngest;
+import io.github.gumwoo.defenseloop.waflog.WafLogSource;
 import java.io.BufferedReader;
 import java.io.IOException;
 import java.io.StringReader;
+import java.io.UncheckedIOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.time.Duration;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import org.slf4j.Logger;
@@ -27,6 +34,8 @@ import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.mock.http.client.MockClientHttpResponse;
 import org.springframework.web.client.RestClient;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
 
 /**
  * just control-plane-run으로 띄운 콘솔에서 볼 사건. 탐지와 분석 에이전트가 아직 없어서 손으로 넣는다.
@@ -48,6 +57,7 @@ class LocalSamples {
     private static final String WEB_APP = "asset-juice-shop";
     private static final String WAF = "asset-coraza-crs";
     private static final Duration LATE_ARRIVAL = Duration.ofMinutes(1);
+    private static final Path MEASURED = Path.of("../../experiments/probe-coraza-policy-reload/results/requests.jsonl");
 
     /**
      * @param analysis 분석 결과 원문. null이면 분석 전에 머문다. %s는 사건 ID로 바뀐다
@@ -121,16 +131,53 @@ class LocalSamples {
                      "evidenceIds": ["ev-waf-review-nosql"]}"""),
             "911100 942290");
 
-    /** kind에 연결하지 않았을 때 쓰는 메모리 안의 WAF. 정책을 바꾸는 코드는 실제와 같고, 바꾼 정책은 바로 켜진 것으로 친다. */
+    /** kind에 연결하지 않았을 때 쓰는 메모리 안의 WAF. 정책을 바꾸는 코드는 실제와 같고, 바꾼 정책은 바로 켜진 것으로 친다. 재검증 요청에는 실제로 잰 규칙이 걸린다. */
     @Bean
     @Profile("!kind")
-    WafAdapter inMemoryWaf() {
+    InMemoryWaf inMemoryWaf() {
         RestClient alwaysActive = RestClient.builder()
                 .baseUrl("http://localhost")
                 .requestInterceptor(
                         (request, body, execution) -> new MockClientHttpResponse(new byte[0], HttpStatus.I_AM_A_TEAPOT))
                 .build();
-        return new CorazaAdapter(WAF, new ConfigMapApi(change -> {}).client(), alwaysActive, "lab", "coraza-policy");
+        AtomicReference<WafAdapter> adapter = new AtomicReference<>();
+        SimulatedWaf traffic = new SimulatedWaf(
+                measuredRules()::get,
+                () -> adapter.get().blockedRules(adapter.get().read()).orElseThrow());
+        adapter.set(new CorazaAdapter(
+                WAF, new ConfigMapApi(change -> {}).client(), alwaysActive, traffic.url(), "lab", "coraza-policy"));
+        return new InMemoryWaf(adapter.get(), traffic);
+    }
+
+    record InMemoryWaf(WafAdapter adapter, SimulatedWaf traffic) {}
+
+    @Bean
+    @Profile("!kind")
+    WafAdapter inMemoryAdapter(InMemoryWaf waf) {
+        return waf.adapter();
+    }
+
+    @Bean
+    @Profile("!kind")
+    WafLogSource inMemoryLogs(InMemoryWaf waf, WafLogIngest ingest) {
+        return waf.traffic().logs(WAF, ingest);
+    }
+
+    /** 요청 세트의 시험 ID마다, 모든 규칙이 관측인 실제 Coraza에서 걸린 규칙. */
+    private static Map<String, List<String>> measuredRules() {
+        JsonMapper json = JsonMapper.builder().build();
+        try (Stream<String> lines = Files.lines(MEASURED)) {
+            return lines.map(json::readTree)
+                    .filter(row -> row.path("run").asString().equals("observe"))
+                    .collect(Collectors.toMap(
+                            row -> row.path("testId").asString(),
+                            row -> row.path("rules")
+                                    .valueStream()
+                                    .map(JsonNode::asString)
+                                    .toList()));
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
     }
 
     @Bean

@@ -66,7 +66,7 @@
 | 실험 추적 | MLflow | — | W&B |
 | LLM 관측 | Prometheus + Grafana | MLflow Tracing, Phoenix | Langfuse (MVP) |
 | 대상 앱 | OWASP Juice Shop | crAPI | DVWA, WebGoat |
-| WAF 시험 | go-ftw(실행) + 자체 정상·위험 요청 세트 + WAF 로그(판정) | GoTestWAF(외부 기준선) | CRS 회귀 테스트 그대로 사용 |
+| WAF 시험 | 자체 정상·위험 요청 세트 + WAF 로그(판정). 재검증은 control-plane이 직접 보내고, 손으로 하는 1차 확인은 go-ftw | GoTestWAF(외부 기준선) | CRS 회귀 테스트 그대로 사용 |
 | 스캐너 | ZAP(Automation Framework), Trivy | Grype/Syft, Checkov | Nikto, Docker Scout |
 | NetworkPolicy 검증 | netassert | Policy Assistant | cyclonus |
 | 취약점 데이터 | KEV + EPSS + cvelistV5(CISA-ADP 포함) | NVD 2.0, OSV, GHSA | — |
@@ -389,11 +389,13 @@
 - **이유**: MIT, 단일 컨테이너, 활발한 릴리스(security-opensource.md). WAF 시험용 앱과 API 표면이 충분하다.
 - **선택하지 않은 대안**: crAPI는 API 시나리오가 풍부하지만 마이크로서비스 구조에 LLM 챗봇 의존이 있어 무겁다. DVWA·WebGoat는 API 표면이 약하다.
 
-### 6-2. WAF 시험: go-ftw + 자체 요청 세트 + WAF 로그
+### 6-2. WAF 시험: 자체 요청 세트 + WAF 로그 + go-ftw
 
 - **결정**
-  - go-ftw cloud mode는 WAF 로그를 보지 않고 HTTP 상태 코드(차단 403 / 통과 2xx)만으로 판정한다(확인). 그래서 요청 실행기로만 쓴다.
-  - 최종 판정은 WAF 로그 기준(확인, AWS WAF 로그 필드 문서): 시험 ID 헤더로 요청과 로그를 묶고, Block은 `action = BLOCK` + `terminatingRuleId`가 기대 규칙일 때만 센다. 상태 코드 403만 보면 애플리케이션 자체의 403과 섞인다. go-ftw는 요청 실행·1차 확인용이다.
+  - go-ftw cloud mode는 WAF 로그를 보지 않고 HTTP 상태 코드(차단 403 / 통과 2xx)만으로 판정한다(확인). 그래서 판정에는 쓰지 않는다.
+  - 최종 판정은 WAF 로그 기준(확인, AWS WAF 로그 필드 문서): 시험 ID 헤더로 요청과 로그를 묶고, 바꾼 규칙이 막았다는 것은 `action = BLOCK` + `terminatingRuleId`가 기대 규칙일 때만 센다. 상태 코드 403만 보면 애플리케이션 자체의 403과 섞인다. go-ftw는 요청 실행·1차 확인용이다.
+  - 승인 뒤의 재검증 요청은 go-ftw가 아니라 control-plane이 직접 보낸다(ADR-003). 판정을 로그로 하므로 go-ftw에서 쓸 것은 전송뿐인데, 자동으로 돌리려면 Job 권한과 이미지가 더 필요하다. 요청 세트의 형식은 go-ftw 것을 그대로 쓴다.
+  - **재검토 조건**: 요청을 보내는 실행 환경을 control-plane과 나눠야 하면 go-ftw를 Kubernetes Job으로 띄우는 안을 검토한다.
   - Count 단계: Count 모드에서는 요청이 모두 통과한다. 매칭은 `nonTerminatingMatchingRules`에 `action: count`로 남으므로 이 목록으로 관측한다.
   - 정상 요청 세트: 라이선스와 대표성을 함께 갖춘 공개 정상 HTTP 코퍼스는 찾지 못했다. Juice Shop의 라우트(`server.ts`)와 화면 흐름으로 업무 요청 세트를 만들고(v20.5.0의 `swagger.yml`에는 B2B 주문 `POST /orders` 하나만 있어 OpenAPI로는 만들 수 없다, 확인), 오탐을 잘 일으키는 정상 입력(특수문자 이름, 긴 본문 등)을 따로 넣는다. 생성 규칙으로 라벨을 정하고 manifest(시드, 해시)를 남긴다.
 - **비교 대안**: GoTestWAF를 버전 고정한 외부 기준선으로 한 번 측정한다. 오탐 세트로 정상 요청 통과율도 낸다.

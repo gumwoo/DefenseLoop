@@ -44,6 +44,7 @@ WAF 규칙 하나하나의 동작을 관측(Count)과 차단(Block) 사이에서
 | `read()`                    | 현재 정책 사양을 읽는다                                           | `PolicySnapshot`                               |
 | `blockedRules(policy)`      | 읽어 둔 정책에서 차단인 규칙을 뽑는다. WAF를 부르지 않는다        | 규칙 번호 집합. 어댑터가 쓴 모양이 아니면 없음 |
 | `canChange(ruleId)`         | 이 어댑터가 동작을 바꿀 수 있는 규칙인지                          | `true` / `false`                               |
+| `entryUrl()`                | 재검증 요청을 보낼 WAF 주소                                       | 포트를 적은 `http` 주소                        |
 | `apply(base, change)`       | 읽어 둔 정책에 변경분만 더해 쓴다. 그 사이 바뀌었으면 쓰지 않는다 | `Applied` / `Conflict` / `NotApplicable`       |
 | `verify(applied)`           | 쓴 정책이 그대로 있고 WAF가 그 정책으로 검사하는지 한 번 본다     | `ACTIVE` / `PENDING` / `CHANGED`               |
 | `rollback(applied, before)` | 지금 정책이 우리가 쓴 것과 같을 때만 변경 전으로 되돌린다         | `apply`와 같다                                 |
@@ -89,7 +90,7 @@ ConfigMap을 쓴 뒤 kubelet이 Pod의 파일을 바꾸기까지 시간이 걸�
 - `coraza-run.sh`는 규칙 파일의 SHA-256과 같은 값이 `X-DefenseLoop-Policy-Sha256` 헤더로 오면 418을 돌려주는 규칙(10000)을 함께 넣는다. `verify`는 자기가 쓴 파일의 해시를 보내 418이면 `ACTIVE`, 다른 응답이면 `PENDING`으로 본다. WAF에 연결하지 못하면 예외가 난다.
 - 이 규칙은 CRS보다 앞에 있어 차단으로 올린 규칙이 표지 요청을 먼저 막지 않는다.
 - 헤더에 맞는 해시를 넣으면 누구나 418을 받는다. 알 수 있는 것은 그 해시의 정책이 켜져 있는지뿐이고, 정책을 바꾸거나 검사를 피할 수는 없다.
-- 418을 받은 표지 요청도 감사 로그에 막힌 요청(규칙 10000)으로 남는다. 시험 ID는 없다. 판정기를 만들 때 집계에서 빼야 한다.
+- 418을 받은 표지 요청도 감사 로그에 막힌 요청(규칙 10000)으로 남는다. 시험 ID가 없어 [재검증](reverification.md)의 결과에는 들어가지 않는다.
 
 ## 부르는 쪽이 지킬 것
 
@@ -115,7 +116,6 @@ ConfigMap을 쓴 뒤 kubelet이 Pod의 파일을 바꾸기까지 시간이 걸�
 
 ## 아직 하지 않은 것
 
-- 재검증.
 - 승인된 계획에서만 `RuleActionChange`를 만들 수 있게 하는 타입(하네스 설계의 `validation::approved-plan`). 지금은 누구나 만들 수 있다. 다만 WAF에 쓰는 것은 승인된 대응안의 `policy_change` 행에서 읽은 것뿐이다.
 - 외부 호출 전의 의도 기록과 승인 화면에 보여 줄 정책의 전후 비교. 둘 다 쓰기 전에 바뀔 사양을 미리 계산해야 한다. 지금 승인 화면은 규칙 번호와 바뀌는 동작만 보여 준다.
 - AWS WAF 구현. 미니 스택도 규칙마다 Count로 덮어쓴 상태로 시작하게 바꾼다. `RuleActionOverrides`에 없는 규칙 이름을 적으면 AWS가 오류 없이 무시하므로 이름이 맞는지 따로 확인해야 한다.

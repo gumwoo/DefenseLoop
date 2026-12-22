@@ -1,5 +1,6 @@
 package io.github.gumwoo.defenseloop.execution;
 
+import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.util.Collections;
 import java.util.HashMap;
@@ -32,18 +33,22 @@ public final class CorazaAdapter implements WafAdapter {
     private final String assetId;
     private final RestClient kubernetes;
     private final RestClient waf;
+    private final URI entryUrl;
     private final String namespace;
     private final String configMap;
 
     /**
      * @param assetId 이 WAF의 자산 ID
      * @param kubernetes API 서버 주소와 실행기 토큰을 넣은 클라이언트
-     * @param waf Coraza 주소를 넣은 클라이언트
+     * @param waf 표지 요청을 보낼 클라이언트. Coraza 주소가 들어 있다
+     * @param entryUrl Coraza 주소
      */
-    public CorazaAdapter(String assetId, RestClient kubernetes, RestClient waf, String namespace, String configMap) {
+    public CorazaAdapter(
+            String assetId, RestClient kubernetes, RestClient waf, URI entryUrl, String namespace, String configMap) {
         this.assetId = assetId;
         this.kubernetes = kubernetes;
         this.waf = waf;
+        this.entryUrl = entryUrl;
         this.namespace = namespace;
         this.configMap = configMap;
     }
@@ -51,6 +56,11 @@ public final class CorazaAdapter implements WafAdapter {
     @Override
     public String assetId() {
         return assetId;
+    }
+
+    @Override
+    public URI entryUrl() {
+        return entryUrl;
     }
 
     @Override

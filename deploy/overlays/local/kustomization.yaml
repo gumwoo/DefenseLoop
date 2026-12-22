@@ -6,6 +6,7 @@ resources:
   - postgres.yaml
   - network-policies.yaml
   - waf-executor.yaml
+  - waf-log-reader.yaml
 configMapGenerator:
   - name: coraza-run
     namespace: lab
