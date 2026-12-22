@@ -1,6 +1,27 @@
+server:
+  # 켜지면 X-Forwarded-Host가 콘솔 주소 검사에 쓰인다. Spring Boot는 Kubernetes에서 이 처리를 기본으로 켠다.
+  forward-headers-strategy: none
+  servlet:
+    session:
+      timeout: 30m
+      cookie:
+        http-only: true
+        secure: true
+        same-site: strict
+
+defenseloop:
+  auth:
+    # 쿠키는 포트를 구분하지 않는다. 실습 앱이 뜨는 127.0.0.1과 주소를 나눈다(docs/design/console-login.md).
+    console-host: 127.0.0.2
+
 spring:
   application:
     name: control-plane
+  security:
+    filter:
+      # 접근 규칙은 처음 요청에만 적용한다. 기본값이면 SSE가 끝날 때와 오류 응답을 만들 때 다시 검사한다.
+      # 그러면 로그아웃하거나 탭을 닫을 때 오류 로그가 남고, 막은 주소에서는 404가 403으로 바뀐다.
+      dispatcher-types: request
   datasource:
     url: ${DB_URL:jdbc:postgresql://localhost:5432/defenseloop}
     username: ${DB_USERNAME:defenseloop}

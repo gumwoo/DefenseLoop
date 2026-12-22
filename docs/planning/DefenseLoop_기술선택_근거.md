@@ -52,6 +52,7 @@
 | Control plane | Spring Boot | FastAPI | NestJS |
 | 콘솔 | Next.js 정적 export | React + Vite | Next.js 서버 런타임 |
 | 실시간 전송 | SSE | — | WebSocket |
+| 콘솔 로그인 | Spring Security 세션 쿠키 + 설정에 둔 계정 | OIDC(Cognito 등) | Keycloak 자체 운영, 토큰을 브라우저에 두는 방식 |
 | 워크플로 | PostgreSQL 상태 테이블 + SKIP LOCKED + Spring Modulith outbox | Temporal, db-scheduler, pgmq | Kafka/MSK |
 | 결정적 검증기 | Java 코드 + JSON Schema | OPA, Cedar | — |
 | WAF 로그 수집 | control-plane 모듈(Java) | 별도 수집 프로세스(Fluent Bit, Vector) | 분석 에이전트(Python), Coraza OCSF 출력 |
@@ -271,6 +272,21 @@
   - 별도 수집 프로세스(Fluent Bit, Vector): 대량 로그에 강하지만 운영할 구성요소가 늘고, 결국 control-plane DB로 넣어야 한다.
   - Coraza의 OCSF 출력: 로컬 쪽 변환을 Coraza에 맡길 수 있다. 그러나 AWS WAF 로그는 OCSF가 아니어서(Security Lake를 거쳐야 OCSF가 된다) 변환기는 어차피 control-plane에 하나 있어야 한다. 또 coraza v3 3.4.0~3.8.1에는 OCSF 형식에서 감사 로그 부분에 H가 있고 K가 없으면 panic하는 결함(GHSA-94qx-v882-xgh3)이 있고, 로컬 이미지의 Coraza가 v3.8.1이다(`caddy build-info`로 확인). 지금 설정은 K를 넣어 이 조건에 걸리지 않지만, 부분 설정 하나로 panic이 나는 경로는 피한다. JSON 형식을 쓴다.
 - **재검토 조건**: 로그량을 주기 조회로 따라가지 못하면 Firehose → S3와 별도 수집 프로세스로 옮긴다.
+
+### 4-7. 콘솔 로그인: Spring Security 세션 쿠키 + 설정에 둔 계정
+
+- **결정**: 콘솔과 API가 같은 출처이고 서버가 세션을 갖는다. 계정은 설정에 두고(비밀번호는 PBKDF2 해시) 역할은 `SECURITY_OPERATOR`와 `AUDITOR` 둘이다. 규칙은 [docs/design/console-login.md](../design/console-login.md)에 있다.
+- **이유**
+  - 구조: 콘솔은 정적 파일이고 권한 판단은 Spring이 한다(4-2). RFC 10017(브라우저 앱의 OAuth, 2026-08) 7.1절은 앱과 API가 한 도메인이면 접근 토큰 대신 서버의 쿠키 세션으로 충분한 경우가 많다고 한다.
+  - SSE: 브라우저 `EventSource`는 헤더를 넣을 수 없다. 쿠키는 그대로 간다.
+  - 규모: 사용자가 한두 명이다. Argo CD 문서도 아주 작은 팀에서 SSO 연동이 과할 때 쓰라고 로컬 사용자를 둔다. 추가 비용과 추가 구성요소가 없다.
+- **선택하지 않은 대안**
+  - Keycloak 자체 운영: Pod 하나의 기본 메모리가 1,250MB다(공식 사이징 문서. 세션 1만 개 캐시 포함). RAM 16GB인 로컬 PC에서 계정 둘을 위해 쓰기에는 크다.
+  - ALB 인증 + Cognito: HTTPS 리스너가 있어야 한다. 로컬에는 ALB가 없어 로그인을 두 벌 만들어야 한다.
+  - 토큰을 브라우저에 두는 방식(JWT): 스크립트가 읽을 수 있는 곳에 토큰이 놓이고, `EventSource`에 실을 수 없다.
+  - 패스키: 비밀번호보다 낫지만 IP 주소에서는 등록할 수 없다(`127.0.0.1`에서 실패 확인). 콘솔에 도메인과 HTTPS를 붙이면 더할 수 있다.
+- **주의(확인)**: 쿠키는 포트를 구분하지 않아(RFC 6265bis 8.5절) 콘솔을 실습 앱과 같은 `localhost`에서 열면 세션 쿠키가 실습 앱에도 간다. `console.localhost`처럼 이름만 나누면 실습 앱이 그 이름으로 옮겨 와 받을 수 있다. 그래서 IP 주소를 나눠 콘솔은 `127.0.0.2`에서만 연다.
+- **재검토 조건**: 콘솔을 인터넷에 열거나, 사용자가 늘어 계정을 설정 파일로 관리하기 어려워지면 OIDC로 바꾼다. 세션과 역할 규칙은 그대로 쓸 수 있지만, 쿠키의 `SameSite=Strict`는 바꿔야 한다. 외부 로그인에서 돌아오는 이동에 세션 쿠키가 실리지 않기 때문이다.
 
 ---
 

@@ -94,6 +94,20 @@ dup-ci base="origin/main":
 console-build:
     cd {{console}} && npx next build
 
+# 콘솔 계정(operator 또는 auditor)의 비밀번호를 만들어 해시와 함께 출력한다. 파일은 고치지 않는다.
+console-login account:
+    uv run --project {{agent}} python scripts/console-login.py {{account}}
+
+# control-plane을 local 프로필로 띄운다. DB는 Testcontainers가 만들어 끄면 지운다.
+# .env에서는 계정 해시 줄만 넘긴다. NVD 키 같은 다른 비밀은 control-plane에 필요 없다.
+control-plane-run env=".env":
+    #!/usr/bin/env bash
+    set -euo pipefail
+    while IFS='=' read -r name value; do
+      export "$name=$value"
+    done < <(tr -d '\r' < "{{env}}" | grep -E '^CONSOLE_[A-Z]+_PASSWORD_HASH=' || true)
+    cd {{control_plane}} && ./gradlew bootTestRun --args='--spring.profiles.active=local'
+
 # 로컬 kind 환경을 만들고 매니페스트를 적용한다. 다른 클러스터를 건드리지 않도록 context를 고정한다.
 local-up:
     #!/usr/bin/env bash

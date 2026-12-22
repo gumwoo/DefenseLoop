@@ -3,7 +3,9 @@ package io.github.gumwoo.defenseloop.incident;
 import static io.github.gumwoo.defenseloop.incident.IncidentState.*;
 import static java.util.concurrent.TimeUnit.SECONDS;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import io.github.gumwoo.defenseloop.ConsoleLogin;
 import io.github.gumwoo.defenseloop.TestcontainersConfiguration;
 import io.github.gumwoo.defenseloop.audit.AuditPosition;
 import java.io.IOException;
@@ -25,15 +27,22 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.context.ApplicationContext;
 import org.springframework.context.SmartLifecycle;
 import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.mock.web.MockHttpServletRequest;
+import org.springframework.mock.web.MockHttpSession;
 import org.springframework.transaction.support.TransactionTemplate;
+import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
 /** 실제 HTTP로 연결해 SSE 형식 그대로 읽는다. 주기는 테스트가 빨리 끝나도록 줄였다. */
 @Import(TestcontainersConfiguration.class)
@@ -41,7 +50,11 @@ import org.springframework.transaction.support.TransactionTemplate;
         webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
         properties = {
             "defenseloop.incident-events.poll-interval=100ms",
-            "defenseloop.incident-events.heartbeat-interval=500ms"
+            "defenseloop.incident-events.heartbeat-interval=500ms",
+            "defenseloop.auth.console-host=localhost",
+            "defenseloop.auth.accounts[0].id=auditor",
+            "defenseloop.auth.accounts[0].role=AUDITOR",
+            "defenseloop.auth.accounts[0].password-hash=" + ConsoleLogin.PASSWORD_HASH
         })
 class IncidentEventStreamTest {
 
@@ -70,6 +83,13 @@ class IncidentEventStreamTest {
 
     private final HttpClient http = HttpClient.newHttpClient();
     private final List<Connection> connections = new ArrayList<>();
+    private ConsoleLogin browser;
+
+    @BeforeEach
+    void logIn() throws Exception {
+        browser = new ConsoleLogin("http://localhost:" + port);
+        assertThat(browser.login("auditor", ConsoleLogin.PASSWORD)).isEqualTo(204);
+    }
 
     @AfterEach
     void closeConnections() {
@@ -229,6 +249,82 @@ class IncidentEventStreamTest {
     }
 
     @Test
+    void aStreamLastsAsLongAsAnIdleSession() {
+        MockHttpSession session = new MockHttpSession();
+        session.setMaxInactiveInterval(70);
+
+        SseEmitter emitter = stream.subscribe(null, session);
+        session.invalidate();
+
+        assertThat(emitter.getTimeout()).isEqualTo(70_000);
+    }
+
+    /** 접근 규칙은 연결할 때만 검사한다. 로그아웃한 화면에 전이가 계속 가면 안 된다. */
+    @Test
+    @ExtendWith(OutputCaptureExtension.class)
+    void loggingOutEndsTheStreamsOfThatSessionOnly(CapturedOutput log) throws Exception {
+        ConsoleLogin other = new ConsoleLogin("http://localhost:" + port);
+        assertThat(other.login("auditor", ConsoleLogin.PASSWORD)).isEqualTo(204);
+        Connection first = connect(null);
+        Connection second = connect(null);
+        Connection others = connect(other, null, null);
+        for (Connection connection : List.of(first, second, others)) {
+            connection.next(e -> "ready".equals(e.name()));
+        }
+
+        assertThat(browser.logout()).isEqualTo(204);
+
+        assertThat(first.ended.await(5, SECONDS)).isTrue();
+        assertThat(second.ended.await(5, SECONDS)).isTrue();
+        others.drain();
+        others.next(e -> e.comment() != null);
+        assertThat(others.ended.getCount()).isEqualTo(1);
+        // 스트림을 끝내는 동안 접근 규칙을 다시 검사하면 오류가 남는다.
+        assertThat(log).doesNotContain("AuthorizationDeniedException");
+    }
+
+    @Test
+    void aClosedStreamLeavesNothingInTheSession() throws Exception {
+        MockHttpSession session = new MockHttpSession();
+        stream.subscribe(null, session);
+        assertThat(session.getAttributeNames().hasMoreElements()).isTrue();
+
+        stream.stop();
+        try {
+            awaitSubscribers(0);
+            assertThat(session.getAttributeNames().hasMoreElements()).isFalse();
+
+            // 멈춘 동안 들어온 연결도 남기지 않는다.
+            stream.subscribe(null, session);
+            assertThat(session.getAttributeNames().hasMoreElements()).isFalse();
+        } finally {
+            stream.start();
+        }
+    }
+
+    /** 접근 검사를 지난 뒤, 연결하기 전에 세션이 끝난 경우. */
+    @Test
+    void aRequestWithoutASessionGetsNoStreamAndNoNewSession() {
+        MockHttpServletRequest request = new MockHttpServletRequest();
+
+        assertThatThrownBy(() -> new IncidentEventController(stream).events(null, null, request))
+                .hasMessageContaining("401");
+        assertThat(request.getSession(false)).isNull();
+    }
+
+    /** 연결하는 사이에 세션이 끝난 경우. */
+    @Test
+    void aSessionThatAlreadyEndedGetsNoStream() throws Exception {
+        awaitSubscribers(0);
+        MockHttpSession session = new MockHttpSession();
+        session.invalidate();
+
+        stream.subscribe(null, session);
+
+        awaitSubscribers(0);
+    }
+
+    @Test
     void aPositionFromTheFutureStartsFromNow() throws Exception {
         String future = "9223372036854775807-0";
         Connection connection = connect(future);
@@ -312,7 +408,8 @@ class IncidentEventStreamTest {
 
     @Test
     void malformedLastEventIdIsRejected() throws Exception {
-        HttpResponse<String> response = http.send(request("not-a-position").build(), BodyHandlers.ofString());
+        HttpResponse<String> response =
+                http.send(request(browser.cookie(), "not-a-position", null).build(), BodyHandlers.ofString());
 
         assertThat(response.statusCode()).isEqualTo(400);
     }
@@ -359,15 +456,12 @@ class IncidentEventStreamTest {
         return Long.parseLong(matcher.group(1));
     }
 
-    private HttpRequest.Builder request(String lastEventId) {
-        return request(lastEventId, null);
-    }
-
-    private HttpRequest.Builder request(String header, String query) {
+    private HttpRequest.Builder request(String cookie, String header, String query) {
         String uri =
                 "http://localhost:" + port + "/api/incidents/events" + (query == null ? "" : "?lastEventId=" + query);
         HttpRequest.Builder builder = HttpRequest.newBuilder(URI.create(uri))
                 .header("Accept", "text/event-stream")
+                .header("Cookie", cookie)
                 .timeout(Duration.ofSeconds(10));
         if (header != null) {
             builder.header("Last-Event-ID", header);
@@ -380,7 +474,12 @@ class IncidentEventStreamTest {
     }
 
     private Connection connect(String header, String query) throws IOException, InterruptedException {
-        HttpResponse<Stream<String>> response = http.send(request(header, query).build(), BodyHandlers.ofLines());
+        return connect(browser, header, query);
+    }
+
+    private Connection connect(ConsoleLogin as, String header, String query) throws IOException, InterruptedException {
+        HttpResponse<Stream<String>> response =
+                http.send(request(as.cookie(), header, query).build(), BodyHandlers.ofLines());
         assertThat(response.statusCode()).isEqualTo(200);
         assertThat(response.headers().firstValue("Content-Type"))
                 .hasValueSatisfying(type -> assertThat(type).startsWith("text/event-stream"));

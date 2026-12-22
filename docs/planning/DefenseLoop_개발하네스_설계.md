@@ -85,6 +85,7 @@
 | `collector` | KEV·EPSS·cvelistV5·NVD 수집 | `evidence` |
 | `waflog` | WAF 로그(Coraza, AWS WAF) 정규화·저장 | — |
 | `audit` | 감사 기록 | — |
+| `auth` | 콘솔 로그인, 역할, 콘솔 주소 제한 | — |
 
 - **이 구조가 하는 일**: `analysis`(LLM 쪽)에서 `execution`으로 가는 의존 자체가 테스트에서 실패한다. "AI는 실행 권한이 없다"는 기획서의 핵심 원칙이 문서가 아니라 빌드에서 지켜진다. `execution`은 검증기를 통과한 계획 타입(named interface)만 받을 수 있다.
 - **ArchUnit**: Spring Modulith가 모듈 경계를 이미 검사하므로 따로 쓰지 않는다. 모듈 안의 세부 규칙(예: 특정 패키지에서 AWS SDK 직접 호출 금지)이 필요해지면 그때 추가한다.

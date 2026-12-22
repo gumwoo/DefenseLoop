@@ -1,11 +1,17 @@
 # 로컬 확인용. local 프로필에서만 읽는다.
 server:
-  address: 127.0.0.1 # 로그인이 없으므로 이 PC에서만 접속할 수 있게 한다.
-  forward-headers-strategy: none # 켜지면 X-Forwarded-Host로 승인 API의 Host 검사를 속일 수 있다.
+  address: 127.0.0.2 # 비밀번호가 암호화되지 않은 HTTP로 오간다. 이 PC에서만 접속할 수 있게 한다.
 
 defenseloop:
-  approval:
-    operator-id: local-operator # 이 값이 있어야 승인 API가 켜진다.
+  auth:
+    # 해시는 just console-login으로 만들어 환경 변수로 넘긴다. 없으면 시작하지 않는다.
+    accounts:
+      - id: operator
+        role: SECURITY_OPERATOR
+        password-hash: ${CONSOLE_OPERATOR_PASSWORD_HASH}
+      - id: auditor
+        role: AUDITOR
+        password-hash: ${CONSOLE_AUDITOR_PASSWORD_HASH}
   validation:
     # 승인까지 가는지 확인하려고 둔 템플릿이다. 실제 목록은 3단계에서 policies/에 만든다.
     templates:
