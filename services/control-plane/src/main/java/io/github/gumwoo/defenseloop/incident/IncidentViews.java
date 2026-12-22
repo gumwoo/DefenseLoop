@@ -55,12 +55,13 @@ final class IncidentViews {
             @NotNull List<HistoryEntry> history) {}
 
     /**
-     * 모델이 쓴 분석 결과. 신뢰하지 않는 값이다.
+     * 대응안. {@code raw}와 {@code analysis}는 모델이 쓴 신뢰하지 않는 값이고, 나머지는 control-plane이 정한 값이다.
      *
      * @param id 승인·반려 API의 대응안 ID
      * @param targetAssetId 검증할 때의 대상 자산
      * @param raw 받은 원문. 계약에 맞지 않을 수 있다
      * @param analysis 원문이 계약 스키마를 통과했을 때만 있다. 검증 규칙을 통과했다는 뜻은 아니다
+     * @param change 승인하면 바꿀 것. 아직 정하지 않았거나 바꿀 것이 없으면 없다
      */
     @JsonInclude(JsonInclude.Include.NON_NULL)
     record ResponsePlan(
@@ -68,7 +69,27 @@ final class IncidentViews {
             @NotNull Instant receivedAt,
             String targetAssetId,
             @NotNull String raw,
-            AnalysisResult analysis) {}
+            AnalysisResult analysis,
+            RuleChange change) {}
+
+    enum RuleAction {
+        /** 걸린 것을 로그에만 남긴다. */
+        COUNT,
+        BLOCK
+    }
+
+    /**
+     * 승인하면 WAF 정책에서 바꿀 규칙. 모델이 아니라 control-plane이 WAF 로그로 정한다(docs/design/rule-planning.md).
+     *
+     * @param action 바꾼 뒤의 동작
+     * @param keptRuleIds 사건의 요청에 걸렸지만 정상 요청에도 걸려 차단하지 않는 규칙. 관측으로 내릴 때는 비어 있다
+     * @param uncoveredRequests 규칙을 바꿔도 계속 통과하는 사건의 요청 수
+     */
+    record RuleChange(
+            @NotNull RuleAction action,
+            @NotNull List<String> ruleIds,
+            @NotNull List<String> keptRuleIds,
+            @NotNull int uncoveredRequests) {}
 
     /**
      * 감사 기록 한 줄.

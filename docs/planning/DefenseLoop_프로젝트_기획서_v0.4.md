@@ -111,7 +111,7 @@ flowchart TD
 ### S1 (핵심). 웹 애플리케이션 보안 정책 및 오탐
 - 소유한 격리 환경에서 승인된 보안 테스트와 정상 요청 세트를 실행한다.
 - WAF 및 애플리케이션 이벤트를 수집하고 분석 에이전트가 근거와 허용된 정책 후보를 제시한다.
-- 적용 전 스테이징 및 Count 모드 관측 결과를 검토하고 승인 후 Block 모드 전환을 검증한다. 전환 단위는 WAF 전체가 아니라 규칙 하나다. 어느 규칙을 바꿀지는 모델이 아니라 control-plane이 WAF 로그로 계산한다(`docs/design/waf-adapter.md`).
+- 적용 전 스테이징 및 Count 모드 관측 결과를 검토하고 승인 후 Block 모드 전환을 검증한다. 전환 단위는 WAF 전체가 아니라 규칙 하나다. 어느 규칙을 바꿀지는 모델이 아니라 control-plane이 WAF 로그로 계산한다(`docs/design/rule-planning.md`).
 - 판정 도구: HTTP 상태 코드만으로는 WAF 차단과 애플리케이션 자체의 403(권한 없음 등)을 구분할 수 없으므로, 최종 판정은 AWS WAF 로그로 한다.
   - 모든 시험 요청에 고유 시험 ID 헤더를 붙여 보내고, WAF 로그의 요청 헤더(`httpRequest.headers`)로 요청과 로그를 1:1로 묶는다.
   - Block 판정: 로그의 `action`이 `BLOCK`이고 `terminatingRuleId`가 기대한 규칙일 때만 "WAF가 차단"으로 센다. 다른 규칙이 차단했으면 "차단됐지만 기대 규칙 아님"으로 따로 센다.
@@ -120,8 +120,8 @@ flowchart TD
   - go-ftw cloud mode는 요청 실행과 1차 확인(상태 코드)에만 쓰고, 보고 지표는 로그 기준 판정만 사용한다. 로그 전달 지연이 있으므로 판정은 시험 묶음이 끝나고 로그가 모두 도착한 뒤(시험 ID 개수로 확인) 수행한다. 정상 요청 세트는 Juice Shop OpenAPI·E2E 업무 흐름과 오탐 유발형 정상 입력으로 직접 구성하고 생성 규칙·시드·해시를 manifest로 남긴다. GoTestWAF는 버전을 고정한 외부 기준선으로 1회 측정한다.
 - WAF 동시 변경 처리: `UpdateWebACL`은 변경 가능한 설정 전체를 교체하고, `LockToken`으로 낙관적 잠금을 한다(AWS WAFV2 API). executor 절차는 다음과 같다.
   1. `GetWebACL`로 현재 사양과 `LockToken`을 읽고, 사양 전체를 변경 전 스냅샷으로 저장한다(정책 버전 테이블).
-  2. 승인된 템플릿이 만든 변경분(diff)만 현재 사양에 적용해 전체 사양을 만든다. 승인 당시 기준 사양 해시와 현재 사양 해시가 다르면 적용하지 않고 재검증 단계로 돌린다.
-  3. `UpdateWebACL`을 `LockToken`과 함께 호출한다. `WAFOptimisticLockException`이면 다른 변경이 끼어든 것이므로 덮어쓰지 않는다. 다시 읽어 변경분이 여전히 충돌 없이 적용되는지 결정적 검증기로 재확인하고, 1회만 재시도한다. 다시 실패하거나 충돌이 있으면 `MANUAL_REQUIRED`로 보낸다.
+  2. 승인된 템플릿이 만든 변경분(diff)만 현재 사양에 적용해 전체 사양을 만든다. 변경분을 정할 때의 기준 사양 해시와 현재 사양 해시가 다르면 적용하지 않고, 변경분을 다시 정해 다시 승인받는다.
+  3. `UpdateWebACL`을 `LockToken`과 함께 호출한다. `WAFOptimisticLockException`이면 다른 변경이 끼어든 것이므로 덮어쓰지 않는다. 다시 읽어 기준 사양 해시가 그대로면 1회만 재시도하고, 또 충돌하면 `MANUAL_REQUIRED`로 보낸다. 해시가 달라졌으면 2번과 같이 다시 정한다.
   4. 응답의 `NextLockToken`과 적용 후 사양 해시를 기록한다.
   5. 롤백도 같은 규칙을 따른다. 현재 사양이 우리가 적용한 사양(해시)과 같을 때만 스냅샷으로 되돌리고, 그 사이 다른 변경이 있었다면 자동 롤백하지 않고 `MANUAL_REQUIRED`로 보낸다.
   - 같은 Web ACL에 대한 DefenseLoop 내부 변경은 DB에서 리소스 단위 잠금(한 번에 하나의 APPLYING 작업)으로 직렬화하고, `LockToken`은 콘솔 등 외부 변경과의 충돌을 잡는 용도로 쓴다.
@@ -327,7 +327,7 @@ NVD 수집 및 보강 누락 대응:
 | AI가 허용 밖 조치 제안 | 허용 템플릿 ID만 출력, 허용 여부는 Policy Validator 코드가 판정(complete mediation), 실행 권한은 Executor만 보유 | LLM03, ASI02, ASI03 |
 | 모델/학습 데이터 변조 | 출처·무결성 확인, 승인된 저장소·버전만 서빙, 런타임 어댑터 교체 금지, 릴리스 거절 | LLM04, LLM05, ASI04 |
 | vLLM 비인증 엔드포인트 노출 | vLLM 루프백 바인딩, 사이드카 프록시 경로 허용 목록(NetworkPolicy는 L4라 경로 제한 불가), 포트별 NetworkPolicy, 노출 경로 점검을 릴리스 게이트에 포함 | LLM02, LLM06 |
-| WAF 동시 변경 덮어쓰기 | 리소스 단위 내부 잠금, `LockToken` 낙관적 잠금, 기준 사양 해시 비교, 충돌 시 `MANUAL_REQUIRED`, 롤백도 현재 사양 해시가 일치할 때만 자동 수행 | ASI08 |
+| WAF 동시 변경 덮어쓰기 | 리소스 단위 내부 잠금, `LockToken` 낙관적 잠금, 기준 사양 해시 비교, 다르면 다시 정하고 다시 승인, 충돌이 되풀이되면 `MANUAL_REQUIRED`, 롤백도 현재 사양 해시가 일치할 때만 자동 수행 | ASI08 |
 | 도구 공급망 침해 | Action은 커밋 SHA, 이미지는 digest, 패키지는 해시 고정. 스캐너 서명 검증, 취약점 DB 내부 미러(2026-03 Trivy·LiteLLM 사고 사례) | LLM04, ASI04 |
 | 모델 장애 또는 GPU OOM | 이벤트 보존, 큐 제한, 안전한 규칙 또는 수동 대응, 복구 후 재개 | LLM06, ASI08 |
 | 내부망 정보 유출 | 외부 연결 차단 및 모델 fallback 금지, 가상 데이터와 접근 로그로 경계 검증 | LLM02 |
@@ -378,7 +378,7 @@ NVD 수집 및 보강 누락 대응:
   - VRAM 8GB에서는 4B bf16 LoRA 학습이 어렵다(Unsloth 기준 Qwen3.5-4B bf16 LoRA 약 10GB). 4B 4비트 QLoRA는 짧은 입력·배치 1·gradient checkpointing이면 가능할 것으로 보지만 실측이 필요하다(예측). Qwen3.5 계열은 QLoRA가 권장되지 않으므로 로컬 QLoRA는 2507 모델로만 한다.
   - 병목은 GPU보다 RAM이다. WSL2는 기본으로 Windows 메모리의 50%(8GB)만 받으므로 `.wslconfig`로 상한을 조정하고, 개발 단계별로 필요한 구성 요소만 띄운다. Ollama는 NVIDIA GPU를 지원하는 Windows 네이티브 앱으로 돌아가므로(Ollama 문서) 모델 프로세스가 WSL 메모리를 쓰지 않는다.
 - 모델 호출 통일: 분석 에이전트는 OpenAI 호환 API와 `response_format`(json_schema) 하나로만 모델을 호출한다. Ollama와 vLLM의 교체는 엔드포인트 설정으로만 한다. Ollama 문서는 구조화 출력이 OpenAI 호환 API의 `response_format`으로 동작한다고 적고 있다. `type: json_schema` 형식이 vLLM과 같은 방식으로 받아들여지는지는 구현 초기에 같은 요청으로 두 서버를 시험해 확인한다.
-- WAF 어댑터는 작게 만든다: 공통 인터페이스는 정책 조회·적용·검증·롤백 4개뿐이다. AWS 구현은 6절의 `LockToken` 절차를, Coraza 구현은 규칙 파일을 담은 ConfigMap 하나를 고치고 Pod 안의 스크립트가 재로드하는 방식을 쓴다(`docs/design/waf-adapter.md`). 두 WAF의 규칙 체계(AWS 관리형 규칙과 CRS)와 기능 차이를 맞추려 하지 않는다.
+- WAF 어댑터는 작게 만든다: 공통 인터페이스는 정책 조회·적용·검증·롤백과, 읽은 정책을 해석하는 두 메서드(차단 중인 규칙, 바꿀 수 있는 규칙)뿐이다. AWS 구현은 6절의 `LockToken` 절차를, Coraza 구현은 규칙 파일을 담은 ConfigMap 하나를 고치고 Pod 안의 스크립트가 재로드하는 방식을 쓴다(`docs/design/waf-adapter.md`). 두 WAF의 규칙 체계(AWS 관리형 규칙과 CRS)와 기능 차이를 맞추려 하지 않는다.
 - 로컬에서 재현되지 않아 AWS 회차에서 확인해야 하는 것:
   - WAF `LockToken`·전파 지연, AWS 관리형 규칙의 실제 탐지 결과
   - Pod Identity·IAM 권한 경계

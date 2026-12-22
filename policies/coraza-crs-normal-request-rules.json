@@ -1,0 +1,19 @@
+{
+  "note": "waf/requests/normal_request_rules.py가 만든다. 손으로 고치지 않는다.",
+  "source": "experiments/probe-coraza-policy-reload/results/requests.jsonl",
+  "waf": "ghcr.io/coreruleset/coraza-crs:4.31.0-caddy-alpine-202612180712@sha256:e863ed82a374d5811e0cbce551dc5aa5a5f4114b5e42a34e9bf94c3bcd76479a",
+  "requestSet": {
+    "version": "v0",
+    "requests": 194,
+    "sha256": {
+      "benign-flow": "567f6b5b3b195d755661b000607351adb5e9c31f8aa3290e36bb85453e14a1e6",
+      "hard-negative": "6fea500cd2ed9027914d6c22724ba71425b8ea0962bf523a5f56f51db49075de"
+    }
+  },
+  "rules": {
+    "911100": 59,
+    "930120": 2,
+    "932160": 2,
+    "942100": 1
+  }
+}

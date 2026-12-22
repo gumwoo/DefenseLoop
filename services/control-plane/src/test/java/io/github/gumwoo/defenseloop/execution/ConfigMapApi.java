@@ -18,7 +18,7 @@ import tools.jackson.databind.json.JsonMapper;
  *
  * <p>낡은 resourceVersion에 409, 맞는 값에 200을 주는 것은 kind의 실제 API 서버에서 dry-run으로 확인한 동작이다.
  */
-final class ConfigMapApi implements AutoCloseable {
+public final class ConfigMapApi implements AutoCloseable {
 
     private static final String PATH = "/api/v1/namespaces/lab/configmaps/coraza-policy";
     private static final JsonMapper JSON = JsonMapper.builder().build();
@@ -29,7 +29,7 @@ final class ConfigMapApi implements AutoCloseable {
     private int version = 1;
     private int patchFailure;
 
-    ConfigMapApi(Consumer<Map<String, String>> onChange) {
+    public ConfigMapApi(Consumer<Map<String, String>> onChange) {
         this.onChange = onChange;
         try {
             server = HttpServer.create(new InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 0);
@@ -40,7 +40,7 @@ final class ConfigMapApi implements AutoCloseable {
         server.start();
     }
 
-    RestClient client() {
+    public RestClient client() {
         return RestClient.create("http://localhost:" + server.getAddress().getPort());
     }
 

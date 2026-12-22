@@ -13,6 +13,8 @@ import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Map;
 import java.util.Random;
+import java.util.Set;
+import java.util.stream.LongStream;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -26,7 +28,7 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
-/** waf_event는 이 테스트만 쓰므로 테스트마다 비운다. */
+/** 같은 DB를 쓰는 다른 테스트가 waf_event를 넣지 않으므로 테스트마다 비운다. ResponseWorkerTest는 컨텍스트가 달라 DB도 다르다. */
 @Import(TestcontainersConfiguration.class)
 @SpringBootTest
 @ExtendWith(OutputCaptureExtension.class)
@@ -34,6 +36,9 @@ class WafLogIngestTest {
 
     @Autowired
     WafLogIngest ingest;
+
+    @Autowired
+    RequestRules requestRules;
 
     @Autowired
     JdbcClient jdbc;
@@ -60,6 +65,37 @@ class WafLogIngestTest {
 
     private int count() {
         return jdbc.sql("SELECT count(*) FROM waf_event").query(Integer.class).single();
+    }
+
+    /** 통과한 요청과 막힌 요청에서 걸린 규칙을, 부탁한 이벤트만 돌려준다. */
+    @Test
+    void rulesOfStoredRequestsCanBeReadBack() throws IOException {
+        String log = """
+                {"transaction": {"id": "a", "unix_timestamp": 1, "is_interrupted": false}, "messages": [
+                 {"error_message": "[id \\"942100\\"]"}, {"error_message": "[id \\"942270\\"]"}]}
+                {"transaction": {"id": "b", "unix_timestamp": 2, "is_interrupted": true}, "messages": [
+                 {"error_message": "[id \\"911100\\"]"},
+                 {"error_message": "[client \\"192.0.2.1\\"] Coraza: Access denied [id \\"942270\\"]"}]}
+                {"transaction": {"id": "c", "unix_timestamp": 3, "is_interrupted": false}}
+                """.replace("\n ", " ");
+        assertThat(ingest(WafLogFormat.CORAZA_AUDIT_JSON, log)).isEqualTo(new IngestResult(3, 0, 0, 0));
+
+        assertThat(requestRules.of(ids("a", "b")))
+                .containsExactly(
+                        new RequestRules.Request("ALLOW", null, Set.of("942100", "942270")),
+                        new RequestRules.Request("BLOCK", "942270", Set.of("911100")));
+        assertThat(requestRules.of(ids("c"))).containsExactly(new RequestRules.Request("ALLOW", null, Set.of()));
+        assertThat(requestRules.of(List.of())).isEmpty();
+        // 쿼리 하나에 넣을 수 있는 파라미터(65,535개)보다 많아도 읽는다.
+        assertThat(requestRules.of(LongStream.range(-70_000, 0).boxed().toList()))
+                .isEmpty();
+    }
+
+    private Set<Long> ids(String... sourceEventIds) {
+        return jdbc.sql("SELECT id FROM waf_event WHERE source_event_id IN (:ids)")
+                .param("ids", List.of(sourceEventIds))
+                .query(Long.class)
+                .set();
     }
 
     @Test

@@ -5,6 +5,7 @@ import static io.github.gumwoo.defenseloop.incident.IncidentState.*;
 import io.github.gumwoo.defenseloop.evidence.IncidentEvidence;
 import io.github.gumwoo.defenseloop.incident.IncidentState;
 import io.github.gumwoo.defenseloop.incident.IncidentTransitions;
+import io.github.gumwoo.defenseloop.incident.PlanProposed;
 import io.github.gumwoo.defenseloop.incident.ResponsePlans;
 import io.github.gumwoo.defenseloop.incident.ResponsePlans.LockedIncident;
 import io.github.gumwoo.defenseloop.validation.PlanValidator;
@@ -22,6 +23,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -29,14 +31,17 @@ import org.springframework.transaction.annotation.Transactional;
 /**
  * 모델이 쓴 분석 결과를 받아 저장하고, 검증하고, 사건을 옮긴다. 규칙은 docs/design/approval-flow.md를 따른다.
  *
- * <p>세 가지를 사건 행을 잠근 한 트랜잭션에서 한다. 따로 하면 검증하는 사이 다시 분석된 사건이, 검증하지 않은 분석 결과로 VALIDATED가 될 수 있다.
+ * <p>세 가지를 사건 행을 잠근 한 트랜잭션에서 한다. 따로 하면 검증하는 사이 다시 분석된 사건이, 검증하지 않은 분석 결과로 PROPOSED가 될 수 있다.
+ *
+ * <p>통과한 대응안이 WAF에서 무엇을 바꿀지는 여기서 정하지 않는다. WAF를 읽어야 하는데 이 모듈은 execution에 닿을 수 없고, 사건을 잠근 채 외부를 부르지도 않는다. 같은
+ * 트랜잭션에서 발행한 {@link PlanProposed}를 response 모듈이 이어받는다.
  */
 @Service
 public class AnalysisIntake {
 
     public enum Outcome {
-        /** 검증을 통과했다. 사람의 승인을 기다린다. */
-        VALIDATED,
+        /** 검증 규칙을 통과했다. 바꿀 내용이 정해지면 사람의 승인을 기다린다. */
+        PROPOSED,
         /** 대응안이 없거나 검증에서 거절됐다. 이유는 감사 로그에 있다. */
         MANUAL_REQUIRED,
         /** 사건이 분석을 기다리는 상태(TRIAGED)가 아니다. 아무것도 저장하지 않았다. */
@@ -58,18 +63,21 @@ public class AnalysisIntake {
     private final IncidentTransitions transitions;
     private final IncidentEvidence evidence;
     private final PlanValidator validator;
+    private final ApplicationEventPublisher events;
 
     AnalysisIntake(
             JdbcClient jdbc,
             ResponsePlans plans,
             IncidentTransitions transitions,
             IncidentEvidence evidence,
-            PlanValidator validator) {
+            PlanValidator validator,
+            ApplicationEventPublisher events) {
         this.jdbc = jdbc;
         this.plans = plans;
         this.transitions = transitions;
         this.evidence = evidence;
         this.validator = validator;
+        this.events = events;
     }
 
     /**
@@ -103,8 +111,8 @@ public class AnalysisIntake {
             move(incidentId, PROPOSED, MANUAL_REQUIRED, VALIDATOR, "rejected: " + describe(violations));
             return Outcome.MANUAL_REQUIRED;
         }
-        move(incidentId, PROPOSED, VALIDATED, VALIDATOR, "all rules passed");
-        return Outcome.VALIDATED;
+        events.publishEvent(new PlanProposed(incidentId, analysisResultId));
+        return Outcome.PROPOSED;
     }
 
     private ValidationContext context(UUID incidentId, String targetAssetId) {

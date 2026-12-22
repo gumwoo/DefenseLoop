@@ -1,6 +1,6 @@
 "use client";
 
-import type { Csrf, HistoryEntry, IncidentDetail, ResponsePlan, Role } from "@/api";
+import type { Csrf, HistoryEntry, IncidentDetail, ResponsePlan, Role, RuleChange } from "@/api";
 import { DecisionForm } from "./DecisionForm";
 import { StateLabel } from "./StateBadge";
 import { formatDateTime, formatTime } from "@/format";
@@ -10,6 +10,8 @@ import {
   assetKindLabel,
   findingLabel,
   riskLabel,
+  ruleChangeLabel,
+  ruleKindLabel,
   stateLabel,
   templateLabel,
   uncertaintyLabel,
@@ -73,9 +75,17 @@ export function IncidentDetailView({ detail, role, csrf, onBack, onDecided, onSe
 
       <PlanSection plan={plan} />
 
+      {plan?.change && <ChangeSection change={plan.change} />}
+
       {detail.state === "VALIDATED" && plan && (
         <section className="section section-decide" aria-labelledby="decide-title">
           <h3 id="decide-title">결정</h3>
+          {plannedAgain(detail.history) && (
+            <p className="notice">
+              그 사이 WAF 정책이나 정상 요청 기준이 바뀌어, 승인한 대응안을 적용하지 않고 규칙을 다시 정했습니다. 다시
+              승인해야 적용됩니다.
+            </p>
+          )}
           {targetChanged && <p className="notice notice-error">검증 이후 대상 자산이 바뀌어 반려만 할 수 있습니다.</p>}
           {role === "SECURITY_OPERATOR" ? (
             <DecisionForm
@@ -158,6 +168,11 @@ function describe(entry: HistoryEntry): string {
   return actionLabel(entry.action);
 }
 
+/** 지금 대응안이 승인한 것을 적용하지 않고 다시 정한 것인지. 이유를 알리지 않으면 승인이 먹지 않은 것처럼 보인다. */
+function plannedAgain(history: HistoryEntry[]): boolean {
+  return [...history].reverse().find((e) => e.toState === "PROPOSED")?.fromState === "APPLYING";
+}
+
 /** 사람 판단이 필요해진 마지막 전이의 사유. */
 function ManualReason({ history }: { history: HistoryEntry[] }) {
   const entry = [...history].reverse().find((e) => e.toState === "MANUAL_REQUIRED");
@@ -184,6 +199,50 @@ function ManualReason({ history }: { history: HistoryEntry[] }) {
       ) : (
         <p>{entry.reason ?? "사유 기록 없음"}</p>
       )}
+    </section>
+  );
+}
+
+/** 승인하면 WAF에서 바뀌는 것. 모델이 쓴 대응안과 섞이지 않게 구역을 나눈다. */
+function ChangeSection({ change }: { change: RuleChange }) {
+  const rows = [
+    ...change.ruleIds.map((id) => ({ id, result: <strong>{ruleChangeLabel[change.action]}</strong> })),
+    ...change.keptRuleIds.map((id) => ({
+      id,
+      result: <span className="muted">그대로 둠(정상 요청에도 걸림)</span>,
+    })),
+  ];
+  return (
+    <section className="section" aria-labelledby="change-title">
+      <h3 id="change-title">
+        WAF에서 바꿀 규칙 <span className="heading-note">WAF 로그로 계산</span>
+      </h3>
+      {change.uncoveredRequests > 0 && (
+        <p className="notice">
+          이 사건의 요청 {change.uncoveredRequests}건은 규칙을 바꿔도 계속 통과합니다. 차단할 수 있는 규칙에 걸리지 않은
+          요청입니다.
+        </p>
+      )}
+      <div className="table-scroll">
+        <table className="findings">
+          <thead>
+            <tr>
+              <th scope="col">규칙</th>
+              <th scope="col">찾는 공격</th>
+              <th scope="col">변경</th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map(({ id, result }) => (
+              <tr key={id}>
+                <td className="mono">{id}</td>
+                <td>{ruleKindLabel(id)}</td>
+                <td>{result}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     </section>
   );
 }

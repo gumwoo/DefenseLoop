@@ -60,6 +60,35 @@ class CorazaAdapterTest {
     }
 
     @Test
+    void tellsWhichRulesOfAPolicyAreBlocking() {
+        PolicySnapshot initial = adapter.read();
+        assertThat(adapter.blockedRules(initial)).contains(Set.of());
+
+        PolicySnapshot blocking =
+                applied(adapter.apply(initial, new RuleActionChange(Action.BLOCK, Set.of("941110", "930100"))));
+
+        assertThat(adapter.blockedRules(blocking)).contains(Set.of("941110", "930100"));
+        assertThat(adapter.blockedRules(initial)).contains(Set.of());
+    }
+
+    @Test
+    void doesNotGuessTheRulesOfAPolicyItDidNotWrite() {
+        api.replace(Map.of("defenseloop.conf", "SecRuleRemoveById 942100\n"));
+        assertThat(adapter.blockedRules(adapter.read())).isEmpty();
+
+        api.replace(Map.of("other.conf", ""));
+        assertThat(adapter.blockedRules(adapter.read())).isEmpty();
+    }
+
+    @Test
+    void onlyDetectionRulesCanChange() {
+        assertThat(adapter.canChange("942100")).isTrue();
+        for (String rule : new String[] {"949110", "942011", "920539", "10000", "942100\n"}) {
+            assertThat(adapter.canChange(rule)).as(rule).isFalse();
+        }
+    }
+
+    @Test
     void sameContentHasSameHashWhateverTheOrder() {
         Map<String, String> files = new LinkedHashMap<>();
         files.put("b", "2");

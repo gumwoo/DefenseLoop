@@ -41,6 +41,13 @@ go-ftw cloud mode는 `output.status`가 없는 시험을 무조건 통과로 본
 - 위험 요청: 403(차단). 지금 로컬 Coraza는 모든 규칙이 관측인 상태로 시작하므로([WAF 어댑터](../../docs/design/waf-adapter.md)), 차단으로 올린 규칙이 없으면 위험 세트는 이 기대값과 맞지 않는다.
 - 정상 세트의 기대값은 앱에 직접 보내서 확인한다(`ftw-app-local.yaml`). 모두 맞아야 한다.
 
+## 정상 요청에 걸린 규칙
+
+[`normal_request_rules.py`](normal_request_rules.py)는 정상 세트를 보내 잰 기록에서 "정상 요청에 걸린 규칙" 목록([`policies/coraza-crs-normal-request-rules.json`](../../policies/coraza-crs-normal-request-rules.json))을 만든다. control-plane은 이 규칙을 차단으로 바꾸지 않는다([바꿀 규칙 정하기](../../docs/design/rule-planning.md)).
+
+- 지금 목록은 [`probe-coraza-policy-reload`](../../experiments/probe-coraza-policy-reload/README.md)의 기록에서 나왔다. `just normal-request-rules`로 다시 만들고, `just reqset-check`가 커밋된 파일과 같은지 본다.
+- 정상 세트나 WAF 이미지를 바꾸면 검사가 실패한다. 모든 규칙이 관측인 WAF에 세트를 다시 보내 재고, 스크립트의 기록 경로와 세트 해시를 바꾼다.
+
 ## 실행
 
 ```sh

@@ -11,7 +11,7 @@ import java.util.UUID;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 
-/** 대응안이 바꿀 것(policy_change)을 읽고, 바꾸기 전후의 정책 사양(policy_revision)을 남긴다. */
+/** 대응안이 바꿀 것(policy_change)과, 바꾸기 전후의 정책 사양(policy_revision)을 남기고 읽는다. */
 @Repository
 class PolicyRecords {
 
@@ -53,6 +53,27 @@ class PolicyRecords {
                             rs.getString("base_sha256"));
                 })
                 .optional();
+    }
+
+    /** 대응안이 바꿀 것을 저장한다. 승인받기 전에, 사건을 VALIDATED로 옮기는 트랜잭션에서 부른다. */
+    void addChange(UUID planId, String assetId, RulePlanner.Plan.Change planned, String baseSha256) {
+        jdbc.sql("""
+                        INSERT INTO policy_change
+                            (analysis_result_id, asset_id, rule_action, rule_ids, kept_rule_ids, uncovered_requests, base_sha256)
+                        VALUES (:planId, :assetId, :action, :ruleIds, :keptRuleIds, :uncoveredRequests, :baseSha256)
+                        """)
+                .param("planId", planId)
+                .param("assetId", assetId)
+                .param("action", planned.change().action().name())
+                .param("ruleIds", sorted(planned.change().ruleIds()))
+                .param("keptRuleIds", sorted(planned.keptRuleIds()))
+                .param("uncoveredRequests", planned.uncoveredRequests())
+                .param("baseSha256", baseSha256)
+                .update();
+    }
+
+    private static String[] sorted(Set<String> ruleIds) {
+        return ruleIds.stream().sorted().toArray(String[]::new);
     }
 
     UUID add(Kind kind, String assetId, UUID incidentId, PolicySnapshot policy) {

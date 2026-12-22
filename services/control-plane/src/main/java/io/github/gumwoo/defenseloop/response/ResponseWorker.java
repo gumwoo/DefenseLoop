@@ -3,7 +3,9 @@ package io.github.gumwoo.defenseloop.response;
 import static io.github.gumwoo.defenseloop.incident.IncidentState.APPLYING;
 import static io.github.gumwoo.defenseloop.incident.IncidentState.APPROVED;
 import static io.github.gumwoo.defenseloop.incident.IncidentState.MANUAL_REQUIRED;
+import static io.github.gumwoo.defenseloop.incident.IncidentState.PROPOSED;
 import static io.github.gumwoo.defenseloop.incident.IncidentState.ROLLING_BACK;
+import static io.github.gumwoo.defenseloop.incident.IncidentState.VALIDATED;
 import static io.github.gumwoo.defenseloop.incident.IncidentState.VERIFYING;
 
 import io.github.gumwoo.defenseloop.audit.AuditEntry;
@@ -15,6 +17,7 @@ import io.github.gumwoo.defenseloop.execution.WafAdapter;
 import io.github.gumwoo.defenseloop.incident.IncidentState;
 import io.github.gumwoo.defenseloop.incident.IncidentTransitions;
 import io.github.gumwoo.defenseloop.incident.PlanApproved;
+import io.github.gumwoo.defenseloop.incident.PlanProposed;
 import io.github.gumwoo.defenseloop.incident.ResponsePlans;
 import io.github.gumwoo.defenseloop.jobs.ClaimedJob;
 import io.github.gumwoo.defenseloop.jobs.JobQueue;
@@ -23,6 +26,7 @@ import io.github.gumwoo.defenseloop.response.PolicyRecords.PlannedChange;
 import io.github.gumwoo.defenseloop.response.PolicyRecords.Revision;
 import java.time.Duration;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
@@ -38,7 +42,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * 승인된 대응을 WAF에 적용하고, 켜졌는지 확인하고, 켜지지 않으면 되돌린다. 규칙은 docs/design/response-worker.md를 따른다.
+ * 대응안이 바꿀 규칙을 정하고, 승인되면 WAF에 적용하고, 켜졌는지 확인하고, 켜지지 않으면 되돌린다. 규칙은 docs/design/response-worker.md를 따른다.
  *
  * <p>WAF 호출은 DB 트랜잭션 밖에서 한다. 호출 결과는 작업 완료, 사건 전이, 다음 작업 등록을 묶은 트랜잭션 하나로 반영한다. 예상하지 못한 예외가 나면 작업은 RUNNING, 사건은
  * 그때 상태로 남는다. 다시 가져가는 일은 아직 없다(4단계).
@@ -46,6 +50,7 @@ import tools.jackson.databind.json.JsonMapper;
 @Component
 class ResponseWorker {
 
+    static final String PLAN = "PLAN";
     static final String APPLY = "APPLY";
     static final String CONFIRM = "CONFIRM_PROPAGATION";
     static final String ROLLBACK = "ROLLBACK";
@@ -58,9 +63,10 @@ class ResponseWorker {
     private static final String ACTOR = "system:response";
     private static final Duration LEASE = Duration.ofMinutes(1);
     private static final int MAX_APPLY_ATTEMPTS = 2;
+    private static final String NO_ADAPTER = "대상 자산을 바꿀 실행기가 없음";
 
-    /** APPLY 작업의 payload. */
-    record ApprovedPlan(UUID planId) {}
+    /** PLAN과 APPLY 작업의 payload. */
+    record PlanRef(UUID planId) {}
 
     /** CONFIRM_PROPAGATION과 ROLLBACK 작업의 payload. 둘 다 policy_revision의 ID다. */
     record AppliedChange(UUID beforeId, UUID appliedId) {}
@@ -73,6 +79,7 @@ class ResponseWorker {
     private final IncidentTransitions transitions;
     private final AuditLog audit;
     private final PolicyRecords policies;
+    private final RulePlanner planner;
     private final Map<String, WafAdapter> wafByAsset;
     private final ResponseConfiguration.Properties properties;
     private final TransactionTemplate transaction;
@@ -83,6 +90,7 @@ class ResponseWorker {
             IncidentTransitions transitions,
             AuditLog audit,
             PolicyRecords policies,
+            RulePlanner planner,
             List<WafAdapter> wafs,
             ResponseConfiguration.Properties properties,
             TransactionTemplate transaction) {
@@ -91,22 +99,33 @@ class ResponseWorker {
         this.transitions = transitions;
         this.audit = audit;
         this.policies = policies;
+        this.planner = planner;
         this.wafByAsset = wafs.stream().collect(Collectors.toMap(WafAdapter::assetId, Function.identity()));
         this.properties = properties;
         this.transaction = transaction;
     }
 
+    /** 대응안을 저장하는 트랜잭션에서 규칙을 정하는 작업을 넣는다. */
+    @EventListener
+    void enqueuePlan(PlanProposed proposed) {
+        enqueue(PLAN, proposed.incidentId(), proposed.planId());
+    }
+
     /** 승인과 같은 트랜잭션에서 적용 작업을 넣는다. 그래서 승인만 되고 작업이 없는 사건은 생기지 않는다. */
     @EventListener
     void enqueueApply(PlanApproved approved) {
-        jobs.enqueue(
-                APPLY,
-                approved.incidentId(),
-                "apply:" + approved.planId(),
-                JSON.writeValueAsString(new ApprovedPlan(approved.planId())));
+        enqueue(APPLY, approved.incidentId(), approved.planId());
     }
 
-    /** WAF가 하나도 설정되지 않았으면 작업을 가져가지 않는다. 승인된 사건은 APPROVED에 머문다. */
+    private void enqueue(String kind, UUID incidentId, UUID planId) {
+        jobs.enqueue(
+                kind,
+                incidentId,
+                kind.toLowerCase(Locale.ROOT) + ":" + planId,
+                JSON.writeValueAsString(new PlanRef(planId)));
+    }
+
+    /** WAF가 하나도 설정되지 않았으면 작업을 가져가지 않는다. 사건은 PROPOSED나 APPROVED에 머문다. */
     @Scheduled(
             initialDelayString = "${defenseloop.response.poll-interval:1s}",
             fixedDelayString = "${defenseloop.response.poll-interval:1s}")
@@ -118,9 +137,10 @@ class ResponseWorker {
 
     /** @return 처리한 작업이 있으면 true */
     boolean runNext() {
-        Optional<ClaimedJob> claimed = jobs.claim(Set.of(APPLY, CONFIRM, ROLLBACK), owner, LEASE);
+        Optional<ClaimedJob> claimed = jobs.claim(Set.of(PLAN, APPLY, CONFIRM, ROLLBACK), owner, LEASE);
         claimed.ifPresent(job -> {
             switch (job.kind()) {
+                case PLAN -> plan(job);
                 case APPLY -> apply(job);
                 case CONFIRM -> confirm(job);
                 case ROLLBACK -> rollback(job);
@@ -128,6 +148,78 @@ class ResponseWorker {
             }
         });
         return claimed.isPresent();
+    }
+
+    // ---- 바꿀 규칙 정하기
+
+    private void plan(ClaimedJob job) {
+        UUID planId = planOf(job);
+        Optional<WafAdapter> target = transaction.execute(status -> startPlanning(job, planId));
+        if (target.isEmpty()) {
+            return;
+        }
+        WafAdapter waf = target.get();
+        Optional<PolicySnapshot> policy = readPolicy(job, waf);
+        transaction.executeWithoutResult(status -> finishPlanning(job, planId, waf, policy));
+    }
+
+    private static Optional<PolicySnapshot> readPolicy(ClaimedJob job, WafAdapter waf) {
+        try {
+            return Optional.of(waf.read());
+        } catch (RuntimeException e) {
+            log.warn("WAF 정책을 읽지 못했다. 사건 {}", job.incidentId(), e);
+            return Optional.empty();
+        }
+    }
+
+    private Optional<WafAdapter> startPlanning(ClaimedJob job, UUID planId) {
+        Optional<ResponsePlans.LockedIncident> incident = lockWaiting(job, PROPOSED, planId);
+        if (incident.isEmpty()) {
+            return Optional.empty();
+        }
+        WafAdapter waf = wafByAsset.get(incident.get().targetAssetId());
+        if (waf == null) {
+            succeed(job);
+            move(job, PROPOSED, MANUAL_REQUIRED, NO_ADAPTER);
+        }
+        return Optional.ofNullable(waf);
+    }
+
+    private void finishPlanning(ClaimedJob job, UUID planId, WafAdapter waf, Optional<PolicySnapshot> read) {
+        if (lockWaiting(job, PROPOSED, planId).isEmpty()) {
+            return;
+        }
+        succeed(job);
+        if (read.isEmpty()) {
+            move(job, PROPOSED, MANUAL_REQUIRED, "WAF 정책을 읽지 못해 바꿀 규칙을 정하지 못함");
+            return;
+        }
+        PolicySnapshot policy = read.get();
+        switch (planner.plan(job.incidentId(), plans.templateIdOf(planId), waf, policy)) {
+            case RulePlanner.Plan.NoChange nothing -> move(job, PROPOSED, MANUAL_REQUIRED, nothing.reason());
+            case RulePlanner.Plan.Change found -> {
+                policies.addChange(planId, waf.assetId(), found, policy.sha256());
+                String uncovered =
+                        found.uncoveredRequests() == 0 ? "" : ". 사건의 요청 " + found.uncoveredRequests() + "건은 바꿔도 계속 통과함";
+                move(
+                        job,
+                        PROPOSED,
+                        VALIDATED,
+                        "바꿀 규칙 " + found.change().ruleIds().size() + "개를 정함" + uncovered);
+            }
+        }
+    }
+
+    /**
+     * 사건을 잠그고, 이 작업의 대응안을 아직 기다리는 상태인지 본다. 기다리는 사이 사람이 중단했거나 다른 대응안으로 바뀌었으면 작업을 끝내고 빈 값을 돌려준다.
+     */
+    private Optional<ResponsePlans.LockedIncident> lockWaiting(ClaimedJob job, IncidentState state, UUID planId) {
+        ResponsePlans.LockedIncident incident = plans.lock(job.incidentId()).orElseThrow();
+        if (incident.state() == state && planId.equals(incident.planId())) {
+            return Optional.of(incident);
+        }
+        jobs.fail(job.lease(), "incident is no longer waiting for plan " + planId);
+        return Optional.empty();
     }
 
     // ---- 적용
@@ -139,17 +231,19 @@ class ResponseWorker {
         }
         WafAdapter waf = started.get().waf();
         PlannedChange planned = started.get().planned();
+        if (!planner.stillAllowed(planned)) {
+            transaction.executeWithoutResult(status -> planAgain(job, "정상 요청에 걸린 규칙 목록이"));
+            return;
+        }
         for (int attempt = 1; attempt <= MAX_APPLY_ATTEMPTS; attempt++) {
-            PolicySnapshot base;
-            try {
-                base = waf.read();
-            } catch (RuntimeException e) {
-                log.warn("WAF 정책을 읽지 못했다. 사건 {}", job.incidentId(), e);
+            Optional<PolicySnapshot> read = readPolicy(job, waf);
+            if (read.isEmpty()) {
                 handOver(job, APPLYING, "WAF 정책을 읽지 못해 적용하지 않음");
                 return;
             }
+            PolicySnapshot base = read.get();
             if (!base.sha256().equals(planned.baseSha256())) {
-                handOver(job, APPLYING, "대응을 정한 뒤 WAF 정책이 바뀌어 적용하지 않음");
+                transaction.executeWithoutResult(status -> planAgain(job, "WAF 정책이"));
                 return;
             }
             // 바꾸기 전에 커밋한다. 적용 결과를 모르게 돼도 되돌릴 사양이 남는다.
@@ -180,17 +274,15 @@ class ResponseWorker {
     }
 
     private Optional<Application> startApplying(ClaimedJob job) {
-        UUID planId = JSON.readValue(job.payload(), ApprovedPlan.class).planId();
-        ResponsePlans.LockedIncident incident = plans.lock(job.incidentId()).orElseThrow();
-        // 기다리는 사이 사람이 중단했거나, 다시 분석해 다른 대응안을 승인했을 수 있다.
-        if (incident.state() != APPROVED || !planId.equals(incident.planId())) {
-            jobs.fail(job.lease(), "incident is no longer waiting for plan " + planId);
+        UUID planId = planOf(job);
+        Optional<ResponsePlans.LockedIncident> incident = lockWaiting(job, APPROVED, planId);
+        if (incident.isEmpty()) {
             return Optional.empty();
         }
-        WafAdapter waf = wafByAsset.get(incident.targetAssetId());
+        WafAdapter waf = wafByAsset.get(incident.get().targetAssetId());
         Optional<PlannedChange> planned = policies.changeOf(planId);
         String obstacle = waf == null
-                ? "대상 자산을 바꿀 실행기가 없음"
+                ? NO_ADAPTER
                 : planned.isEmpty()
                         ? "대응안에 WAF 정책에서 바꿀 내용이 없음"
                         : !planned.get().assetId().equals(waf.assetId()) ? "대응을 정한 뒤 대상 자산이 바뀌어 적용하지 않음" : null;
@@ -208,6 +300,14 @@ class ResponseWorker {
         }
         requireApplied(result);
         return Optional.of(new Application(waf, planned.get()));
+    }
+
+    /** 정할 때와 기준이 달라졌으면 쓰지 않는다. 지금 기준으로 다시 정해 새 대응안으로 승인받는다. */
+    private void planAgain(ClaimedJob job, String changed) {
+        succeed(job);
+        UUID renewed = plans.renew(job.incidentId(), planOf(job));
+        move(job, APPLYING, PROPOSED, "대응을 정한 뒤 " + changed + " 바뀌어 바꿀 규칙을 다시 정함");
+        enqueue(PLAN, job.incidentId(), renewed);
     }
 
     private void startConfirming(ClaimedJob job, WafAdapter waf, UUID beforeId, PolicySnapshot current) {
@@ -300,6 +400,10 @@ class ResponseWorker {
     }
 
     // ---- 공통
+
+    private static UUID planOf(ClaimedJob job) {
+        return JSON.readValue(job.payload(), PlanRef.class).planId();
+    }
 
     /** 작업을 끝내고 사건을 사람에게 넘긴다. */
     private void handOver(ClaimedJob job, IncidentState from, String reason) {

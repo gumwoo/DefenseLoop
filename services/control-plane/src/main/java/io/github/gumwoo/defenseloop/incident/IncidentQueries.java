@@ -9,6 +9,8 @@ import io.github.gumwoo.defenseloop.incident.IncidentViews.IncidentDetail;
 import io.github.gumwoo.defenseloop.incident.IncidentViews.IncidentList;
 import io.github.gumwoo.defenseloop.incident.IncidentViews.IncidentSummary;
 import io.github.gumwoo.defenseloop.incident.IncidentViews.ResponsePlan;
+import io.github.gumwoo.defenseloop.incident.IncidentViews.RuleAction;
+import io.github.gumwoo.defenseloop.incident.IncidentViews.RuleChange;
 import io.github.gumwoo.defenseloop.validation.PlanValidator;
 import java.sql.ResultSet;
 import java.sql.SQLException;
@@ -89,11 +91,13 @@ class IncidentQueries {
                         SELECT i.id, i.title, i.state, i.state_changed_at, i.created_at,
                                s.id AS source_id, s.name AS source_name, s.kind AS source_kind,
                                t.id AS target_id, t.name AS target_name, t.kind AS target_kind,
-                               a.id AS plan_id, a.received_at, a.target_asset_id AS plan_target, a.raw
+                               a.id AS plan_id, a.received_at, a.target_asset_id AS plan_target, a.raw,
+                               c.rule_action, c.rule_ids, c.kept_rule_ids, c.uncovered_requests
                         FROM incident i
                         LEFT JOIN asset s ON s.id = i.source_asset_id
                         LEFT JOIN asset t ON t.id = i.target_asset_id
                         LEFT JOIN analysis_result a ON a.id = i.analysis_result_id
+                        LEFT JOIN policy_change c ON c.analysis_result_id = a.id
                         WHERE i.id = :id
                         """)
                 .param("id", id)
@@ -152,7 +156,23 @@ class IncidentQueries {
                 instant(rs, "received_at"),
                 rs.getString("plan_target"),
                 raw,
-                analysis(raw).orElse(null));
+                analysis(raw).orElse(null),
+                change(rs));
+    }
+
+    private static RuleChange change(ResultSet rs) throws SQLException {
+        String action = rs.getString("rule_action");
+        return action == null
+                ? null
+                : new RuleChange(
+                        RuleAction.valueOf(action),
+                        strings(rs, "rule_ids"),
+                        strings(rs, "kept_rule_ids"),
+                        rs.getInt("uncovered_requests"));
+    }
+
+    private static List<String> strings(ResultSet rs, String column) throws SQLException {
+        return List.of((String[]) rs.getArray(column).getArray());
     }
 
     private Optional<AnalysisResult> analysis(String raw) {

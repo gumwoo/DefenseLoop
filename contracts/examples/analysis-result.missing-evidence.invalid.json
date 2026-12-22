@@ -8,7 +8,7 @@
       "evidenceIds": []
     }
   ],
-  "templateId": "waf-block-path-v1",
+  "templateId": "waf-rule-block-v1",
   "impactScope": ["asset-juice-shop"],
   "uncertainty": "LOW"
 }

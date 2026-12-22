@@ -53,18 +53,22 @@ class ControlPlaneApplicationTests {
         assertThat(environment.getProperty("server.forward-headers-strategy")).isEqualTo("none");
     }
 
-    /** 허용 템플릿을 설정하지 않으면 어떤 대응도 통과하지 않아야 한다. */
+    /** 저장소의 허용 템플릿(policies/)은 프로필과 상관없이 적용되고, WAF 정책에만 쓸 수 있다. */
     @Test
-    void noTemplateIsAllowedByDefault() throws IOException {
+    void templatesOfTheRepositoryAreAllowedOnlyForAWaf() throws IOException {
         String analysis = Files.readString(Path.of("../../contracts/examples/analysis-result.valid.json"));
-        ValidationContext context = new ValidationContext(
+
+        assertThat(validator.validate(analysis, target("WAF_WEB_ACL"))).isInstanceOf(ValidationResult.Valid.class);
+        assertThat(validator.validate(analysis, target("WEB_APP")))
+                .isEqualTo(new ValidationResult.Rejected(
+                        List.of(new Violation(Violation.Code.TARGET_KIND_NOT_ALLOWED, "/templateId"))));
+    }
+
+    private static ValidationContext target(String kind) {
+        return new ValidationContext(
                 "inc-0001",
                 Set.of("ev-kev-0001"),
                 Set.of("asset-juice-shop", "asset-acl"),
-                new TargetAsset("asset-acl", "WAF_WEB_ACL"));
-
-        assertThat(validator.validate(analysis, context))
-                .isEqualTo(new ValidationResult.Rejected(
-                        List.of(new Violation(Violation.Code.TEMPLATE_NOT_ALLOWED, "/templateId"))));
+                new TargetAsset("asset-acl", kind));
     }
 }

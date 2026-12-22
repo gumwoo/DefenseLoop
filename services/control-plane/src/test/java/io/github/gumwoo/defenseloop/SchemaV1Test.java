@@ -162,11 +162,29 @@ class SchemaV1Test {
         }
         assertThatThrownBy(() -> insertPolicyChange(incident, "BLOCK", "{942270}", "short"))
                 .hasMessageContaining("policy_change_base_sha256_check");
+        assertThatThrownBy(() -> insertPolicyChange(incident, "BLOCK", "{942270}", sha256, "{942100,NULL}"))
+                .hasMessageContaining("policy_change_kept_rule_ids_check");
         for (String sql : new String[] {
             "UPDATE policy_change SET rule_ids = '{941100}'", "DELETE FROM policy_change", "TRUNCATE policy_change"
         }) {
             assertThatThrownBy(() -> jdbc.sql(sql).update()).hasMessageContaining("policy_change is append-only");
         }
+    }
+
+    /** 바꿀 규칙은 이 연결을 따라가 정한다. 없는 이벤트나 WAF 로그가 아닌 근거에는 붙일 수 없다. */
+    @Test
+    void onlyWafLogEvidencePointsToAnExistingEvent() {
+        String insert = "INSERT INTO evidence (id, source, source_ref, content, content_sha256, collected_at,"
+                + " waf_event_id) VALUES (?, ?, 'test', 'test', repeat('0', 64), now(), -1)";
+
+        assertThatThrownBy(() -> jdbc.sql(insert)
+                        .params(UUID.randomUUID().toString(), "WAF_LOG")
+                        .update())
+                .hasMessageContaining("evidence_waf_event_id_fkey");
+        assertThatThrownBy(() -> jdbc.sql(insert)
+                        .params(UUID.randomUUID().toString(), "KEV")
+                        .update())
+                .hasMessageContaining("evidence_waf_event_is_waf_log");
     }
 
     @Test
@@ -192,14 +210,20 @@ class SchemaV1Test {
     }
 
     private int insertPolicyChange(UUID incident, String action, String ruleIds, String baseSha256) {
+        return insertPolicyChange(incident, action, ruleIds, baseSha256, "{942100}");
+    }
+
+    private int insertPolicyChange(
+            UUID incident, String action, String ruleIds, String baseSha256, String keptRuleIds) {
         return jdbc.sql("""
                         WITH plan AS (INSERT INTO analysis_result (incident_id, raw) VALUES (?, '{}') RETURNING id)
-                        INSERT INTO policy_change (analysis_result_id, asset_id, rule_action, rule_ids, base_sha256)
-                        SELECT plan.id, incident.target_asset_id, ?, CAST(? AS text[]), ?
+                        INSERT INTO policy_change
+                            (analysis_result_id, asset_id, rule_action, rule_ids, base_sha256, kept_rule_ids)
+                        SELECT plan.id, incident.target_asset_id, ?, CAST(? AS text[]), ?, CAST(? AS text[])
                         FROM plan, incident
                         WHERE incident.id = ?
                         """)
-                .params(incident, action, ruleIds, baseSha256, incident)
+                .params(incident, action, ruleIds, baseSha256, keptRuleIds, incident)
                 .update();
     }
 

@@ -14,6 +14,7 @@ export type IncidentState = IncidentSummary["state"];
 export type HistoryEntry = Schemas["HistoryEntry"];
 export type ResponsePlan = Schemas["ResponsePlan"];
 export type AnalysisResult = Schemas["AnalysisResult"];
+export type RuleChange = Schemas["RuleChange"];
 export type AssetRef = Schemas["AssetRef"];
 export type Decision = "approve" | "reject";
 

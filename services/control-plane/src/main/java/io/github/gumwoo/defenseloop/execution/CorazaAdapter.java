@@ -5,6 +5,7 @@ import java.util.Collections;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import org.springframework.http.MediaType;
 import org.springframework.web.client.HttpClientErrorException;
 import org.springframework.web.client.RestClient;
@@ -62,13 +63,22 @@ public final class CorazaAdapter implements WafAdapter {
     }
 
     @Override
+    public Optional<Set<String>> blockedRules(PolicySnapshot policy) {
+        return parse(policy).map(CorazaPolicy::blockedRuleIds);
+    }
+
+    @Override
+    public boolean canChange(String ruleId) {
+        return CorazaPolicy.canChange(Set.of(ruleId));
+    }
+
+    @Override
     public ChangeResult apply(PolicySnapshot base, RuleActionChange change) {
         if (!CorazaPolicy.canChange(change.ruleIds())) {
             return new ChangeResult.NotApplicable("동작을 바꿀 수 없는 규칙 번호가 있음");
         }
-        Map<String, String> files = files(base);
-        Optional<CorazaPolicy> current = CorazaPolicy.parse(files.getOrDefault(FILE, ""));
-        if (current.isEmpty() || files.keySet().stream().anyMatch(name -> !name.equals(FILE))) {
+        Optional<CorazaPolicy> current = parse(base);
+        if (current.isEmpty()) {
             return new ChangeResult.NotApplicable("실행기가 쓰지 않은 내용이 정책에 있음");
         }
         String file = current.get().with(change).render();
@@ -115,6 +125,14 @@ public final class CorazaAdapter implements WafAdapter {
         } catch (HttpClientErrorException.Conflict e) {
             return new ChangeResult.Conflict();
         }
+    }
+
+    /** @return 어댑터가 쓴 규칙 파일이 아니거나 다른 파일이 함께 있으면 빈 값 */
+    private static Optional<CorazaPolicy> parse(PolicySnapshot policy) {
+        Map<String, String> files = files(policy);
+        return files.keySet().stream().allMatch(FILE::equals)
+                ? CorazaPolicy.parse(files.getOrDefault(FILE, ""))
+                : Optional.empty();
     }
 
     private static PolicySnapshot snapshot(String configMapJson) {
