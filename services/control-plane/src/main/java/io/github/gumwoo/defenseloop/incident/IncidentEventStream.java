@@ -3,12 +3,16 @@ package io.github.gumwoo.defenseloop.incident;
 import io.github.gumwoo.defenseloop.audit.AuditFeed;
 import io.github.gumwoo.defenseloop.audit.AuditPosition;
 import io.github.gumwoo.defenseloop.audit.AuditRecord;
+import jakarta.servlet.http.HttpSession;
+import jakarta.servlet.http.HttpSessionBindingEvent;
+import jakarta.servlet.http.HttpSessionBindingListener;
 import java.io.IOException;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.UUID;
 import java.util.concurrent.locks.LockSupport;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -37,7 +41,6 @@ class IncidentEventStream implements SmartLifecycle {
     private final AuditFeed feed;
     private final Duration pollInterval;
     private final long heartbeatNanos;
-    private final Duration timeout;
     private final Object lock = new Object();
     private final Set<Subscriber> subscribers = new HashSet<>();
     private boolean running;
@@ -45,24 +48,25 @@ class IncidentEventStream implements SmartLifecycle {
     IncidentEventStream(
             AuditFeed feed,
             @Value("${defenseloop.incident-events.poll-interval:1s}") Duration pollInterval,
-            @Value("${defenseloop.incident-events.heartbeat-interval:15s}") Duration heartbeat,
-            @Value("${defenseloop.incident-events.timeout:30m}") Duration timeout) {
+            @Value("${defenseloop.incident-events.heartbeat-interval:15s}") Duration heartbeat) {
         this.feed = feed;
         this.pollInterval = pollInterval;
         this.heartbeatNanos = heartbeat.toNanos();
-        this.timeout = timeout;
     }
 
     /**
      * from 뒤의 전이부터 보낸다. from이 null이면 지금 이후에 확정되는 전이만 보낸다.
      *
      * <p>from이 지금의 경계보다 뒤면 이 DB에서 나온 위치가 아니다(DB를 다시 만든 경우 등). 그때는 지금 위치에서 시작하고, ready의 data로 바뀐 위치를 알린다.
+     *
+     * <p>session이 끝나면(로그아웃, 만료) 스트림도 끝낸다. 접근 규칙은 연결할 때만 검사하므로, 이것이 없으면 로그아웃한 뒤에도 계속 보낸다.
      */
-    SseEmitter subscribe(AuditPosition from) {
+    SseEmitter subscribe(AuditPosition from, HttpSession session) {
         AuditPosition head = feed.head();
         AuditPosition start = from == null || isAfter(from, head) ? head : from;
-        SseEmitter emitter = new SseEmitter(timeout.toMillis());
-        Subscriber subscriber = new Subscriber(emitter, start);
+        // 세션 유휴 시간만큼만 연다. 더 짧으면 브라우저의 자동 재연결이 세션을 계속 연장해, 자리를 비워도 로그아웃되지 않는다.
+        SseEmitter emitter = new SseEmitter(session.getMaxInactiveInterval() * 1000L);
+        Subscriber subscriber = new Subscriber(emitter, start, session);
         emitter.onCompletion(subscriber::close);
         emitter.onError(error -> subscriber.close());
         emitter.onTimeout(emitter::complete);
@@ -77,9 +81,12 @@ class IncidentEventStream implements SmartLifecycle {
             emitter.completeWithError(e);
             return emitter;
         }
+        // 스레드를 시작하기 전에 붙인다. 스레드가 먼저 끝나면 세션에서 떼지 못하고 남는다.
+        subscriber.endWithSession();
         synchronized (lock) {
             if (!running) {
                 // 멈추는 중이다. 끊으면 브라우저가 retry 뒤에 다시 연결한다.
+                subscriber.leaveSession();
                 emitter.complete();
                 return emitter;
             }
@@ -131,6 +138,7 @@ class IncidentEventStream implements SmartLifecycle {
         } catch (IOException e) {
             // 연결이 끊겼다.
         } finally {
+            subscriber.leaveSession();
             synchronized (lock) {
                 subscribers.remove(subscriber);
             }
@@ -163,6 +171,10 @@ class IncidentEventStream implements SmartLifecycle {
         do {
             records = feed.readAfter(subscriber.position, IncidentTransitions.SUBJECT_TYPE, BATCH);
             for (AuditRecord record : records) {
+                // 로그아웃하면 읽어 둔 배치라도 더 보내지 않는다.
+                if (subscriber.closed) {
+                    return;
+                }
                 if (IncidentTransitions.ACTION.equals(record.action())) {
                     subscriber.emitter.send(SseEmitter.event()
                             .name(EVENT_TRANSITION)
@@ -198,10 +210,7 @@ class IncidentEventStream implements SmartLifecycle {
             running = false;
             open = new ArrayList<>(subscribers);
         }
-        for (Subscriber subscriber : open) {
-            subscriber.closed = true;
-            LockSupport.unpark(subscriber.thread);
-        }
+        open.forEach(Subscriber::end);
     }
 
     @Override
@@ -212,17 +221,49 @@ class IncidentEventStream implements SmartLifecycle {
     }
 
     /** position, lastSentNanos, failing은 구독자 스레드만 읽고 쓴다. */
-    private static final class Subscriber {
+    private static final class Subscriber implements HttpSessionBindingListener {
         private final SseEmitter emitter;
+        private final HttpSession session;
+        private final String sessionKey = "incident-events-" + UUID.randomUUID();
         private AuditPosition position;
         private long lastSentNanos = System.nanoTime();
         private boolean failing;
         private volatile boolean closed;
-        private Thread thread;
+        private volatile Thread thread;
 
-        private Subscriber(SseEmitter emitter, AuditPosition position) {
+        private Subscriber(SseEmitter emitter, AuditPosition position, HttpSession session) {
             this.emitter = emitter;
             this.position = position;
+            this.session = session;
+        }
+
+        private void endWithSession() {
+            try {
+                session.setAttribute(sessionKey, this);
+            } catch (IllegalStateException e) {
+                // 연결하는 사이에 세션이 끝났다.
+                end();
+            }
+        }
+
+        private void leaveSession() {
+            try {
+                session.removeAttribute(sessionKey);
+            } catch (IllegalStateException e) {
+                // 세션이 먼저 끝났다.
+            }
+        }
+
+        /** 세션이 끝나면 컨테이너가 부른다. */
+        @Override
+        public void valueUnbound(HttpSessionBindingEvent event) {
+            end();
+        }
+
+        /** 구독자 스레드를 깨워 스스로 끝내게 한다. 여기서 응답을 끝내면, 쓰기가 막힌 연결이 있을 때 부른 쪽(로그아웃 요청 등)도 함께 막힌다. */
+        private void end() {
+            closed = true;
+            LockSupport.unpark(thread);
         }
 
         private void close() {

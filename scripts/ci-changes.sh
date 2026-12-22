@@ -17,8 +17,8 @@ decide() {
   if matches "$shared" || matches "$2"; then echo "$1=true"; else echo "$1=false"; fi
 }
 
-# control-plane 테스트는 docs/design/의 상태 전이표와 검증 규칙표를 읽는다(IncidentStateTest, PlanValidatorTest).
-decide control-plane '^(services/control-plane/|docs/design/)'
+# control-plane 테스트는 docs/design/의 상태 전이표와 검증 규칙표를 읽고(IncidentStateTest, PlanValidatorTest), 비밀번호 생성 스크립트를 실행한다(ConsoleLoginTest).
+decide control-plane '^(services/control-plane/|docs/design/|scripts/console-login\.py$)'
 # 요청 세트 생성기는 agent의 uv 환경으로 검사한다(just reqset-check).
 decide agent '^(services/agent/|waf/requests/)'
 # prettier는 저장소 전체를 보므로 console 작업에서 항상 돈다. 여기서는 eslint·tsc·next build만 정한다.

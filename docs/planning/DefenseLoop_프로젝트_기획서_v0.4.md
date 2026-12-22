@@ -268,7 +268,7 @@ NVD 수집 및 보강 누락 대응:
 | 영역 | 선택 |
 |---|---|
 | Frontend | Next.js(정적 export, 서버 런타임 없음), TypeScript |
-| Backend | Spring Boot, SSE, PostgreSQL, Spring Modulith(outbox), db-scheduler(타이머) |
+| Backend | Spring Boot, Spring Security(세션 로그인), SSE, PostgreSQL, Spring Modulith(outbox), db-scheduler(타이머) |
 | 결정적 검증기 | Java 코드 + JSON Schema + 표 기반 테스트 |
 | Agent / ML | Python, vLLM JSON Schema 구조화 출력 + Pydantic, Transformers, PEFT, TRL(bf16 LoRA 기본, QLoRA 비교) |
 | 기준 모델 | Qwen3-4B-Instruct-2507 (비교: Qwen3.5-4B, Gemma 4 E4B, Foundation-Sec-8B 기준선) |

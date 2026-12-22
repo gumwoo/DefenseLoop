@@ -1,6 +1,7 @@
 package io.github.gumwoo.defenseloop;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import io.github.gumwoo.defenseloop.validation.PlanValidator;
 import io.github.gumwoo.defenseloop.validation.ValidationContext;
@@ -14,19 +15,21 @@ import java.util.List;
 import java.util.Set;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
-import org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandlerMapping;
+import org.springframework.core.env.Environment;
+import org.springframework.security.core.userdetails.UserDetailsService;
+import org.springframework.security.core.userdetails.UsernameNotFoundException;
 
 @Import(TestcontainersConfiguration.class)
 @SpringBootTest
 class ControlPlaneApplicationTests {
 
-    // actuator도 같은 타입의 빈을 갖고 있어 이름으로 고른다.
     @Autowired
-    @Qualifier("requestMappingHandlerMapping")
-    RequestMappingHandlerMapping mappings;
+    UserDetailsService accounts;
+
+    @Autowired
+    Environment environment;
 
     @Autowired
     PlanValidator validator;
@@ -34,12 +37,20 @@ class ControlPlaneApplicationTests {
     @Test
     void contextLoads() {}
 
-    /** 로그인이 없으므로, 승인자 ID를 설정하지 않으면 승인 API가 없어야 한다. */
+    /** 계정을 설정하지 않으면 아무도 로그인할 수 없어야 한다. "user"는 Spring Boot가 비밀번호를 로그에 찍고 만드는 기본 계정이다. */
     @Test
-    void approvalApiIsOffByDefault() {
-        assertThat(mappings.getHandlerMethods().keySet().toString())
-                .contains("/api/incidents/events")
-                .doesNotContain("response-plans");
+    void thereAreNoAccountsByDefault() {
+        for (String id : List.of("user", "operator", "auditor")) {
+            assertThatThrownBy(() -> accounts.loadUserByUsername(id))
+                    .as(id)
+                    .isInstanceOf(UsernameNotFoundException.class);
+        }
+    }
+
+    /** 켜지면 X-Forwarded-Host가 콘솔 주소 검사에 쓰인다. Kubernetes에서는 Spring Boot가 기본으로 켠다. */
+    @Test
+    void forwardedHeadersAreIgnored() {
+        assertThat(environment.getProperty("server.forward-headers-strategy")).isEqualTo("none");
     }
 
     /** 허용 템플릿을 설정하지 않으면 어떤 대응도 통과하지 않아야 한다. */

@@ -1,6 +1,8 @@
 package io.github.gumwoo.defenseloop.incident;
 
 import io.github.gumwoo.defenseloop.audit.AuditPosition;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpSession;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -28,10 +30,16 @@ class IncidentEventController {
     @GetMapping(path = "/api/incidents/events", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
     SseEmitter events(
             @RequestHeader(name = "Last-Event-ID", required = false) String header,
-            @RequestParam(name = "lastEventId", required = false) String param) {
+            @RequestParam(name = "lastEventId", required = false) String param,
+            HttpServletRequest request) {
+        // 접근 검사를 지난 뒤 세션이 끝났을 수 있다. HttpSession 인자로 받으면 그때 새 세션을 만들어, 로그아웃한 화면에 스트림이 열린다.
+        HttpSession session = request.getSession(false);
+        if (session == null) {
+            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED);
+        }
         String lastEventId = header != null && !header.isEmpty() ? header : param;
         if (lastEventId == null || lastEventId.isEmpty()) {
-            return stream.subscribe(null);
+            return stream.subscribe(null, session);
         }
         AuditPosition from;
         try {
@@ -39,6 +47,6 @@ class IncidentEventController {
         } catch (IllegalArgumentException e) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "invalid Last-Event-ID");
         }
-        return stream.subscribe(from);
+        return stream.subscribe(from, session);
     }
 }

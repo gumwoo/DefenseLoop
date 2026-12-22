@@ -4,6 +4,8 @@ import static java.util.concurrent.TimeUnit.SECONDS;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.tuple;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.options;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 
@@ -28,7 +30,6 @@ import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
-import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -46,15 +47,22 @@ import tools.jackson.databind.json.JsonMapper;
 import tools.jackson.databind.node.ObjectNode;
 
 /**
- * 분석 결과를 받아 사람이 승인하기까지. local 프로필의 설정(허용 템플릿, 승인자 ID)을 그대로 쓴다.
+ * 분석 결과를 받아 사람이 승인하기까지. local 프로필의 설정(허용 템플릿, 콘솔 주소)을 그대로 쓴다. 로그인 자체는 auth 모듈의 테스트가 본다.
  *
  * <p>테스트끼리 DB를 공유하므로 사건·자산·근거는 매번 새로 만든다.
  */
 @Import(TestcontainersConfiguration.class)
-@SpringBootTest
+@SpringBootTest(
+        properties = {
+            "CONSOLE_OPERATOR_PASSWORD_HASH=" + ConsoleLogin.PASSWORD_HASH,
+            "CONSOLE_AUDITOR_PASSWORD_HASH=" + ConsoleLogin.PASSWORD_HASH
+        })
 @AutoConfigureMockMvc
 @ActiveProfiles("local")
 class ApprovalFlowTest {
+
+    private static final String OK = "{\"reason\":\"ok\"}";
+    private static final String CONSOLE_HOST = "127.0.0.2";
 
     private static final JsonMapper JSON = new JsonMapper();
 
@@ -108,9 +116,9 @@ class ApprovalFlowTest {
                                 "analysis result " + plan),
                         new AuditRow(
                                 "system:validator", "INCIDENT_TRANSITION", "PROPOSED", "VALIDATED", "all rules passed"),
-                        new AuditRow("local-operator", "INCIDENT_TRANSITION", "VALIDATED", "APPROVED", "근거 확인함"));
+                        new AuditRow("user:operator", "INCIDENT_TRANSITION", "VALIDATED", "APPROVED", "근거 확인함"));
         assertThat(auditRows("response_plan", plan))
-                .containsExactly(new AuditRow("local-operator", "PLAN_APPROVED", null, null, "근거 확인함"));
+                .containsExactly(new AuditRow("user:operator", "PLAN_APPROVED", null, null, "근거 확인함"));
     }
 
     static Stream<Arguments> resultsWithoutProposal() {
@@ -320,7 +328,7 @@ class ApprovalFlowTest {
 
         assertThat(stateOf(incident)).isEqualTo("MANUAL_REQUIRED");
         assertThat(auditRows("response_plan", plan))
-                .containsExactly(new AuditRow("local-operator", "PLAN_REJECTED", null, null, "정상 요청까지 막는다"));
+                .containsExactly(new AuditRow("user:operator", "PLAN_REJECTED", null, null, "정상 요청까지 막는다"));
     }
 
     @ParameterizedTest
@@ -442,6 +450,7 @@ class ApprovalFlowTest {
     @Test
     void otherOriginsAreNotAllowed() throws Exception {
         var response = mvc.perform(options("/api/response-plans/" + UUID.randomUUID() + "/approve")
+                        .header("Host", CONSOLE_HOST)
                         .header("Origin", "http://other.test")
                         .header("Access-Control-Request-Method", "POST")
                         .header("Access-Control-Request-Headers", "content-type"))
@@ -451,34 +460,21 @@ class ApprovalFlowTest {
         assertThat(response.getHeaderNames()).noneMatch(name -> name.startsWith("Access-Control-Allow-"));
     }
 
-    /** DNS rebinding: 자기 도메인을 127.0.0.1로 돌린 웹 페이지는 같은 출처라 preflight 없이 보낸다. Host에는 그 도메인이 남는다. */
+    /** 실습 앱의 주소, 그리고 자기 도메인을 이 PC로 돌린 웹 페이지(DNS rebinding). */
     @ParameterizedTest
-    @CsvSource({
-        "approve, localhost, 204",
-        "approve, 127.0.0.1, 204",
-        "approve, other.test, 403",
-        "approve, localhost.other.test, 403",
-        "reject, other.test, 403"
-    })
-    void onlyRequestsForThisComputerAreAccepted(String decision, String host, int expected) throws Exception {
+    @ValueSource(strings = {"localhost", "127.0.0.1", "other.test", "127.0.0.2.other.test", "other.127.0.0.2"})
+    void onlyTheConsoleAddressIsAccepted(String host) throws Exception {
         Incident incident = validated();
 
-        int status = mvc.perform(post("http://" + host + "/api/response-plans/" + planOf(incident) + "/" + decision)
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"reason\":\"ok\"}"))
-                .andReturn()
-                .getResponse()
-                .getStatus();
+        assertThat(send(host, "approve", planOf(incident).toString(), MediaType.APPLICATION_JSON, OK))
+                .isEqualTo(403);
 
-        assertThat(status).isEqualTo(expected);
-        assertThat(stateOf(incident)).isEqualTo(expected == 204 ? "APPROVED" : "VALIDATED");
+        assertThat(stateOf(incident)).isEqualTo("VALIDATED");
     }
 
     @Test
     void localProfileListensOnThisComputerOnly() {
-        assertThat(environment.getProperty("server.address")).isEqualTo("127.0.0.1");
-        // 켜지면 X-Forwarded-Host가 Host 검사에 쓰인다. Kubernetes에서는 Spring Boot가 기본으로 켠다.
-        assertThat(environment.getProperty("server.forward-headers-strategy")).isEqualTo("none");
+        assertThat(environment.getProperty("server.address")).isEqualTo("127.0.0.2");
     }
 
     @Test
@@ -597,7 +593,14 @@ class ApprovalFlowTest {
     }
 
     private int send(String decision, String plan, MediaType type, String body) throws Exception {
+        return send(CONSOLE_HOST, decision, plan, type, body);
+    }
+
+    private int send(String host, String decision, String plan, MediaType type, String body) throws Exception {
         return mvc.perform(post("/api/response-plans/" + plan + "/" + decision)
+                        .header("Host", host)
+                        .with(user("operator").roles("SECURITY_OPERATOR"))
+                        .with(csrf())
                         .contentType(type)
                         .content(body))
                 .andReturn()
