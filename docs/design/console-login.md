@@ -66,17 +66,18 @@
 
 - `defenseloop.auth.accounts`에서 읽는다. 기본 설정에는 없고, 없으면 아무도 로그인할 수 없다.
 - `local` 프로필에는 `operator`와 `auditor`가 있다. 비밀번호 해시는 환경 변수로 받는다. 없거나 형식이 틀리면 시작하지 않는다.
-- 비밀번호는 사람이 정하지 않고 스크립트가 만든다(무작위 24자). 해시는 PBKDF2(SHA-256, 310,000회)다. Spring Security의 `Pbkdf2PasswordEncoder`와 형식이 같다.
+- 비밀번호는 비밀번호 관리자에서 무작위로 만든다(20자 이상). 스크립트는 화면에 보이지 않게 받아 해시만 출력한다. 비밀번호를 출력하면 터미널 기록에 남는다. 해시는 PBKDF2(SHA-256, 310,000회)다. Spring Security의 `Pbkdf2PasswordEncoder`와 형식이 같다.
 
 처음 한 번:
 
-1. `just console-login operator`와 `just console-login auditor`를 실행한다. 비밀번호와 `.env`에 넣을 줄이 나온다. 파일은 고치지 않는다.
-2. 비밀번호는 비밀번호 관리자에 넣고, 해시 줄만 `.env`에 넣는다.
-3. `just control-plane-run`으로 띄운다. DB는 Testcontainers가 만들고, 끄면 지워진다.
+1. 비밀번호 관리자에서 계정마다 무작위 비밀번호를 만든다.
+2. `just console-login operator`와 `just console-login auditor`를 실행하고 비밀번호를 두 번씩 붙여 넣는다. `.env`에 넣을 해시 줄이 나온다. 파일은 고치지 않는다. PowerShell에서 `sh`를 찾지 못하면 Git Bash를 거쳐 부른다(`& "C:\Program Files\Git\bin\bash.exe" -c "just console-login operator"`).
+3. 해시 줄을 `.env`에 넣는다.
+4. `just control-plane-run`으로 띄운다. DB는 Testcontainers가 만들고, 끄면 지워진다.
 
 ## 아직 하지 않은 것
 
-- 로그인 시도 제한. 비밀번호가 무작위 24자이고 이 PC에서만 접속할 수 있어 미뤘다. 콘솔을 밖에 열기 전에 넣는다.
+- 로그인 시도 제한. 비밀번호가 무작위 20자 이상이고 이 PC에서만 접속할 수 있어 미뤘다. 콘솔을 밖에 열기 전에 넣는다.
 - 세션 최대 시간. 지금은 유휴 시간만 있어, 계속 쓰는 동안에는 로그인이 끝나지 않는다.
 - 로그인·로그아웃 기록. 감사 로그에는 사건을 바꾼 기록만 있다.
 - 대상 자산별 승인 권한. 지금은 `SECURITY_OPERATOR`면 모든 자산의 대응을 승인한다.

@@ -279,23 +279,44 @@ class ConsoleLoginTest {
         assertThat(response.headers().allValues("Set-Cookie")).isEmpty();
     }
 
+    /** 비밀번호는 출력하지 않는다. 터미널 기록에 남기 때문이다. */
     @Test
-    void scriptPrintsAHashThatMatchesItsPassword() throws Exception {
+    void scriptPrintsOnlyAHashThatMatchesThePassword() throws Exception {
+        String password = "test-only-password-of-the-script";
+        ScriptRun run = runScript(password + "\n" + password + "\n");
+
+        assertThat(run.exitCode()).as(run.output()).isZero();
+        assertThat(run.output()).doesNotContain(password);
+        Matcher hash = Pattern.compile("CONSOLE_OPERATOR_PASSWORD_HASH=(\\S+)").matcher(run.output());
+        assertThat(hash.find()).as(run.output()).isTrue();
+        assertThat(encoder.matches(password, hash.group(1))).isTrue();
+        assertThat(new AuthProperties.Account("operator", hash.group(1), Role.SECURITY_OPERATOR))
+                .isNotNull();
+    }
+
+    /** 19자, 그리고 두 번째에 잘못 친 경우. */
+    @ParameterizedTest
+    @CsvSource({"nineteen-characters, nineteen-characters", "long-enough-password-1, long-enough-password-2"})
+    void scriptRefusesAShortOrMistypedPassword(String first, String second) throws Exception {
+        ScriptRun run = runScript(first + "\n" + second + "\n");
+
+        assertThat(run.exitCode()).as(run.output()).isNotZero();
+        assertThat(run.output()).doesNotContain("PASSWORD_HASH=");
+    }
+
+    private record ScriptRun(int exitCode, String output) {}
+
+    private static ScriptRun runScript(String input) throws Exception {
         String python = System.getProperty("os.name").startsWith("Windows") ? "python" : "python3";
         Process process = new ProcessBuilder(python, "scripts/console-login.py", "operator")
                 .directory(Path.of("../..").toFile())
                 .redirectErrorStream(true)
                 .start();
+        try (var stdin = process.getOutputStream()) {
+            stdin.write(input.getBytes(StandardCharsets.UTF_8));
+        }
         String output = new String(process.getInputStream().readAllBytes(), StandardCharsets.ISO_8859_1);
-        assertThat(process.waitFor()).as(output).isZero();
-
-        Matcher password = Pattern.compile("\\): (\\S+)").matcher(output);
-        Matcher hash = Pattern.compile("CONSOLE_OPERATOR_PASSWORD_HASH=(\\S+)").matcher(output);
-        assertThat(password.find() && hash.find()).as(output).isTrue();
-        assertThat(password.group(1)).hasSizeGreaterThanOrEqualTo(24);
-        assertThat(encoder.matches(password.group(1), hash.group(1))).isTrue();
-        assertThat(new AuthProperties.Account("operator", hash.group(1), Role.SECURITY_OPERATOR))
-                .isNotNull();
+        return new ScriptRun(process.waitFor(), output);
     }
 
     @ParameterizedTest

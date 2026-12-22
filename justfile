@@ -94,7 +94,7 @@ dup-ci base="origin/main":
 console-build:
     cd {{console}} && npx next build
 
-# 콘솔 계정(operator 또는 auditor)의 비밀번호를 만들어 해시와 함께 출력한다. 파일은 고치지 않는다.
+# 콘솔 계정(operator 또는 auditor)의 비밀번호를 화면에 보이지 않게 받아 해시를 출력한다. 파일은 고치지 않는다.
 console-login account:
     uv run --project {{agent}} python scripts/console-login.py {{account}}
 
