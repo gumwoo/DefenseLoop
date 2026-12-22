@@ -1,0 +1,94 @@
+{
+  "reload": [
+    {
+      "step": "규칙이 든 파일로 시작",
+      "reloadExitCode": null,
+      "blockedPathStatus": 403
+    },
+    {
+      "step": "파일에서 규칙을 지우고 caddy reload",
+      "reloadExitCode": 0,
+      "blockedPathStatus": 403
+    },
+    {
+      "step": "이어서 caddy reload --force",
+      "reloadExitCode": 0,
+      "blockedPathStatus": 403
+    },
+    {
+      "step": "include 경로를 바꾸고 caddy reload",
+      "reloadExitCode": 0,
+      "blockedPathStatus": 502
+    },
+    {
+      "step": "없는 연산자를 쓴 규칙으로 include 경로를 바꾸고 caddy reload",
+      "reloadExitCode": 1,
+      "blockedPathStatus": 502
+    }
+  ],
+  "startWithRejectedPolicy": {
+    "status": "exited",
+    "exitCode": 1
+  },
+  "policy": {
+    "rulesHitByAttack": 28,
+    "rulesHitByBenign": ["911100", "930120", "932160", "942100"],
+    "promotedRules": [
+      "913100",
+      "930100",
+      "930110",
+      "930130",
+      "932130",
+      "932235",
+      "932260",
+      "933135",
+      "941100",
+      "941110",
+      "941120",
+      "941160",
+      "941170",
+      "941180",
+      "941210",
+      "941390",
+      "942140",
+      "942190",
+      "942270",
+      "942290",
+      "942350",
+      "942360",
+      "942540",
+      "944150"
+    ],
+    "blockedWhenObserving": {
+      "benign": "0/194",
+      "attack": "0/48"
+    },
+    "blockedAfterPromotion": {
+      "benign": "0/194",
+      "attack": "35/48"
+    },
+    "blockedAfterRollback": {
+      "benign": "0/194",
+      "attack": "0/48"
+    },
+    "rulesSameAfterRollback": true,
+    "secondsUntilLoaded": {
+      "promotion": 2.1,
+      "rollback": 0.5
+    },
+    "unknownRuleId": {
+      "loaded": false,
+      "previousPolicyStays": true
+    },
+    "probeAuditRecords": {
+      "count": 3,
+      "interrupted": 3
+    },
+    "memoryPeakBytes": 89481216,
+    "runScriptLog": [
+      "coraza-run: loaded policy e29236e3adc9460ed30974cd3b56976823035cb4518cd3f467a1545bd456137d",
+      "coraza-run: reload failed for policy 194d4c5741df11afeb17a0089feb0a7f954adca696842e70c6d740639bcda5eb, previous policy stays",
+      "coraza-run: loaded policy e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    ]
+  }
+}

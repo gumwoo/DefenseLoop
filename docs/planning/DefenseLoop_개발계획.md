@@ -53,7 +53,7 @@ defenseloop/
 
 | 묶음 | 작업 |
 |---|---|
-| 저장소·계정 | 저장소(`gumwoo/DefenseLoop`, 공개) 설정: main 보호 규칙(PR·CI 필수, 승인 필수 없음), Dependabot·CodeQL·Secret scanning/push protection 켜기, PR 템플릿, Milestones M1~M6. 2절 골격, CI 골격(Action은 커밋 SHA 고정). GitHub Flow로 첫 PR부터 진행. AWS SSO 재로그인, AWS Budgets 알림, **GPU 쿼터 증가 요청**(G·VT 온디맨드, g6.xlarge·g5.xlarge 동시 사용을 고려해 8 vCPU), NVD API 키 신청 |
+| 저장소·계정 | 저장소(`gumwoo/DefenseLoop`, 공개) 설정: main 보호 규칙(PR·CI 필수, 승인 필수 없음), Dependabot·CodeQL·Secret scanning/push protection 켜기, PR 템플릿, Milestones M1~M6. 2절 골격, CI 골격(Action은 커밋 SHA 고정). GitHub Flow로 첫 PR부터 진행. AWS 로그인(`aws login`), **GPU 쿼터 증가 요청**(G·VT 온디맨드, g6.xlarge·g5.xlarge 동시 사용을 고려해 8 vCPU), NVD API 키 신청 |
 | 로컬 환경 | 로컬 환경: `.wslconfig` 메모리 상한 조정, kind 클러스터, NetworkPolicy 동작 확인(허용·차단 1쌍), PostgreSQL + pgvector, Juice Shop, Juice Shop 앞단 Coraza + CRS. Windows에 Ollama 설치, Qwen3-4B-Instruct-2507 양자화 모델로 `response_format`(json_schema) 요청 시험 |
 | DB·상태 머신 | DB 스키마 v1(Flyway): 자산, 사건, 근거, 정책 버전(사양 스냅샷·해시), 작업(lease 필드 포함), 감사 로그, outbox. 상태 머신 상태·전이 표 |
 | 요청 세트·미니 스택 | 정상/위험 요청 세트 v0(Juice Shop 라우트·화면 흐름 기반, 시험 ID 헤더, manifest), 라벨 기준서 초안, 초기 평가 데이터 크기 결정. mini-stack Terraform 작성과 `plan` |

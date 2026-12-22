@@ -3,6 +3,7 @@ package io.github.gumwoo.defenseloop;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import io.github.gumwoo.defenseloop.execution.PolicySnapshot;
 import io.github.gumwoo.defenseloop.incident.IncidentState;
 import java.util.EnumSet;
 import java.util.Set;
@@ -42,6 +43,29 @@ class SchemaV1Test {
 
     @Autowired
     TransactionTemplate transaction;
+
+    /** 적용한 작업과 되돌리는 작업은 DB를 거쳐 스냅샷을 주고받는다. JSONB는 키 순서와 공백을 바꾼다. */
+    @Test
+    void policySnapshotKeepsItsHashThroughPolicyRevision() {
+        PolicySnapshot written = new PolicySnapshot("{\"rules\":[{\"b\":1,\"a\":\"x y\"}],\"id\":\"w\"}", "token");
+        UUID id = jdbc.sql("""
+                        INSERT INTO policy_revision (asset_id, kind, spec, spec_sha256, lock_token)
+                        VALUES (:asset, 'APPLIED', :spec::jsonb, :sha256, :token) RETURNING id
+                        """)
+                .param("asset", newAsset())
+                .param("spec", written.spec())
+                .param("sha256", written.sha256())
+                .param("token", written.lockToken())
+                .query(UUID.class)
+                .single();
+
+        String stored = jdbc.sql("SELECT spec::text FROM policy_revision WHERE id = :id")
+                .param("id", id)
+                .query(String.class)
+                .single();
+        assertThat(stored).isNotEqualTo(written.spec());
+        assertThat(new PolicySnapshot(stored, "token")).isEqualTo(written);
+    }
 
     @Test
     void incidentStateConstraintAcceptsExactlyTheEnumValues() {

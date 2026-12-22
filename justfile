@@ -144,7 +144,7 @@ local-up:
     kubectl --context $ctx -n lab rollout status deployment/coraza --timeout=300s
     kubectl --context $ctx -n defenseloop rollout status statefulset/postgres --timeout=300s
 
-# 로컬 환경 점검(NetworkPolicy, Coraza 차단, pgvector)
+# 로컬 환경 점검(NetworkPolicy, Coraza 규칙 기록과 정책 반영, WAF 실행기 권한, pgvector)
 local-check:
     bash scripts/local-check.sh
 

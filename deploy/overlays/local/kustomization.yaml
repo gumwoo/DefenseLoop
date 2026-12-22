@@ -5,3 +5,9 @@ resources:
   - coraza.yaml
   - postgres.yaml
   - network-policies.yaml
+  - waf-executor.yaml
+configMapGenerator:
+  - name: coraza-run
+    namespace: lab
+    files:
+      - coraza-run.sh

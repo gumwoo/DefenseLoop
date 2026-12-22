@@ -1,0 +1,887 @@
+{
+  "growth": [
+    {
+      "request": "폼 인자 50개",
+      "bodyBytes": 4889,
+      "parts": "ABFHKZ",
+      "memoryLimit": "1500m",
+      "bodyLimit": 131072,
+      "anomalyThreshold": 1000000000,
+      "parallel": 1,
+      "statuses": {
+        "502": 1
+      },
+      "container": {
+        "status": "running",
+        "exitCode": 0,
+        "oomKilled": false
+      },
+      "memoryPeakBytes": 116953088,
+      "lastAuditRecord": {
+        "bytes": 7866816,
+        "messages": 500,
+        "interrupted": false
+      }
+    },
+    {
+      "request": "폼 인자 100개",
+      "bodyBytes": 9789,
+      "parts": "ABFHKZ",
+      "memoryLimit": "1500m",
+      "bodyLimit": 131072,
+      "anomalyThreshold": 1000000000,
+      "parallel": 1,
+      "statuses": {
+        "502": 1
+      },
+      "container": {
+        "status": "running",
+        "exitCode": 0,
+        "oomKilled": false
+      },
+      "memoryPeakBytes": 268963840,
+      "lastAuditRecord": {
+        "bytes": 26757916,
+        "messages": 1000,
+        "interrupted": false
+      }
+    },
+    {
+      "request": "폼 인자 200개",
+      "bodyBytes": 19689,
+      "parts": "ABFHKZ",
+      "memoryLimit": "1500m",
+      "bodyLimit": 131072,
+      "anomalyThreshold": 1000000000,
+      "parallel": 1,
+      "statuses": {
+        "502": 1
+      },
+      "container": {
+        "status": "running",
+        "exitCode": 0,
+        "oomKilled": false
+      },
+      "memoryPeakBytes": 815050752,
+      "lastAuditRecord": {
+        "bytes": 98216120,
+        "messages": 2000,
+        "interrupted": false
+      }
+    },
+    {
+      "request": "폼 인자 50개",
+      "bodyBytes": 4889,
+      "parts": "ABFKZ",
+      "memoryLimit": "1500m",
+      "bodyLimit": 131072,
+      "anomalyThreshold": 1000000000,
+      "parallel": 1,
+      "statuses": {
+        "502": 1
+      },
+      "container": {
+        "status": "running",
+        "exitCode": 0,
+        "oomKilled": false
+      },
+      "memoryPeakBytes": 73236480,
+      "lastAuditRecord": {
+        "bytes": 2089103,
+        "messages": 500,
+        "interrupted": false
+      }
+    },
+    {
+      "request": "폼 인자 100개",
+      "bodyBytes": 9789,
+      "parts": "ABFKZ",
+      "memoryLimit": "1500m",
+      "bodyLimit": 131072,
+      "anomalyThreshold": 1000000000,
+      "parallel": 1,
+      "statuses": {
+        "502": 1
+      },
+      "container": {
+        "status": "running",
+        "exitCode": 0,
+        "oomKilled": false
+      },
+      "memoryPeakBytes": 100130816,
+      "lastAuditRecord": {
+        "bytes": 4177703,
+        "messages": 1000,
+        "interrupted": false
+      }
+    },
+    {
+      "request": "폼 인자 200개",
+      "bodyBytes": 19689,
+      "parts": "ABFKZ",
+      "memoryLimit": "1500m",
+      "bodyLimit": 131072,
+      "anomalyThreshold": 1000000000,
+      "parallel": 1,
+      "statuses": {
+        "502": 1
+      },
+      "container": {
+        "status": "running",
+        "exitCode": 0,
+        "oomKilled": false
+      },
+      "memoryPeakBytes": 134361088,
+      "lastAuditRecord": {
+        "bytes": 8355904,
+        "messages": 2000,
+        "interrupted": false
+      }
+    },
+    {
+      "request": "폼 인자 50개",
+      "bodyBytes": 4889,
+      "parts": "ABFHZ",
+      "memoryLimit": "1500m",
+      "bodyLimit": 131072,
+      "anomalyThreshold": 1000000000,
+      "parallel": 1,
+      "statuses": {
+        "502": 1
+      },
+      "container": {
+        "status": "running",
+        "exitCode": 0,
+        "oomKilled": false
+      },
+      "memoryPeakBytes": 62869504,
+      "lastAuditRecord": {
+        "bytes": 116976,
+        "messages": 10,
+        "interrupted": false
+      }
+    },
+    {
+      "request": "폼 인자 100개",
+      "bodyBytes": 9789,
+      "parts": "ABFHZ",
+      "memoryLimit": "1500m",
+      "bodyLimit": 131072,
+      "anomalyThreshold": 1000000000,
+      "parallel": 1,
+      "statuses": {
+        "502": 1
+      },
+      "container": {
+        "status": "running",
+        "exitCode": 0,
+        "oomKilled": false
+      },
+      "memoryPeakBytes": 61087744,
+      "lastAuditRecord": {
+        "bytes": 227226,
+        "messages": 10,
+        "interrupted": false
+      }
+    },
+    {
+      "request": "폼 인자 200개",
+      "bodyBytes": 19689,
+      "parts": "ABFHZ",
+      "memoryLimit": "1500m",
+      "bodyLimit": 131072,
+      "anomalyThreshold": 1000000000,
+      "parallel": 1,
+      "statuses": {
+        "502": 1
+      },
+      "container": {
+        "status": "running",
+        "exitCode": 0,
+        "oomKilled": false
+      },
+      "memoryPeakBytes": 69623808,
+      "lastAuditRecord": {
+        "bytes": 450730,
+        "messages": 10,
+        "interrupted": false
+      }
+    }
+  ],
+  "limited": [
+    {
+      "request": "폼 인자 300개",
+      "bodyBytes": 29589,
+      "parts": "ABFHKZ",
+      "memoryLimit": "256m",
+      "bodyLimit": 131072,
+      "anomalyThreshold": 1000000000,
+      "parallel": 1,
+      "statuses": {
+        "RemoteDisconnected": 1
+      },
+      "container": {
+        "status": "exited",
+        "exitCode": 137,
+        "oomKilled": true
+      },
+      "memoryPeakBytes": null,
+      "lastAuditRecord": null
+    },
+    {
+      "request": "폼 인자 300개",
+      "bodyBytes": 29589,
+      "parts": "ABFHKZ",
+      "memoryLimit": "512m",
+      "bodyLimit": 131072,
+      "anomalyThreshold": 1000000000,
+      "parallel": 1,
+      "statuses": {
+        "502": 1
+      },
+      "container": {
+        "status": "running",
+        "exitCode": 0,
+        "oomKilled": false
+      },
+      "memoryPeakBytes": 536879104,
+      "lastAuditRecord": {
+        "bytes": 214374320,
+        "messages": 3000,
+        "interrupted": false
+      }
+    },
+    {
+      "request": "폼 인자 300개",
+      "bodyBytes": 29589,
+      "parts": "ABFKZ",
+      "memoryLimit": "256m",
+      "bodyLimit": 131072,
+      "anomalyThreshold": 1000000000,
+      "parallel": 1,
+      "statuses": {
+        "502": 1
+      },
+      "container": {
+        "status": "running",
+        "exitCode": 0,
+        "oomKilled": false
+      },
+      "memoryPeakBytes": 140353536,
+      "lastAuditRecord": {
+        "bytes": 12534104,
+        "messages": 3000,
+        "interrupted": false
+      }
+    },
+    {
+      "request": "폼 인자 300개",
+      "bodyBytes": 29589,
+      "parts": "ABFHZ",
+      "memoryLimit": "256m",
+      "bodyLimit": 131072,
+      "anomalyThreshold": 1000000000,
+      "parallel": 1,
+      "statuses": {
+        "502": 1
+      },
+      "container": {
+        "status": "running",
+        "exitCode": 0,
+        "oomKilled": false
+      },
+      "memoryPeakBytes": 75845632,
+      "lastAuditRecord": {
+        "bytes": 674231,
+        "messages": 10,
+        "interrupted": false
+      }
+    },
+    {
+      "request": "폼 인자 999개",
+      "bodyBytes": 98790,
+      "parts": "ABFKZ",
+      "memoryLimit": "256m",
+      "bodyLimit": 131072,
+      "anomalyThreshold": 1000000000,
+      "parallel": 1,
+      "statuses": {
+        "502": 1
+      },
+      "container": {
+        "status": "running",
+        "exitCode": 0,
+        "oomKilled": false
+      },
+      "memoryPeakBytes": 261799936,
+      "lastAuditRecord": {
+        "bytes": 41739722,
+        "messages": 9990,
+        "interrupted": false
+      }
+    },
+    {
+      "request": "폼 인자 999개",
+      "bodyBytes": 98790,
+      "parts": "ABFHZ",
+      "memoryLimit": "256m",
+      "bodyLimit": 131072,
+      "anomalyThreshold": 1000000000,
+      "parallel": 1,
+      "statuses": {
+        "502": 1
+      },
+      "container": {
+        "status": "running",
+        "exitCode": 0,
+        "oomKilled": false
+      },
+      "memoryPeakBytes": 132767744,
+      "lastAuditRecord": {
+        "bytes": 2236496,
+        "messages": 10,
+        "interrupted": false
+      }
+    },
+    {
+      "request": "폼 인자 1000개",
+      "bodyBytes": 98889,
+      "parts": "ABFHZ",
+      "memoryLimit": "256m",
+      "bodyLimit": 131072,
+      "anomalyThreshold": 1000000000,
+      "parallel": 1,
+      "statuses": {
+        "400": 1
+      },
+      "container": {
+        "status": "running",
+        "exitCode": 0,
+        "oomKilled": false
+      },
+      "memoryPeakBytes": 56782848,
+      "lastAuditRecord": {
+        "bytes": 1293,
+        "messages": 1,
+        "interrupted": true
+      }
+    },
+    {
+      "request": "JSON 필드 999개",
+      "bodyBytes": 72817,
+      "parts": "ABFHZ",
+      "memoryLimit": "256m",
+      "bodyLimit": 131072,
+      "anomalyThreshold": 1000000000,
+      "parallel": 1,
+      "statuses": {
+        "502": 1
+      },
+      "container": {
+        "status": "running",
+        "exitCode": 0,
+        "oomKilled": false
+      },
+      "memoryPeakBytes": 139526144,
+      "lastAuditRecord": {
+        "bytes": 2286429,
+        "messages": 10,
+        "interrupted": false
+      }
+    },
+    {
+      "request": "쿠키 900개",
+      "bodyBytes": 3,
+      "parts": "ABFHKZ",
+      "memoryLimit": "256m",
+      "bodyLimit": 131072,
+      "anomalyThreshold": 1000000000,
+      "parallel": 1,
+      "statuses": {
+        "RemoteDisconnected": 1
+      },
+      "container": {
+        "status": "exited",
+        "exitCode": 137,
+        "oomKilled": true
+      },
+      "memoryPeakBytes": null,
+      "lastAuditRecord": null
+    },
+    {
+      "request": "쿠키 900개",
+      "bodyBytes": 3,
+      "parts": "ABFHZ",
+      "memoryLimit": "256m",
+      "bodyLimit": 131072,
+      "anomalyThreshold": 1000000000,
+      "parallel": 1,
+      "statuses": {
+        "502": 1
+      },
+      "container": {
+        "status": "running",
+        "exitCode": 0,
+        "oomKilled": false
+      },
+      "memoryPeakBytes": 110080000,
+      "lastAuditRecord": {
+        "bytes": 155807,
+        "messages": 1,
+        "interrupted": false
+      }
+    }
+  ],
+  "bodyLimit": [
+    {
+      "request": "short",
+      "bodyBytes": 130588,
+      "parts": "ABFHZ",
+      "memoryLimit": "512m",
+      "bodyLimit": 131072,
+      "anomalyThreshold": 1000000000,
+      "parallel": 1,
+      "statuses": {
+        "502": 1
+      },
+      "container": {
+        "status": "running",
+        "exitCode": 0,
+        "oomKilled": false
+      },
+      "memoryPeakBytes": 199540736,
+      "lastAuditRecord": {
+        "bytes": 5152693,
+        "messages": 25,
+        "interrupted": false
+      }
+    },
+    {
+      "request": "short",
+      "bodyBytes": 130588,
+      "parts": "ABFHZ",
+      "memoryLimit": "512m",
+      "bodyLimit": 131072,
+      "anomalyThreshold": 1000000000,
+      "parallel": 1,
+      "statuses": {
+        "502": 1
+      },
+      "container": {
+        "status": "running",
+        "exitCode": 0,
+        "oomKilled": false
+      },
+      "memoryPeakBytes": 187580416,
+      "lastAuditRecord": {
+        "bytes": 5152690,
+        "messages": 25,
+        "interrupted": false
+      }
+    },
+    {
+      "request": "short",
+      "bodyBytes": 130588,
+      "parts": "ABFHZ",
+      "memoryLimit": "512m",
+      "bodyLimit": 131072,
+      "anomalyThreshold": 1000000000,
+      "parallel": 1,
+      "statuses": {
+        "502": 1
+      },
+      "container": {
+        "status": "running",
+        "exitCode": 0,
+        "oomKilled": false
+      },
+      "memoryPeakBytes": 213143552,
+      "lastAuditRecord": {
+        "bytes": 5152694,
+        "messages": 25,
+        "interrupted": false
+      }
+    },
+    {
+      "request": "wide",
+      "bodyBytes": 130204,
+      "parts": "ABFHZ",
+      "memoryLimit": "512m",
+      "bodyLimit": 131072,
+      "anomalyThreshold": 1000000000,
+      "parallel": 1,
+      "statuses": {
+        "502": 1
+      },
+      "container": {
+        "status": "running",
+        "exitCode": 0,
+        "oomKilled": false
+      },
+      "memoryPeakBytes": 171130880,
+      "lastAuditRecord": {
+        "bytes": 2744588,
+        "messages": 45,
+        "interrupted": false
+      }
+    },
+    {
+      "request": "wide",
+      "bodyBytes": 130204,
+      "parts": "ABFHZ",
+      "memoryLimit": "512m",
+      "bodyLimit": 131072,
+      "anomalyThreshold": 1000000000,
+      "parallel": 1,
+      "statuses": {
+        "502": 1
+      },
+      "container": {
+        "status": "running",
+        "exitCode": 0,
+        "oomKilled": false
+      },
+      "memoryPeakBytes": 181043200,
+      "lastAuditRecord": {
+        "bytes": 2744588,
+        "messages": 45,
+        "interrupted": false
+      }
+    },
+    {
+      "request": "wide",
+      "bodyBytes": 130204,
+      "parts": "ABFHZ",
+      "memoryLimit": "512m",
+      "bodyLimit": 131072,
+      "anomalyThreshold": 1000000000,
+      "parallel": 1,
+      "statuses": {
+        "502": 1
+      },
+      "container": {
+        "status": "running",
+        "exitCode": 0,
+        "oomKilled": false
+      },
+      "memoryPeakBytes": 181256192,
+      "lastAuditRecord": {
+        "bytes": 2744583,
+        "messages": 45,
+        "interrupted": false
+      }
+    },
+    {
+      "request": "values",
+      "bodyBytes": 124765,
+      "parts": "ABFHZ",
+      "memoryLimit": "512m",
+      "bodyLimit": 131072,
+      "anomalyThreshold": 1000000000,
+      "parallel": 1,
+      "statuses": {
+        "502": 1
+      },
+      "container": {
+        "status": "running",
+        "exitCode": 0,
+        "oomKilled": false
+      },
+      "memoryPeakBytes": 224100352,
+      "lastAuditRecord": {
+        "bytes": 4102100,
+        "messages": 13,
+        "interrupted": false
+      }
+    },
+    {
+      "request": "values",
+      "bodyBytes": 124765,
+      "parts": "ABFHZ",
+      "memoryLimit": "512m",
+      "bodyLimit": 131072,
+      "anomalyThreshold": 1000000000,
+      "parallel": 1,
+      "statuses": {
+        "502": 1
+      },
+      "container": {
+        "status": "running",
+        "exitCode": 0,
+        "oomKilled": false
+      },
+      "memoryPeakBytes": 231751680,
+      "lastAuditRecord": {
+        "bytes": 4102100,
+        "messages": 13,
+        "interrupted": false
+      }
+    },
+    {
+      "request": "values",
+      "bodyBytes": 124765,
+      "parts": "ABFHZ",
+      "memoryLimit": "512m",
+      "bodyLimit": 131072,
+      "anomalyThreshold": 1000000000,
+      "parallel": 1,
+      "statuses": {
+        "502": 1
+      },
+      "container": {
+        "status": "running",
+        "exitCode": 0,
+        "oomKilled": false
+      },
+      "memoryPeakBytes": 228048896,
+      "lastAuditRecord": {
+        "bytes": 4102100,
+        "messages": 13,
+        "interrupted": false
+      }
+    },
+    {
+      "request": "short",
+      "bodyBytes": 476413,
+      "parts": "ABFHZ",
+      "memoryLimit": "512m",
+      "bodyLimit": 524288,
+      "anomalyThreshold": 1000000000,
+      "parallel": 1,
+      "statuses": {
+        "502": 1
+      },
+      "container": {
+        "status": "running",
+        "exitCode": 0,
+        "oomKilled": false
+      },
+      "memoryPeakBytes": 463917056,
+      "lastAuditRecord": {
+        "bytes": 18391605,
+        "messages": 25,
+        "interrupted": false
+      }
+    },
+    {
+      "request": "wide",
+      "bodyBytes": 522865,
+      "parts": "ABFHZ",
+      "memoryLimit": "512m",
+      "bodyLimit": 524288,
+      "anomalyThreshold": 1000000000,
+      "parallel": 1,
+      "statuses": {
+        "502": 1
+      },
+      "container": {
+        "status": "running",
+        "exitCode": 0,
+        "oomKilled": false
+      },
+      "memoryPeakBytes": 388435968,
+      "lastAuditRecord": {
+        "bytes": 10491472,
+        "messages": 45,
+        "interrupted": false
+      }
+    },
+    {
+      "request": "values",
+      "bodyBytes": 507382,
+      "parts": "ABFHZ",
+      "memoryLimit": "512m",
+      "bodyLimit": 524288,
+      "anomalyThreshold": 1000000000,
+      "parallel": 1,
+      "statuses": {
+        "502": 1
+      },
+      "container": {
+        "status": "running",
+        "exitCode": 0,
+        "oomKilled": false
+      },
+      "memoryPeakBytes": 380719104,
+      "lastAuditRecord": {
+        "bytes": 14163162,
+        "messages": 35,
+        "interrupted": false
+      }
+    },
+    {
+      "request": "over",
+      "bodyBytes": 131074,
+      "parts": "ABFHZ",
+      "memoryLimit": "512m",
+      "bodyLimit": 131072,
+      "anomalyThreshold": 1000000000,
+      "parallel": 1,
+      "statuses": {
+        "413": 1
+      },
+      "container": {
+        "status": "running",
+        "exitCode": 0,
+        "oomKilled": false
+      },
+      "memoryPeakBytes": 55603200,
+      "lastAuditRecord": {
+        "bytes": 792,
+        "messages": 0,
+        "interrupted": true
+      }
+    },
+    {
+      "request": "wide",
+      "bodyBytes": 12778099,
+      "parts": "ABFHZ",
+      "memoryLimit": "512m",
+      "bodyLimit": 13107200,
+      "anomalyThreshold": 1000000000,
+      "parallel": 1,
+      "statuses": {
+        "RemoteDisconnected": 1
+      },
+      "container": {
+        "status": "exited",
+        "exitCode": 137,
+        "oomKilled": true
+      },
+      "memoryPeakBytes": null,
+      "lastAuditRecord": null
+    }
+  ],
+  "threshold": [
+    {
+      "request": "폼 인자 205개",
+      "bodyBytes": 20184,
+      "parts": "ABFHZ",
+      "memoryLimit": "512m",
+      "bodyLimit": 131072,
+      "anomalyThreshold": 10000,
+      "parallel": 1,
+      "statuses": {
+        "403": 1
+      },
+      "container": {
+        "status": "running",
+        "exitCode": 0,
+        "oomKilled": false
+      },
+      "memoryPeakBytes": 70049792,
+      "lastAuditRecord": {
+        "bytes": 462467,
+        "messages": 11,
+        "interrupted": true
+      }
+    },
+    {
+      "request": "폼 인자 205개",
+      "bodyBytes": 20184,
+      "parts": "ABFHZ",
+      "memoryLimit": "512m",
+      "bodyLimit": 131072,
+      "anomalyThreshold": 1000000000,
+      "parallel": 1,
+      "statuses": {
+        "502": 1
+      },
+      "container": {
+        "status": "running",
+        "exitCode": 0,
+        "oomKilled": false
+      },
+      "memoryPeakBytes": 72654848,
+      "lastAuditRecord": {
+        "bytes": 461905,
+        "messages": 10,
+        "interrupted": false
+      }
+    }
+  ],
+  "parallel": [
+    {
+      "request": "폼 인자 300개",
+      "bodyBytes": 29589,
+      "parts": "ABFHZ",
+      "memoryLimit": "256m",
+      "bodyLimit": 131072,
+      "anomalyThreshold": 1000000000,
+      "parallel": 20,
+      "statuses": {
+        "502": 60
+      },
+      "container": {
+        "status": "running",
+        "exitCode": 0,
+        "oomKilled": false
+      },
+      "memoryPeakBytes": 268439552,
+      "lastAuditRecord": {
+        "bytes": 674231,
+        "messages": 10,
+        "interrupted": false
+      }
+    },
+    {
+      "request": "폼 인자 300개",
+      "bodyBytes": 29589,
+      "parts": "ABFHZ",
+      "memoryLimit": "512m",
+      "bodyLimit": 131072,
+      "anomalyThreshold": 1000000000,
+      "parallel": 20,
+      "statuses": {
+        "502": 60
+      },
+      "container": {
+        "status": "running",
+        "exitCode": 0,
+        "oomKilled": false
+      },
+      "memoryPeakBytes": 477884416,
+      "lastAuditRecord": {
+        "bytes": 674231,
+        "messages": 10,
+        "interrupted": false
+      }
+    },
+    {
+      "request": "폼 인자 999개",
+      "bodyBytes": 98790,
+      "parts": "ABFHZ",
+      "memoryLimit": "512m",
+      "bodyLimit": 131072,
+      "anomalyThreshold": 1000000000,
+      "parallel": 20,
+      "statuses": {
+        "502": 2,
+        "ConnectionAbortedError": 5,
+        "RemoteDisconnected": 53
+      },
+      "container": {
+        "status": "exited",
+        "exitCode": 137,
+        "oomKilled": true
+      },
+      "memoryPeakBytes": null,
+      "lastAuditRecord": {
+        "bytes": 2236506,
+        "messages": 10,
+        "interrupted": false
+      }
+    }
+  ],
+  "requestSet": {
+    "requests": 484,
+    "sameRequests": true,
+    "matched": 212,
+    "blocked": {
+      "ABFHKZ": 35,
+      "ABFHZ": 35
+    },
+    "different": [],
+    "blockedWithoutDenyingRule": []
+  }
+}

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# 로컬 kind 환경 점검: NetworkPolicy 허용 1건과 차단 4건, Coraza 차단, pgvector.
+# 로컬 kind 환경 점검: NetworkPolicy 허용 1건과 차단 4건, Coraza 규칙 기록과 정책 반영, WAF 실행기 권한 2건, pgvector.
 set -euo pipefail
 
 ctx="kind-defenseloop"
@@ -18,10 +18,10 @@ check() {
 }
 
 # lab 밖의 Pod 하나를 띄워 두고 exec로 요청한다(kubectl run --rm -i는 짧은 출력을 놓칠 때가 있다).
-# 응답 코드를 찍고, 연결이 안 되면 curl 종료 코드를 찍는다.
+# 응답 코드를 찍고, 연결이 안 되면 curl 종료 코드를 찍는다. 둘째 인자는 더 보낼 헤더다(없어도 된다).
 probe() {
   k exec -n netpol-test probe -- sh -c \
-    "code=\$(curl -s -o /dev/null -w '%{http_code}' --max-time 5 '$1') && echo \$code || echo curl-exit-\$?"
+    "code=\$(curl -s -o /dev/null -w '%{http_code}' --max-time 5 -H '${2:-Accept: */*}' '$1') && echo \$code || echo curl-exit-\$?"
 }
 
 # Juice Shop Pod에서 TCP 연결을 시도한다. 이미지에 셸이 없어 node로 하고, DNS도 막혀 있어 IP로 부른다.
@@ -54,7 +54,21 @@ check "차단: Juice Shop → 밖(Coraza)" timeout "$(juice_shop_connect "$coraz
 # API 서버는 같은 노드에 있다. 자기 노드로 가는 통신은 문서상 정책의 예외라, CNI가 막는지 따로 본다.
 api_ip=$(k get service -n default kubernetes -o jsonpath='{.spec.clusterIP}')
 check "차단: Juice Shop → API 서버" timeout "$(juice_shop_connect "$api_ip" 443)"
-check "Coraza: SQL 인젝션 요청 차단" 403 "$(probe "http://coraza.lab:8080/rest/products/search?q=%27%20OR%201%3D1--")"
+
+# 처음에는 모든 규칙이 관측이라 SQL 인젝션 요청도 통과한다. 막혔는지가 아니라 규칙 942100이 감사 로그에 남는지 본다.
+mark="local-check-$(date +%s)"
+probe "http://coraza.lab:8080/rest/products/search?q=%27%20OR%201%3D1--&mark=$mark" >/dev/null
+sleep 2
+rule=$(k logs -n lab deploy/coraza --since=2m | grep '"transaction"' | grep -F "$mark" | grep -oF '[id \"942100\"]' | head -n 1 || true)
+check "Coraza: SQL 인젝션 요청을 규칙 942100으로 기록" '[id \"942100\"]' "$rule"
+# WAF가 ConfigMap에 있는 정책으로 검사하면 그 파일의 해시를 보낸 요청에 418을 준다(docs/design/waf-adapter.md).
+policy_sha=$(k get configmap -n lab coraza-policy -o jsonpath='{.data.defenseloop\.conf}' | sha256sum | cut -d ' ' -f 1)
+check "Coraza: ConfigMap의 정책이 반영됨" 418 "$(probe http://coraza.lab:8080/ "X-DefenseLoop-Policy-Sha256: $policy_sha")"
+
+# can-i는 권한이 없으면 no를 찍고 종료 코드 1로 끝난다.
+executor_can() { k auth can-i "$@" -n lab --as=system:serviceaccount:defenseloop:waf-executor 2>/dev/null || true; }
+check "WAF 실행기: 정책 ConfigMap 수정" yes "$(executor_can patch configmap/coraza-policy)"
+check "WAF 실행기: 다른 ConfigMap 수정" no "$(executor_can patch configmap/coraza-run)"
 
 pgvector=$(k exec -n defenseloop postgres-0 -- psql -U defenseloop -d defenseloop -tAc \
   "CREATE EXTENSION IF NOT EXISTS vector; SELECT extversion FROM pg_extension WHERE extname = 'vector';" | tail -n 1)

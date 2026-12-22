@@ -1,0 +1,33 @@
+# WAF 실행기의 권한. Coraza 규칙 ConfigMap 하나를 읽고 고치는 것만 된다.
+# control-plane은 클러스터 밖(PC)에서 돌므로 Pod에 붙이지 않고 토큰을 발급해 쓴다.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: waf-executor
+  namespace: defenseloop
+automountServiceAccountToken: false
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: coraza-policy-editor
+  namespace: lab
+rules:
+  - apiGroups: [""]
+    resources: ["configmaps"]
+    resourceNames: ["coraza-policy"]
+    verbs: ["get", "patch"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: waf-executor-coraza-policy
+  namespace: lab
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: coraza-policy-editor
+subjects:
+  - kind: ServiceAccount
+    name: waf-executor
+    namespace: defenseloop

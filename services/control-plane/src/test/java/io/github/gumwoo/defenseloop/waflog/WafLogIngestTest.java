@@ -78,7 +78,7 @@ class WafLogIngestTest {
         Map<String, Object> row = row("attack-sqli-001");
         assertThat(row)
                 .containsEntry("source", "CORAZA_AUDIT_JSON")
-                .containsEntry("source_event_id", "erWZSBXsCVMgKaqg")
+                .containsEntry("source_event_id", "ZnzWohENfXAQFsxA")
                 .containsEntry("action", "BLOCK")
                 .containsEntry("terminating_rule_id", "949110")
                 .containsEntry("http_method", "GET")
@@ -88,7 +88,7 @@ class WafLogIngestTest {
         assertThat(row.get("terminating_rule_type")).isNull();
         assertThat(row.get("web_acl_id")).isNull();
         assertThat(((Timestamp) row.get("occurred_at")).toInstant())
-                .isEqualTo(OffsetDateTime.of(2026, 12, 21, 6, 33, 57, 760938000, ZoneOffset.UTC)
+                .isEqualTo(OffsetDateTime.of(2026, 12, 22, 6, 53, 23, 647647000, ZoneOffset.UTC)
                         .toInstant());
         JsonNode matched = json(row.get("matched_rules"));
         assertThat(matched).hasSize(1);
@@ -163,7 +163,7 @@ class WafLogIngestTest {
                 .orElseThrow()
                 .replace("\"attack-sqli-001\"", "\"" + incompressible(3000) + "\"")
                 .replace("q=%27%20OR%201%3D1--", "q=\\u0000\\ud800")
-                .replace("erWZSBXsCVMgKaqg", "longTestIdLine01");
+                .replace("ZnzWohENfXAQFsxA", "longTestIdLine01");
 
         assertThat(ingest(WafLogFormat.CORAZA_AUDIT_JSON, coraza + "\n" + Fixtures.text("coraza-audit.log")))
                 .isEqualTo(new IngestResult(7, 0, 3, 0));

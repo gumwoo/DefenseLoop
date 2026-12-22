@@ -61,8 +61,8 @@ class CorazaAuditLogParserTest {
         WafEvent event = fixtureEvents().get("benign-flow-001");
 
         assertThat(event.source()).isEqualTo(WafLogFormat.CORAZA_AUDIT_JSON);
-        assertThat(event.sourceEventId()).isEqualTo("lIEMkCblZACBrzDg");
-        assertThat(event.occurredAt()).isEqualTo(Instant.ofEpochSecond(1797834837L, 607327268L));
+        assertThat(event.sourceEventId()).isEqualTo("pXHePMPgtGDeEdpc");
+        assertThat(event.occurredAt()).isEqualTo(Instant.ofEpochSecond(1797922403L, 632759241L));
         assertThat(event.action()).isEqualTo("ALLOW");
         assertThat(event.terminatingRuleId()).isNull();
         assertThat(event.matchedRules()).isEmpty();
@@ -116,12 +116,33 @@ class CorazaAuditLogParserTest {
     }
 
     @Test
-    void recordWithoutRuleDataIsRejected() {
-        String line = Fixtures.lines("coraza-audit-without-part-k.log").getFirst();
+    void matchedRuleWithoutItsMessageTextIsRejected() {
+        ObjectNode root = (ObjectNode) JSON.readTree(sqliLine());
+        ObjectNode first = (ObjectNode) root.get("messages").get(0);
 
-        assertThatThrownBy(() -> parser.parse(line))
+        first.put("error_message", "");
+        assertThatThrownBy(() -> parser.parse(JSON.writeValueAsString(root)))
                 .isInstanceOf(WafLogParseException.class)
-                .hasMessageContaining("part K");
+                .hasMessageContaining("part H");
+        first.put("error_message", "[client \"192.168.0.1\"] Coraza: Warning. no rule id");
+        assertRejected(JSON.writeValueAsString(root));
+    }
+
+    /** 앞의 문구에는 요청 값이 이스케이프 없이, 뒤의 data에는 이스케이프돼 들어간 경우. */
+    @Test
+    void ruleIdTextInsideRequestValuesIsNotTakenAsTheRuleId() {
+        ObjectNode root = (ObjectNode) JSON.readTree(sqliLine());
+        ObjectNode first = (ObjectNode) root.get("messages").get(0);
+        first.put(
+                "error_message",
+                "[client \"192.168.0.1\"] Coraza: Warning. HTTP Parameter Pollution (ARGS_NAMES:x[id \"111111\"]) "
+                        + "[file \"/x.conf\"] [line \"1\"] [id \"921180\"] [rev \"\"] "
+                        + "[data \"Matched Data: [id \\\"222222\\\"] found within TX:x\"]");
+
+        WafEvent event = parser.parse(JSON.writeValueAsString(root)).orElseThrow();
+
+        assertThat(ruleIds(event.matchedRules())).containsExactly("921180");
+        assertThat(event.terminatingRuleId()).isEqualTo("949110");
     }
 
     @Test
@@ -131,7 +152,8 @@ class CorazaAuditLogParserTest {
         first.put(
                 "error_message",
                 "[client \"192.168.0.1\"] Coraza: Warning. SQL Injection Attack Detected via libinjection "
-                        + "[data \"Matched Data: [client \"x\"] Coraza: Access denied found within ARGS:q\"]");
+                        + "[data \"Matched Data: [client \"x\"] Coraza: Access denied found within ARGS:q\"] "
+                        + "[file \"/x.conf\"] [line \"1\"] [id \"942100\"]");
 
         WafEvent event = parser.parse(JSON.writeValueAsString(root)).orElseThrow();
 

@@ -102,7 +102,7 @@
   - g4dn(T4 16GB): 가장 싸지만 bf16을 지원하지 않는 세대라 bf16 서빙·학습 비교가 어렵다(예측, 실험 전 확인 필요).
   - g6e(L40S 48GB): 4B 모델에는 과하고 시간당 2.3배 비싸다.
 - **성능 주의(예측)**: 디코딩은 메모리 대역폭에 크게 좌우된다. L4 300GB/s, A10G 계열 600GB/s(NVIDIA 공식, llm-stack.md 인용)라 g5가 시간당 비싸도 처리량이 높아 건당 비용이 비슷하거나 낮을 수 있다. 그래서 실험 C에서 두 인스턴스를 "성공한 분석 1건당 비용"으로 비교하고 고른다.
-- **쿼터**: EC2 "Running On-Demand G and VT instances" 기본값은 0 vCPU다(확인, EC2 문서). 실험 계정의 서울 리전 적용값도 0 vCPU였다(확인, 2026-12-20 Service Quotas 조회). 같은 날 8 vCPU 증가를 요청했고, AWS가 지원 케이스를 열어 검토 중이다(승인 전).
+- **쿼터**: EC2 "Running On-Demand G and VT instances" 기본값은 0 vCPU다(확인, EC2 문서). 실험 계정의 서울 리전 적용값도 0 vCPU였다(확인, 2026-12-20 Service Quotas 조회). 같은 날 요청한 8 vCPU 증가는 거절됐다(확인, 2026-12-22 AWS 답신). 사용 사례를 자세히 적어 케이스를 다시 열면 재검토한다고 했다.
 
 ### 2-3. GPU 노드 구성: AL2023 NVIDIA AMI + NVIDIA device plugin + DCGM exporter
 
@@ -202,6 +202,7 @@
   - 예시(Web ACL 1, 룰 10, 관리형 그룹 1, 요청 100만): 현재 16.60 → 변경 후 7.90 USD/월(계산).
 - **선택하지 않은 대안**
   - Coraza + OWASP CRS: 라이선스 비용 0이고 내부망 설명에 유리하다. 그러나 "관리형 WAF 정책을 안전하게 자동 변경"한다는 S1의 중심 서사가 약해진다. 같은 정책을 Coraza로 내보내는 이식성 실험은 선택 과제로 남긴다.
+    - 로컬 개발에는 Coraza를 쓴다(아래 "로컬 WAF" 행). 정책은 ConfigMap 하나에 두고, 바뀌면 Pod 안의 스크립트가 재로드한다. 실행기 권한이 그 ConfigMap의 조회·수정으로 끝나고, `resourceVersion`으로 AWS `LockToken`과 같은 충돌 처리를 로컬에서 시험할 수 있다. Deployment 재시작은 이미지까지 바꿀 수 있는 권한이 필요하고, Caddy 관리 API는 Pod가 재시작하면 정책이 사라지며, Argo CD는 5단계에 도입해 고르지 않았다. 동작은 `docs/design/waf-adapter.md`에 있다.
   - ModSecurity: Trustwave 상용 지원이 2024-07-01에 끝났고 프로젝트는 OWASP로 이관돼 릴리스가 계속된다(확인). "EOL"이라고 단정하면 틀린다. 신규 도입 대상으로는 Coraza보다 이점이 없다.
 - **주의**: AWS 모범사례 가이드는 사설 ALB에 WAF를 붙이는 구성을 "비용 대비 흔치 않다"고 한다. 이 프로젝트는 내부 위협 시나리오를 재현하려고 의도적으로 붙인다. 이 긴장을 ADR에 적는다.
 
@@ -270,7 +271,7 @@
 - **선택하지 않은 대안**
   - 분석 에이전트(Python): 요청 세트 도구와 언어가 같지만 위 두 이유에 어긋난다.
   - 별도 수집 프로세스(Fluent Bit, Vector): 대량 로그에 강하지만 운영할 구성요소가 늘고, 결국 control-plane DB로 넣어야 한다.
-  - Coraza의 OCSF 출력: 로컬 쪽 변환을 Coraza에 맡길 수 있다. 그러나 AWS WAF 로그는 OCSF가 아니어서(Security Lake를 거쳐야 OCSF가 된다) 변환기는 어차피 control-plane에 하나 있어야 한다. 또 coraza v3 3.4.0~3.8.1에는 OCSF 형식에서 감사 로그 부분에 H가 있고 K가 없으면 panic하는 결함(GHSA-94qx-v882-xgh3)이 있고, 로컬 이미지의 Coraza가 v3.8.1이다(`caddy build-info`로 확인). 지금 설정은 K를 넣어 이 조건에 걸리지 않지만, 부분 설정 하나로 panic이 나는 경로는 피한다. JSON 형식을 쓴다.
+  - Coraza의 OCSF 출력: 로컬 쪽 변환을 Coraza에 맡길 수 있다. 그러나 AWS WAF 로그는 OCSF가 아니어서(Security Lake를 거쳐야 OCSF가 된다) 변환기는 어차피 control-plane에 하나 있어야 한다. 또 coraza v3 3.4.0~3.8.1에는 OCSF 형식에서 감사 로그 부분에 H가 있고 K가 없으면 panic하는 결함(GHSA-94qx-v882-xgh3)이 있고, 로컬 이미지의 Coraza가 v3.8.1이다(`caddy build-info`로 확인). 지금 설정은 감사 로그가 커지는 문제 때문에 K를 뺐으므로(`docs/design/waf-log-ingest.md`), OCSF로 바꾸면 이 조건에 걸린다. 결함의 대상이 아닌 JSON 형식을 쓴다.
 - **재검토 조건**: 로그량을 주기 조회로 따라가지 못하면 Firehose → S3와 별도 수집 프로세스로 옮긴다.
 
 ### 4-7. 콘솔 로그인: Spring Security 세션 쿠키 + 설정에 둔 계정
@@ -364,7 +365,7 @@
 
 ### 5-7. 평가: 자체 golden set + pytest, promptfoo
 
-- **이유**: 근거 평가를 세 지표로 나눈다. (1) 근거 ID 유효성: 인용 ID가 검색 결과 안에 있는지(결정적). (2) 근거 해석 정확도: 모델이 근거별 핵심 판단을 구조화 필드로 내고 golden set 정답 필드와 비교(결정적), 자유 서술은 표본을 사람이 검토. (3) 대응 추천 정확도: 템플릿 ID·파라미터·`MANUAL_REQUIRED` 판단을 정답과 비교. ID 검사만으로는 실제 근거를 잘못 해석한 경우를 잡지 못하기 때문이다. LLM judge는 주 지표로 쓰지 않는다. 내부망 모드에서는 judge도 같은 소형 모델이라 편향을 통제할 수 없다. promptfoo로 프롬프트 회귀와 프롬프트 인젝션 시험을 자동화한다.
+- **이유**: 근거 평가를 세 지표로 나눈다. (1) 근거 ID 유효성: 인용 ID가 검색 결과 안에 있는지(결정적). (2) 근거 해석 정확도: 모델이 근거별 핵심 판단을 구조화 필드로 내고 golden set 정답 필드와 비교(결정적), 자유 서술은 표본을 사람이 검토. (3) 대응 추천 정확도: 템플릿 ID와 `MANUAL_REQUIRED` 판단을 정답과 비교(파라미터는 모델이 고르지 않는다). ID 검사만으로는 실제 근거를 잘못 해석한 경우를 잡지 못하기 때문이다. LLM judge는 주 지표로 쓰지 않는다. 내부망 모드에서는 judge도 같은 소형 모델이라 편향을 통제할 수 없다. promptfoo로 프롬프트 회귀와 프롬프트 인젝션 시험을 자동화한다.
 - **보조**: garak은 1회 스캔용. CTIBench는 CC BY-NC-SA라 학습에 섞지 않고 일반 보안 지식이 망가지지 않았는지 보는 평가 전용으로 쓴다.
 - **제외**: 공격 능력 벤치마크. 이 프로젝트는 방어 분석만 다룬다.
 - **가드 모델(Llama Guard, Qwen3Guard, NeMo Guardrails)을 넣지 않는 이유**: 유해 콘텐츠 분류기라서 "로그에 심긴 지시문이 잘못된 대응을 유도하는" 위협과 대상이 다르다. 그 위협은 허용 템플릿 + 결정적 검증기가 막는다.
@@ -448,7 +449,7 @@
 | AWS WAF | 16.60 |
 | 합계 | 436.42 |
 
-GPU를 상시 켜면 g6.xlarge만 722.41 USD로 합계가 약 두 배가 된다(계산). 그래서 GPU 노드 0↔1 운영과 비용 알림이 비용 통제의 핵심이다. 실제 청구액은 Infracost(PR 단위)와 Cost Explorer(일 단위)로 따로 기록한다.
+GPU를 상시 켜면 g6.xlarge만 722.41 USD로 합계가 약 두 배가 된다(계산). 그래서 GPU 노드 0↔1 운영이 비용 통제의 핵심이다. 실제 청구액은 Infracost(PR 단위)와 Cost Explorer(일 단위)로 따로 기록한다.
 
 ### 7-1. 회차별 운영으로 바꾼 뒤의 비용
 
@@ -470,7 +471,7 @@ GPU를 상시 켜면 g6.xlarge만 722.41 USD로 합계가 약 두 배가 된다(
 | NVD 선별 보강 기준 | 확인. KEV 등재 CVE(1영업일 내 목표), 연방정부 사용 소프트웨어, EO 14028 핵심 소프트웨어. 나머지는 Lowest Priority, 2026-03-01 이전 적체분은 Not Scheduled. CNA가 점수를 준 CVE에는 NIST 별도 점수를 더 이상 기본 제공하지 않음 | NIST 2026-04-15 공지 |
 | Qwen3.5 LoRA 호환성 | vLLM LoRA 서빙 지원 확인. 학습은 QLoRA 비권장(Unsloth), `transformers v5` 필수. bf16 LoRA 4B 10GB(Unsloth 수치) | vLLM 지원 모델 표, Unsloth Qwen3.5 가이드 |
 | WAF + Internal ALB | 문서상 가능 확인("internal resources" 보호 가능). 실제 연결은 3단계 미니 스택 회차에서 실측 | AWS WAF FAQ, 연결 가능 리소스 문서 |
-| AWS 공식 GPU 요금·쿼터 | 요금 확인(g6.xlarge 0.9896 USD/시간 등). G·VT 온디맨드 쿼터 기본값 0 vCPU 확인. 실험 계정 적용값도 0 vCPU 확인, 8 vCPU 증가 요청은 검토 중 | AWS 요금 데이터(2026-12-17 공시), EC2 쿼터 문서, Service Quotas 조회(2026-12-20) |
+| AWS 공식 GPU 요금·쿼터 | 요금 확인(g6.xlarge 0.9896 USD/시간 등). G·VT 온디맨드 쿼터 기본값 0 vCPU 확인. 실험 계정 적용값도 0 vCPU 확인, 8 vCPU 증가 요청은 거절됨 | AWS 요금 데이터(2026-12-17 공시), EC2 쿼터 문서, Service Quotas 조회(2026-12-20), AWS 답신(2026-12-22) |
 
 ## 9. 남은 미확인 (구현 중 확인)
 
