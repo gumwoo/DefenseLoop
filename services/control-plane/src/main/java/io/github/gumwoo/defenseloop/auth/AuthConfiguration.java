@@ -37,6 +37,13 @@ class AuthConfiguration {
 
     static final String SESSION_PATH = "/api/session";
 
+    /**
+     * 콘솔 정적 파일(Next.js 정적 export 결과). 로그인 화면도 여기 있으므로 로그인 없이 받는다. 데이터는 모두 /api로 받는다.
+     *
+     * <p>어느 경로든 열지 않고 export가 만드는 이름만 연다. 나중에 /api 밖에 GET API가 생겨도 여기 걸리지 않는다.
+     */
+    static final String[] CONSOLE_FILES = {"/", "/index.html", "/index.txt", "/__next.*", "/_next/**"};
+
     /** 헬스 체크와 Prometheus는 Pod IP로 부르고 로그인하지 않는다. 무엇을 여는지는 management.endpoints 설정이 정한다. */
     @Bean
     @Order(1)
@@ -62,6 +69,8 @@ class AuthConfiguration {
     @Order(3)
     SecurityFilterChain console(HttpSecurity http) {
         return http.authorizeHttpRequests(requests -> requests.requestMatchers(SESSION_PATH)
+                        .permitAll()
+                        .requestMatchers(HttpMethod.GET, CONSOLE_FILES)
                         .permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/**")
                         .hasAnyRole(SECURITY_OPERATOR.name(), AUDITOR.name())

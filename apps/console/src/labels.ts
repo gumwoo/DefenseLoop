@@ -1,0 +1,176 @@
+// 화면에 보이는 이름. 값 자체(상태, 코드)는 API가 주는 그대로 두고, 모르는 값은 원래 이름으로 보여 준다.
+import type { AnalysisResult, IncidentState, Role } from "@/api";
+
+export const stateLabel: Record<IncidentState, string> = {
+  DETECTED: "탐지됨",
+  TRIAGED: "분석 대기",
+  PROPOSED: "검증 중",
+  VALIDATED: "승인 대기",
+  APPROVED: "승인됨",
+  APPLYING: "적용 중",
+  VERIFYING: "적용 확인 중",
+  RESOLVED: "해결됨",
+  ROLLING_BACK: "되돌리는 중",
+  ROLLED_BACK: "되돌림",
+  MANUAL_REQUIRED: "사람 판단 필요",
+};
+
+/** 색은 사람이 처리할 상태에만 쓴다. 나머지는 모두 회색이다. */
+export type Tone = "neutral" | "waiting" | "danger";
+
+export const stateTone: Record<IncidentState, Tone> = {
+  DETECTED: "neutral",
+  TRIAGED: "neutral",
+  PROPOSED: "neutral",
+  VALIDATED: "waiting",
+  APPROVED: "neutral",
+  APPLYING: "neutral",
+  VERIFYING: "neutral",
+  RESOLVED: "neutral",
+  ROLLING_BACK: "neutral",
+  ROLLED_BACK: "neutral",
+  MANUAL_REQUIRED: "danger",
+};
+
+export type Filter = "all" | "approval" | "manual" | "open" | "closed";
+
+export const filters: { id: Filter; label: string; states?: IncidentState[] }[] = [
+  { id: "all", label: "전체" },
+  { id: "approval", label: "승인 대기", states: ["VALIDATED"] },
+  { id: "manual", label: "사람 판단 필요", states: ["MANUAL_REQUIRED"] },
+  {
+    id: "open",
+    label: "진행 중",
+    states: ["DETECTED", "TRIAGED", "PROPOSED", "APPROVED", "APPLYING", "VERIFYING", "ROLLING_BACK"],
+  },
+  { id: "closed", label: "끝남", states: ["RESOLVED", "ROLLED_BACK"] },
+];
+
+export const roleLabel: Record<Role, string> = {
+  SECURITY_OPERATOR: "보안 운영자",
+  AUDITOR: "감사자",
+};
+
+type RiskLevel = NonNullable<AnalysisResult["riskLevel"]>;
+type Uncertainty = NonNullable<AnalysisResult["uncertainty"]>;
+
+export const riskLabel: Record<RiskLevel, string> = {
+  LOW: "낮음",
+  MEDIUM: "보통",
+  HIGH: "높음",
+  CRITICAL: "매우 높음",
+};
+
+export const uncertaintyLabel: Record<Uncertainty, string> = {
+  LOW: "낮음",
+  MEDIUM: "보통",
+  HIGH: "높음",
+};
+
+const assetKinds: Record<string, string> = {
+  WEB_APP: "웹앱",
+  WAF_WEB_ACL: "WAF 규칙 세트",
+  DATABASE: "데이터베이스",
+  K8S_NAMESPACE: "Kubernetes 네임스페이스",
+};
+
+export function assetKindLabel(kind: string): string {
+  return assetKinds[kind] ?? kind;
+}
+
+const templates: Record<string, string> = {
+  "waf-block-path-v1": "WAF에서 경로 차단",
+  MANUAL_REQUIRED: "사람이 판단",
+};
+
+export function templateLabel(id: string): string {
+  return templates[id] ?? id;
+}
+
+const findingFields: Record<string, string> = {
+  matchedRule: "걸린 규칙",
+  requestCount: "요청 수",
+  kevListed: "KEV 등재",
+  affectedVersion: "영향받는 버전",
+  assetExposed: "자산 노출",
+};
+
+export function findingLabel(field: string): string {
+  return findingFields[field] ?? field;
+}
+
+const actors: Record<string, string> = {
+  "system:analysis": "분석 에이전트",
+  "system:validator": "검증기",
+  "system:local-samples": "로컬 시연 데이터",
+};
+
+/** user:<계정 ID>는 계정 ID로, 아는 system:<이름>은 한국어로 보여 준다. */
+export function actorLabel(actor: string): string {
+  if (actor.startsWith("user:")) {
+    return actor.slice("user:".length);
+  }
+  return actors[actor] ?? actor;
+}
+
+const actions: Record<string, string> = {
+  PLAN_APPROVED: "대응안 승인",
+  PLAN_REJECTED: "대응안 반려",
+};
+
+export function actionLabel(action: string): string {
+  return actions[action] ?? action;
+}
+
+// 검증기 규칙 코드(control-plane의 Violation.Code). 감사 기록의 사유에 코드로 남는다.
+const violations: Record<string, string> = {
+  SCHEMA_INVALID: "분석 결과가 계약 형식에 맞지 않음",
+  INCIDENT_MISMATCH: "다른 사건의 분석 결과",
+  EVIDENCE_NOT_PROVIDED: "이 사건에 제공하지 않은 근거를 인용함",
+  ASSET_NOT_REGISTERED: "등록되지 않은 자산을 영향 범위에 넣음",
+  MANUAL_REQUIRED_SELECTED: "모델이 사람 판단 필요로 응답함",
+  TEMPLATE_NOT_ALLOWED: "허용 목록에 없는 대응 템플릿",
+  IMPACT_SCOPE_EMPTY: "영향 자산이 비어 있음",
+  UNCERTAINTY_HIGH: "불확실성이 높은데 대응을 선택함",
+  TARGET_MISSING: "대응할 자산이 정해지지 않음",
+  TARGET_KIND_NOT_ALLOWED: "이 템플릿을 적용할 수 없는 자산 종류",
+};
+
+/** 사유 문자열에서 아는 규칙 코드를 찾아 설명으로 바꾼다. 코드는 한 번씩만 센다. */
+export function violationsIn(reason: string): string[] {
+  const found = new Set(reason.match(/\b[A-Z][A-Z_]+[A-Z]\b/g) ?? []);
+  return [...found].filter((code) => code in violations).map((code) => violations[code]);
+}
+
+/** 사유에 다 적지 못한 위반 수. AnalysisIntake가 끝에 " (+N more)"로 붙인다. */
+export function hiddenViolations(reason: string): number {
+  const match = / \(\+(\d+) more\)$/.exec(reason);
+  return match ? Number(match[1]) : 0;
+}
+
+/**
+ * 시스템이 남긴 사유(control-plane의 AnalysisIntake)를 한국어로 바꾼다. 모르는 형식이면 원문 그대로 둔다.
+ * 사람이 쓴 사유는 바꾸지 않는다. 원문은 감사 로그에 그대로 있다.
+ */
+export function reasonLabel(actor: string, reason: string): string {
+  if (!actor.startsWith("system:")) {
+    return reason;
+  }
+  if (reason === "all rules passed") {
+    return "모든 검증 규칙 통과";
+  }
+  if (reason.startsWith("analysis result ")) {
+    return "분석 결과 수신";
+  }
+  const blocked = reason.startsWith("rejected: ")
+    ? "검증기 거절"
+    : reason.startsWith("no proposal: ")
+      ? "대응안 없음"
+      : undefined;
+  const found = violationsIn(reason);
+  if (blocked && found.length > 0) {
+    const more = hiddenViolations(reason);
+    return `${blocked}: ${found.join(", ")}${more > 0 ? ` 외 위반 ${more}건` : ""}`;
+  }
+  return reason;
+}

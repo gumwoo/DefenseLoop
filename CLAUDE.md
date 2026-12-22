@@ -18,7 +18,8 @@
 - `just check`: PR 전에 통과해야 하는 전체 검사(포맷, 린트, 테스트, 생성 코드, 중복)
 - `just test-one <파일>`: 파일 하나만 테스트
 - `just arch`: 모듈 경계 검사
-- `just gen`: `contracts/`에서 코드 생성
+- `just gen`: `contracts/`와 콘솔 API 문서에서 코드 생성
+- `just gen-api`: 콘솔 API(control-plane 응답 형식)를 바꾼 뒤 API 문서와 콘솔 타입을 다시 만든다. Docker가 떠 있어야 한다.
 - control-plane 통합 테스트(`ControlPlaneApplicationTests`)는 Docker가 떠 있어야 한다.
 - `just local-up` / `just local-check` / `just local-down`: 로컬 kind 환경(Juice Shop, Coraza, PostgreSQL). kubectl은 항상 `--context kind-defenseloop`로 부른다.
 

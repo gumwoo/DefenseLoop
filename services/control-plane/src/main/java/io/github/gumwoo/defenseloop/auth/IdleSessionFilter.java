@@ -16,10 +16,15 @@ import org.springframework.web.filter.OncePerRequestFilter;
  *
  * <p>Tomcat은 SSE 요청이 시작될 때와 끝날 때 모두 세션을 쓴 것으로 친다. 콘솔 탭을 둘 열어 두면 두 스트림이 번갈아 끝나고 다시 연결하면서 세션이 끝나지 않는다. 그래서
  * SSE가 아닌 요청이 마지막으로 온 시각을 따로 두고, SSE를 열 때 그 시각에서 유휴 시간이 지났으면 세션을 끝낸다. 세션이 끝나면 그 세션의 스트림도 모두 끝난다.
+ *
+ * <p>콘솔이 이벤트를 받아 다시 읽는 요청처럼 사람이 하지 않은 요청에는 {@link #BACKGROUND} 헤더가 붙는다. 이것도 SSE처럼 시각을 바꾸지 않고 유휴 시간만 본다. 세면 사건이
+ * 계속 들어오는 동안 비워 둔 화면이 로그아웃되지 않는다. 헤더를 일부러 붙여도 자기 세션이 일찍 끝날 뿐이다.
  */
 final class IdleSessionFilter extends OncePerRequestFilter {
 
     static final String LAST_USE = IdleSessionFilter.class.getName() + ".LAST_USE";
+
+    static final String BACKGROUND = "DefenseLoop-Background";
 
     private final LongSupplier millis;
 
@@ -33,7 +38,7 @@ final class IdleSessionFilter extends OncePerRequestFilter {
         HttpSession session = request.getSession(false);
         if (session != null) {
             try {
-                if (isStream(request)) {
+                if (isStream(request) || request.getHeader(BACKGROUND) != null) {
                     endIfIdle(session);
                 } else {
                     session.setAttribute(LAST_USE, millis.getAsLong());

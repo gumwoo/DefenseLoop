@@ -1,5 +1,7 @@
 package io.github.gumwoo.defenseloop.auth;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
+import jakarta.validation.constraints.NotNull;
 import java.util.Arrays;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.web.csrf.CsrfToken;
@@ -10,13 +12,14 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 class SessionController {
 
-    /** @param user 로그인하지 않았으면 null. */
-    record Session(User user, Csrf csrf) {}
+    /** @param user 로그인하지 않았으면 없다. API 문서와 콘솔 타입이 생략 가능으로 적으므로 null로 보내지 않는다. */
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    record Session(User user, @NotNull Csrf csrf) {}
 
-    record User(String id, Role role) {}
+    record User(@NotNull String id, @NotNull Role role) {}
 
     /** 상태를 바꾸는 요청은 token을 header 이름으로 보낸다. 로그인하고 나면 바뀌므로 다시 받는다. */
-    record Csrf(String header, String token) {}
+    record Csrf(@NotNull String header, @NotNull String token) {}
 
     @GetMapping(AuthConfiguration.SESSION_PATH)
     Session session(Authentication authentication, CsrfToken csrf) {

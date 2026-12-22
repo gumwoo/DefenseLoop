@@ -17,6 +17,7 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.stream.Collectors;
 import tools.jackson.core.JacksonException;
 import tools.jackson.core.StreamReadFeature;
@@ -65,6 +66,24 @@ public final class PlanValidator {
         AnalysisResult result = JSON.treeToValue(root, AnalysisResult.class);
         List<Violation> violations = check(result, context);
         return violations.isEmpty() ? new ValidationResult.Valid(result) : new ValidationResult.Rejected(violations);
+    }
+
+    /**
+     * 계약 스키마를 통과한 분석 결과만 읽어 준다. 의미 규칙(근거, 자산, 템플릿)은 보지 않는다.
+     *
+     * <p>콘솔에 대응안을 보여 줄 때 쓴다. 스키마를 통과하지 못한 원문은 구조로 보여 주지 않는다.
+     */
+    public Optional<AnalysisResult> parse(String analysisJson) {
+        JsonNode root;
+        try {
+            root = JSON.readTree(analysisJson);
+        } catch (JacksonException e) {
+            return Optional.empty();
+        }
+        if (!schema.validate(root).isEmpty()) {
+            return Optional.empty();
+        }
+        return Optional.of(JSON.treeToValue(root, AnalysisResult.class));
     }
 
     private List<Violation> check(AnalysisResult result, ValidationContext context) {

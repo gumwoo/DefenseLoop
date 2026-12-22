@@ -64,7 +64,7 @@ jobs:
       - uses: extractions/setup-just@53165ef7e734c5c07cb06b3c8e7b647c5aa16db3 # v4
       - run: cd services/agent && uv sync --locked
       - run: cd services/agent && uv run ruff format --check . && uv run ruff check . && uv run mypy && uv run pytest
-      - run: just gen-check
+      - run: just gen-agent-check
       - run: just reqset-check
 
   # prettier는 저장소 전체(문서, 매니페스트 포함)를 보므로 항상 돌리고, 콘솔 빌드만 경로로 거른다.
@@ -78,8 +78,11 @@ jobs:
         with:
           node-version: "24"
           cache: npm
+      - uses: extractions/setup-just@53165ef7e734c5c07cb06b3c8e7b647c5aa16db3 # v4
       - run: npm ci
       - run: npx prettier --check .
+      - if: needs.changes.outputs.console != 'false'
+        run: just gen-console-check
       - if: needs.changes.outputs.console != 'false'
         run: cd apps/console && npx eslint . && npx tsc --noEmit && npx next build
 

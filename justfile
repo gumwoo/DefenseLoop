@@ -49,17 +49,37 @@ test-one path:
 arch:
     cd {{control_plane}} && ./gradlew test --tests '*ModuleStructureTest'
 
-# contracts/에서 코드 생성. Java 타입은 Gradle 빌드가 만든다.
-gen:
+# contracts/에서 Python 모델을, 콘솔 API 문서에서 콘솔 타입을 만든다. Java 타입은 Gradle 빌드가 만든다.
+gen: gen-agent gen-console
+
+gen-agent:
     cd {{agent}} && uv run datamodel-codegen
 
-# 생성물이 contracts/와 맞는지 검사
-gen-check: gen
+# 콘솔 API 문서(apps/console/src/generated/openapi.json)에서 콘솔 타입을 만든다
+gen-console:
+    cd {{console}} && npx openapi-typescript src/generated/openapi.json -o src/generated/api.ts
+
+# control-plane 코드로 콘솔 API 문서를 다시 쓰고 콘솔 타입을 만든다. Docker가 떠 있어야 한다.
+gen-api:
+    cd {{control_plane}} && DEFENSELOOP_WRITE_OPENAPI=true ./gradlew test --tests '*.ConsoleApiDocumentTest' --rerun -q
+    just gen-console
+
+# 생성물이 원본과 맞는지 검사. 콘솔 API 문서가 코드와 같은지는 control-plane 테스트(ConsoleApiDocumentTest)가 본다.
+gen-check: gen-agent-check gen-console-check
+
+gen-agent-check: gen-agent
+    just _generated-unchanged {{agent}}/src/defenseloop_agent/generated
+
+gen-console-check: gen-console
+    just _generated-unchanged {{console}}/src/generated
+
+[private]
+_generated-unchanged dir:
     #!/usr/bin/env bash
     set -euo pipefail
-    dir={{agent}}/src/defenseloop_agent/generated
+    dir="{{dir}}"
     if ! git diff --quiet -- "$dir" || [ -n "$(git ls-files --others --exclude-standard -- "$dir")" ]; then
-      echo "생성 코드가 contracts/와 다르다. just gen 결과를 커밋한다." >&2
+      echo "생성 코드가 원본과 다르다. just gen 결과를 커밋한다." >&2
       git status --short -- "$dir" >&2
       exit 1
     fi

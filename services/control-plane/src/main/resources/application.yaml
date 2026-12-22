@@ -27,6 +27,13 @@ spring:
     username: ${DB_USERNAME:defenseloop}
     password: ${DB_PASSWORD:}
 
+# 콘솔 API 문서(OpenAPI)는 테스트가 만든다(ConsoleApiDocumentTest). 실행 중에는 내주지 않는다.
+# springdoc은 테스트 의존성이라 실행 jar에는 없고, 테스트 classpath로 띄우는 just control-plane-run에만 있다.
+springdoc:
+  api-docs:
+    enabled: false
+  writer-with-order-by-keys: true
+
 management:
   endpoints:
     web:

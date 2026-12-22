@@ -51,6 +51,19 @@ class IdleSessionFilterTest {
     }
 
     @Test
+    void backgroundReadsDoNotCountAsUse() throws Exception {
+        send(false);
+        now.addAndGet(50_000);
+        send(background());
+        assertThat(session.isInvalid()).isFalse();
+
+        now.addAndGet(11_000);
+        send(background());
+
+        assertThat(session.isInvalid()).isTrue();
+    }
+
+    @Test
     void aSessionUsedOnlyByStreamsEnds() throws Exception {
         send(true);
 
@@ -89,13 +102,22 @@ class IdleSessionFilterTest {
     }
 
     private void send(boolean stream) throws Exception {
-        MockHttpServletRequest request = stream ? stream() : new MockHttpServletRequest("GET", "/api/incidents");
+        send(stream ? stream() : new MockHttpServletRequest("GET", "/api/incidents"));
+    }
+
+    private void send(MockHttpServletRequest request) throws Exception {
         request.setSession(session);
         MockFilterChain chain = new MockFilterChain();
 
         filter.doFilter(request, new MockHttpServletResponse(), chain);
 
         assertThat(chain.getRequest()).isNotNull();
+    }
+
+    private static MockHttpServletRequest background() {
+        MockHttpServletRequest request = new MockHttpServletRequest("GET", "/api/incidents");
+        request.addHeader(IdleSessionFilter.BACKGROUND, "1");
+        return request;
     }
 
     private static MockHttpServletRequest stream() {
