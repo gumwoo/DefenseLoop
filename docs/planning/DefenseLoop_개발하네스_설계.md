@@ -82,7 +82,7 @@
 | `analysis` | 분석 에이전트 호출, LLM 출력 수신·저장, 검증기 호출과 전이 | `incident`, `evidence`, `validation` |
 | `validation` | 결정적 검증기, 허용 템플릿 | `evidence`, `contract`(계약에서 생성한 타입) |
 | `execution` | WAF·GitOps·NetworkPolicy 어댑터, reconcile | `validation::approved-plan`(named interface)만 |
-| `response` | 적용·재검증·롤백 워커, 작업 완료와 사건 전이를 한 트랜잭션에 묶기(ADR-001) | `jobs`, `incident`, `execution`, `validation` |
+| `response` | 적용·재검증·롤백 워커, 작업 완료와 사건 전이를 한 트랜잭션에 묶기(ADR-001) | `jobs`, `incident`, `execution`, `validation`, `audit` |
 | `jobs` | 작업 큐, lease, heartbeat | — |
 | `collector` | KEV·EPSS·cvelistV5·NVD 수집 | `evidence` |
 | `waflog` | WAF 로그(Coraza, AWS WAF) 정규화·저장 | — |

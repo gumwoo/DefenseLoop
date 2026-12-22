@@ -2,7 +2,8 @@
 
 분석·적용·검증 같은 작업을 PostgreSQL `job` 테이블로 나눠 처리하는 규칙이다.
 
-- 구현은 [`JobQueue`](../../services/control-plane/src/main/java/io/github/gumwoo/defenseloop/jobs/JobQueue.java), 테이블은 [`V1__core_schema.sql`](../../services/control-plane/src/main/resources/db/migration/V1__core_schema.sql)의 `job`이다.
+- 구현은 [`JobQueue`](../../services/control-plane/src/main/java/io/github/gumwoo/defenseloop/jobs/JobQueue.java), 테이블은 [`V1__core_schema.sql`](../../services/control-plane/src/main/resources/db/migration/V1__core_schema.sql)의 `job`이다. 실행 시각(`run_after`)은 [`V5__policy_change.sql`](../../services/control-plane/src/main/resources/db/migration/V5__policy_change.sql)에서 더했다.
+- 지금 이 큐를 쓰는 것은 [적용 워커](response-worker.md)뿐이다.
 - 설계 배경(SKIP LOCKED만으로는 장애 복구가 안 되는 이유, lease·heartbeat·펜싱·reconcile)은 기획서 v0.4 10절과 기술선택 근거 4-4절에 있다. 이 문서는 지금 코드가 하는 일, 이 코드를 부르는 쪽이 지킬 규칙, 아직 남은 일을 적는다.
 
 ## 상태
@@ -11,7 +12,8 @@
 
 ## 등록
 
-- `enqueue(kind, incidentId, idempotencyKey, payload)`는 `READY` 작업을 넣는다.
+- `enqueue(kind, incidentId, idempotencyKey, payload)`는 `READY` 작업을 넣는다. 마지막 인자로 `delay`를 주면 그만큼 지난 뒤에 청구할 수 있다(`run_after = now() + delay`, 트랜잭션이 시작한 시각 기준).
+  - WAF 전파 확인처럼 기다렸다가 할 일은 작업 안에서 기다리지 않고, 지금 작업을 끝내면서 다음 작업을 지연 등록한다. 둘은 한 트랜잭션이다.
 - 호출한 쪽에 트랜잭션이 있으면 거기에 참여한다. 사건 상태 전이와 다음 작업 등록을 한 트랜잭션에 묶을 수 있다.
   - 결과를 돌려받으면 호출한 쪽 트랜잭션을 계속 쓸 수 있다. 예외(인자 오류, 없는 사건 ID 같은 제약 위반)가 나면 호출한 쪽 트랜잭션은 롤백만 할 수 있다. `succeed`·`fail`도 같다.
 - `idempotencyKey`가 같은 작업이 이미 있으면 새로 넣지 않고 그 작업의 ID를 돌려준다. 이때 `kind`·`incidentId`·`payload`가 같은지는 확인하지 않는다.
@@ -22,7 +24,7 @@
 
 ## 청구
 
-- `claim(kinds, owner, lease)`는 `kinds` 가운데 가장 먼저 들어온(`created_at`) `READY` 작업 하나를 가져온다.
+- `claim(kinds, owner, lease)`는 `kinds` 가운데 실행 시각이 됐고(`run_after <= now()`) 가장 먼저 들어온(`created_at`) `READY` 작업 하나를 가져온다. 미룬 작업은 다른 작업을 막지 않는다.
   - `created_at`은 넣은 트랜잭션의 시작 시각(`now()`)이다. 한 트랜잭션에서 넣은 작업끼리는 값이 같아서 그 사이 순서는 정해지지 않는다. 순서가 필요해지면 새 마이그레이션으로 기준을 더한다.
   - `SELECT … FOR UPDATE SKIP LOCKED`로 다른 트랜잭션이 잠근 행은 기다리지 않고 건너뛴다.
   - 같은 문장에서 `RUNNING`으로 바꾸고, `attempt`를 1 올리고, `lease_owner`와 `lease_expires_at`을 기록한다.
@@ -41,8 +43,8 @@
   1. 같은 트랜잭션에서 `succeed(lease)`(또는 `fail`)를 먼저 부른다.
   2. `true`일 때만 `IncidentTransitions.transition(...)`을 부른다.
   3. 결과가 `APPLIED`면 커밋한다. 작업 행 잠금이 커밋까지 유지되므로, 그 사이 다른 워커가 이 작업을 가져갈 수 없다(4단계 재청구도 `SKIP LOCKED`로 가져간다는 전제).
-  4. `TARGET_BUSY`면 롤백한다. 같은 자산을 다른 사건이 바꾸는 중이라 나중에 다시 해야 하는데, 그대로 커밋하면 다시 할 작업이 사라진다. 롤백한 작업은 `RUNNING`으로 남는다. 언제 다시 할지는 재시도를 붙일 때 정한다.
-  5. `STALE`·`NOT_FOUND`면 롤백한 뒤, 새 트랜잭션에서 `fail(lease, 사유)`로 작업을 끝낸다. 다시 하지 않는다. `STALE`은 다른 작업이 먼저 옮긴 것이므로 그 결과를 따르고([사건 상태 머신](incident-state-machine.md)의 "전이 규칙"), `NOT_FOUND`는 다시 해도 결과가 같다. 롤백하면 작업이 `RUNNING`으로 돌아가므로 같은 lease로 `fail`할 수 있다.
+  4. `TARGET_BUSY`면 사건은 그대로다. 같은 자산을 다른 사건이 바꾸는 중이라 나중에 다시 해야 한다. 같은 트랜잭션에서 이 작업을 끝내고 같은 내용의 작업을 지연 등록한다. 둘을 나누면 다시 할 작업이 사라질 수 있다.
+  5. `STALE`·`NOT_FOUND`면 롤백한 뒤, 새 트랜잭션에서 `fail(lease, 사유)`로 작업을 끝낸다. 다시 하지 않는다. `STALE`은 다른 작업이 먼저 옮긴 것이므로 그 결과를 따르고([사건 상태 머신](incident-state-machine.md)의 "전이 규칙"), `NOT_FOUND`는 다시 해도 결과가 같다. 롤백하면 작업이 `RUNNING`으로 돌아가므로 같은 lease로 `fail`할 수 있다. 사건 행을 먼저 잠그고 상태를 확인하면 `STALE`은 나지 않는다. 적용 워커는 정책을 쓰기 전(`APPLY`, `ROLLBACK`)과 확인 결과를 반영할 때(`CONFIRM_PROPAGATION`) 이렇게 하고, 상태가 다르면 전이하지 않고 `fail`한다.
 - 작업 상태 변화는 `audit_log`에 남기지 않는다. 스키마 주석("상태 전이는 모두 여기 남긴다", `subject_type` 예시의 `job`)과 다르게 정한 것이다.
   - `job` 행에 청구한 워커(`lease_owner`), 시도 번호(`attempt`), 실패 사유(`last_error`)가 남는다. 단 마지막 시도의 것만 남는다. `succeed`는 `last_error`를 비우고, 4단계 재청구는 `lease_owner`를 덮어쓴다.
   - 작업이 사건에 미친 변화는 사건 상태 전이로 감사 로그에 남는다.
@@ -57,10 +59,7 @@
   - `attempt = max_attempts`인 작업을 청구 대상에서 빼야 한다. 빼지 않으면 `job_attempt_within_max` CHECK 위반으로 청구 문장 전체가 실패한다. 그 작업이 청구 대상 kind들 가운데 가장 오래된 `READY` 작업인 동안, 그 kind를 넣은 청구는 모두 실패한다. 지금은 `READY` 작업이 등록으로만 생기고 그때 `attempt`는 0이라 이런 행이 생기지 않는다.
   - 최대 시도를 넘은 작업의 사건은 `MANUAL_REQUIRED`로 보낸다(기획서 10절).
 - 외부 호출 전 의도 기록과 재수행 전 실제 상태 대조(reconcile).
-- 지연 실행(WAF 전파 확인 같은 다음 확인 작업 예약). db-scheduler를 타이머로만 쓴다.
 
 ## 아직 정하지 않은 것
 
-- 승인할 때 적용 작업을 등록하는 방법. `incident`는 `response`를 부를 수 없다(순환 의존). [ADR-001](../adr/ADR-001-response-module.md)의 "결과"에 먼저 검토할 안이 있다.
-- `TARGET_BUSY`로 롤백한 작업을 다시 하는 방법. 재시도·지연 실행과 함께 정한다.
 - 작업 상태 변화를 감사 로그에 남길지. 재시도가 붙어 시도마다의 기록이 필요해지면 다시 정한다.

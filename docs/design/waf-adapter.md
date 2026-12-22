@@ -1,6 +1,6 @@
 # WAF 어댑터
 
-승인된 대응을 WAF에 적용하고, 반영됐는지 확인하고, 되돌리는 규칙이다. 지금은 로컬 Coraza 구현만 있다. AWS WAF 구현은 다음 작업이다.
+승인된 대응을 WAF에 적용하고, 반영됐는지 확인하고, 되돌리는 규칙이다. 지금은 로컬 Coraza 구현만 있다. AWS WAF 구현은 아직 없다.
 
 - 인터페이스는 `execution` 모듈의 [`WafAdapter`](../../services/control-plane/src/main/java/io/github/gumwoo/defenseloop/execution/WafAdapter.java), Coraza 구현은 [`CorazaAdapter`](../../services/control-plane/src/main/java/io/github/gumwoo/defenseloop/execution/CorazaAdapter.java)와 [`CorazaPolicy`](../../services/control-plane/src/main/java/io/github/gumwoo/defenseloop/execution/CorazaPolicy.java)다.
 - 로컬 매니페스트는 [`coraza.yaml`](../../deploy/overlays/local/coraza.yaml), 재로드 스크립트는 [`coraza-run.sh`](../../deploy/overlays/local/coraza-run.sh), 실행기 권한은 [`waf-executor.yaml`](../../deploy/overlays/local/waf-executor.yaml)이다.
@@ -98,29 +98,31 @@ ConfigMap을 쓴 뒤 kubelet이 Pod의 파일을 바꾸기까지 시간이 걸�
 
 ## 부르는 쪽이 지킬 것
 
-- 승인할 때의 사양 해시와 `read()`의 해시가 다르면 `apply`를 부르지 않고 `APPLYING → PROPOSED`로 보낸다.
+지금 부르는 곳은 [적용 워커](response-worker.md)다. 결과마다 사건을 어디로 옮기는지는 그 문서에 있다.
+
+- 승인할 때의 사양 해시와 `read()`의 해시가 다르면 `apply`를 부르지 않는다.
 - `apply` 전에 `read()` 결과를 `BEFORE_CHANGE`로, `Applied`의 사양을 `APPLIED`로 `policy_revision`에 남긴다. 롤백에 둘 다 쓴다.
 - `Conflict`이면 덮어쓰지 않는다. `apply`는 다시 읽어 변경분이 여전히 맞는지 확인하고 한 번만 다시 한다. 또 실패하면 `MANUAL_REQUIRED`로 보낸다. `rollback`은 다시 하지 않고 바로 `MANUAL_REQUIRED`로 보낸다(기획서 6절 S1).
 - `NotApplicable`이면 `MANUAL_REQUIRED`로 보낸다. 다시 해도 결과가 같다.
 - `rollback`은 정책이 이미 변경 전과 같으면 쓰지 않고 `Applied`를 돌려준다. 되돌린 뒤 응답을 잃었거나 워커가 바뀌었으면 다시 불러도 된다.
 - `CHANGED`이면 우리가 쓴 뒤 다른 쪽이 정책을 바꾼 것이다. 되돌리거나 덮어쓰지 않고 `MANUAL_REQUIRED`로 보낸다.
 - `verify`의 연결 예외는 `PENDING`과 같이 다시 확인한다. WAF가 재로드하는 순간의 요청은 드물게 응답 없이 끊긴다.
-- `PENDING`은 실패가 아니다. 최대 대기 시간까지 다시 확인하고(kind에서 한 번씩 재니 켜질 때까지 약 34초와 88초가 걸렸다. 최대 대기 시간은 이보다 넉넉해야 한다), 재검증은 `ACTIVE`가 된 뒤에 시작한다. 거절된 정책도 `PENDING`으로 보인다. [상태 머신](incident-state-machine.md)은 최대 대기 시간을 넘기면 `MANUAL_REQUIRED`로 보내는데, 그러면 거절된 정책이 ConfigMap에 남는다(아래 한계). 먼저 되돌리고 넘길지는 워커를 만들 때 정한다.
+- `PENDING`은 실패가 아니다. 최대 대기 시간까지 다시 확인하고(kind에서 한 번씩 재니 켜질 때까지 약 34초, 71초, 88초가 걸렸다. 최대 대기 시간은 이보다 넉넉해야 한다), 재검증은 `ACTIVE`가 된 뒤에 시작한다. 거절된 정책도 `PENDING`으로 보인다. 최대 대기 시간을 넘기면 되돌린다. 그대로 두면 거절된 정책이 ConfigMap에 남는다(아래 한계).
 
 ## 한계
 
 - 거절된 정책이 ConfigMap에 남은 채 Pod가 재시작하면 Caddy가 뜨지 않는다. WAF와 그 뒤의 앱이 모두 멈춘다. 실험에서 없는 규칙 번호로 컨테이너를 띄우면 종료 코드 1로 끝났다. 번호 모양은 어댑터가 검사하지만, 그 번호가 실제 CRS에 있는지는 보지 않는다. WAF 로그에 나온 번호만 쓰면 새로 생기지는 않는다. 다만 CRS를 올릴 때 차단으로 올려 둔 규칙이 새 버전에 없으면 같은 일이 생기므로, 이미지를 올리기 전에 ConfigMap의 번호가 새 CRS에 있는지 본다.
 - Pod 재시작은 밖에서 일으킬 수 있다. 공격 값이 많은 요청 하나로 죽던 문제는 세 가지를 바꿔 고쳤다. 감사 로그에서 부분 K를 빼고([WAF 로그 수집](waf-log-ingest.md)), 본문 한도를 12.5MiB에서 128KiB로 내리고, 메모리 한도를 256Mi에서 512Mi로 올렸다. 본문 한도를 채운 요청 세 모양을 세 번씩 보냈을 때 최고 메모리는 163~221MiB였다. 인자 999개짜리 요청을 동시에 20개씩 보내면 여전히 죽는다([실험](../../experiments/probe-coraza-large-request/README.md)). 로컬 실습 환경이라 여기까지만 했다.
 - Pod가 하나일 때만 맞다. 여럿이면 표지 요청은 응답한 Pod 하나만 확인한다.
-- 실행기 권한은 kind에서 계정을 바꿔 부르는 방식(`kubectl --as`)으로 확인했다. 실행기의 실제 토큰으로 API 서버에 붙어 보지는 않았고, 어댑터 코드도 가짜 API 서버로만 시험했다.
+- 실행기 권한은 kind에서 계정을 바꿔 부르는 방식(`kubectl --as`)으로 확인했다. 어댑터 코드의 자동 테스트는 가짜 API 서버(HTTPS, 토큰 검사)로 한다. 실행기의 실제 토큰으로 kind의 API 서버에 붙어 정책을 읽고 쓰는 것은 `just control-plane-run-kind`로 한 번 확인했다([기록](../../experiments/probe-coraza-policy-reload/results/kind-approval.txt)). 되돌리기는 kind에서 실제 토큰으로 해 보지 않았다.
 - 정책 반영에 대해 `just local-check`가 보는 것은 지금 ConfigMap의 정책이 WAF에 켜져 있는지뿐이다. 정책이 처음 상태(빈 정책)이면 마운트가 잘못돼도 통과한다. ConfigMap 변경이 Pod까지 오는지 다시 보려면 [`kind-roundtrip.sh`](../../experiments/probe-coraza-policy-reload/kind-roundtrip.sh)를 돌린다.
 - 재로드하는 순간의 요청이 드물게 응답 없이 끊긴다. 로컬 Docker에서 재로드를 반복하며 따로 확인했다. 원자료를 남기지 않아 빈도는 적지 않는다.
 
 ## 아직 하지 않은 것
 
-- 적용·재검증·롤백 워커와 어댑터 빈 등록, Kubernetes API 주소·토큰·CA 설정. 부르는 곳이 생기는 다음 작업에서 붙인다.
-- 어느 규칙을 바꿀지 계산하는 코드와 그 결과를 저장할 마이그레이션.
-- 두 템플릿을 허용 목록(`defenseloop.validation.templates`)에 넣는 일. 계산 코드가 없는데 먼저 넣으면 적용할 수 없는 대응이 승인까지 간다.
-- 승인된 계획에서만 `RuleActionChange`를 만들 수 있게 하는 타입(하네스 설계의 `validation::approved-plan`). 지금은 누구나 만들 수 있고, 아직 부르는 곳은 테스트뿐이다.
+- 재검증.
+- 어느 규칙을 바꿀지 계산해 `policy_change`에 넣는 코드.
+- 두 템플릿을 허용 목록(`defenseloop.validation.templates`)에 넣는 일. 계산 코드가 없는데 먼저 넣으면 적용할 수 없는 대응이 승인까지 간다. 지금은 시연 사건이 쓰는 `waf-rule-block-v1`만 `kind` 프로필에 있다.
+- 승인된 계획에서만 `RuleActionChange`를 만들 수 있게 하는 타입(하네스 설계의 `validation::approved-plan`). 지금은 누구나 만들 수 있다. 적용 워커는 승인된 대응안의 `policy_change` 행에서만 만든다.
 - 외부 호출 전의 의도 기록과 승인 화면에 보여 줄 변경 전후 비교. 둘 다 쓰기 전에 바뀔 사양을 미리 계산해야 한다.
 - AWS WAF 구현. 미니 스택도 규칙마다 Count로 덮어쓴 상태로 시작하게 바꾼다. `RuleActionOverrides`에 없는 규칙 이름을 적으면 AWS가 오류 없이 무시하므로 이름이 맞는지 따로 확인해야 한다.

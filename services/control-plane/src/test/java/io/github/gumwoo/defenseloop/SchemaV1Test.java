@@ -147,6 +147,28 @@ class SchemaV1Test {
                 .hasMessageContaining("audit_log is append-only");
     }
 
+    /** 승인한 뒤에 바꿀 내용이 달라지면 안 된다. 잘못된 값은 적용할 때가 아니라 넣을 때 막는다. */
+    @Test
+    void policyChangeIsCheckedOnInsertAndNeverChanges() {
+        UUID incident = insertIncident("VALIDATED", newAsset());
+        String sha256 = "a".repeat(64);
+        assertThat(insertPolicyChange(incident, "BLOCK", "{942270}", sha256)).isEqualTo(1);
+
+        assertThatThrownBy(() -> insertPolicyChange(incident, "DELETE", "{942270}", sha256))
+                .hasMessageContaining("policy_change_rule_action_check");
+        for (String ruleIds : new String[] {"{}", "{942270,NULL}"}) {
+            assertThatThrownBy(() -> insertPolicyChange(incident, "BLOCK", ruleIds, sha256))
+                    .hasMessageContaining("policy_change_rule_ids_check");
+        }
+        assertThatThrownBy(() -> insertPolicyChange(incident, "BLOCK", "{942270}", "short"))
+                .hasMessageContaining("policy_change_base_sha256_check");
+        for (String sql : new String[] {
+            "UPDATE policy_change SET rule_ids = '{941100}'", "DELETE FROM policy_change", "TRUNCATE policy_change"
+        }) {
+            assertThatThrownBy(() -> jdbc.sql(sql).update()).hasMessageContaining("policy_change is append-only");
+        }
+    }
+
     @Test
     void outboxRecordsPublicationAndCompletesItAfterCommit() {
         String marker = UUID.randomUUID().toString();
@@ -167,6 +189,18 @@ class SchemaV1Test {
                 .param(id)
                 .update();
         return id;
+    }
+
+    private int insertPolicyChange(UUID incident, String action, String ruleIds, String baseSha256) {
+        return jdbc.sql("""
+                        WITH plan AS (INSERT INTO analysis_result (incident_id, raw) VALUES (?, '{}') RETURNING id)
+                        INSERT INTO policy_change (analysis_result_id, asset_id, rule_action, rule_ids, base_sha256)
+                        SELECT plan.id, incident.target_asset_id, ?, CAST(? AS text[]), ?
+                        FROM plan, incident
+                        WHERE incident.id = ?
+                        """)
+                .params(incident, action, ruleIds, baseSha256, incident)
+                .update();
     }
 
     private UUID insertIncident(String state, String targetAsset) {

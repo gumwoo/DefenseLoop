@@ -1,0 +1,26 @@
+# 2026-12-22, 로컬 kind. just control-plane-run-kind로 띄운 control-plane에서 사람이 콘솔로 승인하고, 그동안 밖에서 2초마다 본 기록
+# 실행기(waf-executor)의 실제 토큰으로 kind의 API 서버에 붙었다. 앞부분의 시각은 KST, DB와 Pod 로그의 시각은 UTC다.
+# 정상: GET /rest/products/search?q=apple, 공격: 같은 경로의 UNION 기반 SQL 인젝션(docs/design/response-worker.md의 "로컬에서 보기"). Pod IP 열은 뺐다.
+19:44:16 승인 감지: VERIFYING
+19:44:16 정상 200 공격 500
+19:45:25 정상 200 공격 403
+19:45:31 끝: 정상 200 공격 403
+10:40:51.7|system:local-samples|INCIDENT_TRANSITION|DETECTED|TRIAGED|로컬 시연 데이터: 분석 대상으로 분류
+10:40:51.7|system:analysis|INCIDENT_TRANSITION|TRIAGED|PROPOSED|analysis result 21636bd0-8b61-44a4-ba9e-57effcab5887
+10:40:51.7|system:validator|INCIDENT_TRANSITION|PROPOSED|VALIDATED|all rules passed
+10:44:13.8|user:operator|INCIDENT_TRANSITION|VALIDATED|APPROVED|근거로그와 대상규칙을 확인함
+10:44:14.4|system:response|INCIDENT_TRANSITION|APPROVED|APPLYING|적용 시작
+10:44:14.6|system:response|INCIDENT_TRANSITION|APPLYING|VERIFYING|WAF 정책 변경. 켜지기를 기다림
+10:45:25.9|system:response|POLICY_ACTIVE|||정책을 바꾼 지 약 71초 뒤에 확인
+-- 작업
+APPLY|SUCCEEDED|1|10:44:13.8|10:44:14.6
+CONFIRM_PROPAGATION|SUCCEEDED|14|10:44:14.6|10:45:25.9
+-- 정책 기록
+BEFORE_CHANGE|{}|483184|10:44:14.5
+APPLIED|{"defenseloop.conf": "SecRuleUpdateActionById 942270 \"deny,status:403\"\n"}|494486|10:44:14.6
+-- kind
+rv=494486 data={"defenseloop.conf":"SecRuleUpdateActionById 942270 \"deny,status:403\"\n"}
+NAME                          READY   STATUS    RESTARTS   AGE
+coraza-5d94f64454-kprc8       1/1     Running   0          140m
+juice-shop-5f5cdfb46b-5kt68   1/1     Running   0          5h20m
+2026-12-22T10:45:24.164172415Z coraza-run: loaded policy 1edb739fd3df1ba044ebeee4d18e12e7db89dba2387b1b7ff31f8ca1c44e34f0

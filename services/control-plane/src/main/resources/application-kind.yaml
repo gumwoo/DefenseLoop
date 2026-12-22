@@ -1,0 +1,26 @@
+# 로컬 kind의 Coraza를 실제로 바꾼다. local과 함께 켠다(just control-plane-run-kind). CORAZA_* 값은 그 레시피가 만든다.
+spring:
+  ssl:
+    bundle:
+      pem:
+        kubernetes:
+          truststore:
+            certificate: base64:${CORAZA_KUBERNETES_CA}
+
+defenseloop:
+  execution:
+    coraza:
+      asset-id: asset-coraza-crs
+      kubernetes-url: ${CORAZA_KUBERNETES_URL}
+      ssl-bundle: kubernetes
+      token: ${CORAZA_TOKEN}
+      namespace: lab
+      config-map: coraza-policy
+      waf-url: ${CORAZA_WAF_URL}
+  validation:
+    # application-local.yaml의 목록을 통째로 대신한다.
+    templates:
+      - id: waf-block-path-v1
+        target-asset-kinds: [WAF_WEB_ACL]
+      - id: waf-rule-block-v1
+        target-asset-kinds: [WAF_WEB_ACL]
