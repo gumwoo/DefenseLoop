@@ -20,7 +20,7 @@ defenseloop:
         role: AUDITOR
         password-hash: ${CONSOLE_AUDITOR_PASSWORD_HASH}
   validation:
-    # 승인까지 가는지 확인하려고 둔 템플릿이다. 실제 목록은 3단계에서 policies/에 만든다.
+    # 승인까지 가는지 확인하려고 둔 템플릿이다. 실제 목록은 바꿀 규칙을 계산하는 코드와 함께 policies/에 만든다.
     templates:
       - id: waf-block-path-v1
         target-asset-kinds: [WAF_WEB_ACL]

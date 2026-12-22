@@ -7,13 +7,15 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import tools.jackson.databind.JsonNode;
 
 /**
  * coraza-crs 이미지의 JSON 감사 로그 한 줄을 이벤트로 바꾼다.
  *
- * <p>감사 로그 부분 K(걸린 규칙)가 있어야 규칙 ID를 읽을 수 있다. 로컬 배포는 {@code CORAZA_AUDIT_LOG_PARTS=ABFHKZ}로 둔다.
+ * <p>감사 로그 부분 H가 있어야 규칙 ID를 읽을 수 있다. 로컬 배포는 {@code CORAZA_AUDIT_LOG_PARTS=ABFHZ}로 둔다. 규칙 ID가 구조화돼 있는 부분 K는 H와
+ * 같이 켜면 기록 크기가 걸린 값 수의 제곱으로 늘어 쓰지 않는다.
  */
 final class CorazaAuditLogParser {
 
@@ -22,6 +24,12 @@ final class CorazaAuditLogParser {
      * 공격자 문자열이 들어가므로 앞부분에 고정해 비교한다.
      */
     private static final Pattern ACCESS_DENIED = Pattern.compile("\\[client \"[^\"]*\"] Coraza: Access denied");
+
+    /**
+     * 메시지 안의 규칙 ID. 규칙의 msg 문구가 이 앞에 그대로 들어가는데 거기에는 요청 값이 섞일 수 있어, 맞는 것 중 마지막을 쓴다. 뒤에 나오는 요청 값은 Coraza가
+     * 따옴표를 이스케이프해 이 패턴에 맞지 않는다.
+     */
+    private static final Pattern RULE_ID = Pattern.compile("\\[id \"([0-9]+)\"]");
 
     /** 감사 로그 줄이면 이벤트를, 감사 로그가 아닌 줄(Caddy 로그, 시작 메시지)이면 빈 값을 돌려준다. */
     Optional<WafEvent> parse(String line) {
@@ -80,15 +88,19 @@ final class CorazaAuditLogParser {
     }
 
     private static String ruleId(JsonNode message) {
-        JsonNode data = message.get("data");
-        if (data == null || !data.isObject()) {
-            throw new WafLogParseException("message without rule data (audit log part K is required)");
+        String error = JsonFields.optionalString(message, "error_message");
+        if (error == null || error.isEmpty()) {
+            throw new WafLogParseException("message without error_message (audit log part H is required)");
         }
-        JsonNode id = data.get("id");
-        if (id == null || !id.isIntegralNumber() || !id.canConvertToLong()) {
+        String id = null;
+        Matcher matcher = RULE_ID.matcher(error);
+        while (matcher.find()) {
+            id = matcher.group(1);
+        }
+        if (id == null) {
             throw new WafLogParseException("message without rule id");
         }
-        return Long.toString(id.longValue());
+        return id;
     }
 
     /** Coraza는 헤더를 이름 → 값 배열로 남긴다. */

@@ -1,0 +1,23 @@
+# 2026-12-22, 로컬 kind(kubelet v1.37.0). kind-roundtrip.sh의 터미널 출력 그대로
+PASS  처음: 빈 정책이 켜져 있음 (418)
+PASS  처음: 정상 검색 (200)
+PASS  처음: SQL 인젝션 요청이 막히지 않음 (yes)
+PASS  실행기 권한으로 정책 쓰기 (yes)
+      configmap/coraza-policy patched
+PASS  바꾼 정책이 Pod까지 반영됨 (418)
+      걸린 시간 약 34초
+PASS  차단: SQL 인젝션 요청 (403)
+PASS  차단: 정상 검색은 그대로 (200)
+PASS  낡은 버전으로 쓰면 거절 (no)
+PASS  되돌리기(규칙 파일 지우기) (yes)
+PASS  되돌린 정책이 Pod까지 반영됨 (418)
+      걸린 시간 약 88초
+PASS  되돌린 뒤: SQL 인젝션 요청이 처음과 같음 (500)
+PASS  되돌린 뒤: 정책이 비어 있음 ()
+NAME                      READY   STATUS    RESTARTS   AGE
+coraza-5d94f64454-kprc8   1/1     Running   0          5m14s
+모두 통과
+
+# 같은 시간 Coraza Pod 로그의 coraza-run 줄(kubectl logs --timestamps)
+2026-12-22T08:28:40.749687362Z coraza-run: loaded policy 93d6a780f2db527f3fba9f3d62909975ed014687064556ec1b941845edfe2be2
+2026-12-22T08:30:09.280925414Z coraza-run: loaded policy e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855

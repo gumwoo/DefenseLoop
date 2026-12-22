@@ -68,12 +68,12 @@
 ## 허용 템플릿
 
 - `defenseloop.validation.templates`에서 읽는다. 기본 설정에는 없고, 없으면 모든 대응이 `TEMPLATE_NOT_ALLOWED`로 거절된다.
-- `local` 프로필에는 승인까지 가는지 확인하려고 `waf-block-path-v1`(대상: `WAF_WEB_ACL`) 하나를 뒀다. 실제 목록은 3단계 WAF 어댑터와 함께 `policies/`에 만든다.
+- `local` 프로필에는 승인까지 가는지 확인하려고 `waf-block-path-v1`(대상: `WAF_WEB_ACL`) 하나를 뒀다. 실제로 쓸 템플릿은 `waf-rule-block-v1`과 `waf-rule-count-v1`로 정했고, 어느 규칙을 바꿀지 계산하는 코드와 함께 `policies/`에 목록을 만든다([WAF 어댑터](waf-adapter.md)).
 
 ## 아직 하지 않은 것
 
 - 재분석 요청(`MANUAL_REQUIRED → TRIAGED`)과 사람이 닫기(`MANUAL_REQUIRED → RESOLVED`) API.
 - 대상 자산을 정하는 방법. 지금은 사건을 넣는 쪽이 `incident.target_asset_id`를 채운다. 비어 있으면 `MANUAL_REQUIRED`로 간다.
-- `APPLYING → PROPOSED`로 돌아온 사건의 재검증. `AnalysisIntake`는 `TRIAGED`에서만 받는다. 3단계 WAF 어댑터와 함께 만든다.
+- `APPLYING → PROPOSED`로 돌아온 사건의 재검증. `AnalysisIntake`는 `TRIAGED`에서만 받는다. 3단계 적용 워커와 함께 만든다.
   - 이때 대응안 ID를 새로 줘야 한다. 같은 분석 결과를 새 행으로 복사하고 `analysis_result_id`를 옮기면 된다. ID를 그대로 쓰면 첫 승인 전에 열어 둔 화면의 요청이 다시 통과해, 바뀐 사양을 보지 않은 승인이 된다.
 - `incident.risk_level`을 채우지 않는다. 콘솔은 읽을 때 대응안 원문에서 `riskLevel`을 꺼내 보여 준다([콘솔](console.md)의 "조회 API"). 칼럼을 쓸 곳(정렬, 검색)이 생기면 그때 옮긴다.

@@ -38,10 +38,10 @@
 | `APPROVED`        | `MANUAL_REQUIRED` | 적용 전에 사람이 중단함                                                                                                                                             |
 | `APPLYING`        | `VERIFYING`       | 적용 성공, 또는 재수행 전 대조(reconcile)로 이미 반영된 것을 확인                                                                                                   |
 | `APPLYING`        | `PROPOSED`        | 승인 당시 기준 사양 해시와 현재 사양 해시가 다름(다시 검증·승인)                                                                                                    |
-| `APPLYING`        | `MANUAL_REQUIRED` | `LockToken` 충돌 재시도 실패, reconcile 결과가 어느 사양과도 다름, 최대 시도 초과                                                                                   |
+| `APPLYING`        | `MANUAL_REQUIRED` | `LockToken` 충돌 재시도 실패, 현재 정책에 변경분을 적용할 수 없음(사람이 고친 내용이 있음), reconcile 결과가 어느 사양과도 다름, 최대 시도 초과                     |
 | `VERIFYING`       | `RESOLVED`        | 재검증 통과                                                                                                                                                         |
 | `VERIFYING`       | `ROLLING_BACK`    | 재검증 실패 기준에 도달                                                                                                                                             |
-| `VERIFYING`       | `MANUAL_REQUIRED` | 전파 확인 최대 대기 시간 초과                                                                                                                                       |
+| `VERIFYING`       | `MANUAL_REQUIRED` | 전파 확인 최대 대기 시간 초과, 확인하는 동안 다른 쪽이 정책을 바꿈                                                                                                  |
 | `RESOLVED`        | `ROLLING_BACK`    | 승인된 롤백 요청                                                                                                                                                    |
 | `ROLLING_BACK`    | `ROLLED_BACK`     | 스냅샷으로 되돌리고 해시를 확인함                                                                                                                                   |
 | `ROLLING_BACK`    | `MANUAL_REQUIRED` | 현재 사양이 우리가 적용한 사양과 달라 자동 롤백하지 않음                                                                                                            |
@@ -87,7 +87,7 @@ stateDiagram-v2
   - 결과를 돌려받으면 호출한 쪽 트랜잭션은 계속 쓸 수 있다. 예외(전이표 위반, CHECK 위반 등)가 나면 호출한 쪽 트랜잭션은 롤백만 할 수 있다.
   - `STALE`은 READ COMMITTED(PostgreSQL 기본)를 전제로 한다. 호출한 쪽이 REPEATABLE READ 이상이면 직렬화 실패 예외가 난다.
   - `now()`는 트랜잭션 시작 시각이다. 한 트랜잭션에서 여러 번 전이하면 `state_changed_at`과 `audit_log.occurred_at`이 같으므로, 순서는 `audit_log.id`로 본다.
-  - 호출한 쪽에 트랜잭션이 있으면 거기에 참여한다. 그래서 lease를 확인하는 조건부 UPDATE(`JobQueue.succeed`, [작업 큐](job-queue.md)의 "완료와 펜싱")와 같은 트랜잭션에 묶을 수 있다. 펜싱 조건은 호출한 쪽이 건다. 어느 모듈이 이 둘을 묶을지(`jobs`·`execution`은 지금 `incident`에 의존할 수 없다)는 사건 상태를 바꾸는 첫 워커를 만들 때 정한다.
+  - 호출한 쪽에 트랜잭션이 있으면 거기에 참여한다. 그래서 lease를 확인하는 조건부 UPDATE(`JobQueue.succeed`, [작업 큐](job-queue.md)의 "완료와 펜싱")와 같은 트랜잭션에 묶을 수 있다. 펜싱 조건은 호출한 쪽이 건다. 적용·재검증·롤백에서는 `response` 모듈이 이 둘을 묶는다([ADR-001](../adr/ADR-001-response-module.md)).
   - UPDATE는 savepoint 안에서 실행한다. PostgreSQL은 문장 하나가 실패하면 그 트랜잭션을 더 쓰지 못하는데, savepoint 덕분에 `TARGET_BUSY` 뒤에도 호출한 쪽 트랜잭션을 계속 쓸 수 있다.
   - 감사 기록(`AuditLog.record`)은 트랜잭션 밖에서 부르면 예외가 난다.
 

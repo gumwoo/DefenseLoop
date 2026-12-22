@@ -37,7 +37,7 @@
 - `succeed(lease)`와 `fail(lease, error)`는 `WHERE id = ? AND state = 'RUNNING' AND lease_owner = ? AND attempt = ?` 조건으로만 작업을 끝낸다.
   - 결과가 `false`면 이 lease로는 끝낼 수 없다. 이미 끝났거나, 다른 시도로 넘어갔거나, 청구된 적이 없거나, 없는 작업이다. 이 시도의 결과는 반영하지 않아야 한다.
   - lease 만료 시각은 보지 않는다. 만료됐어도 아무도 다시 가져가지 않았다면 이 시도가 유일한 시도이기 때문이다. 다시 가져가면 `attempt`가 바뀌므로 완료가 막힌다.
-- 호출한 쪽 트랜잭션에 참여한다. 사건 상태 전이와 묶을 때는 다음 순서를 따른다.
+- 호출한 쪽 트랜잭션에 참여한다. 사건 상태 전이와 묶는 일은 워커를 둔 모듈이 자기 트랜잭션에서 한다. 적용·재검증·롤백은 `response` 모듈이다([ADR-001](../adr/ADR-001-response-module.md)). 묶을 때는 다음 순서를 따른다.
   1. 같은 트랜잭션에서 `succeed(lease)`(또는 `fail`)를 먼저 부른다.
   2. `true`일 때만 `IncidentTransitions.transition(...)`을 부른다.
   3. 결과가 `APPLIED`면 커밋한다. 작업 행 잠금이 커밋까지 유지되므로, 그 사이 다른 워커가 이 작업을 가져갈 수 없다(4단계 재청구도 `SKIP LOCKED`로 가져간다는 전제).
@@ -61,8 +61,6 @@
 
 ## 아직 정하지 않은 것
 
-- `succeed`와 사건 상태 전이를 한 트랜잭션에 묶을 모듈.
-  - 지금 `jobs`는 의존하는 모듈이 없다. `incident`는 `audit`, `validation`, `contract`에 의존한다. 둘 다 부르려면 어느 모듈인가의 `allowedDependencies`를 바꿔야 한다.
-  - 사건 상태를 바꾸는 첫 워커를 만들 때 정하고, ADR로 남긴다.
+- 승인할 때 적용 작업을 등록하는 방법. `incident`는 `response`를 부를 수 없다(순환 의존). [ADR-001](../adr/ADR-001-response-module.md)의 "결과"에 먼저 검토할 안이 있다.
 - `TARGET_BUSY`로 롤백한 작업을 다시 하는 방법. 재시도·지연 실행과 함께 정한다.
 - 작업 상태 변화를 감사 로그에 남길지. 재시도가 붙어 시도마다의 기록이 필요해지면 다시 정한다.

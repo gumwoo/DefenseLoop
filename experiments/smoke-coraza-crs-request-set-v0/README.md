@@ -45,6 +45,8 @@ CRS 설정은 이미지 기본값이다(PL1, 차단 점수 5, 허용 메서드 `
 
 ## 다시 돌리기
 
+이 결과는 CRS가 점수로 막던 때의 설정(커밋 9d5841b까지의 `deploy/overlays/local/coraza.yaml`)에서 나왔다. 그 뒤 로컬 Coraza는 모두 관측으로 시작하므로 지금 매니페스트로는 같은 결과가 나오지 않는다.
+
 `just local-up`으로 로컬 환경을 띄우고, 두 port-forward를 따로 띄워 둔 채 저장소 루트에서 실행한다.
 go-ftw는 [v2.8.0 릴리스](https://github.com/coreruleset/go-ftw/releases/tag/v2.8.0)에서 받는다.
 

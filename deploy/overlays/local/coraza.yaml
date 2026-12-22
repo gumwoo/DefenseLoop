@@ -25,17 +25,32 @@ spec:
       containers:
         - name: coraza
           image: ghcr.io/coreruleset/coraza-crs:4.31.0-caddy-alpine-202612180712@sha256:e863ed82a374d5811e0cbce551dc5aa5a5f4114b5e42a34e9bf94c3bcd76479a
+          # 이미지의 entrypoint가 설정을 만든 뒤 이 스크립트를 부른다.
+          args: ["sh", "/opt/defenseloop/run/coraza-run.sh"]
           env:
             - name: BACKEND
               value: juice-shop.lab.svc.cluster.local:3000
             - name: PORT
               value: "8080"
+            # 처음에는 모든 규칙이 관측(Count)이다. CRS는 걸린 규칙의 점수 합이 이 값 이상이면 막는다.
+            # 점수는 걸린 인자마다 더해져 인자가 많은 요청 하나로 10000도 넘으므로, 요청 하나로 닿지 않을 값으로 올린다.
+            # 차단은 WAF 실행기가 규칙마다 켠다(docs/design/waf-adapter.md).
+            - name: ANOMALY_INBOUND
+              value: "1000000000"
+            - name: ANOMALY_OUTBOUND
+              value: "1000000000"
             # WAF 로그 수집(docs/design/waf-log-ingest.md): 모든 요청을 남기고(기본값 RelevantOnly는 걸린 요청과 일부 오류 응답만 남긴다),
-            # 걸린 규칙(K)을 넣고 요청·응답 본문(C, E, I)과 업로드 파일 정보(J)는 뺀다. K의 Matched Data에는 규칙에 걸린 인자 값이 그대로 남는다.
+            # 걸린 규칙은 H의 메시지에 남는다. 요청·응답 본문(C, E, I)과 업로드 파일 정보(J)는 뺀다. 메시지에는 규칙에 걸린 인자 값이 값마다 280바이트까지 남는다.
+            # K는 넣지 않는다. H와 같이 켜면 기록 크기가 걸린 값 수의 제곱으로 늘어, 인자 300개 요청 하나로 512Mi까지 찬다
+            # (experiments/probe-coraza-large-request). K 없이 로그 형식을 OCSF로 바꾸면 Coraza가 panic하므로 기본값 JSON을 그대로 쓴다.
             - name: CORAZA_AUDIT_ENGINE
               value: "On"
             - name: CORAZA_AUDIT_LOG_PARTS
-              value: ABFHKZ
+              value: ABFHZ
+            # 본문 한도. 이미지 기본값(12.5MiB)이면 본문 하나로 메모리 한도를 넘는다(experiments/probe-coraza-large-request).
+            # 이 크기 이상이면 관측 상태에서도 413으로 막힌다. CORAZA_REQ_BODY_NOFILES_LIMIT은 Coraza v3.8.1이 쓰지 않는다.
+            - name: CORAZA_REQ_BODY_LIMIT
+              value: "131072"
           ports:
             - name: http
               containerPort: 8080
@@ -51,7 +66,31 @@ spec:
               cpu: 50m
               memory: 64Mi
             limits:
-              memory: 256Mi
+              # 큰 요청이 몰리면 256Mi를 다 쓴다(experiments/probe-coraza-large-request).
+              memory: 512Mi
+          volumeMounts:
+            # subPath로 마운트하면 ConfigMap이 바뀌어도 파일이 바뀌지 않는다. 폴더째 마운트한다.
+            - name: policy
+              mountPath: /opt/defenseloop/policy
+              readOnly: true
+            - name: run
+              mountPath: /opt/defenseloop/run
+              readOnly: true
+      volumes:
+        - name: policy
+          configMap:
+            name: coraza-policy
+        - name: run
+          configMap:
+            name: coraza-run
+---
+# WAF 실행기가 바꾸는 규칙 파일. data는 실행기가 쓰므로 여기 적지 않는다.
+# 적으면 just local-up을 다시 돌릴 때 실행기가 바꾼 규칙을 되돌린다.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: coraza-policy
+  namespace: lab
 ---
 apiVersion: v1
 kind: Service

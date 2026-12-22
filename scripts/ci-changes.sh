@@ -18,8 +18,8 @@ decide() {
 }
 
 # control-plane 테스트는 docs/design/의 상태 전이표와 검증 규칙표를 읽고(IncidentStateTest, PlanValidatorTest), 비밀번호 생성 스크립트를 실행하고(ConsoleLoginTest),
-# 콘솔 API 문서가 코드와 같은지 본다(ConsoleApiDocumentTest).
-decide control-plane '^(services/control-plane/|docs/design/|scripts/console-login\.py$|apps/console/src/generated/openapi\.json$)'
+# 콘솔 API 문서가 코드와 같은지 보고(ConsoleApiDocumentTest), 로컬 Coraza 설정으로 컨테이너를 띄운다(CorazaAdapterContainerTest).
+decide control-plane '^(services/control-plane/|docs/design/|scripts/console-login\.py$|apps/console/src/generated/openapi\.json$|deploy/overlays/local/coraza)'
 # 요청 세트 생성기는 agent의 uv 환경으로 검사한다(just reqset-check).
 decide agent '^(services/agent/|waf/requests/)'
 # prettier는 저장소 전체를 보므로 console 작업에서 항상 돈다. 여기서는 eslint·tsc·next build만 정한다.
