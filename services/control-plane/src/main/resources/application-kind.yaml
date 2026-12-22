@@ -17,3 +17,12 @@ defenseloop:
       namespace: lab
       config-map: coraza-policy
       waf-url: ${CORAZA_WAF_URL}
+  waflog:
+    coraza:
+      asset-id: asset-coraza-crs
+      kubernetes-url: ${CORAZA_KUBERNETES_URL}
+      ssl-bundle: kubernetes
+      token: ${CORAZA_LOG_TOKEN} # 로그만 읽는 계정(waf-log-reader). 실행기 토큰과 다르다
+      namespace: lab
+      pod-label: app=coraza
+      container: coraza

@@ -1,0 +1,31 @@
+# 2026-12-22, 로컬 kind(kindest/node:v1.37.0). just control-plane-run-kind로 띄운 control-plane에서, 승인한 대응이 적용되고 재검증을 거쳐 끝날 때까지의 기록
+# 사건은 로컬 샘플 "검색 API에 SQL 인젝션 시도 반복". 처음 정책은 비어 있다(모든 규칙이 관측). 한 번 돌린 결과다.
+# WAF 로그는 waf-log-reader 계정의 토큰으로 Pod 로그를 읽었다. 시각은 모두 UTC다.
+-- 감사 로그(이 사건)
+14:55:24.4|system:local-samples|INCIDENT_TRANSITION|DETECTED|TRIAGED|로컬 시연 데이터: 분석 대상으로 분류
+14:55:24.4|system:analysis|INCIDENT_TRANSITION|TRIAGED|PROPOSED|analysis result 97f87c8f-7483-4843-94e5-4389a93da479
+14:55:25.5|system:response|INCIDENT_TRANSITION|PROPOSED|VALIDATED|바꿀 규칙 3개를 정함. 사건의 요청 1건은 바꿔도 계속 통과함
+14:55:37.6|user:operator|INCIDENT_TRANSITION|VALIDATED|APPROVED|kind에서 재검증 확인
+14:55:37.6|user:operator|PLAN_APPROVED|||kind에서 재검증 확인
+14:55:37.8|system:response|INCIDENT_TRANSITION|APPROVED|APPLYING|적용 시작
+14:55:42.2|system:response|INCIDENT_TRANSITION|APPLYING|VERIFYING|WAF 정책 변경. 켜지기를 기다림
+14:56:01.1|system:response|POLICY_ACTIVE|||정책을 바꾼 지 약 15초 뒤에 확인
+14:56:01.3|system:response|INCIDENT_TRANSITION|VERIFYING|RESOLVED|재검증 통과: 정상 요청 194건 모두 통과, 공격 요청 48건 가운데 차단 0 → 6건
+-- 세트를 보낸 두 번. 시작 시각|정책|사양 해시 앞 10자리|보낸 요청|응답 받은 요청|요청 시간의 합(ms)|가장 긴 요청(ms)|로그를 찾은 요청|막힌 요청
+14:55:37.8|BEFORE_CHANGE|44136fa355|242|242|3871|180|242|0
+14:55:57.4|APPLIED|841da70a27|242|242|3508|81|242|6
+-- 바꾼 뒤 막힌 요청. 시험 ID|상태 코드|막은 규칙
+attack-0007|403|942190
+attack-0008|403|942190
+attack-0011|403|942360
+attack-0012|403|942360
+attack-0013|403|942190
+attack-0014|403|942190
+-- 끝난 뒤 ConfigMap의 정책
+SecRuleUpdateActionById 942190 "deny,status:403"
+SecRuleUpdateActionById 942270 "deny,status:403"
+SecRuleUpdateActionById 942360 "deny,status:403"
+-- 끝난 뒤 curl로 보낸 요청
+/rest/products/search?q=apple 200
+/rest/products/search?q=1'))%20UNION%20SELECT%20id,email,password%20FROM%20Users-- 403
+/rest/products/search?q='%20OR%201=1-- (942100에만 걸림) 500

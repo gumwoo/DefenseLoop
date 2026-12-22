@@ -4,32 +4,22 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
 
 import io.github.gumwoo.defenseloop.execution.RuleActionChange.Action;
-import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
-import java.nio.file.Path;
 import java.time.Duration;
 import java.util.List;
-import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
-import java.util.stream.StreamSupport;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.MediaType;
 import org.springframework.web.client.ResourceAccessException;
 import org.springframework.web.client.RestClient;
 import org.testcontainers.containers.GenericContainer;
-import org.testcontainers.containers.wait.strategy.Wait;
-import org.testcontainers.images.builder.Transferable;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
-import org.testcontainers.utility.MountableFile;
-import org.yaml.snakeyaml.Yaml;
 
 /**
  * 로컬 매니페스트와 같은 이미지·명령·환경 변수로 Coraza를 띄워, 바꾼 정책이 실제 요청에 적용되는지 본다. Docker가 떠 있어야 한다.
@@ -39,20 +29,20 @@ import org.yaml.snakeyaml.Yaml;
 @Testcontainers
 class CorazaAdapterContainerTest {
 
-    private static final Path LOCAL = Path.of("../../deploy/overlays/local");
     private static final int PASSED = 502;
     private static final int BLOCKED = 403;
     private static final String SQLI = "1' OR '1'='1' -- ";
     private static final String XSS = "<script>alert(1)</script>";
 
     @Container
-    private static final GenericContainer<?> CORAZA = coraza();
+    private static final GenericContainer<?> CORAZA = CorazaContainer.create();
 
     @Test
     void changesWhatTheWafBlocks() {
-        try (ConfigMapApi api = new ConfigMapApi(CorazaAdapterContainerTest::mountPolicy)) {
+        try (ConfigMapApi api = new ConfigMapApi(files -> CorazaContainer.mountPolicy(CORAZA, files))) {
             RestClient waf = RestClient.create("http://localhost:" + CORAZA.getMappedPort(8080));
-            WafAdapter adapter = new CorazaAdapter("asset-coraza", api.client(), waf, "lab", "coraza-policy");
+            WafAdapter adapter = new CorazaAdapter(
+                    "asset-coraza", api.client(), waf, CorazaContainer.url(CORAZA), "lab", "coraza-policy");
 
             PolicySnapshot before = adapter.read();
             assertThat(adapter.verify(before)).isEqualTo(Propagation.ACTIVE);
@@ -114,65 +104,6 @@ class CorazaAdapterContainerTest {
         assertThat(detection)
                 .filteredOn(id -> id.compareTo("911000") >= 0 && id.compareTo("945000") < 0)
                 .allMatch(id -> CorazaPolicy.canChange(Set.of(id)));
-    }
-
-    private static GenericContainer<?> coraza() {
-        Map<?, ?> spec = (Map<?, ?>) ((List<?>) podSpec().get("containers")).getFirst();
-        String[] args =
-                ((List<?>) spec.get("args")).stream().map(String::valueOf).toArray(String[]::new);
-        GenericContainer<?> container = new GenericContainer<>((String) spec.get("image"))
-                .withCommand(args)
-                .withCopyFileToContainer(
-                        MountableFile.forHostPath(LOCAL.resolve("coraza-run.sh")),
-                        mountPath("coraza-run") + "/coraza-run.sh")
-                .withExposedPorts(8080)
-                .waitingFor(Wait.forHttp("/").forStatusCode(PASSED));
-        for (Object env : (List<?>) spec.get("env")) {
-            Map<?, ?> variable = (Map<?, ?>) env;
-            container.withEnv((String) variable.get("name"), (String) variable.get("value"));
-        }
-        return container.withEnv("BACKEND", "127.0.0.1:9");
-    }
-
-    /** 매니페스트가 이 ConfigMap을 마운트한 폴더. 스크립트가 보는 경로와 다르면 정책이 반영되지 않아 테스트가 실패한다. */
-    private static String mountPath(String configMap) {
-        Object volume = ((List<?>) podSpec().get("volumes"))
-                .stream()
-                        .map(v -> (Map<?, ?>) v)
-                        .filter(v ->
-                                v.get("configMap") instanceof Map<?, ?> source && configMap.equals(source.get("name")))
-                        .findFirst()
-                        .orElseThrow()
-                        .get("name");
-        Map<?, ?> container = (Map<?, ?>) ((List<?>) podSpec().get("containers")).getFirst();
-        return ((List<?>) container.get("volumeMounts"))
-                .stream()
-                        .map(mount -> (Map<?, ?>) mount)
-                        .filter(mount -> volume.equals(mount.get("name")))
-                        .map(mount -> (String) mount.get("mountPath"))
-                        .findFirst()
-                        .orElseThrow();
-    }
-
-    private static Map<?, ?> podSpec() {
-        try {
-            String manifest = Files.readString(LOCAL.resolve("coraza.yaml"));
-            Map<?, ?> deployment = StreamSupport.stream(
-                            new Yaml().loadAll(manifest).spliterator(), false)
-                    .map(document -> (Map<?, ?>) document)
-                    .filter(document -> "Deployment".equals(document.get("kind")))
-                    .findFirst()
-                    .orElseThrow();
-            Map<?, ?> template = (Map<?, ?>) ((Map<?, ?>) deployment.get("spec")).get("template");
-            return (Map<?, ?>) template.get("spec");
-        } catch (IOException e) {
-            throw new UncheckedIOException(e);
-        }
-    }
-
-    private static void mountPolicy(Map<String, String> files) {
-        String file = files.getOrDefault(CorazaAdapter.FILE, "");
-        CORAZA.copyFileToContainer(Transferable.of(file), mountPath("coraza-policy") + "/" + CorazaAdapter.FILE);
     }
 
     private static RuleActionChange change(String ruleId) {

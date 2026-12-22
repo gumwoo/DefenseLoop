@@ -1,5 +1,6 @@
 package io.github.gumwoo.defenseloop.execution;
 
+import java.net.URI;
 import java.util.Optional;
 import java.util.Set;
 
@@ -14,6 +15,9 @@ public interface WafAdapter {
 
     /** 이 어댑터가 다루는 대상의 자산 ID(asset.id). */
     String assetId();
+
+    /** 요청을 보내면 이 WAF가 검사해 앱으로 넘기는 주소. 재검증 요청을 여기로 보낸다. */
+    URI entryUrl();
 
     PolicySnapshot read();
 

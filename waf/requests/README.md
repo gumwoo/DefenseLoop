@@ -6,6 +6,7 @@ WAF 규칙을 바꾸기 전과 후에 같은 요청을 보내서, 정상 요청�
 - 생성기: [`generate.py`](generate.py). 표준 라이브러리만 쓰고 시드를 고정한다. `just reqset`으로 만들고 `just reqset-check`로 검사한다.
 - 생성물: [`generated/`](generated/). 세트별 YAML과 [`manifest.json`](generated/manifest.json)(시드, 생성기·파일 SHA-256, 건수, 분포, 대상 앱 이미지, 출처). 손으로 고치지 않는다.
 - go-ftw 설정: [`ftw-coraza-local.yaml`](ftw-coraza-local.yaml)(로컬 Coraza 경유), [`ftw-app-local.yaml`](ftw-app-local.yaml)(WAF 없이 앱 직접)
+- 재검증: control-plane이 이 세트를 빌드할 때 넣고, 승인된 대응마다 정책을 바꾸기 전과 켜진 뒤에 한 번씩 보낸다([재검증](../../docs/design/reverification.md)). 상태 코드가 아니라 WAF 로그로 판정한다.
 - 실행 기록: [`experiments/smoke-coraza-crs-request-set-v0`](../../experiments/smoke-coraza-crs-request-set-v0/README.md)
 
 ## 세트 (v0, seed 2026)

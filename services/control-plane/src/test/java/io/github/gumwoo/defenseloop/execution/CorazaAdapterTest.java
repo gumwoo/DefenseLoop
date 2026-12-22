@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import io.github.gumwoo.defenseloop.execution.RuleActionChange.Action;
+import java.net.URI;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Set;
@@ -22,7 +23,12 @@ class CorazaAdapterTest {
 
     private final ConfigMapApi api = new ConfigMapApi(data -> {});
     private final WafAdapter adapter = new CorazaAdapter(
-            "asset-coraza", api.client(), RestClient.create("http://localhost:9"), "lab", "coraza-policy");
+            "asset-coraza",
+            api.client(),
+            RestClient.create("http://localhost:9"),
+            URI.create("http://localhost:9"),
+            "lab",
+            "coraza-policy");
 
     @AfterEach
     void stop() {

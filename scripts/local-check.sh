@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# 로컬 kind 환경 점검: NetworkPolicy 허용 1건과 차단 4건, Coraza 규칙 기록과 정책 반영, WAF 실행기 권한 2건, pgvector.
+# 로컬 kind 환경 점검: NetworkPolicy 허용 1건과 차단 4건, Coraza 규칙 기록과 정책 반영, WAF 실행기 권한 2건, WAF 로그 읽기 권한 4건, pgvector.
 set -euo pipefail
 
 ctx="kind-defenseloop"
@@ -66,9 +66,17 @@ policy_sha=$(k get configmap -n lab coraza-policy -o jsonpath='{.data.defenseloo
 check "Coraza: ConfigMap의 정책이 반영됨" 418 "$(probe http://coraza.lab:8080/ "X-DefenseLoop-Policy-Sha256: $policy_sha")"
 
 # can-i는 권한이 없으면 no를 찍고 종료 코드 1로 끝난다.
-executor_can() { k auth can-i "$@" -n lab --as=system:serviceaccount:defenseloop:waf-executor 2>/dev/null || true; }
-check "WAF 실행기: 정책 ConfigMap 수정" yes "$(executor_can patch configmap/coraza-policy)"
-check "WAF 실행기: 다른 ConfigMap 수정" no "$(executor_can patch configmap/coraza-run)"
+account_can() {
+  local account="$1"
+  shift
+  k auth can-i "$@" -n lab --as="system:serviceaccount:defenseloop:$account" 2>/dev/null || true
+}
+check "WAF 실행기: 정책 ConfigMap 수정" yes "$(account_can waf-executor patch configmap/coraza-policy)"
+check "WAF 실행기: 다른 ConfigMap 수정" no "$(account_can waf-executor patch configmap/coraza-run)"
+check "WAF 로그 읽기: Pod 목록" yes "$(account_can waf-log-reader list pods)"
+check "WAF 로그 읽기: Pod 로그" yes "$(account_can waf-log-reader get pods --subresource=log)"
+check "WAF 로그 읽기: 정책 ConfigMap 수정" no "$(account_can waf-log-reader patch configmap/coraza-policy)"
+check "WAF 로그 읽기: Pod 안에서 명령 실행" no "$(account_can waf-log-reader create pods --subresource=exec)"
 
 pgvector=$(k exec -n defenseloop postgres-0 -- psql -U defenseloop -d defenseloop -tAc \
   "CREATE EXTENSION IF NOT EXISTS vector; SELECT extversion FROM pg_extension WHERE extname = 'vector';" | tail -n 1)

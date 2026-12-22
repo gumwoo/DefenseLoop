@@ -5,13 +5,17 @@ import io.github.gumwoo.defenseloop.execution.PolicySnapshot;
 import io.github.gumwoo.defenseloop.execution.Propagation;
 import io.github.gumwoo.defenseloop.execution.RuleActionChange;
 import io.github.gumwoo.defenseloop.execution.WafAdapter;
+import io.github.gumwoo.defenseloop.waflog.SimulatedWaf;
+import java.net.URI;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Deque;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.TreeSet;
+import java.util.function.Function;
 import java.util.function.Supplier;
 import java.util.regex.MatchResult;
 import java.util.regex.Pattern;
@@ -25,13 +29,27 @@ class FakeWaf implements WafAdapter {
 
     private static final Pattern RULE_ID = Pattern.compile("\\d{6}");
 
+    /** 세트(small-request-set)의 요청마다 걸리는 규칙. */
+    private static final Map<String, List<String>> RULES = Map.of(
+            "benign-0001", List.of(),
+            "benign-0002", List.of("911100"),
+            "attack-0001", List.of("941100", "941110"),
+            "attack-0002", List.of("942100", "942190", "942270"),
+            "attack-0003", List.of("930120"));
+
+    /** 재검증 요청을 받는 서버. 정책은 이 클래스의 것을 따른다. */
+    final SimulatedWaf traffic = new SimulatedWaf(this::rulesOf, this::blockedNow);
+
     /** 쓴 호출만 남긴다. */
     final List<String> writes = new ArrayList<>();
 
     private final Deque<Supplier<ChangeResult>> changes = new ArrayDeque<>();
     private Supplier<Propagation> propagation;
     private Runnable beforeRead;
-    private String spec;
+    // 요청을 받는 서버의 스레드도 읽는다.
+    private volatile Function<String, List<String>> rules;
+    private volatile Supplier<Set<String>> blocked;
+    private volatile String spec;
     private int version;
 
     FakeWaf() {
@@ -45,6 +63,8 @@ class FakeWaf implements WafAdapter {
         beforeRead = () -> {};
         spec = "{}";
         version = 1;
+        rules = RULES::get;
+        blocked = () -> blockedRules(current()).orElse(Set.of());
     }
 
     /** 다음 apply나 rollback이 이 결과를 낸다. 정책은 바뀌지 않는다. */
@@ -61,6 +81,25 @@ class FakeWaf implements WafAdapter {
         beforeRead = action;
     }
 
+    /** 이 요청에 걸리는 규칙을 바꾼다. null이면 로그도 응답도 없이 끊는다. */
+    void rulesOf(String requestId, List<String> ruleIds) {
+        Function<String, List<String>> others = rules;
+        rules = id -> id.equals(requestId) ? ruleIds : others.apply(id);
+    }
+
+    /** 정책과 상관없이 이 규칙만 막는다. */
+    void actuallyBlocks(String... ruleIds) {
+        blocked = () -> Set.of(ruleIds);
+    }
+
+    private List<String> rulesOf(String requestId) {
+        return rules.apply(requestId);
+    }
+
+    private Set<String> blockedNow() {
+        return blocked.get();
+    }
+
     /** 다른 쪽이 정책을 바꾼다. */
     void changeOutside(String newSpec) {
         spec = newSpec;
@@ -74,6 +113,11 @@ class FakeWaf implements WafAdapter {
     @Override
     public String assetId() {
         return ASSET;
+    }
+
+    @Override
+    public URI entryUrl() {
+        return traffic.url();
     }
 
     @Override

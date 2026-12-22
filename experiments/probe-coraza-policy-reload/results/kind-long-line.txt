@@ -1,0 +1,7 @@
+# 2026-12-22, 로컬 kind(kindest/node:v1.37.0). 16KiB보다 긴 감사 로그 한 줄을 노드의 로그 파일과 Kubernetes API에서 각각 읽은 기록
+# 요청은 헤더 이름이 16,000자이고 시험 ID가 probe-longline-1인 것 하나. 포트 포워드로 Coraza에 보냈다.
+-- 노드의 로그 파일(/var/log/pods/lab_coraza-…/coraza/). 스트림, CRI 태그, 접두사까지 센 줄 길이
+stdout P 16424
+stdout F 1545
+-- Kubernetes API(kubectl logs)
+줄 1개, 17889자, JSON으로 파싱됨, is_interrupted=false

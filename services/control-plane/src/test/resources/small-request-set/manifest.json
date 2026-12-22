@@ -1,0 +1,17 @@
+{
+  "note": "ResponseWorkerTest가 쓰는 작은 세트. 걸리는 규칙은 FakeWaf에 있다.",
+  "sets": [
+    {
+      "name": "benign",
+      "label": "benign",
+      "file": "benign.yaml",
+      "sha256": "9c53d73c17cbbab18b8b78adc4fcd4f49405ed549e2c3b39be320635fc85315b"
+    },
+    {
+      "name": "attack",
+      "label": "attack",
+      "file": "attack.yaml",
+      "sha256": "bfe2cfff929e99a7a025be5dbc29398b58f57c95cef126bd46ceda35c57d0634"
+    }
+  ]
+}
