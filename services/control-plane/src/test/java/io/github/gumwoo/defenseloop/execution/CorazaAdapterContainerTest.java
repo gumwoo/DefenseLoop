@@ -52,7 +52,7 @@ class CorazaAdapterContainerTest {
     void changesWhatTheWafBlocks() {
         try (ConfigMapApi api = new ConfigMapApi(CorazaAdapterContainerTest::mountPolicy)) {
             RestClient waf = RestClient.create("http://localhost:" + CORAZA.getMappedPort(8080));
-            WafAdapter adapter = new CorazaAdapter(api.client(), waf, "lab", "coraza-policy");
+            WafAdapter adapter = new CorazaAdapter("asset-coraza", api.client(), waf, "lab", "coraza-policy");
 
             PolicySnapshot before = adapter.read();
             assertThat(adapter.verify(before)).isEqualTo(Propagation.ACTIVE);

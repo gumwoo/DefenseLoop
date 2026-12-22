@@ -80,6 +80,7 @@ export function assetKindLabel(kind: string): string {
 
 const templates: Record<string, string> = {
   "waf-block-path-v1": "WAF에서 경로 차단",
+  "waf-rule-block-v1": "WAF 규칙을 차단으로 변경",
   MANUAL_REQUIRED: "사람이 판단",
 };
 
@@ -102,6 +103,7 @@ export function findingLabel(field: string): string {
 const actors: Record<string, string> = {
   "system:analysis": "분석 에이전트",
   "system:validator": "검증기",
+  "system:response": "적용 워커",
   "system:local-samples": "로컬 시연 데이터",
 };
 
@@ -116,6 +118,7 @@ export function actorLabel(actor: string): string {
 const actions: Record<string, string> = {
   PLAN_APPROVED: "대응안 승인",
   PLAN_REJECTED: "대응안 반려",
+  POLICY_ACTIVE: "WAF에 켜진 것을 확인",
 };
 
 export function actionLabel(action: string): string {
@@ -149,7 +152,7 @@ export function hiddenViolations(reason: string): number {
 }
 
 /**
- * 시스템이 남긴 사유(control-plane의 AnalysisIntake)를 한국어로 바꾼다. 모르는 형식이면 원문 그대로 둔다.
+ * 분석과 검증이 남긴 사유(control-plane의 AnalysisIntake)를 한국어로 바꾼다. 모르는 형식이면 원문 그대로 둔다. 적용 워커의 사유는 처음부터 한국어다.
  * 사람이 쓴 사유는 바꾸지 않는다. 원문은 감사 로그에 그대로 있다.
  */
 export function reasonLabel(actor: string, reason: string): string {

@@ -21,8 +21,8 @@ class CorazaAdapterTest {
     private static final RuleActionChange BLOCK_SQLI = new RuleActionChange(Action.BLOCK, Set.of("942100"));
 
     private final ConfigMapApi api = new ConfigMapApi(data -> {});
-    private final WafAdapter adapter =
-            new CorazaAdapter(api.client(), RestClient.create("http://localhost:9"), "lab", "coraza-policy");
+    private final WafAdapter adapter = new CorazaAdapter(
+            "asset-coraza", api.client(), RestClient.create("http://localhost:9"), "lab", "coraza-policy");
 
     @AfterEach
     void stop() {

@@ -137,6 +137,7 @@ class JobQueueTest {
         List<ThrowingCallable> calls = List.of(
                 () -> queue.enqueue(" ", null, null, null),
                 () -> queue.enqueue("KIND", null, " ", null),
+                () -> queue.enqueue("KIND", null, null, null, Duration.ofMillis(-1)),
                 () -> queue.claim(Set.of(), OWNER, LEASE),
                 () -> queue.claim(Set.of(" "), OWNER, LEASE),
                 () -> queue.claim(Set.of("KIND"), " ", LEASE),
@@ -166,6 +167,26 @@ class JobQueueTest {
         assertThat(claimedId(Set.of(kind))).contains(newer);
         assertThat(claimedId(Set.of(kind))).isEmpty();
         assertThat(claimedId(Set.of(kind, otherKind))).contains(otherOldest);
+    }
+
+    /** 미룬 작업은 먼저 들어왔어도 때가 될 때까지 건너뛰고, 다른 작업을 막지 않는다. */
+    @Test
+    void delayedJobIsClaimedOnlyWhenItIsDue() {
+        String kind = newKind();
+        UUID delayed = queue.enqueue(kind, null, null, null, Duration.ofMinutes(10));
+        UUID ready = queue.enqueue(kind, null, null, null);
+        setCreatedAt(delayed, "2000-01-01T00:00:00Z");
+        assertThat(jdbc.sql("SELECT run_after - updated_at = interval '10 minutes' FROM job WHERE id = ?")
+                        .param(delayed)
+                        .query(Boolean.class)
+                        .single())
+                .isTrue();
+
+        assertThat(claimedId(Set.of(kind))).contains(ready);
+        assertThat(claimedId(Set.of(kind))).isEmpty();
+
+        jdbc.sql("UPDATE job SET run_after = now() WHERE id = ?").param(delayed).update();
+        assertThat(claimedId(Set.of(kind))).contains(delayed);
     }
 
     @Test

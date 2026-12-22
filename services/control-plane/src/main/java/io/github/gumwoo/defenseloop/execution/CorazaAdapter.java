@@ -28,20 +28,28 @@ public final class CorazaAdapter implements WafAdapter {
     private static final MediaType MERGE_PATCH = MediaType.valueOf("application/merge-patch+json");
     private static final JsonMapper JSON = JsonMapper.builder().build();
 
+    private final String assetId;
     private final RestClient kubernetes;
     private final RestClient waf;
     private final String namespace;
     private final String configMap;
 
     /**
+     * @param assetId 이 WAF의 자산 ID
      * @param kubernetes API 서버 주소와 실행기 토큰을 넣은 클라이언트
      * @param waf Coraza 주소를 넣은 클라이언트
      */
-    public CorazaAdapter(RestClient kubernetes, RestClient waf, String namespace, String configMap) {
+    public CorazaAdapter(String assetId, RestClient kubernetes, RestClient waf, String namespace, String configMap) {
+        this.assetId = assetId;
         this.kubernetes = kubernetes;
         this.waf = waf;
         this.namespace = namespace;
         this.configMap = configMap;
+    }
+
+    @Override
+    public String assetId() {
+        return assetId;
     }
 
     @Override
@@ -56,12 +64,12 @@ public final class CorazaAdapter implements WafAdapter {
     @Override
     public ChangeResult apply(PolicySnapshot base, RuleActionChange change) {
         if (!CorazaPolicy.canChange(change.ruleIds())) {
-            return new ChangeResult.NotApplicable("동작을 바꿀 수 없는 규칙 번호가 있다");
+            return new ChangeResult.NotApplicable("동작을 바꿀 수 없는 규칙 번호가 있음");
         }
         Map<String, String> files = files(base);
         Optional<CorazaPolicy> current = CorazaPolicy.parse(files.getOrDefault(FILE, ""));
         if (current.isEmpty() || files.keySet().stream().anyMatch(name -> !name.equals(FILE))) {
-            return new ChangeResult.NotApplicable("실행기가 쓰지 않은 내용이 정책에 있다");
+            return new ChangeResult.NotApplicable("실행기가 쓰지 않은 내용이 정책에 있음");
         }
         String file = current.get().with(change).render();
         return write(file.isEmpty() ? null : file, base.lockToken()); // 모두 관측이면 파일을 지운다. 처음 상태와 같은 정책이 된다.

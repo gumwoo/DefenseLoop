@@ -1,0 +1,35 @@
+package io.github.gumwoo.defenseloop.response;
+
+import java.time.Duration;
+import org.springframework.boot.context.properties.ConfigurationProperties;
+import org.springframework.boot.context.properties.EnableConfigurationProperties;
+import org.springframework.boot.context.properties.bind.DefaultValue;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.scheduling.annotation.EnableScheduling;
+import org.springframework.util.Assert;
+
+@Configuration(proxyBeanMethods = false)
+@EnableScheduling
+@EnableConfigurationProperties(ResponseConfiguration.Properties.class)
+class ResponseConfiguration {
+
+    /**
+     * @param confirmInterval 쓴 정책이 WAF에 켜졌는지 다시 볼 때까지의 간격
+     * @param maxPropagationWait 정책을 쓴 뒤 이 시간이 지나도 켜지지 않으면 되돌린다
+     * @param busyRetryInterval 같은 자산을 다른 사건이 바꾸는 중일 때 다시 시도할 때까지의 간격
+     */
+    @ConfigurationProperties("defenseloop.response")
+    record Properties(
+            @DefaultValue("5s") Duration confirmInterval,
+            @DefaultValue("5m") Duration maxPropagationWait,
+            @DefaultValue("30s") Duration busyRetryInterval) {
+
+        // 잘못된 값은 정책을 쓴 뒤가 아니라 시작할 때 막는다.
+        Properties {
+            Assert.isTrue(confirmInterval.isPositive(), "defenseloop.response.confirm-interval must be positive");
+            Assert.isTrue(
+                    maxPropagationWait.isPositive(), "defenseloop.response.max-propagation-wait must be positive");
+            Assert.isTrue(busyRetryInterval.isPositive(), "defenseloop.response.busy-retry-interval must be positive");
+        }
+    }
+}

@@ -122,6 +122,7 @@ class ApprovalFlowTest {
                         new AuditRow("user:operator", "INCIDENT_TRANSITION", "VALIDATED", "APPROVED", "근거 확인함"));
         assertThat(auditRows("response_plan", plan))
                 .containsExactly(new AuditRow("user:operator", "PLAN_APPROVED", null, null, "근거 확인함"));
+        assertThat(applyJobs(incident)).containsExactly("{\"planId\": \"" + plan + "\"}");
     }
 
     static Stream<Arguments> resultsWithoutProposal() {
@@ -322,6 +323,23 @@ class ApprovalFlowTest {
 
     // ---- 승인과 반려
 
+    /** 승인만 되고 적용할 작업이 없는 사건이 생기면 안 된다. */
+    @Test
+    void approvalIsUndoneWhenTheApplyJobCannotBeEnqueued() {
+        Incident incident = validated();
+        UUID plan = planOf(incident);
+        jdbc.sql("ALTER TABLE job ADD CONSTRAINT no_apply CHECK (kind <> 'APPLY') NOT VALID")
+                .update();
+        try {
+            assertThatThrownBy(() -> decide("approve", plan, "근거 확인함")).hasStackTraceContaining("no_apply");
+        } finally {
+            jdbc.sql("ALTER TABLE job DROP CONSTRAINT no_apply").update();
+        }
+
+        assertThat(stateOf(incident)).isEqualTo("VALIDATED");
+        assertThat(auditRows("response_plan", plan)).isEmpty();
+    }
+
     @Test
     void rejectedPlanIsHandedToAPerson() throws Exception {
         Incident incident = validated();
@@ -332,6 +350,7 @@ class ApprovalFlowTest {
         assertThat(stateOf(incident)).isEqualTo("MANUAL_REQUIRED");
         assertThat(auditRows("response_plan", plan))
                 .containsExactly(new AuditRow("user:operator", "PLAN_REJECTED", null, null, "정상 요청까지 막는다"));
+        assertThat(applyJobs(incident)).isEmpty();
     }
 
     @ParameterizedTest
@@ -704,6 +723,14 @@ class ApprovalFlowTest {
         Incident incident = newIncident();
         assertThat(intake.receive(incident.id(), incident.analysis(a -> {}))).isEqualTo(Outcome.VALIDATED);
         return incident;
+    }
+
+    /** 이 사건에 등록된 적용 작업의 payload. */
+    private List<String> applyJobs(Incident incident) {
+        return jdbc.sql("SELECT payload::text FROM job WHERE incident_id = ? AND kind = 'APPLY'")
+                .param(incident.id())
+                .query(String.class)
+                .list();
     }
 
     /** 사람이 반려하고 재분석을 요청해, 새 대응안이 다시 VALIDATED가 된다. */

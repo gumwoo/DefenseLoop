@@ -119,7 +119,7 @@ class IncidentQueries {
                 history(row.id())));
     }
 
-    /** 사건의 전이와, 이 사건이 받은 모든 대응안의 승인·반려 기록. 지금 대응안이 아닌 옛 대응안의 기록도 담는다. */
+    /** 사건의 기록(전이, 반영 확인)과, 이 사건이 받은 모든 대응안의 승인·반려 기록. 지금 대응안이 아닌 옛 대응안의 기록도 담는다. */
     private List<HistoryEntry> history(UUID incidentId) {
         List<String> planIds = jdbc.sql("SELECT id::text FROM analysis_result WHERE incident_id = :id")
                 .param("id", incidentId)

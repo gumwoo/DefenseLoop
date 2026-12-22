@@ -43,13 +43,27 @@ public class JobQueue {
      */
     @Transactional
     public UUID enqueue(String kind, UUID incidentId, String idempotencyKey, String payload) {
+        return enqueue(kind, incidentId, idempotencyKey, payload, Duration.ZERO);
+    }
+
+    /**
+     * delay가 지난 뒤에 청구할 작업을 넣는다. 나머지는 {@link #enqueue(String, UUID, String, String)}와 같다.
+     *
+     * @param delay 이 트랜잭션이 시작한 시각(now())부터 센다. 0 이상
+     */
+    @Transactional
+    public UUID enqueue(String kind, UUID incidentId, String idempotencyKey, String payload, Duration delay) {
         requireText(kind, "kind");
+        if (delay == null || delay.isNegative()) {
+            throw new IllegalArgumentException("delay must not be negative: " + delay);
+        }
         if (idempotencyKey != null && idempotencyKey.isBlank()) {
             throw new IllegalArgumentException("idempotencyKey must not be blank");
         }
         Optional<UUID> inserted = jdbc.sql("""
-                        INSERT INTO job (kind, incident_id, idempotency_key, payload)
-                        VALUES (:kind, :incidentId, :idempotencyKey, CAST(:payload AS jsonb))
+                        INSERT INTO job (kind, incident_id, idempotency_key, payload, run_after)
+                        VALUES (:kind, :incidentId, :idempotencyKey, CAST(:payload AS jsonb),
+                                now() + make_interval(secs => :delaySeconds))
                         ON CONFLICT (idempotency_key) DO NOTHING
                         RETURNING id
                         """)
@@ -57,6 +71,7 @@ public class JobQueue {
                 .param("incidentId", incidentId)
                 .param("idempotencyKey", idempotencyKey)
                 .param("payload", payload == null ? "{}" : payload)
+                .param("delaySeconds", seconds(delay))
                 .query(UUID.class)
                 .optional();
         if (inserted.isPresent()) {
@@ -70,8 +85,8 @@ public class JobQueue {
     }
 
     /**
-     * kinds 가운데 가장 먼저 들어온(created_at) READY 작업 하나를 RUNNING으로 바꾸고, 시도 번호를 1 올리고, lease를 기록한다. 다른 트랜잭션이 잠근 행은
-     * 기다리지 않고 건너뛴다(SKIP LOCKED).
+     * kinds 가운데 실행할 때가 됐고(run_after) 가장 먼저 들어온(created_at) READY 작업 하나를 RUNNING으로 바꾸고, 시도 번호를 1 올리고, lease를
+     * 기록한다. 다른 트랜잭션이 잠근 행은 기다리지 않고 건너뛴다(SKIP LOCKED).
      *
      * <p>호출한 쪽 트랜잭션과 상관없이 따로 커밋한다. 작업은 DB 트랜잭션 밖에서 외부 호출을 하므로 청구 트랜잭션을 그동안 열어 둘 수 없고, lease 기록이 남아 있어야
      * 하기 때문이다. 트랜잭션 밖에서 부른다. 안에서 부르면 연결을 하나 더 쓰고, 호출한 쪽이 롤백해도 청구는 남는다. lease 만료 시각은 DB 시계(now())로 정한다.
@@ -93,7 +108,7 @@ public class JobQueue {
                         WITH next AS (
                             SELECT id
                             FROM job
-                            WHERE state = 'READY' AND kind IN (:kinds)
+                            WHERE state = 'READY' AND kind IN (:kinds) AND run_after <= now()
                             ORDER BY created_at
                             LIMIT 1
                             FOR UPDATE SKIP LOCKED
@@ -111,8 +126,7 @@ public class JobQueue {
                         """)
                 .param("kinds", List.copyOf(kinds))
                 .param("owner", owner)
-                // toNanos()는 약 292년이 넘으면 넘친다. 초와 나노초를 따로 더한다.
-                .param("leaseSeconds", lease.getSeconds() + lease.getNano() / 1_000_000_000.0)
+                .param("leaseSeconds", seconds(lease))
                 .query((rs, row) -> new ClaimedJob(
                         new JobLease(rs.getObject("id", UUID.class), rs.getString("lease_owner"), rs.getInt("attempt")),
                         rs.getString("kind"),
@@ -157,6 +171,11 @@ public class JobQueue {
                         .param("attempt", lease.attempt())
                         .update()
                 == 1;
+    }
+
+    /** toNanos()는 약 292년이 넘으면 넘친다. 초와 나노초를 따로 더한다. */
+    private static double seconds(Duration duration) {
+        return duration.getSeconds() + duration.getNano() / 1_000_000_000.0;
     }
 
     private static void requireText(String value, String name) {

@@ -1,6 +1,7 @@
 package io.github.gumwoo.defenseloop;
 
 import io.github.gumwoo.defenseloop.analysis.AnalysisIntake;
+import io.github.gumwoo.defenseloop.execution.WafAdapter;
 import io.github.gumwoo.defenseloop.incident.IncidentState;
 import io.github.gumwoo.defenseloop.incident.IncidentTransitions;
 import java.time.Duration;
@@ -8,6 +9,7 @@ import java.util.List;
 import java.util.UUID;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.ApplicationRunner;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Bean;
@@ -91,8 +93,20 @@ class LocalSamples {
                     {"field": "matchedRule", "value": "942290 Finds basic MongoDB SQL injection attempts",
                      "evidenceIds": ["ev-waf-track-order"]}"""));
 
+    /** 승인하면 WAF 정책이 실제로 바뀌는 사건. WAF가 연결됐을 때만(kind 프로필) 넣는다. 바꿀 규칙을 계산하는 코드가 아직 없어서 손으로 정한다. */
+    private static final Sample APPLICABLE = new Sample(
+            "sample:sqli-union",
+            "검색 API에 UNION 기반 SQL 인젝션 (/rest/products/search)",
+            IncidentState.TRIAGED,
+            plan("HIGH", "LOW", "waf-rule-block-v1", """
+                    {"field": "matchedRule", "value": "942270 Looking for basic sql injection",
+                     "evidenceIds": ["ev-waf-sqli-union"]}"""));
+
+    private static final String APPLICABLE_RULE = "942270";
+
     @Bean
-    ApplicationRunner insertLocalSamples(JdbcClient jdbc, AnalysisIntake intake, IncidentTransitions transitions) {
+    ApplicationRunner insertLocalSamples(
+            JdbcClient jdbc, AnalysisIntake intake, IncidentTransitions transitions, ObjectProvider<WafAdapter> wafs) {
         return args -> {
             asset(jdbc, WEB_APP, "WEB_APP", "Juice Shop (실습 웹앱)");
             asset(jdbc, WAF, "WAF_WEB_ACL", "Coraza CRS 규칙 세트");
@@ -102,8 +116,20 @@ class LocalSamples {
                     intake.receive(id, sample.analysis().formatted(id));
                 }
             }
+            wafs.ifAvailable(waf -> {
+                UUID id = incident(jdbc, transitions, APPLICABLE);
+                intake.receive(id, APPLICABLE.analysis().formatted(id));
+                jdbc.sql("""
+                                INSERT INTO policy_change (analysis_result_id, asset_id, rule_action, rule_ids, base_sha256)
+                                SELECT analysis_result_id, target_asset_id, 'BLOCK', ARRAY[?], ? FROM incident WHERE id = ?
+                                """).params(APPLICABLE_RULE, waf.read().sha256(), id).update();
+                log.info("승인하면 WAF 정책이 바뀌는 사건을 넣었다: {}", APPLICABLE.title());
+            });
             UUID late = incident(jdbc, transitions, LATE);
-            log.info("로컬 사건 {}개를 넣었다. {} 뒤 사건 하나가 분석 결과를 받는다.", SAMPLES.size() + 1, LATE_ARRIVAL);
+            int count = jdbc.sql("SELECT count(*) FROM incident")
+                    .query(Integer.class)
+                    .single();
+            log.info("로컬 사건 {}개를 넣었다. {} 뒤 사건 하나가 분석 결과를 받는다.", count, LATE_ARRIVAL);
             Thread.ofVirtual().name("local-samples").start(() -> {
                 try {
                     Thread.sleep(LATE_ARRIVAL);

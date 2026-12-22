@@ -9,6 +9,9 @@ package io.github.gumwoo.defenseloop.execution;
  */
 public interface WafAdapter {
 
+    /** 이 어댑터가 다루는 대상의 자산 ID(asset.id). */
+    String assetId();
+
     PolicySnapshot read();
 
     /**
