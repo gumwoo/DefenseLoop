@@ -16,6 +16,8 @@ spec:
       labels:
         app: juice-shop
     spec:
+      # Kubernetes API를 쓰지 않는다. 뚫렸을 때 쓸 토큰을 Pod에 두지 않는다.
+      automountServiceAccountToken: false
       securityContext:
         runAsNonRoot: true
         runAsUser: 65532

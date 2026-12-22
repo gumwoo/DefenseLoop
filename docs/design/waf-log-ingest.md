@@ -19,7 +19,7 @@
 - 감사 로그 설정은 local 오버레이(`deploy/overlays/local/coraza.yaml`)에 넣었다.
   - `CORAZA_AUDIT_ENGINE=On`: 모든 요청을 남긴다. 이미지 기본값 `RelevantOnly`는 규칙에 걸렸거나 응답 상태가 기본 패턴 `^(?:5|4[0-9][0-35-9])`(5xx, 그리고 404·414처럼 끝자리가 4인 것을 뺀 4xx)에 맞는 요청만 남긴다. 기본값으로 띄운 이미지에 요청 7건을 보냈을 때 감사 기록은 차단된 2건(403)과 500 응답 2건, 모두 4건이었다. 200으로 통과한 3건은 남지 않았다. 정상 요청이 허용됐는지 로그로 확인하려면 `On`이어야 한다. `On`에서는 같은 7건이 모두 남았다.
   - `CORAZA_AUDIT_LOG_PARTS=ABFHKZ`: 걸린 규칙(K)을 넣는다. 기본값 `ABIJDEFHZ`에는 K가 없어 규칙 메시지의 `data`가 `null`이고 규칙 ID를 읽을 수 없다. 파서는 이런 기록을 거절한다. 요청·응답 본문(C, E, I)과 업로드 파일 정보(J)는 판정에 쓰지 않으므로 뺐다. 기본값에서는 500 응답의 본문(E)이 기록에 들어갔다. 본문을 빼도 K의 `data`(`Matched Data: … found within ARGS:json.email: …`)에는 규칙에 걸린 인자 값이 그대로 남는다. 이 모듈은 규칙 ID만 옮기고 이 값은 저장하지 않지만, 원본 표준 출력에는 남는다.
-  - 위 두 값으로 띄운 이미지(uid 1000, 권한은 `NET_BIND_SERVICE`만)에서 감사 로그가 표준 출력에 나오는 것을 Docker로 확인했다([실험](../../experiments/probe-waf-log-ingest/README.md)). kind 클러스터에 적용한 확인은 아직 하지 않았다.
+  - 위 두 값으로 띄운 이미지(uid 1000, 권한은 `NET_BIND_SERVICE`만)에서 감사 로그가 표준 출력에 나오는 것을 Docker로 확인했다([실험](../../experiments/probe-waf-log-ingest/README.md)). 로컬 kind 클러스터에 적용한 뒤에도 200으로 통과한 요청과 규칙 ID가 감사 로그에 남고 요청·응답 본문은 남지 않았다.
 - 형식은 JSON이다. Coraza에도 OCSF 출력이 있지만 AWS 로그 변환기가 어차피 필요하고, 이미지의 Coraza(v3.8.1)에는 OCSF 형식에서 부분 설정에 따라 panic하는 결함(GHSA-94qx-v882-xgh3)이 있어 쓰지 않는다(근거 4-6절).
 
 ### AWS WAF 로그(`AWS_WAF`)
