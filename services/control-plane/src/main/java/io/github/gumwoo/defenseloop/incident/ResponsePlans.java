@@ -2,6 +2,7 @@ package io.github.gumwoo.defenseloop.incident;
 
 import io.github.gumwoo.defenseloop.audit.AuditEntry;
 import io.github.gumwoo.defenseloop.audit.AuditLog;
+import io.github.gumwoo.defenseloop.validation.PlanValidator;
 import java.util.Optional;
 import java.util.UUID;
 import org.springframework.context.ApplicationEventPublisher;
@@ -27,9 +28,9 @@ public class ResponsePlans {
     enum Decision {
         /** 상태를 바꾸고 감사 로그를 남겼다. */
         APPLIED,
-        /** 이 대응안을 쓰는 사건이 없다. 없는 ID이거나, 다시 분석해서 다른 대응안으로 바뀌었다. */
+        /** 이 대응안을 쓰는 사건이 없다. 없는 ID이거나, 다시 분석했거나 바꿀 규칙을 다시 정해서 다른 대응안으로 바뀌었다. */
         NOT_FOUND,
-        /** 지금은 결정할 수 없다. 이미 결정했거나, 검증을 통과하지 못했거나, 검증한 뒤 대상 자산이 바뀌었다(이때 반려는 된다). */
+        /** 지금은 결정할 수 없다. 이미 결정했거나, 검증을 통과하지 못했거나, 바꿀 규칙이 아직 정해지지 않았거나, 검증한 뒤 대상 자산이 바뀌었다(이때 반려는 된다). */
         CONFLICT
     }
 
@@ -38,12 +39,19 @@ public class ResponsePlans {
     private final JdbcClient jdbc;
     private final IncidentTransitions transitions;
     private final AuditLog audit;
+    private final PlanValidator validator;
     private final ApplicationEventPublisher events;
 
-    ResponsePlans(JdbcClient jdbc, IncidentTransitions transitions, AuditLog audit, ApplicationEventPublisher events) {
+    ResponsePlans(
+            JdbcClient jdbc,
+            IncidentTransitions transitions,
+            AuditLog audit,
+            PlanValidator validator,
+            ApplicationEventPublisher events) {
         this.jdbc = jdbc;
         this.transitions = transitions;
         this.audit = audit;
+        this.validator = validator;
         this.events = events;
     }
 
@@ -66,6 +74,33 @@ public class ResponsePlans {
                 .param("analysisResultId", analysisResultId)
                 .param("id", incidentId)
                 .update();
+    }
+
+    /** 대응안에서 모델이 고른 템플릿. 검증 규칙을 통과한 대응안에만 부른다. */
+    public String templateIdOf(UUID planId) {
+        String raw = jdbc.sql("SELECT raw FROM analysis_result WHERE id = :id")
+                .param("id", planId)
+                .query(String.class)
+                .single();
+        return validator.parse(raw).orElseThrow().getTemplateId();
+    }
+
+    /**
+     * 지금 대응안을 같은 내용의 새 대응안으로 바꾼다. 바꿀 내용을 다시 정할 때 쓴다. 사건을 {@link #lock}으로 잠근 트랜잭션에서 부른다.
+     *
+     * <p>ID가 달라지므로, 앞서 승인할 때 열어 둔 화면의 요청으로는 새로 정한 내용을 승인할 수 없다.
+     *
+     * @return 새 대응안
+     */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public UUID renew(UUID incidentId, UUID planId) {
+        UUID renewed = jdbc.sql("""
+                        INSERT INTO analysis_result (incident_id, raw, target_asset_id, received_at)
+                        SELECT incident_id, raw, target_asset_id, received_at FROM analysis_result WHERE id = :id
+                        RETURNING id
+                        """).param("id", planId).query(UUID.class).single();
+        replace(incidentId, renewed);
+        return renewed;
     }
 
     @Transactional

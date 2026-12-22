@@ -64,6 +64,10 @@ tasks.processResources {
         include("*.schema.json")
         into("contracts")
     }
+    // 허용 템플릿과 정상 요청에 걸린 규칙(docs/design/rule-planning.md).
+    from("../../policies") {
+        into("policies")
+    }
 }
 
 spotless {
@@ -76,11 +80,13 @@ spotless {
 
 tasks.withType<Test> {
     useJUnitPlatform()
-    // 설계 문서의 표, 계약 예시, 비밀번호 생성 스크립트, 콘솔 API 문서, 로컬 Coraza 설정을 쓰는 테스트가 있다. 그 파일만 바뀌어도 다시 돌린다.
+    // 설계 문서의 표, 계약 예시, 비밀번호 생성 스크립트, 콘솔 API 문서, 로컬 Coraza 설정, 허용 템플릿과 측정 기록을 쓰는 테스트가 있다. 그 파일만 바뀌어도 다시 돌린다.
     inputs.dir("../../docs/design")
     inputs.dir("../../contracts")
     inputs.file("../../scripts/console-login.py")
     inputs.file("../../apps/console/src/generated/openapi.json")
     inputs.file("../../deploy/overlays/local/coraza.yaml")
     inputs.file("../../deploy/overlays/local/coraza-run.sh")
+    inputs.dir("../../policies")
+    inputs.dir("../../experiments/probe-coraza-policy-reload/results")
 }

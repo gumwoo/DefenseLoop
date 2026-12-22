@@ -17,6 +17,8 @@ defenseloop:
 spring:
   application:
     name: control-plane
+  config:
+    import: classpath:policies/response-templates.yaml # 저장소의 policies/. 빌드할 때 넣는다
   security:
     filter:
       # 접근 규칙은 처음 요청에만 적용한다. 기본값이면 SSE가 끝날 때와 오류 응답을 만들 때 다시 검사한다.

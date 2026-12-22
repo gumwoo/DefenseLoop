@@ -50,7 +50,7 @@ import tools.jackson.databind.json.JsonMapper;
 import tools.jackson.databind.node.ObjectNode;
 
 /**
- * 분석 결과를 받아 사람이 승인하기까지. local 프로필의 설정(허용 템플릿, 콘솔 주소)을 그대로 쓴다. 로그인 자체는 auth 모듈의 테스트가 본다.
+ * 분석 결과를 받아 사람이 승인하기까지. 저장소의 허용 템플릿과 local 프로필의 콘솔 주소를 그대로 쓴다. 로그인 자체는 auth 모듈의 테스트가 본다.
  *
  * <p>테스트끼리 DB를 공유하므로 사건·자산·근거는 매번 새로 만든다.
  */
@@ -96,16 +96,19 @@ class ApprovalFlowTest {
         Incident incident = newIncident();
         String raw = incident.analysis(a -> {});
 
-        assertThat(intake.receive(incident.id(), raw)).isEqualTo(Outcome.VALIDATED);
+        assertThat(intake.receive(incident.id(), raw)).isEqualTo(Outcome.PROPOSED);
 
         UUID plan = planOf(incident);
-        assertThat(stateOf(incident)).isEqualTo("VALIDATED");
+        assertThat(stateOf(incident)).isEqualTo("PROPOSED");
+        assertThat(jobs(incident, "PLAN")).containsExactly("{\"planId\": \"" + plan + "\"}");
         assertThat(jdbc.sql("SELECT raw FROM analysis_result WHERE id = ? AND incident_id = ? AND target_asset_id = ?")
                         .params(plan, incident.id(), incident.target())
                         .query(String.class)
                         .single())
                 .isEqualTo(raw);
 
+        assertThat(decide("approve", plan, "너무 이르다")).isEqualTo(409);
+        choosesRules(incident);
         assertThat(decide("approve", plan, "근거 확인함")).isEqualTo(204);
 
         assertThat(stateOf(incident)).isEqualTo("APPROVED");
@@ -117,12 +120,11 @@ class ApprovalFlowTest {
                                 "TRIAGED",
                                 "PROPOSED",
                                 "analysis result " + plan),
-                        new AuditRow(
-                                "system:validator", "INCIDENT_TRANSITION", "PROPOSED", "VALIDATED", "all rules passed"),
+                        new AuditRow("system:response", "INCIDENT_TRANSITION", "PROPOSED", "VALIDATED", "test"),
                         new AuditRow("user:operator", "INCIDENT_TRANSITION", "VALIDATED", "APPROVED", "근거 확인함"));
         assertThat(auditRows("response_plan", plan))
                 .containsExactly(new AuditRow("user:operator", "PLAN_APPROVED", null, null, "근거 확인함"));
-        assertThat(applyJobs(incident)).containsExactly("{\"planId\": \"" + plan + "\"}");
+        assertThat(jobs(incident, "APPLY")).containsExactly("{\"planId\": \"" + plan + "\"}");
     }
 
     static Stream<Arguments> resultsWithoutProposal() {
@@ -156,7 +158,7 @@ class ApprovalFlowTest {
         Incident incident = newIncident();
         String raw = incident.analysis(a -> {}).replace("\"true\"", "\"tr\0ue\"");
 
-        assertThat(intake.receive(incident.id(), raw)).isEqualTo(Outcome.VALIDATED);
+        assertThat(intake.receive(incident.id(), raw)).isEqualTo(Outcome.PROPOSED);
 
         assertThat(rawOf(planOf(incident))).isEqualTo(raw.replace('\0', '\uFFFD'));
     }
@@ -316,9 +318,26 @@ class ApprovalFlowTest {
 
         List<Outcome> outcomes = concurrently(8, i -> intake.receive(incident.id(), raw));
 
-        assertThat(outcomes).filteredOn(o -> o == Outcome.VALIDATED).hasSize(1);
+        assertThat(outcomes).filteredOn(o -> o == Outcome.PROPOSED).hasSize(1);
         assertThat(outcomes).filteredOn(o -> o == Outcome.STALE).hasSize(7);
         assertThat(analysisCount(incident)).isEqualTo(1);
+    }
+
+    /** 저장만 되고 규칙을 정할 작업이 없는 대응안이 생기면 안 된다. */
+    @Test
+    void analysisIsUndoneWhenThePlanJobCannotBeEnqueued() {
+        Incident incident = newIncident();
+        jdbc.sql("ALTER TABLE job ADD CONSTRAINT no_plan CHECK (kind <> 'PLAN') NOT VALID")
+                .update();
+        try {
+            assertThatThrownBy(() -> intake.receive(incident.id(), incident.analysis(a -> {})))
+                    .hasStackTraceContaining("no_plan");
+        } finally {
+            jdbc.sql("ALTER TABLE job DROP CONSTRAINT no_plan").update();
+        }
+
+        assertThat(stateOf(incident)).isEqualTo("TRIAGED");
+        assertThat(analysisCount(incident)).isZero();
     }
 
     // ---- 승인과 반려
@@ -350,7 +369,7 @@ class ApprovalFlowTest {
         assertThat(stateOf(incident)).isEqualTo("MANUAL_REQUIRED");
         assertThat(auditRows("response_plan", plan))
                 .containsExactly(new AuditRow("user:operator", "PLAN_REJECTED", null, null, "정상 요청까지 막는다"));
-        assertThat(applyJobs(incident)).isEmpty();
+        assertThat(jobs(incident, "APPLY")).isEmpty();
     }
 
     @ParameterizedTest
@@ -554,7 +573,10 @@ class ApprovalFlowTest {
         assertThat(detail.get("plan").get("id").asString()).isEqualTo(plan.toString());
         assertThat(detail.get("plan").get("raw").asString()).isEqualTo(rawOf(plan));
         assertThat(detail.get("plan").get("analysis").get("templateId").asString())
-                .isEqualTo("waf-block-path-v1");
+                .isEqualTo("waf-rule-block-v1");
+        assertThat(detail.get("plan").get("change")).isEqualTo(JSON.readTree("""
+                        {"action": "BLOCK", "ruleIds": ["942190", "942270"], "keptRuleIds": ["942100"],
+                         "uncoveredRequests": 3}"""));
         assertThat(detail.get("history")
                         .valueStream()
                         .map(entry -> entry.get("action").asString() + " "
@@ -563,7 +585,7 @@ class ApprovalFlowTest {
                         .toList())
                 .containsExactly(
                         "INCIDENT_TRANSITION PROPOSED system:analysis",
-                        "INCIDENT_TRANSITION VALIDATED system:validator",
+                        "INCIDENT_TRANSITION VALIDATED system:response",
                         "INCIDENT_TRANSITION APPROVED user:operator",
                         "PLAN_APPROVED - user:operator");
         // 콘솔은 시각과 사유까지 같은 두 기록을 결정 하나로 보고 한 줄로 합친다.
@@ -584,16 +606,17 @@ class ApprovalFlowTest {
         assertThat(detail.get("state").asString()).isEqualTo("MANUAL_REQUIRED");
         assertThat(detail.get("plan").get("analysis").get("templateId").asString())
                 .isEqualTo("not-allowed");
+        assertThat(detail.get("plan").has("change")).isFalse();
     }
 
     @Test
     void anUnreadablePlanIsShownOnlyAsText() throws Exception {
         Incident incident = newIncident();
-        intake.receive(incident.id(), "{\"templateId\": \"waf-block-path-v1\"}");
+        intake.receive(incident.id(), "{\"templateId\": \"waf-rule-block-v1\"}");
 
         JsonNode plan = read("/api/incidents/" + incident.id(), "AUDITOR").get("plan");
 
-        assertThat(plan.get("raw").asString()).isEqualTo("{\"templateId\": \"waf-block-path-v1\"}");
+        assertThat(plan.get("raw").asString()).isEqualTo("{\"templateId\": \"waf-rule-block-v1\"}");
         assertThat(plan.has("analysis")).isFalse();
     }
 
@@ -721,14 +744,26 @@ class ApprovalFlowTest {
 
     private Incident validated() {
         Incident incident = newIncident();
-        assertThat(intake.receive(incident.id(), incident.analysis(a -> {}))).isEqualTo(Outcome.VALIDATED);
+        assertThat(intake.receive(incident.id(), incident.analysis(a -> {}))).isEqualTo(Outcome.PROPOSED);
+        choosesRules(incident);
         return incident;
     }
 
-    /** 이 사건에 등록된 적용 작업의 payload. */
-    private List<String> applyJobs(Incident incident) {
-        return jdbc.sql("SELECT payload::text FROM job WHERE incident_id = ? AND kind = 'APPLY'")
-                .param(incident.id())
+    /** 바꿀 규칙을 정하는 워커가 한 일을 흉내 낸다. 여기에는 WAF가 없어 워커가 돌지 않는다. 워커는 ResponseWorkerTest가 본다. */
+    private void choosesRules(Incident incident) {
+        jdbc.sql("""
+                        INSERT INTO policy_change
+                            (analysis_result_id, asset_id, rule_action, rule_ids, kept_rule_ids, uncovered_requests, base_sha256)
+                        VALUES (?, ?, 'BLOCK', '{942190,942270}', '{942100}', 3, repeat('0', 64))
+                        """).params(planOf(incident), incident.target()).update();
+        transitions.transition(
+                incident.id(), IncidentState.PROPOSED, IncidentState.VALIDATED, "system:response", "test");
+    }
+
+    /** 이 사건에 등록된 작업의 payload. */
+    private List<String> jobs(Incident incident, String kind) {
+        return jdbc.sql("SELECT payload::text FROM job WHERE incident_id = ? AND kind = ?")
+                .params(incident.id(), kind)
                 .query(String.class)
                 .list();
     }
@@ -738,7 +773,8 @@ class ApprovalFlowTest {
         UUID id = incident.id();
         transitions.transition(id, IncidentState.VALIDATED, IncidentState.MANUAL_REQUIRED, "user:other", "reject");
         transitions.transition(id, IncidentState.MANUAL_REQUIRED, IncidentState.TRIAGED, "user:other", "again");
-        assertThat(intake.receive(id, incident.analysis(a -> {}))).isEqualTo(Outcome.VALIDATED);
+        assertThat(intake.receive(id, incident.analysis(a -> {}))).isEqualTo(Outcome.PROPOSED);
+        choosesRules(incident);
     }
 
     private String newAsset(String kind) {

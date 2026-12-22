@@ -17,10 +17,3 @@ defenseloop:
       namespace: lab
       config-map: coraza-policy
       waf-url: ${CORAZA_WAF_URL}
-  validation:
-    # application-local.yaml의 목록을 통째로 대신한다.
-    templates:
-      - id: waf-block-path-v1
-        target-asset-kinds: [WAF_WEB_ACL]
-      - id: waf-rule-block-v1
-        target-asset-kinds: [WAF_WEB_ACL]

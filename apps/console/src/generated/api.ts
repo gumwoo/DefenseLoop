@@ -178,12 +178,21 @@ export interface components {
         };
         ResponsePlan: {
             analysis?: components["schemas"]["AnalysisResult"];
+            change?: components["schemas"]["RuleChange"];
             /** Format: uuid */
             id: string;
             raw: string;
             /** Format: date-time */
             receivedAt: string;
             targetAssetId?: string;
+        };
+        RuleChange: {
+            /** @enum {string} */
+            action: "COUNT" | "BLOCK";
+            keptRuleIds: string[];
+            ruleIds: string[];
+            /** Format: int32 */
+            uncoveredRequests: number;
         };
         Session: {
             csrf: components["schemas"]["Csrf"];

@@ -9,8 +9,13 @@ import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Deque;
 import java.util.List;
+import java.util.Optional;
+import java.util.Set;
 import java.util.TreeSet;
 import java.util.function.Supplier;
+import java.util.regex.MatchResult;
+import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 /** 메모리 안의 WAF. 다음 호출의 결과를 미리 넣어 둘 수 있다. 넣지 않으면 정상으로 동작하고, 정책은 바로 켜진다. */
@@ -18,12 +23,14 @@ class FakeWaf implements WafAdapter {
 
     static final String ASSET = "asset-fake-waf";
 
+    private static final Pattern RULE_ID = Pattern.compile("\\d{6}");
+
     /** 쓴 호출만 남긴다. */
     final List<String> writes = new ArrayList<>();
 
     private final Deque<Supplier<ChangeResult>> changes = new ArrayDeque<>();
     private Supplier<Propagation> propagation;
-    private RuntimeException readFailure;
+    private Runnable beforeRead;
     private String spec;
     private int version;
 
@@ -35,7 +42,7 @@ class FakeWaf implements WafAdapter {
         writes.clear();
         changes.clear();
         propagation = () -> Propagation.ACTIVE;
-        readFailure = null;
+        beforeRead = () -> {};
         spec = "{}";
         version = 1;
     }
@@ -49,8 +56,9 @@ class FakeWaf implements WafAdapter {
         propagation = result;
     }
 
-    void failRead(RuntimeException failure) {
-        readFailure = failure;
+    /** 정책을 읽을 때마다 먼저 부른다. 예외를 던지면 읽기가 실패한다. */
+    void beforeRead(Runnable action) {
+        beforeRead = action;
     }
 
     /** 다른 쪽이 정책을 바꾼다. */
@@ -71,10 +79,24 @@ class FakeWaf implements WafAdapter {
     @Override
     public PolicySnapshot read() {
         requireNoTransaction();
-        if (readFailure != null) {
-            throw readFailure;
-        }
+        beforeRead.run();
         return current();
+    }
+
+    /** 이 클래스가 쓴 사양이 아니면 알 수 없다고 답한다. */
+    @Override
+    public Optional<Set<String>> blockedRules(PolicySnapshot policy) {
+        return policy.spec().equals("{}") || policy.spec().startsWith("{\"BLOCK\"")
+                ? Optional.of(RULE_ID.matcher(policy.spec())
+                        .results()
+                        .map(MatchResult::group)
+                        .collect(Collectors.toSet()))
+                : Optional.empty();
+    }
+
+    @Override
+    public boolean canChange(String ruleId) {
+        return !ruleId.startsWith("980");
     }
 
     @Override

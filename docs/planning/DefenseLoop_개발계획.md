@@ -33,7 +33,7 @@ defenseloop/
 │  ├─ overlays/local/       # kind, Coraza, Ollama 엔드포인트, 개발용 Secret
 │  ├─ overlays/aws/         # EKS, ALB, Pod Identity, ASCP, vLLM + 사이드카 프록시
 │  └─ argocd/               # Application 정의
-├─ policies/                # ClusterNetworkPolicy, VAP, 허용 템플릿
+├─ policies/                # 허용 템플릿, 정상 요청에 걸린 규칙, ClusterNetworkPolicy, VAP
 ├─ waf/                     # Coraza·CRS 설정, AWS WAF 규칙 템플릿
 ├─ infra/terraform/
 │  ├─ mini-stack/           # ALB + WAF + 소형 대상 (EKS·NAT·RDS·GPU 없음)
@@ -71,8 +71,8 @@ defenseloop/
 
 ### 3단계: WAF executor와 S1 규칙 기반 루프 → M1
 
-- WAF 어댑터 인터페이스(조회·적용·검증·롤백) + Coraza 구현 + AWS 구현(`GetWebACL` → 스냅샷·해시 → `UpdateWebACL` with `LockToken` → `NextLockToken` 기록)
-- **AWS 미니 스택 회차**: Internal ALB + WAF 연결 실측, 전파 대기 시간 측정, 콘솔에서 동시 변경을 일으켜 `WAFOptimisticLockException` → `MANUAL_REQUIRED` 경로 확인, 롤백 해시 조건 확인
+- WAF 어댑터 인터페이스(조회·적용·검증·롤백, 읽은 정책 해석) + Coraza 구현 + AWS 구현(`GetWebACL` → 스냅샷·해시 → `UpdateWebACL` with `LockToken` → `NextLockToken` 기록)
+- **AWS 미니 스택 회차**: Internal ALB + WAF 연결 실측, 전파 대기 시간 측정, 콘솔에서 동시 변경을 일으켜 `WAFOptimisticLockException` → 변경분을 다시 정하고 다시 승인받는 경로 확인, 롤백 해시 조건 확인
 - 로그 기준 판정기: 시험 ID로 요청-로그 연결, `action`·`terminatingRuleId`·`nonTerminatingMatchingRules` 판정. WAF 로그에 요청 헤더가 남는지 이 회차에서 확인
 - 미니 스택 회차에서 요청 세트를 AWS WAF로 보내기 전에 hold-out 계열을 고른다(`eval/dataset-size.md` 4절)
 - 완료 기준: M1

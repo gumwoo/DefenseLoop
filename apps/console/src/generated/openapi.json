@@ -374,6 +374,9 @@
           "analysis" : {
             "$ref" : "#/components/schemas/AnalysisResult"
           },
+          "change" : {
+            "$ref" : "#/components/schemas/RuleChange"
+          },
           "id" : {
             "type" : "string",
             "format" : "uuid"
@@ -390,6 +393,32 @@
           }
         },
         "required" : [ "id", "raw", "receivedAt" ]
+      },
+      "RuleChange" : {
+        "type" : "object",
+        "properties" : {
+          "action" : {
+            "type" : "string",
+            "enum" : [ "COUNT", "BLOCK" ]
+          },
+          "keptRuleIds" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "ruleIds" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "uncoveredRequests" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        },
+        "required" : [ "action", "keptRuleIds", "ruleIds", "uncoveredRequests" ]
       },
       "Session" : {
         "type" : "object",

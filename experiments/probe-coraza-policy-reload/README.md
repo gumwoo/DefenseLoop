@@ -10,6 +10,7 @@
   - [`results/requests.jsonl`](results/requests.jsonl): 요청마다 응답 코드, 차단 여부, 걸린 규칙(점수 규칙 949110·959100·980170은 뺐다). 요청 242건을 세 번 보내 726줄이다.
   - [`results/kind-roundtrip.txt`](results/kind-roundtrip.txt): kind에서 ConfigMap을 바꿨다가 되돌린 결과. Docker 실험과 따로 [`kind-roundtrip.sh`](kind-roundtrip.sh)로 돌렸다.
   - [`results/kind-approval.txt`](results/kind-approval.txt): 콘솔에서 승인한 대응을 적용 워커가 kind의 WAF에 적용하고 켜진 것을 확인할 때까지의 기록
+  - [`results/kind-replan.txt`](results/kind-replan.txt): 승인하기 전에 정책이 바뀌어, 바꿀 규칙을 다시 정하고 다시 승인받아 적용한 기록
 
 ## 방법
 
@@ -55,6 +56,7 @@ kind에서 ConfigMap으로 (`kind-roundtrip.txt`)
 - 차단으로 올린 뒤 SQL 인젝션 검색은 403, 정상 검색은 200이었다. 되돌린 뒤에는 처음과 같은 응답(앱이 돌려준 500)이 왔다.
 - 정책을 쓴 뒤 WAF에 켜질 때까지 약 34초와 88초가 걸렸다. 한 번씩 잰 값이다.
 - 적용 워커가 규칙 942270 하나를 차단으로 올렸을 때는 약 71초 뒤에 켜진 것을 확인했다. 한 번 잰 값이고 5초마다 확인했다(`kind-approval.txt`). 정상 검색은 200 그대로였고 UNION 기반 SQL 인젝션은 500에서 403으로 바뀌었다.
+- 승인하기 전에 밖에서 913100을 차단으로 올려 두자, 첫 승인에서는 정책을 쓰지 않고 바꿀 규칙을 다시 정했다. 두 번째 승인 뒤 913100은 남고 942190, 942270, 942360이 더해졌다. 942100에만 걸리는 요청은 승인 화면이 알린 대로 계속 통과했다. 한 번 확인한 것이다(`kind-replan.txt`).
 - 낡은 `resourceVersion`으로 쓴 요청은 거절됐다. Pod는 재시작하지 않았다.
 
 ## 한계

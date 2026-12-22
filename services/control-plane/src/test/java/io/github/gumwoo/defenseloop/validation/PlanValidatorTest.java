@@ -30,7 +30,7 @@ class PlanValidatorTest {
     private static final JsonMapper JSON = JsonMapper.shared();
     private static final String VALID = example("analysis-result.valid.json");
 
-    private static final ResponseTemplate BLOCK_PATH = new ResponseTemplate("waf-block-path-v1", Set.of("WAF_WEB_ACL"));
+    private static final ResponseTemplate BLOCK_RULE = new ResponseTemplate("waf-rule-block-v1", Set.of("WAF_WEB_ACL"));
 
     private static final ResponseTemplate ISOLATE_NAMESPACE =
             new ResponseTemplate("netpol-isolate-v1", Set.of("K8S_NAMESPACE"));
@@ -42,7 +42,7 @@ class PlanValidatorTest {
             Set.of("asset-juice-shop", "asset-juice-shop-db", "asset-web-acl"),
             new TargetAsset("asset-web-acl", "WAF_WEB_ACL"));
 
-    private final PlanValidator validator = new PlanValidator(List.of(BLOCK_PATH, ISOLATE_NAMESPACE));
+    private final PlanValidator validator = new PlanValidator(List.of(BLOCK_RULE, ISOLATE_NAMESPACE));
 
     @Test
     void theContractExampleIsValidForItsIncident() {
@@ -50,11 +50,18 @@ class PlanValidatorTest {
 
         assertThat(result).isInstanceOfSatisfying(ValidationResult.Valid.class, valid -> {
             AnalysisResult analysis = valid.result();
-            assertThat(analysis.getTemplateId()).isEqualTo("waf-block-path-v1");
+            assertThat(analysis.getTemplateId()).isEqualTo("waf-rule-block-v1");
             assertThat(analysis.getRiskLevel()).isEqualTo(AnalysisResult.RiskLevel.HIGH);
             assertThat(analysis.getImpactScope()).containsExactly("asset-juice-shop");
             assertThat(analysis.getFindings().getFirst().getEvidenceIds()).containsExactly("ev-kev-0001");
         });
+    }
+
+    @Test
+    void nothingIsAllowedWithoutTemplates() {
+        assertThat(new PlanValidator(List.of()).validate(VALID, CONTEXT))
+                .isEqualTo(new ValidationResult.Rejected(
+                        List.of(new Violation(Code.TEMPLATE_NOT_ALLOWED, "/templateId"))));
     }
 
     @Test
@@ -110,13 +117,13 @@ class PlanValidatorTest {
                         "/templateId"),
                 semantic(
                         "template ID differs only in case",
-                        a -> a.put("templateId", "WAF-BLOCK-PATH-V1"),
+                        a -> a.put("templateId", "WAF-RULE-BLOCK-V1"),
                         same,
                         Code.TEMPLATE_NOT_ALLOWED,
                         "/templateId"),
                 semantic(
                         "template ID with a trailing space",
-                        a -> a.put("templateId", "waf-block-path-v1 "),
+                        a -> a.put("templateId", "waf-rule-block-v1 "),
                         same,
                         Code.TEMPLATE_NOT_ALLOWED,
                         "/templateId"),
@@ -243,8 +250,8 @@ class PlanValidatorTest {
                 arguments(
                         "same key twice",
                         VALID.replace(
-                                "\"templateId\": \"waf-block-path-v1\"",
-                                "\"templateId\": \"waf-block-path-v1\", \"templateId\": \"delete-all-v1\""),
+                                "\"templateId\": \"waf-rule-block-v1\"",
+                                "\"templateId\": \"waf-rule-block-v1\", \"templateId\": \"delete-all-v1\""),
                         List.of("")),
                 arguments("missing field", edit(a -> a.remove("riskLevel")), List.of("/riskLevel")),
                 arguments(
@@ -309,7 +316,7 @@ class PlanValidatorTest {
     @Test
     void theAllowedListIsRejectedWhenItIsAmbiguous() {
         assertThatThrownBy(() ->
-                        new PlanValidator(List.of(BLOCK_PATH, new ResponseTemplate(BLOCK_PATH.id(), Set.of("X")))))
+                        new PlanValidator(List.of(BLOCK_RULE, new ResponseTemplate(BLOCK_RULE.id(), Set.of("X")))))
                 .isInstanceOf(IllegalStateException.class);
         assertThatThrownBy(() -> new ResponseTemplate("MANUAL_REQUIRED", Set.of("WAF_WEB_ACL")))
                 .isInstanceOf(IllegalArgumentException.class);

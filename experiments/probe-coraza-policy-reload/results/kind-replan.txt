@@ -1,0 +1,40 @@
+# 2026-12-22, 로컬 kind. just control-plane-run-kind로 띄운 control-plane에서, 승인하기 전에 정책이 바뀌면 다시 정하고 다시 승인받는지 본 기록
+# 사건은 로컬 샘플 "검색 API에 SQL 인젝션 시도 반복". 승인 전에 사람이 kubectl patch로 913100 차단을 넣었다(다른 대응이 먼저 적용된 상황을 흉내 냄).
+# 시각은 모두 UTC다. 요청은 curl로 포트 포워드에 보냈다. 실행기가 만든 기록은 감사 로그와 policy_revision에서 읽었다.
+-- 감사 로그(이 사건)
+12:26:36.7|system:local-samples|INCIDENT_TRANSITION|DETECTED|TRIAGED|로컬 시연 데이터: 분석 대상으로 분류
+12:26:36.7|system:analysis|INCIDENT_TRANSITION|TRIAGED|PROPOSED|analysis result 8745ff92-23ca-4166-ac6d-61f968261099
+12:26:37.8|system:response|INCIDENT_TRANSITION|PROPOSED|VALIDATED|바꿀 규칙 3개를 정함. 사건의 요청 1건은 바꿔도 계속 통과함
+12:28:00.6|user:operator|INCIDENT_TRANSITION|VALIDATED|APPROVED|근거로그와 대상규칙을 확인함
+12:28:00.6|user:operator|PLAN_APPROVED|||근거로그와 대상규칙을 확인함
+12:28:01.3|system:response|INCIDENT_TRANSITION|APPROVED|APPLYING|적용 시작
+12:28:01.3|system:response|INCIDENT_TRANSITION|APPLYING|PROPOSED|대응을 정한 뒤 WAF 정책이 바뀌어 바꿀 규칙을 다시 정함
+12:28:01.3|system:response|INCIDENT_TRANSITION|PROPOSED|VALIDATED|바꿀 규칙 3개를 정함. 사건의 요청 1건은 바꿔도 계속 통과함
+12:28:32.6|user:operator|INCIDENT_TRANSITION|VALIDATED|APPROVED|근거로그와 대상 규칙을 확인함
+12:28:32.6|user:operator|PLAN_APPROVED|||근거로그와 대상 규칙을 확인함
+12:28:32.8|system:response|INCIDENT_TRANSITION|APPROVED|APPLYING|적용 시작
+12:28:32.8|system:response|INCIDENT_TRANSITION|APPLYING|VERIFYING|WAF 정책 변경. 켜지기를 기다림
+12:29:44.1|system:response|POLICY_ACTIVE|||정책을 바꾼 지 약 71초 뒤에 확인
+-- 정한 규칙(policy_change). 사양 해시는 앞 10자리
+12:26:38|BLOCK|{942190,942270,942360}|kept {942100}|uncovered 1|base 44136fa355
+12:28:01|BLOCK|{942190,942270,942360}|kept {942100}|uncovered 1|base a662d55b62
+-- 정책 기록(policy_revision). 첫 승인 때는 쓰지 않아 기록이 없다
+12:28:32.8|BEFORE_CHANGE|a662d55b62|{"defenseloop.conf": "SecRuleUpdateActionById 913100 \"deny,status:403\"\n"}
+12:28:32.8|APPLIED|147af34ae0|{"defenseloop.conf": "SecRuleUpdateActionById 913100 \"deny,status:403\"\nSecRuleUpdateActionById 942190 \"deny,status:403\"\nSecRuleUpdateActionById 942270 \"deny,status:403\"\nSecRuleUpdateActionById 942360 \"deny,status:403\"\n"}
+-- 요청(상태 코드). "켜지기 전"은 두 번째 승인 뒤, 켜진 것을 확인하기 전이다. 913100은 사람이 먼저 넣어 이미 켜져 있었다
+요청                                          켜지기 전   켜진 뒤
+UNION 기반 SQL 인젝션(/rest/products/search)  500         403
+' OR 1=1-- (942100에만 걸림)                  500         500
+' OR '1'='1 (942100에만 걸림)                 200         200
+정상 검색 apple                               200         200
+스캐너 User-Agent(sqlmap/1.8)                 403         403
+-- 켜진 뒤의 Coraza 감사 로그(is_interrupted, 걸린 규칙). 920350은 Host가 IP라서 걸린다
+UNION 기반 SQL 인젝션  True   920350 942100 942190
+' OR 1=1--             False  920350 942100
+' OR '1'='1            False  920350 942100
+정상 검색 apple        False  920350
+스캐너 User-Agent      True   913100
+-- just local-policy-reset 뒤
+ConfigMap data 비어 있음
+coraza-run: loaded policy e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
+UNION 기반 SQL 인젝션 500, 스캐너 User-Agent 200

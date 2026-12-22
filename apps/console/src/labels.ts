@@ -1,10 +1,10 @@
 // 화면에 보이는 이름. 값 자체(상태, 코드)는 API가 주는 그대로 두고, 모르는 값은 원래 이름으로 보여 준다.
-import type { AnalysisResult, IncidentState, Role } from "@/api";
+import type { AnalysisResult, IncidentState, Role, RuleChange } from "@/api";
 
 export const stateLabel: Record<IncidentState, string> = {
   DETECTED: "탐지됨",
   TRIAGED: "분석 대기",
-  PROPOSED: "검증 중",
+  PROPOSED: "대응 준비 중",
   VALIDATED: "승인 대기",
   APPROVED: "승인됨",
   APPLYING: "적용 중",
@@ -79,13 +79,42 @@ export function assetKindLabel(kind: string): string {
 }
 
 const templates: Record<string, string> = {
-  "waf-block-path-v1": "WAF에서 경로 차단",
   "waf-rule-block-v1": "WAF 규칙을 차단으로 변경",
+  "waf-rule-count-v1": "WAF 규칙을 관측으로 변경",
   MANUAL_REQUIRED: "사람이 판단",
 };
 
 export function templateLabel(id: string): string {
   return templates[id] ?? id;
+}
+
+/** 규칙을 바꾼 뒤의 동작마다 화면에 쓰는 말. */
+export const ruleChangeLabel: Record<RuleChange["action"], string> = {
+  BLOCK: "관측 → 차단",
+  COUNT: "차단 → 관측",
+};
+
+// CRS 규칙 번호의 앞 세 자리는 규칙 파일이고, 파일마다 찾는 공격이 하나다.
+const ruleKinds: Record<string, string> = {
+  911: "허용하지 않는 메서드",
+  913: "스캐너",
+  920: "HTTP 규약 위반",
+  921: "HTTP 규약 공격",
+  922: "멀티파트 공격",
+  930: "로컬 파일 접근",
+  931: "원격 파일 포함",
+  932: "원격 명령 실행",
+  933: "PHP 공격",
+  934: "일반 애플리케이션 공격",
+  941: "XSS",
+  942: "SQL 인젝션",
+  943: "세션 고정",
+  944: "Java 공격",
+};
+
+/** CRS 규칙이 찾는 공격. 요청을 탐지하는 규칙 파일의 번호가 아니면 "-"다. */
+export function ruleKindLabel(ruleId: string): string {
+  return (/^9\d{5}$/.test(ruleId) && ruleKinds[ruleId.slice(0, 3)]) || "-";
 }
 
 const findingFields: Record<string, string> = {
@@ -103,7 +132,7 @@ export function findingLabel(field: string): string {
 const actors: Record<string, string> = {
   "system:analysis": "분석 에이전트",
   "system:validator": "검증기",
-  "system:response": "적용 워커",
+  "system:response": "대응 워커",
   "system:local-samples": "로컬 시연 데이터",
 };
 
@@ -152,15 +181,12 @@ export function hiddenViolations(reason: string): number {
 }
 
 /**
- * 분석과 검증이 남긴 사유(control-plane의 AnalysisIntake)를 한국어로 바꾼다. 모르는 형식이면 원문 그대로 둔다. 적용 워커의 사유는 처음부터 한국어다.
+ * 분석과 검증이 남긴 사유(control-plane의 AnalysisIntake)를 한국어로 바꾼다. 모르는 형식이면 원문 그대로 둔다. 대응 워커의 사유는 처음부터 한국어다.
  * 사람이 쓴 사유는 바꾸지 않는다. 원문은 감사 로그에 그대로 있다.
  */
 export function reasonLabel(actor: string, reason: string): string {
   if (!actor.startsWith("system:")) {
     return reason;
-  }
-  if (reason === "all rules passed") {
-    return "모든 검증 규칙 통과";
   }
   if (reason.startsWith("analysis result ")) {
     return "분석 결과 수신";

@@ -88,14 +88,19 @@ _generated-unchanged dir:
 reqset:
     uv run --project {{agent}} python waf/requests/generate.py
 
-# 요청 세트 생성기 검사와, 커밋된 세트가 생성기 결과와 같은지 검사
+# 정상 요청에 걸린 규칙 목록(policies/)을 측정 기록에서 만든다
+normal-request-rules:
+    uv run --project {{agent}} python waf/requests/normal_request_rules.py
+
+# 요청 세트 생성기 검사와, 커밋된 세트·정상 요청에 걸린 규칙 목록이 만든 결과와 같은지 검사
 reqset-check: reqset
     #!/usr/bin/env bash
     set -euo pipefail
     cfg={{agent}}/pyproject.toml
     uv run --project {{agent}} ruff format --check --config "$cfg" waf/requests
     uv run --project {{agent}} ruff check --config "$cfg" waf/requests
-    uv run --project {{agent}} mypy --strict waf/requests/generate.py
+    uv run --project {{agent}} mypy --strict waf/requests/generate.py waf/requests/normal_request_rules.py
+    uv run --project {{agent}} python waf/requests/normal_request_rules.py --check
     dir=waf/requests/generated
     if ! git diff --quiet -- "$dir" || [ -n "$(git ls-files --others --exclude-standard -- "$dir")" ]; then
       echo "요청 세트가 생성기 결과와 다르다. just reqset 결과를 커밋한다." >&2
