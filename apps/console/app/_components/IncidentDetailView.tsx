@@ -98,7 +98,7 @@ export function IncidentDetailView({ detail, role, csrf, onBack, onDecided, onSe
           <p className="muted">기록 없음</p>
         ) : (
           <ol className="timeline">
-            {detail.history.map((entry) => (
+            {timelineOf(detail.history).map(({ entry, decision }) => (
               <li key={entry.sequence}>
                 <span className="when num" title={formatDateTime(entry.occurredAt)}>
                   {formatTime(entry.occurredAt)}
@@ -107,7 +107,13 @@ export function IncidentDetailView({ detail, role, csrf, onBack, onDecided, onSe
                   <span>
                     <strong>{describe(entry)}</strong> <span className="who">· {actorLabel(entry.actor)}</span>
                   </span>
-                  {entry.reason && <span className="muted">{reasonLabel(entry.actor, entry.reason)}</span>}
+                  {(decision || entry.reason) && (
+                    <span className="muted">
+                      {[decision && actionLabel(decision), entry.reason && reasonLabel(entry.actor, entry.reason)]
+                        .filter(Boolean)
+                        .join(": ")}
+                    </span>
+                  )}
                 </span>
               </li>
             ))}
@@ -116,6 +122,33 @@ export function IncidentDetailView({ detail, role, csrf, onBack, onDecided, onSe
       </section>
     </article>
   );
+}
+
+type TimelineItem = { entry: HistoryEntry; decision?: string };
+
+/**
+ * 승인·반려 한 번은 사건 전이와 대응안 기록을 한 트랜잭션에서 하나씩 남긴다(control-plane의 ResponsePlans). 같은 결정이므로 한 줄로 보여 준다.
+ * 바로 이어지고 시각, 계정, 사유가 모두 같을 때만 합친다. 짝이 맞지 않는 기록은 숨기지 않고 따로 보여 준다.
+ */
+function timelineOf(history: HistoryEntry[]): TimelineItem[] {
+  const items: TimelineItem[] = [];
+  for (const entry of history) {
+    const last = items.at(-1);
+    if (
+      last &&
+      !last.decision &&
+      last.entry.toState &&
+      entry.subjectType === "response_plan" &&
+      entry.occurredAt === last.entry.occurredAt &&
+      entry.actor === last.entry.actor &&
+      entry.reason === last.entry.reason
+    ) {
+      last.decision = entry.action;
+    } else {
+      items.push({ entry });
+    }
+  }
+  return items;
 }
 
 function describe(entry: HistoryEntry): string {

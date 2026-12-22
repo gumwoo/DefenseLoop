@@ -547,6 +547,11 @@ class ApprovalFlowTest {
                         "INCIDENT_TRANSITION VALIDATED system:validator",
                         "INCIDENT_TRANSITION APPROVED user:operator",
                         "PLAN_APPROVED - user:operator");
+        // 콘솔은 시각과 사유까지 같은 두 기록을 결정 하나로 보고 한 줄로 합친다.
+        JsonNode transition = detail.get("history").get(2);
+        JsonNode decision = detail.get("history").get(3);
+        assertThat(decision.get("occurredAt")).isEqualTo(transition.get("occurredAt"));
+        assertThat(decision.get("reason")).isEqualTo(transition.get("reason"));
     }
 
     /** 스키마를 통과했다는 것은 검증 규칙을 통과했다는 뜻이 아니다. 상태와 기록으로 판단한다. */
