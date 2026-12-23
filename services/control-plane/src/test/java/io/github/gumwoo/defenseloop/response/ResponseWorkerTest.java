@@ -1380,6 +1380,16 @@ class ResponseWorkerTest {
             }
 
             @Override
+            public WafLogFormat format() {
+                return WafLogFormat.CORAZA_AUDIT_JSON;
+            }
+
+            @Override
+            public Duration maxDelay() {
+                return Duration.ofMinutes(1);
+            }
+
+            @Override
             public void collect(Duration period) {
                 collect.accept(period);
             }

@@ -163,6 +163,27 @@ class AwsWafLogsTest {
                 .isEqualTo(Duration.ofHours(1).toMillis());
     }
 
+    /** 로그를 늘 읽는 쪽과 재검증은 서로 다른 시각부터 읽는다. 자리를 나누면 한쪽이 부를 때마다 다른 쪽은 처음부터 다시 읽어, 로그가 많으면 끝까지 가지 못한다. */
+    @Test
+    void newReaderKeepsItsOwnPlace() {
+        pages.add(List.of());
+        pages.add(List.of());
+        pages.add(List.of());
+        WafLogSource replay = source(Duration.ZERO);
+        WafLogSource watch = replay.newReader();
+
+        readOnePage(replay, 60);
+        readOnePage(watch, 1_200);
+        readOnePage(replay, 60);
+        readOnePage(watch, 1_200);
+
+        assertThat(watch.assetId()).isEqualTo(replay.assetId());
+        assertThat(requests)
+                .extracting(request -> request.path("nextToken").asString(""))
+                .containsExactly("", "", "1", "1");
+        assertThat(requests.get(3).path("startTime")).isEqualTo(requests.get(1).path("startTime"));
+    }
+
     /** 토큰이 거절되면 다음에는 처음부터 읽는다. 호출이 몰려 거절됐을 때도 그러면, 로그가 많을 때 끝까지 가지 못한다. */
     @ParameterizedTest
     @CsvSource({"InvalidParameterException, ''", "ThrottlingException, 1"})

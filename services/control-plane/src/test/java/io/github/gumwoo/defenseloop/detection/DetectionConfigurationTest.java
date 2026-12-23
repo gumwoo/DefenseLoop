@@ -21,8 +21,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 class DetectionConfigurationTest {
 
     private static final String[] ASSETS = {
-        "defenseloop.detection.coraza.waf-asset-id=asset-coraza-crs",
-        "defenseloop.detection.coraza.app-asset-id=asset-juice-shop"
+        "defenseloop.detection.waf-asset-id=asset-coraza-crs", "defenseloop.detection.app-asset-id=asset-juice-shop"
     };
 
     private final ApplicationContextRunner context = new ApplicationContextRunner()
@@ -54,6 +53,16 @@ class DetectionConfigurationTest {
         });
     }
 
+    /** local과 함께 켠다. 로그를 읽는 곳과 정책을 바꾸는 곳이 같은 WAF여야 한다. */
+    @Test
+    void awsProfileWatchesTheAwsWaf() {
+        Properties aws = yaml("application-aws.yaml");
+        assertThat(aws.getProperty("defenseloop.detection.waf-asset-id"))
+                .isEqualTo(aws.getProperty("defenseloop.waflog.aws-waf.asset-id"))
+                .isEqualTo(aws.getProperty("defenseloop.execution.aws-waf.asset-id"));
+        assertThat(aws).doesNotContainKey("defenseloop.detection.enabled");
+    }
+
     /** 자산을 적은 local 프로필도 켜지는 않는다. */
     @Test
     void shippedFilesLeaveItOff() {
@@ -71,10 +80,22 @@ class DetectionConfigurationTest {
                         assertThat(app).getFailure().rootCause().hasMessage("no WAF log source for asset-coraza-crs"));
     }
 
+    /** 재검증이 쓰는 것을 그대로 쓰면 서로 읽던 자리를 잃는다. */
+    @Test
+    void doesNotShareTheReaderWithReverification() {
+        WafLogSource shared = logsOf("asset-coraza-crs");
+        WafLogSource own = logsOf("asset-coraza-crs");
+        when(shared.newReader()).thenReturn(own);
+        enabled.withBean(WafLogSource.class, () -> shared)
+                .run(app -> assertThat(app.getBean(WafLogWatch.class))
+                        .extracting("logs")
+                        .isSameAs(own));
+    }
+
     @Test
     void wrongSettingsStopTheStart() {
-        fails("defenseloop.detection.coraza.waf-asset-id=", "waf-asset-id is required");
-        fails("defenseloop.detection.coraza.app-asset-id=", "app-asset-id is required");
+        fails("defenseloop.detection.waf-asset-id=", "waf-asset-id is required");
+        fails("defenseloop.detection.app-asset-id=", "app-asset-id is required");
         fails("defenseloop.detection.interval=0s", "interval must be positive");
         fails("defenseloop.detection.gathering=-1s", "gathering must not be negative");
         fails("defenseloop.detection.max-evidence=0", "max-evidence must be positive");

@@ -1,5 +1,7 @@
 # 미니 스택의 AWS WAF를 실제로 바꾼다. local과 함께 켠다(just control-plane-run-aws). AWS_WAF_* 값은 scripts/with-mini-stack.py가 만든다.
 defenseloop:
+  detection: # local의 값을 덮어쓴다. 앱의 자산은 같다
+    waf-asset-id: asset-aws-waf
   response:
     normal-request-rules:
       asset-aws-waf: classpath:policies/aws-managed-normal-request-rules.json

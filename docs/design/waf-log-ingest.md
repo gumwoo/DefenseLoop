@@ -31,14 +31,14 @@
 
 ## AWS 로그 가져오기
 
-[`AwsWafLogs`](../../services/control-plane/src/main/java/io/github/gumwoo/defenseloop/waflog/AwsWafLogs.java)가 Web ACL이 로그를 보내는 CloudWatch Logs 로그 그룹을 `FilterLogEvents`로 읽는다. 재검증이 보낸 요청의 결과를 볼 때만 부른다.
+[`AwsWafLogs`](../../services/control-plane/src/main/java/io/github/gumwoo/defenseloop/waflog/AwsWafLogs.java)가 Web ACL이 로그를 보내는 CloudWatch Logs 로그 그룹을 `FilterLogEvents`로 읽는다. 재검증이 보낸 요청의 결과를 볼 때 부르고, [WAF 로그로 사건 만들기](waf-incident.md)를 켜면 1분마다도 부른다. 둘은 읽던 자리를 따로 기억한다.
 
 - 로그 그룹 하나에는 Web ACL 하나의 로그만 있어야 한다. 읽은 기록이 어느 Web ACL의 것인지 가리지 않는다.
 - `nextToken`이 없을 때까지 읽는다. 빈 페이지 뒤에도 로그가 있을 수 있다([API 문서](https://docs.aws.amazon.com/AmazonCloudWatchLogs/latest/APIReference/API_FilterLogEvents.html)).
 - 물어본 기간보다 5분 앞부터 읽는다. Kubernetes와 달리 지난 시간이 아니라 시각으로 물어야 해서, 이 PC의 시계가 앞서 있으면 방금 남은 로그를 놓친다. 시계가 그보다 더 틀리면 AWS가 서명을 거절하므로 오류로 드러난다. [문서](https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_sigv.html)는 "대부분" 5분 안에 도착해야 한다고 하고, 2026-12-23에 이 API에 서명 시각을 5분 넘게 앞뒤로 바꿔 보내니 둘 다 거절했다(원자료 없음).
 - 30초가 지나면 다음 페이지를 읽지 않고 예외로 끝낸다. 재검증 작업의 lease(2분)를 넘기지 않으려는 것이다. 읽은 로그는 저장돼 있고, 다음에 부르면 그 자리에서 이어 읽는다. 읽다가 실패해도(호출 제한, 시간 초과 등) 같다. 토큰이 거절될 때만 처음부터 읽는다. 오래된 것부터 오고 5분 앞부터 읽으므로, 매번 처음부터 읽으면 다른 요청이 많을 때 재검증 요청의 로그까지 가지 못한다. 끝까지 읽은 다음에는 다시 처음부터 읽는다. 앞쪽 시각의 로그가 늦게 올 수 있다.
 - 이미 지나온 시각의 로그가 늦게 오면 끝까지 읽고 처음으로 돌아가야 보인다. 끝 시각을 정하지 않아 재검증과 상관없는 뒤쪽 로그까지 모두 지나야 한다. 그래서 한 번에 다 읽지 못할 만큼 로그가 많고 재검증 요청의 로그가 늦으면, 로그가 와 있는데도 "알 수 없음"으로 끝날 수 있다.
-- 거절되면(`ThrottlingException` 등) 다시 시도하지 않고 예외를 올린다. 재검증은 다음 확인 때 다시 부른다. 서울 리전의 한도는 계정마다 초당 10번이고 늘릴 수 없다([한도](https://docs.aws.amazon.com/AmazonCloudWatch/latest/logs/cloudwatch_limits_cwl.html)).
+- 거절되면(`ThrottlingException` 등) 다시 시도하지 않고 예외를 올린다. 재검증은 다음 확인 때, 사건 만들기는 다음 주기에 다시 부른다. 서울 리전의 한도는 계정마다 초당 10번이고 늘릴 수 없다([한도](https://docs.aws.amazon.com/AmazonCloudWatch/latest/logs/cloudwatch_limits_cwl.html)).
 - 권한은 정책을 바꾸는 실행기와 다른 역할(`waf-log-reader`)을 쓴다. 이 로그 그룹 하나의 `FilterLogEvents`만 갖는다([`waf_log_reader.tf`](../../infra/terraform/mini-stack/waf_log_reader.tf)). 역할이 나뉘는 것은 프로필을 따로 쓰는 이 PC에서만이다. EKS의 Pod Identity는 서비스 계정 하나에 역할 하나라([문서](https://docs.aws.amazon.com/eks/latest/userguide/pod-identities.html)), control-plane을 그대로 띄우면 역할 하나가 두 권한을 모두 갖는다.
 - 설정은 `defenseloop.waflog.aws-waf.*`(`asset-id`, `region`, `profile`, `log-group`)다. `profile`은 이 PC에서만 쓴다.
 - CloudWatch Logs도 [ADR-004](../adr/ADR-004-aws-raw-json.md)에서 만든 클라이언트로 부른다. 그 ADR이 AWS의 다른 API를 부르게 되면 다시 검토하라고 해서 다시 봤다. 읽기만 하므로 설정이 지워질 걱정은 없고, 호출이 하나뿐이라 SDK의 서비스 클라이언트를 더하지 않았다.
@@ -126,6 +126,5 @@ ALB가 WAF 앞에서 400으로 끊은 요청은 로그가 없다. 루트 위로 
 
 ## 아직 하지 않은 것
 
-- AWS 로그를 늘 가져오기. 지금은 재검증이 보낸 요청의 결과를 볼 때만 CloudWatch Logs에서 가져온다. Coraza의 로그([`CorazaPodLogs`](../../services/control-plane/src/main/java/io/github/gumwoo/defenseloop/waflog/CorazaPodLogs.java))는 [WAF 로그로 사건 만들기](waf-incident.md)를 켜면 1분마다 가져온다.
 - 보존 기간과 삭제. 근거로 붙은 이벤트는 지울 수 없다(외래 키).
 - 처리량. 줄마다 INSERT 한 번이다. 측정하지 않았다.

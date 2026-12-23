@@ -3,7 +3,7 @@
 저장한 WAF 로그(`waf_event`, [WAF 로그 수집](waf-log-ingest.md))를 사건으로 묶고, 그 로그를 사건의 근거로 붙이는 규칙이다.
 
 - 구현은 `detection` 모듈이다. [`RequestGroup`](../../services/control-plane/src/main/java/io/github/gumwoo/defenseloop/detection/RequestGroup.java)이 묶는 기준을, [`WafIncidents`](../../services/control-plane/src/main/java/io/github/gumwoo/defenseloop/detection/WafIncidents.java)가 사건 만들기와 근거 붙이기를, [`WafLogWatch`](../../services/control-plane/src/main/java/io/github/gumwoo/defenseloop/detection/WafLogWatch.java)가 로그를 주기마다 읽는 일을 한다. 테이블은 [`V9__waf_incident.sql`](../../services/control-plane/src/main/resources/db/migration/V9__waf_incident.sql)이다.
-- 기본으로 꺼져 있다. 환경 변수 `DEFENSELOOP_DETECTION_ENABLED=true`를 주고 띄우면 켜진다. 지금은 로컬 Coraza의 로그만 읽는다.
+- 기본으로 꺼져 있다. 환경 변수 `DEFENSELOOP_DETECTION_ENABLED=true`를 주고 띄우면 켜진다. 설정에 적은 WAF 하나의 로그를 읽는다. `local` 프로필은 로컬 Coraza를, 함께 켜는 `aws` 프로필은 미니 스택의 AWS WAF를 적는다.
 - 근거를 붙인 사건은 `TRIAGED`에서 분석을 기다린다. [규칙으로 하는 분석](rule-analysis.md)을 켜면 이어서 분석하고, 꺼 두면 거기서 멈춘다. CVE 근거는 붙이지 않는다.
 
 ## 정한 것
@@ -77,8 +77,12 @@
 ## 로그 읽기
 
 - 1분마다 그 WAF의 로그를 가져와 저장하고, 아직 묶지 않은 이벤트를 묶는다. 재검증이 저장한 이벤트도 여기서 묶는다. 로그를 읽지 못해도 이미 저장된 것은 묶는다.
-- 어디까지 읽었는지 `waf_log_read`에 남기고, 거기서 1분 겹쳐 읽는다. 읽지 못했거나 앱이 꺼져 있었으면 다음에 그 자리부터 읽는다. 저장된 마지막 이벤트로 짐작하면 안 된다. 꺼진 사이에 재검증이 자기 요청의 로그를 저장했으면 그 앞을 건너뛴다.
-- 처음 켤 때는 그때부터 읽는다. Kubernetes에는 초 단위로만 요청할 수 있어 최대 1초 앞의 로그까지 들어온다. 새 DB에는 예전 재검증의 시험 ID가 없어서, 거슬러 읽으면 그 요청이 사건이 된다. 이미 저장된 이벤트는 켜기 전의 것도 묶는다. 저장할 때 쓴 DB라 재검증의 시험 ID도 있다.
+- 어디까지 읽었는지 `waf_log_read`에 남기고, 거기서 로그가 늦게 올 수 있는 만큼 겹쳐 읽는다(`WafLogSource.maxDelay`). Coraza는 1분, AWS WAF는 15분이다. 읽지 못했거나 앱이 꺼져 있었으면 다음에 그 자리부터 읽는다. 저장된 마지막 이벤트로 짐작하면 안 된다. 꺼진 사이에 재검증이 자기 요청의 로그를 저장했으면 그 앞을 건너뛴다.
+- 처음 켤 때는 그때부터 읽는다. Kubernetes에는 초 단위로만 요청할 수 있어 최대 1초 앞의 로그까지 들어온다. AWS는 시계가 다를 때를 대비해 5분 더 앞부터 읽으므로 켜기 전 5분의 로그도 들어온다. 새 DB에는 예전 재검증의 시험 ID가 없어서, 거슬러 읽으면 그 요청이 사건이 된다. 이미 저장된 이벤트는 켜기 전의 것도 묶는다. 저장할 때 쓴 DB라 재검증의 시험 ID도 있다.
+- AWS는 한 번에 30초까지만 읽고 다음 주기에 이어 읽는다([AWS 로그 가져오기](waf-log-ingest.md#aws-로그-가져오기)).
+  - 재검증도 같은 로그를 읽으므로 읽던 자리를 따로 기억한다(`WafLogSource.newReader`). 자리가 하나면 서로 다른 시각부터 읽는 둘이 부를 때마다 상대의 자리를 지운다. 잠금도 따로라, 여기서 오래 읽어도 재검증은 기다리지 않는다.
+  - 여러 번에 나눠 읽었으면 다 읽은 때가 아니라 읽기 시작한 때까지 읽은 것으로 남긴다. 로그의 시각 순으로 이어 읽으므로, 그사이에 이미 지나온 시각의 로그가 늦게 와도 그때는 보지 못한다. 다음에 다시 읽어서 찾는다.
+- 읽지 못하다가 다시 읽은 때도 처음 실패한 때까지만 읽은 것으로 남긴다. 나눠 읽은 것과 구분하지 않아서다. 로그를 놓치지는 않지만, 읽지 못한 동안의 로그를 다음 주기에 한 번 더 읽는다. Coraza도 같다.
 - 어느 이벤트를 봤는지는 이벤트마다 `waf_event.grouped_at`에 남긴다. "마지막으로 본 ID"만 기억하면 안 된다. 재검증과 이 기능이 함께 로그를 저장하므로, 작은 ID가 큰 ID보다 늦게 커밋되면 영영 보지 못한다.
 - 전용 스레드로 돈다. `@Scheduled`는 대응을 적용하고 되돌리는 워커와 스레드 하나를 나눠 쓴다.
 - control-plane을 둘 띄워도 WAF마다 하나씩만 묶는다(advisory lock).
@@ -87,15 +91,15 @@
 
 기본값은 재서 고른 것이 아니라 정한 값이다.
 
-| 키                                          | 기본값  | 뜻                                                  |
-| ------------------------------------------- | ------- | --------------------------------------------------- |
-| `defenseloop.detection.enabled`             | `false` | 켤지                                                |
-| `defenseloop.detection.interval`            | `1m`    | 로그를 읽는 간격                                    |
-| `defenseloop.detection.gathering`           | `1m`    | 사건을 만들고 요청을 모으는 시간                    |
-| `defenseloop.detection.max-evidence`        | `20`    | 사건 하나에 붙일 근거 수                            |
-| `defenseloop.detection.max-open-paths`      | `10`    | 경로마다 따로 둘 사건 수                            |
-| `defenseloop.detection.coraza.waf-asset-id` | 없음    | 대응할 WAF의 자산 ID. `local` 프로필이 넣는다       |
-| `defenseloop.detection.coraza.app-asset-id` | 없음    | WAF 뒤에 있는 앱의 자산 ID. `local` 프로필이 넣는다 |
+| 키                                     | 기본값  | 뜻                                                                               |
+| -------------------------------------- | ------- | -------------------------------------------------------------------------------- |
+| `defenseloop.detection.enabled`        | `false` | 켤지                                                                             |
+| `defenseloop.detection.waf-asset-id`   | 없음    | 로그를 읽고 대응할 WAF의 자산 ID. `local` 프로필이 넣고, `aws` 프로필이 덮어쓴다 |
+| `defenseloop.detection.app-asset-id`   | 없음    | WAF 뒤에 있는 앱의 자산 ID. `local` 프로필이 넣는다                              |
+| `defenseloop.detection.interval`       | `1m`    | 로그를 읽는 간격                                                                 |
+| `defenseloop.detection.gathering`      | `1m`    | 사건을 만들고 요청을 모으는 시간                                                 |
+| `defenseloop.detection.max-evidence`   | `20`    | 사건 하나에 붙일 근거 수                                                         |
+| `defenseloop.detection.max-open-paths` | `10`    | 경로마다 따로 둘 사건 수                                                         |
 
 켰는데 그 WAF의 로그를 읽을 곳(`WafLogSource`)이 없으면 앱이 시작하지 않는다.
 
@@ -115,6 +119,9 @@
 - 같은 요청이 다른 종류로 세어질 수 있다. 여러 인자가 한 규칙에 걸리면 Coraza가 그 가운데 어느 값을 먼저 남길지 정해져 있지 않다. 그만큼 가짓수가 늘고 근거 자리를 더 쓴다.
 - 규칙에 걸리지 않은 공격은 사건이 되지 않는다. 위의 기록에서 공격 48건 가운데 3건이다(`attack-0029`, `0031`, `0038`).
 - 1분 사이에 WAF가 다시 시작하거나 로그 파일이 바뀌면 그 사이의 로그는 읽지 못한다. 읽고 저장하는 데 1분이 넘게 걸리면 그만큼 다음 읽기가 늦어져 이런 일이 더 잘 생긴다. Kubernetes의 Pod 로그는 지금 컨테이너의 지금 파일만 읽는다. [재시작](waf-adapter.md#한계)과 [파일 교체](reverification.md#한계) 모두 밖에서 일으킬 수 있다.
+- AWS의 로그가 15분보다 늦게 오면 읽지 못할 수 있다. 15분은 [AWS가 보통 최대라고 하는 10분](waf-log-ingest.md#aws-로그-가져오기)에 여유를 더한 값이다. AWS가 보내지 않은 로그의 요청도 사건이 되지 않는다.
+- AWS는 앞서 읽은 15분과 시계 차이 5분을 1분마다 다시 읽는다. 로그 하나를 스무 번쯤 받아 저장된 것인지 확인하는 셈이라, 요청이 많으면 읽는 데 걸리는 시간이 그만큼 는다. 한 번에 30초까지만 읽고 1분을 쉬므로, 그 사이에 다 읽지 못할 만큼 쌓이면 사건이 점점 늦게 생긴다. 어느 정도의 요청까지 따라가는지는 재지 않았다. 재검증과 [초당 호출 한도](waf-log-ingest.md#aws-로그-가져오기)도 나눠 쓴다.
+- DB를 새로 만들고 AWS WAF에 붙이면, 켜기 전 5분 안에 다른 DB로 돌린 재검증의 요청이 사건이 된다. 로컬에서는 앱을 띄울 때마다 DB가 새로 생기므로 마지막 요청에서 5분이 지난 뒤에 띄운다.
 - 로컬에서 WAF를 IP(`http://127.0.0.1:…`)로 부르면 모든 요청이 `920350`에 걸린다. 정상 방문도 사건이 되고, 대응안에 `920350` 차단이 들어가 적용하면 IP로 부른 요청이 모두 막힌다. [규칙으로 하는 분석](rule-analysis.md)은 이 규칙이 걸린 사건에 차단을 제안하지 않고 사람에게 넘긴다. 로컬에서 시험할 때는 `localhost`로 부르거나 `Host`에 이름을 넣는다.
 - 재검증 요청의 시험 ID를 알아낸 사람이 같은 ID로 공격을 보내고, 그 로그가 재검증 요청의 로그보다 먼저 저장되면 그 공격은 사건이 되지 않는다. 시험 ID는 요청마다 새로 만들고, WAF와 그 뒤의 앱만 본다.
 - 사건이 끝난 시각은 DB의 시계고 요청 시각은 WAF의 시계다. WAF의 시계가 느리면 끝난 직후에 온 요청이 끝난 사건에 세어지고, 빠르면 끝나기 직전에 온 요청으로 새 사건이 생긴다. 앱이 꺼진 사이에 이 PC의 시계가 뒤로 가면 그만큼의 로그를 읽지 않는다.
@@ -125,5 +132,6 @@
 
 ## 아직 하지 않은 것
 
-- AWS WAF의 로그를 늘 읽는 것. 묶는 규칙은 AWS 로그에도 맞게 만들어 테스트했지만 켜는 설정이 없다. AWS 로그를 가져오는 코드(`AwsWafLogs`)는 한 번에 다 읽지 못하면 읽던 자리를 기억했다가 이어 읽는데, 그 자리를 하나만 기억한다. 여기서도 부르면 재검증이 읽던 자리를 잃고 처음부터 다시 읽는다. 미니 스택에서 요청 242건을 보냈을 때 로그 239건이 각각 최대 20.4초 만에 저장됐다([측정](../../experiments/probe-aws-waf-request-set/README.md)). 계속 들어오는 요청으로는 재지 않았다.
+- 실제 AWS WAF의 로그를 늘 읽어 사건까지 만들어 보는 것. 지금은 CloudWatch Logs를 흉내 낸 서버로만 시험했다. 다음 미니 스택 회차에서 본다([순서](../../infra/terraform/mini-stack/README.md#볼-것)). 1회차에서 요청 242건을 보냈을 때 로그 239건이 각각 최대 20.4초 만에 저장됐다([측정](../../experiments/probe-aws-waf-request-set/README.md)). 계속 들어오는 요청으로는 재지 않았다.
+- WAF 둘을 함께 읽는 것. 설정에 하나만 적을 수 있다. 읽은 자리는 WAF마다 남기지만 로그는 형식(Coraza, AWS WAF)으로만 나눠 묶으므로, AWS WAF 둘을 읽으려면 묶는 쪽도 고쳐야 한다.
 - 근거의 길이 제한. 경로와 쿼리를 자르지 않고 넣는다. 규칙에 걸린 값은 저장할 때 규칙마다 280자에서 자른다. 모델에 넣을 때 얼마나 자를지는 분석 단계에서 정한다.

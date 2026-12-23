@@ -37,10 +37,21 @@ class WafLogWatchTest {
 
         private final List<Duration> read = new ArrayList<>();
         private boolean broken;
+        private Duration maxDelay = MINUTE;
 
         @Override
         public String assetId() {
             return "asset-coraza-crs";
+        }
+
+        @Override
+        public WafLogFormat format() {
+            return WafLogFormat.CORAZA_AUDIT_JSON;
+        }
+
+        @Override
+        public Duration maxDelay() {
+            return maxDelay;
         }
 
         @Override
@@ -85,6 +96,23 @@ class WafLogWatchTest {
             restarted.run();
         }
         assertThat(logs.read.getLast()).isEqualTo(Duration.ofSeconds(70));
+    }
+
+    /** AWS의 로그는 요청이 오고 몇 분 뒤에 올 수도 있다. 처음 켠 때보다 앞은 여전히 달라고 하지 않는다. */
+    @Test
+    void overlapsAsMuchAsTheLogsCanBeLate() {
+        logs.maxDelay = Duration.ofMinutes(15);
+        try (WafLogWatch watch = watch(MINUTE)) {
+            watch.run();
+            pass(Duration.ofMinutes(10));
+            watch.run();
+            pass(Duration.ofMinutes(10));
+            watch.run();
+            pass(MINUTE);
+            watch.run();
+        }
+        assertThat(logs.read)
+                .containsExactly(Duration.ZERO, Duration.ofMinutes(10), Duration.ofMinutes(20), Duration.ofMinutes(16));
     }
 
     /** 꺼진 사이에 재검증이 저장한 이벤트가 있어도, 이 기능이 마지막으로 읽은 데부터 읽는다. */
@@ -138,6 +166,28 @@ class WafLogWatchTest {
         }
         assertThat(logs.read).containsExactly(Duration.ZERO, MINUTE, Duration.ofMinutes(4));
         verify(incidents, times(5)).update();
+    }
+
+    /** 나눠 읽는 동안 이미 지나온 시각의 로그가 늦게 올 수 있다. 다 읽은 때부터 겹치면 그 로그를 영영 읽지 않는다. */
+    @Test
+    void readingInPartsOverlapsFromWhenItBegan() {
+        try (WafLogWatch watch = watch(MINUTE)) {
+            watch.run();
+            pass(Duration.ofMinutes(10));
+            logs.broken = true;
+            watch.run();
+            pass(Duration.ofMinutes(5));
+            watch.run();
+            logs.broken = false;
+            pass(Duration.ofMinutes(5));
+            watch.run();
+            pass(MINUTE);
+            watch.run(); // 10분에 읽기 시작해 20분에 다 읽었다. 9분부터 다시 읽는다.
+            pass(MINUTE);
+            watch.run();
+        }
+        assertThat(logs.read)
+                .containsExactly(Duration.ZERO, Duration.ofMinutes(20), Duration.ofMinutes(12), Duration.ofMinutes(2));
     }
 
     /** 묶다가 실패해도 다음 주기에 다시 돈다. */

@@ -1,16 +1,20 @@
 package io.github.gumwoo.defenseloop.waflog;
 
+import java.io.BufferedReader;
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.StringReader;
 import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.function.Supplier;
 import java.util.stream.Stream;
 import org.springframework.core.io.ClassPathResource;
 import org.yaml.snakeyaml.Yaml;
@@ -96,5 +100,34 @@ public final class CorazaLog {
         } catch (IOException e) {
             throw new UncheckedIOException(e);
         }
+    }
+
+    /** 부를 때마다 지금까지의 로그를 모두 넣는 소스. */
+    public static WafLogSource source(String assetId, Supplier<String> log, WafLogIngest ingest) {
+        return new WafLogSource() {
+            @Override
+            public String assetId() {
+                return assetId;
+            }
+
+            @Override
+            public WafLogFormat format() {
+                return WafLogFormat.CORAZA_AUDIT_JSON;
+            }
+
+            @Override
+            public Duration maxDelay() {
+                return Duration.ofMinutes(1);
+            }
+
+            @Override
+            public void collect(Duration period) {
+                try {
+                    ingest.ingest(format(), new BufferedReader(new StringReader(log.get())));
+                } catch (IOException e) {
+                    throw new UncheckedIOException(e);
+                }
+            }
+        };
     }
 }
