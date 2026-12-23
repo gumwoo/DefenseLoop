@@ -52,7 +52,7 @@ FAKE_ID = "Zk3xQm8RtY2wLp7Vb"  # 리뷰·패스키 ID 모양의 지어낸 값
 class Slot:
     point: str  # v0과 같은 표기. 헤더에 넣는 것은 헤더 이름만 적는다.
     area: str
-    status: int  # 정상 값을 넣었을 때 WAF 없이 앱이 돌려줄 코드. 앱 소스를 읽고 정한 값이고 보내서 확인하지 않았다.
+    status: int  # 정상 값을 넣었을 때 WAF 없이 앱이 돌려줄 코드. 앱 소스를 읽고 정했고 앱에 직접 보내 확인했다.
     uri: str
     body: dict[str, object] | None = None
     form: bool = False
@@ -785,7 +785,7 @@ def write(items: list[Item], groups: Groups) -> None:
         "target_app": v0.JUICE_SHOP_IMAGE,
         "test_id_header": v0.TEST_ID_HEADER,
         "label_rule": "파일로 정한다. benign.yaml은 정상, attack.yaml은 위험. 기준은 waf/requests/README.md",
-        "expected_status_rule": "정상 요청은 앱 소스를 읽고 정한 코드(보내서 확인하지 않음), 위험 요청은 403(차단)",
+        "expected_status_rule": "정상 요청은 앱 소스를 읽고 정한 코드(앱에 직접 보내 확인함), 위험 요청은 403(차단)",
         "candidate_rule": "사건 후보는 한 번 실행했을 때 걸릴 것으로 보고 고른 요청의 수다. 측정값이 아니다. "
         "고정 테스트는 그룹마다 유형별 5건까지만 셌다.",
         "holdout": {"categories": sorted(HOLDOUT_CATEGORIES), "areas": sorted(HOLDOUT_AREAS)},

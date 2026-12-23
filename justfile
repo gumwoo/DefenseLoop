@@ -230,6 +230,10 @@ aws-plan stack profile="defenseloop":
 aws-measure:
     uv run --project {{agent}} python scripts/with-mini-stack.py uv run --project {{agent}} python experiments/probe-aws-waf-request-set/run.py
 
+# 평가용 요청 세트 v1을 분할마다 따로 보내고 기록한다. mode는 observe(모든 규칙이 관측)나 block(공격을 찾는 규칙이 차단)
+aws-measure-v1 mode:
+    uv run --project {{agent}} python scripts/with-mini-stack.py uv run --project {{agent}} python experiments/probe-aws-waf-request-set/run.py v1 {{mode}}
+
 # just aws-measure와 just normal-request-rules를 먼저 돌린다. 순서는 infra/terraform/mini-stack/README.md에 있다.
 # control-plane을 미니 스택의 AWS WAF에 연결해 띄운다. 승인하면 Web ACL이 실제로 바뀐다.
 control-plane-run-aws env=".env":

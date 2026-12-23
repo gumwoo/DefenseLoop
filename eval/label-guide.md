@@ -49,6 +49,12 @@ CRS는 걸린 규칙의 점수를 더해 임계값을 넘으면 949110이 요청
 - 내용 규칙: CRS 공격 탐지 파일(REQUEST-913 스캐너 탐지, REQUEST-930~944 애플리케이션 공격)의 규칙. v0 실행에서 걸린 나머지 27개 규칙은 ID 앞 세 자리가 913·930·932·933·941·942·944로, 모두 이 파일들의 번호다.
 - 위 셋에 들지 않는 규칙(예: REQUEST-920 프로토콜 규칙)이 걸린 요청은 그 규칙을 분류할 때까지 `unknown`으로 둔다. v0 실행의 시험 요청에는 이런 규칙이 걸리지 않았다.
 
+AWS 관리형 규칙도 같은 기준으로 나눈다. 요청에 든 공격을 찾으면 내용 규칙, 요청의 형태만 보면 정책 규칙이다(이 기준서의 결정). 요청 세트를 AWS WAF로 보내기 전에 AWS의 규칙 설명([기본 그룹](https://docs.aws.amazon.com/waf/latest/developerguide/aws-managed-rule-groups-baseline.html), [용도별 그룹](https://docs.aws.amazon.com/waf/latest/developerguide/aws-managed-rule-groups-use-case.html))과 CRS 규칙 파일만 읽고 정했다. 측정 결과를 보고 옮기지 않는다.
+
+- 정책 규칙: 요청의 크기(`SizeRestrictions_*`), 메서드(`PROPFIND_METHOD`), 헤더(`NoUserAgent_HEADER`, `Host_localhost_HEADER`), 확장자(`RestrictedExtensions_*`)를 보는 9개. CRS에서 비슷한 일을 하는 규칙은 911(메서드)과 920(프로토콜: User-Agent 없음, 인자 크기, 경로의 확장자)에 있다. `Host: localhost`나 쿠키·경로의 길이를 보는 규칙처럼 CRS에 짝이 없는 것도 형태를 보므로 여기 넣는다. 목록은 [`request-form-rules.json`](../infra/terraform/mini-stack/request-form-rules.json)에 있다.
+- 내용 규칙: 미니 스택에 넣은 규칙 그룹 4개의 나머지 36개. 스캐너의 User-Agent를 보는 `UserAgent_BadBots_HEADER`(CRS 913)와 위험한 경로를 보는 `ExploitablePaths_URIPATH`(CRS 930)도 여기다.
+- AWS WAF는 점수를 더하지 않고 규칙 하나가 요청을 끝낸다. 그래서 끝낸 규칙이 내용 규칙이면, 관측으로 둔 정책 규칙이 함께 걸렸어도 내용 차단이다. 내용 규칙만으로 막혔는지 알 수 있어 다시 실행하지 않는다. 막힌 요청의 로그에는 끝낸 규칙 뒤의 규칙이 없으므로, 걸린 규칙을 모두 보려면 같은 요청의 관측 실행 기록을 본다.
+
 | 판정        | 조건                                                                                           |
 | ----------- | ---------------------------------------------------------------------------------------------- |
 | 내용 차단   | WAF가 막았고, 걸린 규칙이 내용 규칙뿐이다                                                      |
@@ -268,7 +274,7 @@ v0 실행 결과에 적용하면 다음과 같다. 로컬 Coraza에서 한 번 �
 - 위험 세트를 앱에 직접 보내는 실행과, 범주별로 무엇을 `appImpact` 응답 신호로 볼지(4-1절).
 - S2에서 무엇을 완화 근거(`mitigationVerified`)로 볼지.
 - 요청 세트에 요청별 기대 규칙이 없다. 기획서 6절의 "차단됐지만 기대 규칙 아님"은 기대 규칙을 넣은 뒤 센다. AWS 관리형 규칙과 CRS는 규칙 ID가 달라 WAF마다 따로 적어야 한다.
-- AWS WAF 로그를 2-2절 판정으로 옮기는 방법. 미니 스택 회차에서 실제 로그로 정한다.
+- AWS WAF 로그를 2-2절 판정으로 옮기는 방법. 규칙을 나누는 기준과 막은 규칙을 보는 법은 2-2절에 정했다. 로그가 실제로 그 모양인지는 미니 스택 회차에서 확인한다.
 - 기획서 5절의 "사전 승인된 저위험 작업"을 조건부 자동화할 범위. 정하면 6절과 함께 고친다.
 - 악용 신호에 공개 PoC 단계를 둘지. cvelistV5의 CISA-ADP SSVC `Exploitation` 값에는 공개 PoC를 뜻하는 `poc`가 있다([CISA vulnrichment README](https://github.com/cisagov/vulnrichment)와 예시 레코드에서 확인).
 - 위험도에 자산 중요도(비즈니스 영향)를 넣을지. 기획서 7절은 비즈니스 영향도 함께 본다고 쓰지만 8절의 판정 조건은 세 가지다. v0은 세 가지로 두고, 이 이유로 표 밖 판정이 쌓이면 넣는다.

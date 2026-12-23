@@ -46,6 +46,17 @@ variable "managed_rules_count_only" {
   default     = true
 }
 
+variable "block_content_rules" {
+  description = "true면 공격을 찾는 규칙만 Block으로 올린다. 요청 형태를 보는 규칙(request-form-rules.json)은 Count로 남는다. 평가용 요청 세트를 막는 실행(just aws-measure-v1 block)에만 쓴다. 띄운 뒤에 값을 바꿔 적용하면 Web ACL을 지우고 새로 만든다."
+  type        = bool
+  default     = false
+
+  validation {
+    condition     = var.managed_rules_count_only || !var.block_content_rules
+    error_message = "managed_rules_count_only가 false면 덮어쓸 규칙이 없어 block_content_rules를 쓸 수 없다."
+  }
+}
+
 variable "waf_log_retention_days" {
   description = "WAF 로그 보관 일수. 스택을 지우면 로그 그룹도 지워지므로 결과는 destroy 전에 내보낸다."
   type        = number
