@@ -1,0 +1,158 @@
+{
+  "version": "eval-v1",
+  "seed": null,
+  "generator_sha256": {
+    "eval_v1.py": "6568b99c1acec34d065af1d70753515157a4bdc66e5a48a247e0e10b25008403",
+    "eval_v1_values.py": "a1494a059625c150f1254b8ac3e3a634dccb7c0f1b39c88380c5cf8a41c03ec9",
+    "generate.py": "f46733b63cbdf867d6144941ca49ab720f2f72adf99ca48a822283a555599b7a"
+  },
+  "format": "go-ftw v2.8.0 (ftw-tests-schema v3), cloud mode",
+  "target_app": "bkimminich/juice-shop:v20.5.0@sha256:c9fee339f833aafdcd7da115c9b99409f2766de5e2882f0267838efafbfedd09",
+  "test_id_header": "X-DefenseLoop-Test-Id",
+  "label_rule": "파일로 정한다. benign.yaml은 정상, attack.yaml은 위험. 기준은 waf/requests/README.md",
+  "expected_status_rule": "정상 요청은 앱 소스를 읽고 정한 코드(보내서 확인하지 않음), 위험 요청은 403(차단)",
+  "candidate_rule": "사건 후보는 한 번 실행했을 때 걸릴 것으로 보고 고른 요청의 수다. 측정값이 아니다. 고정 테스트는 그룹마다 유형별 5건까지만 셌다.",
+  "holdout": {
+    "categories": [
+      "cmdi"
+    ],
+    "areas": [
+      "배송지·결제수단"
+    ]
+  },
+  "sources": [
+    {
+      "name": "DefenseLoop 직접 작성",
+      "license": "저장소 라이선스를 따른다"
+    }
+  ],
+  "total": 533,
+  "splits": {
+    "test": {
+      "requests": {
+        "attack": 105,
+        "benign": 82
+      },
+      "points": {
+        "attack": 17,
+        "benign": 12
+      },
+      "candidate_incidents": {
+        "WAF_MISS": 105,
+        "WEB_ATTACK_BLOCKED": 105,
+        "WAF_FALSE_POSITIVE": 48
+      },
+      "groups": {
+        "WAF_MISS": 21,
+        "WEB_ATTACK_BLOCKED": 21,
+        "WAF_FALSE_POSITIVE": 12
+      }
+    },
+    "validation": {
+      "requests": {
+        "attack": 30,
+        "benign": 30
+      },
+      "points": {
+        "attack": 6,
+        "benign": 5
+      },
+      "candidate_incidents": {
+        "WAF_MISS": 30,
+        "WEB_ATTACK_BLOCKED": 30,
+        "WAF_FALSE_POSITIVE": 16
+      },
+      "groups": {
+        "WAF_MISS": 6,
+        "WEB_ATTACK_BLOCKED": 6,
+        "WAF_FALSE_POSITIVE": 4
+      }
+    },
+    "holdout": {
+      "requests": {
+        "attack": 80,
+        "benign": 26
+      },
+      "points": {
+        "attack": 14,
+        "benign": 4
+      },
+      "candidate_incidents": {
+        "WAF_MISS": 80,
+        "WEB_ATTACK_BLOCKED": 80,
+        "WAF_FALSE_POSITIVE": 16
+      },
+      "groups": {
+        "WAF_MISS": 16,
+        "WEB_ATTACK_BLOCKED": 16,
+        "WAF_FALSE_POSITIVE": 4
+      }
+    },
+    "train": {
+      "requests": {
+        "attack": 105,
+        "benign": 75
+      },
+      "points": {
+        "attack": 12,
+        "benign": 9
+      },
+      "candidate_incidents": {
+        "WAF_MISS": 105,
+        "WEB_ATTACK_BLOCKED": 105,
+        "WAF_FALSE_POSITIVE": 49
+      },
+      "groups": {
+        "WAF_MISS": 18,
+        "WEB_ATTACK_BLOCKED": 18,
+        "WAF_FALSE_POSITIVE": 7
+      }
+    }
+  },
+  "files": [
+    {
+      "file": "test/attack.yaml",
+      "count": 105,
+      "sha256": "bfe30a1e4e8c0e99ed9c3cfccf6f66faaffcbfff561b0e7589d0f1f8f4d7edc1"
+    },
+    {
+      "file": "test/benign.yaml",
+      "count": 82,
+      "sha256": "662260e2d335152dffe391d9bb402d2b6aa5357694b3c6c084c9c93c912a0fcb"
+    },
+    {
+      "file": "validation/attack.yaml",
+      "count": 30,
+      "sha256": "937eca0e0bf4ac51a58294f83028ee4711ebec66c60380c1e6b155451cb3f511"
+    },
+    {
+      "file": "validation/benign.yaml",
+      "count": 30,
+      "sha256": "22d9e999e68abc2f24ba027011d9d91db426ba0651a4c910732522010cc6200f"
+    },
+    {
+      "file": "holdout/attack.yaml",
+      "count": 80,
+      "sha256": "72333e99c623e5cff2b4229452318b44666ab0dbf99f920b9103c9e231c93deb"
+    },
+    {
+      "file": "holdout/benign.yaml",
+      "count": 26,
+      "sha256": "0d84991952aaaaaaef6de232604d29ad2373b4420aa244352ffe00a1ea4062bd"
+    },
+    {
+      "file": "train/attack.yaml",
+      "count": 105,
+      "sha256": "af7fecd0f6a00304cf47ff5b98effe3ed3285d29a5bb899805616089c5e42be6"
+    },
+    {
+      "file": "train/benign.yaml",
+      "count": 75,
+      "sha256": "bbb972ed18b085422256c9e27b2f072a345d645ba296a114da232626272af597"
+    }
+  ],
+  "index": {
+    "file": "requests.jsonl",
+    "sha256": "b09e617c1a20b40e66d14ec17436a18dff8f5c3c7fb1b888185cf28d64eba2f2"
+  }
+}
