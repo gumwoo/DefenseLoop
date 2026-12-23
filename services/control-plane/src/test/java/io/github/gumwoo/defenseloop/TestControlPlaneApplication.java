@@ -6,7 +6,7 @@ public class TestControlPlaneApplication {
 
     public static void main(String[] args) {
         SpringApplication.from(ControlPlaneApplication::main)
-                .with(TestcontainersConfiguration.class, LocalSamples.class)
+                .with(TestcontainersConfiguration.class, LocalSamples.class, AwsSamples.class)
                 .run(args);
     }
 }

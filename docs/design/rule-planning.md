@@ -78,6 +78,7 @@
 - [`normal_request_rules.py`](../../waf/requests/normal_request_rules.py)가 측정 기록에서 만든다(`just normal-request-rules`). `just reqset-check`는 커밋된 파일이 측정 기록에서 만든 것과 같은지, 측정에 쓴 정상 요청 세트와 WAF 이미지가 지금 저장소의 것과 같은지 본다. 정상 요청 세트나 CRS 이미지를 바꾸면 이 검사가 실패하므로 다시 재야 한다. CI도 이 파일들이 바뀐 PR에서 이 검사를 돌린다. 이미지에 넘기는 설정(`coraza.yaml`의 `env`)이 바뀐 것은 보지 않는다. 걸리는 규칙이 달라지는 설정(예: paranoia level)을 바꾸면 직접 다시 잰다.
 - 어느 WAF가 어느 파일을 쓰는지는 `defenseloop.response.normal-request-rules.<자산 ID>`로 정한다. 어댑터가 있는데 파일이 없으면 시작하지 않는다. 비어 있는 것으로 보면 정상 요청에 걸리는 규칙까지 차단하게 되기 때문이다.
 - 지금은 911100(59건), 930120(2건), 932160(2건), 942100(1건) 네 개다.
+- AWS WAF의 목록(`policies/aws-managed-normal-request-rules.json`)은 아직 없다. 미니 스택에서 [`just aws-measure`](../../experiments/probe-aws-waf-request-set/README.md)로 재면 같은 스크립트가 만든다. 이때는 WAF 이미지 대신 관리형 규칙 그룹의 버전이 Terraform에 적힌 것과 같은지 본다.
 
 ## 변경 크기 상한
 

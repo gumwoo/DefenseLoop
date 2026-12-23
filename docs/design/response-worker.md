@@ -95,7 +95,7 @@
 | `defenseloop.response.normal-request-rules.<자산 ID>` | 없음             | 그 WAF에서 정상 요청에 걸린 규칙 파일. 어댑터가 있는데 없으면 시작하지 않는다                                                          |
 | `defenseloop.response.request-set`                    | 빌드에 넣은 세트 | 재검증에 보내는 세트의 `manifest.json`                                                                                                 |
 | `defenseloop.execution.coraza.*`                      | 없음             | Coraza 연결. 없으면 어댑터를 만들지 않는다                                                                                             |
-| `defenseloop.execution.aws-waf.*`                     | 없음             | AWS WAF 연결([WAF 어댑터](waf-adapter.md)). 정상 요청 규칙 파일이 아직 없어, 넣으면 앱이 시작하지 않는다                               |
+| `defenseloop.execution.aws-waf.*`                     | 없음             | AWS WAF 연결([WAF 어댑터](waf-adapter.md)). `aws` 프로필이 넣는다. 정상 요청 규칙 파일을 재기 전에는 앱이 시작하지 않는다              |
 | `defenseloop.waflog.coraza.*`                         | 없음             | Coraza 로그를 읽는 연결. 어댑터가 있는데 없으면 시작하지 않는다                                                                        |
 | `defenseloop.waflog.aws-waf.*`                        | 없음             | AWS WAF 로그를 읽는 연결([WAF 로그 수집](waf-log-ingest.md)). 어댑터가 있는데 없으면 시작하지 않는다                                   |
 
@@ -112,6 +112,8 @@ curl -s -o /dev/null -w "%{http_code}\n" "http://127.0.0.1:18090/rest/products/s
 ```
 
 다 봤으면 `just local-policy-reset`으로 정책을 처음 상태로 되돌린다. 되돌리지 않고 다시 띄우면 이 사건은 "지금 정책에 사건의 요청을 막는 규칙이 이미 있음"으로 사람에게 넘어가 승인할 수 없다.
+
+AWS WAF로 보는 것은 미니 스택을 띄운 회차에서만 한다([회차 진행](../../infra/terraform/mini-stack/README.md)).
 
 ## 한계
 
