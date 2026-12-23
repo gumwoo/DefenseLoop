@@ -32,6 +32,9 @@ dependencies {
     implementation("org.springframework.modulith:spring-modulith-starter-core")
     implementation("org.springframework.modulith:spring-modulith-starter-jdbc")
     implementation("com.networknt:json-schema-validator:3.0.9")
+    // AWS API 요청의 서명과 자격 증명. 서비스별 클라이언트는 쓰지 않는다(docs/adr/ADR-004-aws-raw-json.md).
+    implementation(platform("software.amazon.awssdk:bom:2.61.5"))
+    implementation("software.amazon.awssdk:auth")
     runtimeOnly("org.postgresql:postgresql")
     testImplementation("org.springframework.boot:spring-boot-starter-security-test")
     testImplementation("org.springframework.boot:spring-boot-starter-webmvc-test")
@@ -42,6 +45,9 @@ dependencies {
     testImplementation("org.testcontainers:testcontainers-junit-jupiter")
     testImplementation("org.testcontainers:testcontainers-postgresql")
     testRuntimeOnly("org.junit.platform:junit-platform-launcher")
+    // 이 PC에서 AWS에 붙을 때만 쓴다. 프로필의 aws login 세션과 역할 전환(role_arn)을 SDK가 이 모듈로 읽는다. EKS의 Pod Identity에는 필요 없다.
+    testRuntimeOnly("software.amazon.awssdk:signin")
+    testRuntimeOnly("software.amazon.awssdk:sts")
 }
 
 dependencyManagement {

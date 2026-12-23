@@ -1,8 +1,8 @@
 # WAF 어댑터
 
-승인된 대응을 WAF에 적용하고, 반영됐는지 확인하고, 되돌리는 규칙이다. 지금은 로컬 Coraza 구현만 있다. AWS WAF 구현은 아직 없다.
+승인된 대응을 WAF에 적용하고, 반영됐는지 확인하고, 되돌리는 규칙이다. 구현은 로컬 Coraza와 AWS WAF 둘이다. AWS WAF 구현은 아직 실제 Web ACL에 붙여 보지 않았다. 가짜 API로 시험했고, 미니 스택 회차에서 확인한다.
 
-- 인터페이스는 `execution` 모듈의 [`WafAdapter`](../../services/control-plane/src/main/java/io/github/gumwoo/defenseloop/execution/WafAdapter.java), Coraza 구현은 [`CorazaAdapter`](../../services/control-plane/src/main/java/io/github/gumwoo/defenseloop/execution/CorazaAdapter.java)와 [`CorazaPolicy`](../../services/control-plane/src/main/java/io/github/gumwoo/defenseloop/execution/CorazaPolicy.java)다.
+- 인터페이스는 `execution` 모듈의 [`WafAdapter`](../../services/control-plane/src/main/java/io/github/gumwoo/defenseloop/execution/WafAdapter.java), Coraza 구현은 [`CorazaAdapter`](../../services/control-plane/src/main/java/io/github/gumwoo/defenseloop/execution/CorazaAdapter.java)와 [`CorazaPolicy`](../../services/control-plane/src/main/java/io/github/gumwoo/defenseloop/execution/CorazaPolicy.java), AWS 구현은 [`AwsWafAdapter`](../../services/control-plane/src/main/java/io/github/gumwoo/defenseloop/execution/AwsWafAdapter.java)와 [`AwsWafPolicy`](../../services/control-plane/src/main/java/io/github/gumwoo/defenseloop/execution/AwsWafPolicy.java)다.
 - 로컬 매니페스트는 [`coraza.yaml`](../../deploy/overlays/local/coraza.yaml), 재로드 스크립트는 [`coraza-run.sh`](../../deploy/overlays/local/coraza-run.sh), 실행기 권한은 [`waf-executor.yaml`](../../deploy/overlays/local/waf-executor.yaml)이다.
 - 이 문서의 Coraza 동작과 수치는 로컬 Docker로 한 번 돌린 [실험](../../experiments/probe-coraza-policy-reload/README.md)의 원자료에서 왔다. 원자료가 없는 확인은 그 자리에 적었다. 매니페스트는 kind에 적용해 `just local-check`를 통과했고, 정책을 바꿨다가 되돌리는 것도 한 번 확인했다(같은 실험의 `kind-roundtrip.txt`).
 
@@ -39,15 +39,15 @@ WAF 규칙 하나하나의 동작을 관측(Count)과 차단(Block) 사이에서
 
 ## 인터페이스
 
-| 메서드                      | 하는 일                                                           | 결과                                           |
-| --------------------------- | ----------------------------------------------------------------- | ---------------------------------------------- |
-| `read()`                    | 현재 정책 사양을 읽는다                                           | `PolicySnapshot`                               |
-| `blockedRules(policy)`      | 읽어 둔 정책에서 차단인 규칙을 뽑는다. WAF를 부르지 않는다        | 규칙 번호 집합. 어댑터가 쓴 모양이 아니면 없음 |
-| `canChange(ruleId)`         | 이 어댑터가 동작을 바꿀 수 있는 규칙인지                          | `true` / `false`                               |
-| `entryUrl()`                | 재검증 요청을 보낼 WAF 주소                                       | 포트를 적은 `http` 주소                        |
-| `apply(base, change)`       | 읽어 둔 정책에 변경분만 더해 쓴다. 그 사이 바뀌었으면 쓰지 않는다 | `Applied` / `Conflict` / `NotApplicable`       |
-| `verify(applied)`           | 쓴 정책이 그대로 있고 WAF가 그 정책으로 검사하는지 한 번 본다     | `ACTIVE` / `PENDING` / `CHANGED`               |
-| `rollback(applied, before)` | 지금 정책이 우리가 쓴 것과 같을 때만 변경 전으로 되돌린다         | `apply`와 같다                                 |
+| 메서드                      | 하는 일                                                            | 결과                                     |
+| --------------------------- | ------------------------------------------------------------------ | ---------------------------------------- |
+| `read()`                    | 현재 정책 사양을 읽는다                                            | `PolicySnapshot`                         |
+| `blockedRules(policy)`      | 읽어 둔 정책에서 차단인 규칙을 뽑는다. WAF를 부르지 않는다         | 규칙 집합. 정책만으로 알 수 없으면 없음  |
+| `canChange(policy, ruleId)` | 읽어 둔 정책에서 동작을 바꿀 수 있는 규칙인지. WAF를 부르지 않는다 | `true` / `false`                         |
+| `entryUrl()`                | 재검증 요청을 보낼 WAF 주소                                        | 포트를 적은 `http` 주소                  |
+| `apply(base, change)`       | 읽어 둔 정책에 변경분만 더해 쓴다. 그 사이 바뀌었으면 쓰지 않는다  | `Applied` / `Conflict` / `NotApplicable` |
+| `verify(applied)`           | 쓴 정책이 그대로 있고 WAF가 그 정책으로 검사하는지 한 번 본다      | `ACTIVE` / `PENDING` / `CHANGED`         |
+| `rollback(applied, before)` | 지금 정책이 우리가 쓴 것과 같을 때만 변경 전으로 되돌린다          | `apply`와 같다                           |
 
 - `PolicySnapshot`은 정책 사양 전체(정규화한 JSON)와 잠금 토큰이다. `policy_revision` 테이블의 `spec`, `spec_sha256`, `lock_token`에 대응한다.
 - 정책이 같은지는 사양의 SHA-256으로 보고, 다른 변경이 끼어들었는지는 잠금 토큰으로 본다. 토큰은 내용이 같아도 바뀔 수 있어 비교에 쓰지 않는다.
@@ -92,6 +92,47 @@ ConfigMap을 쓴 뒤 kubelet이 Pod의 파일을 바꾸기까지 시간이 걸�
 - 헤더에 맞는 해시를 넣으면 누구나 418을 받는다. 알 수 있는 것은 그 해시의 정책이 켜져 있는지뿐이고, 정책을 바꾸거나 검사를 피할 수는 없다.
 - 418을 받은 표지 요청도 감사 로그에 막힌 요청(규칙 10000)으로 남는다. 시험 ID가 없어 [재검증](reverification.md)의 결과에는 들어가지 않는다.
 
+## AWS WAF 구현
+
+정책은 Web ACL 하나다. AWS 관리형 규칙 그룹마다 `RuleActionOverrides`에 규칙이 하나씩 적혀 있고, 어댑터는 그 동작(`Count`, `Block`)만 바꾼다.
+
+- 사양은 `GetWebACL`이 준 JSON에서 `UpdateWebACL`이 받지 않는 필드(`ARN`, `Capacity` 등)와 설정에 있는 이름·ID를 뺀 것이다. `UpdateWebACL`은 설정 전체를 바꾸고 보내지 않은 설정을 지운다(API 문서가 적은 예외는 `ApplicationConfig` 하나다. 빼면 남고, 보내면 지금 값과 같아야 한다). 그래서 어댑터가 모르는 규칙과 필드도 읽은 그대로 다시 보낸다. SDK의 WAFV2 클라이언트를 쓰지 않는 이유도 이것이다([ADR-004](../adr/ADR-004-aws-raw-json.md)).
+- 규칙은 이름으로 가리킨다(`SQLi_BODY`). 바꿀 수 있는 것은 정책에 이미 적혀 있는 규칙뿐이다. 관리형 그룹에 없는 이름을 적어도 AWS는 오류 없이 무시한다. 그대로 두면 바뀐 것이 없는데 적용됐다고 기록된다. 처음 이름은 Terraform이 AWS에서 읽어 넣는다([`waf.tf`](../../infra/terraform/mini-stack/waf.tf)).
+- 다음 가운데 하나라도 있으면 어느 규칙이 막는지 사양만으로 알 수 없으므로 `NotApplicable`을 돌려준다.
+  - 그룹 전체를 Count로 덮어씀(`OverrideAction`). 규칙을 차단으로 바꿔도 막지 않는다.
+  - 그룹의 버전을 고정하지 않음(버전이 없거나 `LATEST`). 사양은 그대로인데 AWS가 규칙을 바꾼다. 2026-12-23에 조회했을 때 `AWSManagedRulesCommonRuleSet`의 기본 버전은 정식 버전이 아니라 시험 규칙이 섞인 `Version_1.23_PLUS_RC_COUNT`였다.
+  - `Count`도 `Block`도 아닌 동작(`Captcha`, 응답을 따로 정한 `Block` 등), 또는 두 그룹에 같은 규칙 이름. 이 시스템은 규칙을 이름으로만 가리켜 어느 그룹의 것인지 가릴 수 없다.
+  - 표지 규칙이 없거나, 모양이 다르거나, 맨 앞이 아님.
+- 정책에 적히지 않은 규칙이 막고 있으면 `blockedRules`에 나오지 않는다. 바꾸지도 않는다.
+
+| AWS의 답                                                              | 어댑터의 결과                         |
+| --------------------------------------------------------------------- | ------------------------------------- |
+| 성공                                                                  | `Applied`(`NextLockToken`을 토큰으로) |
+| `WAFOptimisticLockException`                                          | `Conflict`                            |
+| 그 밖의 4xx(권한 부족, 관리형 그룹의 버전 만료, 한도 초과, 요청 과다) | `NotApplicable`. 사유에 오류 이름     |
+| 5xx, 연결 실패, 시간 초과                                             | 예외. 다시 시도하지 않는다            |
+
+### 반영 확인
+
+AWS는 변경이 퍼지는 데 수 초에서 수 분이 걸리고, 그동안 일부 위치에만 새 정책이 적용될 수 있다고 한다. 다 퍼졌는지 알려 주는 API는 문서에서 찾지 못했다. 그래서 Coraza와 같은 헤더로 표지 요청을 보낸다.
+
+- Web ACL의 맨 앞에 표지 규칙(`defenseloop-policy-probe`)을 둔다. 헤더 값이 규칙에 적힌 표지와 같으면 418을 돌려준다. 실행기는 정책을 쓸 때마다 표지를 새로 정한다. 바꾼 사양에 앞 표지를 둔 채 낸 SHA-256이라 앞 정책의 표지와 늘 다르다. 규칙만으로 해시를 내면, 사람이 콘솔에서 풀어 둔 규칙을 다시 올릴 때 앞과 같은 표지가 나와 퍼지기 전인데도 켜진 것으로 보인다. Terraform이 만든 처음 값은 `initial`이다.
+- `verify`는 먼저 `GetWebACL`로 정책이 우리가 쓴 그대로인지 보고, ALB 이름이 가리키는 주소마다 표지 요청을 하나씩 보낸다. 모두 418이면 `ACTIVE`다. 이름으로 한 번만 물으면 가용 영역 하나의 답만 듣는다.
+
+### 권한과 설정
+
+- 실행기 역할(`waf-executor`)은 이 Web ACL 하나의 `GetWebACL`과 `UpdateWebACL`만 갖는다. 관리형 규칙 그룹 리소스(`managedruleset`)에도 `UpdateWebACL`을 허용해 두었다. IAM 참조에는 선택 항목으로 나오지만, 이 권한이 없어 관리형 그룹이 든 Web ACL을 고치다 거절된 공개 사례가 있다([예](https://github.com/aws-samples/amazon-cloudfront-waf-secretsmanager/issues/3)).
+- 설정은 `defenseloop.execution.aws-waf.*`(`asset-id`, `region`, `profile`, `web-acl-name`, `web-acl-id`, `waf-url`)다. `profile`은 이 PC에서만 쓴다. EKS에서는 넣지 않는다. 그러면 Pod Identity의 자격 증명을 쓴다.
+
+### 확인한 것과 회차에서 볼 것
+
+2026-12-23에 실제 AWS에 조회 호출만 보냈다(원자료 없음). 서명한 `DescribeManagedRuleGroup`이 성공했고, 없는 Web ACL을 읽으면 `WAFNonexistentItemException`이 왔다. 테스트 자료의 규칙 목록을 어댑터로 바꿔 `CheckCapacity`에 넣으면 오류 없이 용량이 나왔다. 아래는 실제 Web ACL이 있어야 알 수 있다.
+
+- 보낸 사양을 `GetWebACL`이 그대로, 쓴 직후에도 돌려주는지. 다르면 우리가 쓴 정책도 `CHANGED`로 보인다. 되돌릴 때 쓰기 전의 정책이 읽히면 이미 되돌린 것으로 잘못 본다.
+- 변경이 켜질 때까지 걸리는 시간, 콘솔에서 동시에 바꿨을 때의 충돌, 되돌리기.
+- 규칙에 걸린 요청의 로그 모양. 남이 공개한 로그로는 [WAF 로그 수집](waf-log-ingest.md)에 적은 것과 같다.
+- 실행기 역할의 권한이 모자라거나 남지 않는지.
+
 ## 부르는 쪽이 지킬 것
 
 지금 부르는 곳은 [적용 워커](response-worker.md)다. 결과마다 사건을 어디로 옮기는지는 그 문서에 있다.
@@ -99,7 +140,7 @@ ConfigMap을 쓴 뒤 kubelet이 Pod의 파일을 바꾸기까지 시간이 걸�
 - 바꿀 규칙을 정할 때의 사양 해시와 `read()`의 해시가 다르면 `apply`를 부르지 않고 바꿀 규칙을 다시 정한다.
 - `apply` 전에 `read()` 결과를 `BEFORE_CHANGE`로, `Applied`의 사양을 `APPLIED`로 `policy_revision`에 남긴다. 롤백에 둘 다 쓴다.
 - `Conflict`이면 덮어쓰지 않는다. `apply`는 다시 읽어 해시가 그대로면 한 번만 다시 하고, 또 실패하면 `MANUAL_REQUIRED`로 보낸다. 해시가 달라졌으면 위와 같이 다시 정한다. `rollback`은 다시 하지 않고 바로 `MANUAL_REQUIRED`로 보낸다(기획서 6절 S1).
-- `NotApplicable`이면 `MANUAL_REQUIRED`로 보낸다. 다시 해도 결과가 같다.
+- `NotApplicable`이면 `MANUAL_REQUIRED`로 보내고 다시 시도하지 않는다. AWS가 요청 과다나 만료된 자격 증명으로 거절한 것도 여기 들어간다. 이때는 원인을 없애면 될 수 있으므로 사람이 사유의 오류 이름을 보고 정한다.
 - `rollback`은 정책이 이미 변경 전과 같으면 쓰지 않고 `Applied`를 돌려준다. 되돌린 뒤 응답을 잃었거나 워커가 바뀌었으면 다시 불러도 된다.
 - `CHANGED`이면 우리가 쓴 뒤 다른 쪽이 정책을 바꾼 것이다. 되돌리거나 덮어쓰지 않고 `MANUAL_REQUIRED`로 보낸다.
 - `verify`의 연결 예외는 `PENDING`과 같이 다시 확인한다. WAF가 재로드하는 순간의 요청은 드물게 응답 없이 끊긴다.
@@ -109,8 +150,14 @@ ConfigMap을 쓴 뒤 kubelet이 Pod의 파일을 바꾸기까지 시간이 걸�
 
 - 거절된 정책이 ConfigMap에 남은 채 Pod가 재시작하면 Caddy가 뜨지 않는다. WAF와 그 뒤의 앱이 모두 멈춘다. 실험에서 없는 규칙 번호로 컨테이너를 띄우면 종료 코드 1로 끝났다. 번호 모양은 어댑터가 검사하지만, 그 번호가 실제 CRS에 있는지는 보지 않는다. WAF 로그에 나온 번호만 쓰면 새로 생기지는 않는다. 다만 CRS를 올릴 때 차단으로 올려 둔 규칙이 새 버전에 없으면 같은 일이 생기므로, 이미지를 올리기 전에 ConfigMap의 번호가 새 CRS에 있는지 본다.
 - Pod 재시작은 밖에서 일으킬 수 있다. 공격 값이 많은 요청 하나로 죽던 문제는 세 가지를 바꿔 고쳤다. 감사 로그에서 부분 K를 빼고([WAF 로그 수집](waf-log-ingest.md)), 본문 한도를 12.5MiB에서 128KiB로 내리고, 메모리 한도를 256Mi에서 512Mi로 올렸다. 본문 한도를 채운 요청 세 모양을 세 번씩 보냈을 때 최고 메모리는 163~221MiB였다. 인자 999개짜리 요청을 동시에 20개씩 보내면 여전히 죽는다([실험](../../experiments/probe-coraza-large-request/README.md)). 로컬 실습 환경이라 여기까지만 했다.
-- Pod가 하나일 때만 맞다. 여럿이면 표지 요청은 응답한 Pod 하나만 확인한다.
-- 실행기 권한은 kind에서 계정을 바꿔 부르는 방식(`kubectl --as`)으로 확인했다. 어댑터 코드의 자동 테스트는 가짜 API 서버(HTTPS, 토큰 검사)로 한다. 실행기의 실제 토큰으로 kind의 API 서버에 붙어 정책을 읽고 쓰는 것은 `just control-plane-run-kind`로 한 번 확인했다([기록](../../experiments/probe-coraza-policy-reload/results/kind-approval.txt)). 되돌리기는 kind에서 실제 토큰으로 해 보지 않았다.
+- Coraza는 Pod가 하나일 때만 맞다. 여럿이면 표지 요청은 응답한 Pod 하나만 확인한다.
+- AWS에서도 `ACTIVE`는 주소마다 요청 하나로 본 것이다. 한 주소 뒤에서 일부만 옛 정책이면 놓칠 수 있다.
+- 사람이 AWS 콘솔에서 규칙을 바꾸면서 표지를 그대로 두면, 그 정책은 다 퍼지기 전에도 켜진 것으로 보인다. 실행기가 한 번 쓰면 표지가 새로 정해진다.
+- AWS가 되돌리기를 거절하면(권한 만료, 요청 과다 등) 다시 시도하지 않는다. 바꾼 정책이 남은 채 `MANUAL_REQUIRED`가 되고 사유에 오류 이름이 남는다.
+- AWS는 `UpdateWebACL`을 계정과 리전마다 초당 한 번만 받는다(콘솔 호출 포함). 충돌한 뒤 바로 한 번 더 쓰는 것은 이 한도에 걸려 `NotApplicable`이 될 수 있다. 정책은 바뀌지 않고 사람에게 넘어간다.
+- 직접 만든 규칙이나 규칙 그룹에 관리형 규칙과 같은 이름을 쓰면 어댑터가 가리지 못한다. 그런 이름을 쓰지 않는다.
+- 고정한 관리형 그룹 버전도 만료된다. AWS 문서는 만료되면 AWS 관리형 그룹을 기본 버전으로 옮기고, 만료되지 않은 버전으로 고치지 않는 변경은 거절한다고 한다. 그때는 적용도 되돌리기도 사람에게 넘어간다. 버전을 올리는 일은 어댑터가 하지 않는다. 만료된 뒤 `GetWebACL`이 어떤 버전을 돌려주는지는 확인하지 않았다.
+- 실행기 권한은 kind에서 계정을 바꿔 부르는 방식(`kubectl --as`)으로 확인했다. 어댑터 코드의 자동 테스트는 가짜 API 서버(HTTPS, 토큰 검사)로 한다. 실행기의 실제 토큰으로 kind의 API 서버에 붙어 정책을 읽고 쓰는 것은 `just control-plane-run-kind`로 한 번 확인했다([기록](../../experiments/probe-coraza-policy-reload/results/kind-approval.txt)). 되돌리기도 같은 방법으로 한 번 확인했다([기록](../../experiments/probe-coraza-policy-reload/results/kind-rollback.txt)).
 - 정책 반영에 대해 `just local-check`가 보는 것은 지금 ConfigMap의 정책이 WAF에 켜져 있는지뿐이다. 정책이 처음 상태(빈 정책)이면 마운트가 잘못돼도 통과한다. ConfigMap 변경이 Pod까지 오는지 다시 보려면 [`kind-roundtrip.sh`](../../experiments/probe-coraza-policy-reload/kind-roundtrip.sh)를 돌린다.
 - 재로드하는 순간의 요청이 드물게 응답 없이 끊긴다. 로컬 Docker에서 재로드를 반복하며 따로 확인했다. 원자료를 남기지 않아 빈도는 적지 않는다.
 
@@ -118,4 +165,4 @@ ConfigMap을 쓴 뒤 kubelet이 Pod의 파일을 바꾸기까지 시간이 걸�
 
 - 승인된 계획에서만 `RuleActionChange`를 만들 수 있게 하는 타입(하네스 설계의 `validation::approved-plan`). 지금은 누구나 만들 수 있다. 다만 WAF에 쓰는 것은 승인된 대응안의 `policy_change` 행에서 읽은 것뿐이다.
 - 외부 호출 전의 의도 기록과 승인 화면에 보여 줄 정책의 전후 비교. 둘 다 쓰기 전에 바뀔 사양을 미리 계산해야 한다. 지금 승인 화면은 규칙 번호와 바뀌는 동작만 보여 준다.
-- AWS WAF 구현. 미니 스택도 규칙마다 Count로 덮어쓴 상태로 시작하게 바꾼다. `RuleActionOverrides`에 없는 규칙 이름을 적으면 AWS가 오류 없이 무시하므로 이름이 맞는지 따로 확인해야 한다.
+- AWS WAF로 루프를 돌리는 데 필요한 나머지: CloudWatch Logs에서 로그를 읽는 `WafLogSource`, AWS 규칙으로 잰 정상 요청 규칙 목록, 실행 프로필. 로그 소스와 목록이 없으면 어댑터 설정을 넣어도 앱이 뜨지 않는다. 목록은 미니 스택에 정상 요청 세트를 보내 재야 만들 수 있다. control-plane을 어디서 띄울지도 정해야 한다. 미니 스택의 ALB는 VPC 안에서만 닿고, 이 PC에서 포트 포워딩으로 붙으면 주소가 하나라 `verify`가 ALB 주소 하나만 본다.

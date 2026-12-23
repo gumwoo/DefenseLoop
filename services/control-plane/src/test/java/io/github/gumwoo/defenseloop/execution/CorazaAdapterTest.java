@@ -88,9 +88,10 @@ class CorazaAdapterTest {
 
     @Test
     void onlyDetectionRulesCanChange() {
-        assertThat(adapter.canChange("942100")).isTrue();
+        PolicySnapshot policy = adapter.read();
+        assertThat(adapter.canChange(policy, "942100")).isTrue();
         for (String rule : new String[] {"949110", "942011", "920539", "10000", "942100\n"}) {
-            assertThat(adapter.canChange(rule)).as(rule).isFalse();
+            assertThat(adapter.canChange(policy, rule)).as(rule).isFalse();
         }
     }
 

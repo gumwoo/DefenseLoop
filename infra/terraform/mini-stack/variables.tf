@@ -27,20 +27,23 @@ variable "instance_type" {
 }
 
 variable "managed_rule_groups" {
-  description = "Web ACL에 처음 넣는 AWS 관리형 규칙 그룹(우선순위는 목록 순서)"
-  type        = list(string)
+  description = "Web ACL에 처음 넣는 AWS 관리형 규칙 그룹(우선순위는 목록 순서). 버전을 고정하지 않으면 AWS가 기본 버전을 옮길 때 규칙이 바뀐다."
+  type = list(object({
+    name    = string
+    version = string
+  }))
   default = [
-    "AWSManagedRulesCommonRuleSet",
-    "AWSManagedRulesSQLiRuleSet",
-    "AWSManagedRulesKnownBadInputsRuleSet",
-    "AWSManagedRulesUnixRuleSet",
+    { name = "AWSManagedRulesCommonRuleSet", version = "Version_1.23" },
+    { name = "AWSManagedRulesSQLiRuleSet", version = "Version_2.5" },
+    { name = "AWSManagedRulesKnownBadInputsRuleSet", version = "Version_1.26" },
+    { name = "AWSManagedRulesUnixRuleSet", version = "Version_3.3" },
   ]
 }
 
 variable "managed_rules_count_only" {
-  description = "true면 관리형 규칙 그룹을 Count로 둔다(막지 않고 로그에만 남김). 만들 때만 적용된다."
+  description = "true면 규칙마다 Count로 덮어쓴 상태로 만든다(막지 않고 로그에만 남김). WAF executor를 쓰려면 true여야 한다. false면 AWS의 기본 동작(대부분 Block)이다. 만들 때만 적용된다."
   type        = bool
-  default     = false
+  default     = true
 }
 
 variable "waf_log_retention_days" {

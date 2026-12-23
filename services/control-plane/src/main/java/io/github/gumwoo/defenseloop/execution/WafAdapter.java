@@ -21,11 +21,11 @@ public interface WafAdapter {
 
     PolicySnapshot read();
 
-    /** 이 정책에서 차단인 규칙. 어댑터가 쓰지 않은 내용이 있어 알 수 없으면 빈 값이다. WAF를 부르지 않는다. */
+    /** 이 정책에서 차단인 규칙. 정책만 보고 알 수 없으면 빈 값이다. WAF를 부르지 않는다. */
     Optional<Set<String>> blockedRules(PolicySnapshot policy);
 
-    /** 동작을 바꿔도 되는 규칙인지. 요청을 탐지하지 않는 제어 규칙은 정상 요청에도 걸리므로 바꾸지 않는다. */
-    boolean canChange(String ruleId);
+    /** 이 정책에서 동작을 바꿔도 되는 규칙인지. 요청을 탐지하지 않는 제어 규칙은 정상 요청에도 걸리므로 바꾸지 않는다. WAF를 부르지 않는다. */
+    boolean canChange(PolicySnapshot policy, String ruleId);
 
     /**
      * base에 변경분만 더한 정책으로 바꾼다. 바꿀 규칙을 정할 때의 사양과 base가 같은지는 부르는 쪽이 해시로 먼저 확인한다.

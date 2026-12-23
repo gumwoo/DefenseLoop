@@ -56,14 +56,14 @@
   - `matched_rules`에는 규칙마다 한 건이 들어간다. 한 규칙에 여러 값이 걸려도 한 건이다.
   - 감사 로그에는 규칙마다 차단했는지를 나타내는 필드가 없다. `is_interrupted`가 참일 때, `error_message`가 `[client "…"] Coraza: Access denied`로 시작하는 첫 메시지의 규칙을 차단 규칙으로 본다. 메시지 뒤쪽에는 요청 값이 들어가므로(`[data "Matched Data: …"]`) 앞부분에만 맞춘다. 그런 메시지가 없으면 `terminating_rule_id`는 null이다.
   - 이 판정은 Coraza의 메시지 문구에 기댄다. 문구가 바뀌면 차단 규칙이 경고 없이 null이 된다. 같은 표준 출력의 Caddy 줄(`"msg":"WAF rule violation detected"`)에는 `unique_id`(감사 로그의 `transaction.id`와 같다), `rule_id`, `"action":"deny"`가 구조화돼 있다. 두 줄을 이어 읽어야 해서 지금은 쓰지 않는다. 재검증은 `BLOCK`인데 `terminating_rule_id`가 null인 이벤트를 막힌 것으로 세되, 바꾼 규칙이 막은 것으로 치지 않는다. 본문 한도(128KiB)에 걸려 413으로 막힌 요청도 이렇게 남는다. 막았다는 메시지가 없고, 본문을 보기 전에 걸린 규칙만 `matched_rules`에 있다.
-  - CRS 기본 설정(이상 점수 방식)에서는 차단을 949110 같은 평가 규칙이 내리고, 실제로 걸린 탐지 규칙(942100 등)은 `matched_rules`에 들어간다. 재검증은 막은 규칙으로 `terminating_rule_id`만 보므로 이 방식에는 맞지 않는다. 로컬 Coraza는 규칙마다 바로 막게 설정해 쓴다([WAF 어댑터](waf-adapter.md)).
+  - CRS 기본 설정(이상 점수 방식)에서는 차단을 949110 같은 평가 규칙이 내리고, 실제로 걸린 탐지 규칙(942100 등)은 `matched_rules`에 들어간다. 재검증은 요청을 막은 규칙 하나만 보므로 이 방식에는 맞지 않는다. 로컬 Coraza는 규칙마다 바로 막게 설정해 쓴다([WAF 어댑터](waf-adapter.md)).
   - 로컬 오버레이는 점수로 막지 않고 규칙마다 차단을 켠다([WAF 어댑터](waf-adapter.md)). 이때는 차단한 탐지 규칙이 `terminating_rule_id`에 들어가고, 그 뒤에 검사할 규칙은 돌지 않아 `matched_rules`에 남지 않는다. 정책 반영을 확인하는 표지 요청은 규칙 10000이 막은 것으로 남는다.
   - 규칙마다 동작을 남기지 않아 `matched_rules[].action`은 null이다.
   - 차단한 요청은 `response.status`가 0으로 남아(Caddy는 403을 보냈다) 응답 상태는 옮기지 않았다.
 - AWS
-  - `terminatingRuleId`는 아무 규칙도 요청을 끝내지 않으면 `Default_Action`이다. 규칙 그룹이 끝냈으면 그룹을 가리킨다. 필드 설명은 이때 `ruleGroupId`와 같다고 하지만, 문서 예시에는 Web ACL 안의 참조 이름(`RG-Reference`)과 ARN 형식의 `ruleGroupId`가 따로 나온다. 관리형 그룹도 Web ACL의 규칙 이름(mini-stack은 `AWSManagedRulesCommonRuleSet`)과 `ruleGroupId`가 다를 것으로 본다(추정, 3단계에서 실제 로그로 확인).
+  - `terminatingRuleId`는 아무 규칙도 요청을 끝내지 않으면 `Default_Action`이다. 규칙 그룹이 끝냈으면 그룹을 가리킨다. 필드 설명은 이때 `ruleGroupId`와 같다고 하지만, 문서 예시에는 Web ACL 안의 참조 이름(`RG-Reference`)과 ARN 형식의 `ruleGroupId`가 따로 나온다. 관리형 그룹도 다르다. 남이 공개한 [실제 로그](https://dev.classmethod.jp/en/articles/aws-waf-known-bad-inputs-java4shell/)에서 앞은 Web ACL의 규칙 이름이고 뒤는 `AWS#AWSManagedRulesKnownBadInputsRuleSet#Version_1.28`이었다. 이 저장소의 로그로는 3단계 회차에서 확인한다.
   - 그룹 안에서 끝낸 규칙은 `terminating_group_rule_id`에 따로 둔다. `terminatingRuleType`이 `GROUP`이나 `MANAGED_RULE_GROUP`일 때만 채운다. `terminatingRule`이 있는 그룹이 하나면 그 그룹의 규칙이다. 둘 이상이면 `ruleGroupId`가 `terminatingRuleId`와 같은 그룹만 고르고, 그런 그룹이 없으면 고르지 않고 null로 둔다. 어느 그룹이 끝냈는지 로그만으로 가릴 수 없는데, 틀린 규칙을 차단 규칙으로 적는 것보다 비워 두는 편이 판정기에 안전하다.
-  - 고르지 않은 그룹에 있는 `terminatingRule`은 AWS가 남긴 동작 그대로 `matched_rules`에 넣는다. 그룹 전체를 Count로 덮어쓰면(mini-stack의 `managed_rules_count_only`) AWS가 "막았을 규칙"을 이 자리에 남길 수 있는데, 받은 문서로는 확인하지 못했다. 이때 `ALLOW` 이벤트의 `matched_rules`에 동작이 `BLOCK`인 규칙이 들어간다. 3단계 회차에서 실제 로그로 확인한다.
+  - 고르지 않은 그룹에 있는 `terminatingRule`은 AWS가 남긴 동작 그대로 `matched_rules`에 넣는다. 그룹 전체를 Count로 덮어쓰면(mini-stack은 규칙마다 덮어쓰므로 해당하지 않는다) AWS가 "막았을 규칙"을 이 자리에 남길 수 있는데, 받은 문서로는 확인하지 못했다. 이때 `ALLOW` 이벤트의 `matched_rules`에 동작이 `BLOCK`인 규칙이 들어간다.
   - 규칙 그룹 안의 규칙을 Count로 덮어쓰면 원래 동작이 `overriddenAction`에 남는다. 오탐을 볼 때 "Count가 아니었으면 막혔을 요청"을 가릴 수 있어 `matched_rules[].overriddenAction`으로 옮긴다.
   - `rateBasedRuleList`는 Web ACL에서 평가한 속도 기반 규칙 전부다. 이 요청이 속도 규칙에 막혔는지는 `terminating_rule_type = 'RATE_BASED'`로 본다. 평가하지 못한 규칙은 `rateBasedRuleId`가 `NO_EVALUATION_PERFORMED`다.
   - `evaluationWindowSec`가 문서 예시에 문자열로 나온다. 정수와 숫자로 된 문자열을 모두 받고 그 밖의 값은 null로 둔다.

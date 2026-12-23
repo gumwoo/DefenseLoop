@@ -139,7 +139,7 @@ class FakeWaf implements WafAdapter {
     }
 
     @Override
-    public boolean canChange(String ruleId) {
+    public boolean canChange(PolicySnapshot policy, String ruleId) {
         return !ruleId.startsWith("980");
     }
 

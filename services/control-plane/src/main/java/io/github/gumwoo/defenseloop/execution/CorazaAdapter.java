@@ -22,10 +22,6 @@ public final class CorazaAdapter implements WafAdapter {
 
     static final String FILE = "defenseloop.conf";
 
-    /** 표지 요청. WAF가 읽은 규칙 파일의 해시와 이 헤더 값이 같으면 coraza-run.sh가 넣은 규칙이 418을 돌려준다. */
-    static final String PROBE_HEADER = "X-DefenseLoop-Policy-Sha256";
-
-    private static final int PROBE_MATCHED = 418;
     private static final String CONFIG_MAP = "/api/v1/namespaces/{namespace}/configmaps/{name}";
     private static final MediaType MERGE_PATCH = MediaType.valueOf("application/merge-patch+json");
     private static final JsonMapper JSON = JsonMapper.builder().build();
@@ -40,7 +36,7 @@ public final class CorazaAdapter implements WafAdapter {
     /**
      * @param assetId 이 WAF의 자산 ID
      * @param kubernetes API 서버 주소와 실행기 토큰을 넣은 클라이언트
-     * @param waf 표지 요청을 보낼 클라이언트. Coraza 주소가 들어 있다
+     * @param waf 표지 요청을 보낼 클라이언트
      * @param entryUrl Coraza 주소
      */
     public CorazaAdapter(
@@ -78,7 +74,7 @@ public final class CorazaAdapter implements WafAdapter {
     }
 
     @Override
-    public boolean canChange(String ruleId) {
+    public boolean canChange(PolicySnapshot policy, String ruleId) {
         return CorazaPolicy.canChange(Set.of(ruleId));
     }
 
@@ -100,24 +96,16 @@ public final class CorazaAdapter implements WafAdapter {
         if (!read().sha256().equals(applied.sha256())) {
             return Propagation.CHANGED;
         }
-        String file = files(applied).getOrDefault(FILE, "");
-        int status = waf.get()
-                .uri("/")
-                .header(PROBE_HEADER, Sha256.hex(file.getBytes(StandardCharsets.UTF_8)))
-                .exchange((request, response) -> response.getStatusCode().value());
-        return status == PROBE_MATCHED ? Propagation.ACTIVE : Propagation.PENDING;
+        // 표지는 WAF가 읽은 규칙 파일의 해시다. coraza-run.sh가 그 해시로 표지 규칙을 만든다.
+        String marker = Sha256.hex(files(applied).getOrDefault(FILE, "").getBytes(StandardCharsets.UTF_8));
+        return PolicyProbe.matches(waf, entryUrl, marker) ? Propagation.ACTIVE : Propagation.PENDING;
     }
 
     @Override
     public ChangeResult rollback(PolicySnapshot applied, PolicySnapshot before) {
         PolicySnapshot current = read();
-        if (current.sha256().equals(before.sha256())) {
-            return new ChangeResult.Applied(current); // 앞서 되돌렸는데 응답을 받지 못하고 다시 부른 경우
-        }
-        if (!current.sha256().equals(applied.sha256())) {
-            return new ChangeResult.Conflict();
-        }
-        return write(files(before).get(FILE), current.lockToken());
+        return Rollback.decide(
+                current, applied, before, () -> write(files(before).get(FILE), current.lockToken()));
     }
 
     /** @param file null이면 규칙 파일을 지운다(merge patch에서 null은 삭제다) */
