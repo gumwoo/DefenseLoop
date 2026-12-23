@@ -1,0 +1,169 @@
+# AI 서빙 영역: vLLM과 Model Gateway(nginx)를 한 Pod에 둔다. vLLM은 루프백에만 열리고 밖에서는 nginx의 두 포트만 닿는다.
+# defenseloop 네임스페이스와 나눈다. NetworkPolicy는 더해지기만 해서, 같은 네임스페이스끼리 여는 정책이 있으면 포트별 제한이 풀린다.
+#
+# 적용하기 전에 이 네임스페이스에 있어야 하는 것(커밋하지 않는다):
+# - Secret model-gateway-clients: 키 clients.map 하나. 형식은 model-gateway.conf에 있다.
+# - PVC model-weights: Qwen3-4B-Instruct-2507 폴더에 모델 파일이 들어 있는 볼륨. Pod는 인터넷에 나가지 못해 스스로 받지 않는다.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: serving
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: vllm
+  namespace: serving
+  labels:
+    app: vllm
+spec:
+  replicas: 1
+  # GPU가 한 장이라 새 Pod는 옛 Pod가 GPU를 놓아야 뜬다. 기본값(RollingUpdate)이면 서로 기다린다.
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: vllm
+  template:
+    metadata:
+      labels:
+        app: vllm
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: vllm
+          image: vllm/vllm-openai:v0.35.0@sha256:626d4b152473e627bf5e90e91e4e37a654e9e3701c27926e89acec55a6cc3c56
+          args:
+            - /models/Qwen3-4B-Instruct-2507
+            - --served-model-name=Qwen/Qwen3-4B-Instruct-2507
+            - --host=127.0.0.1
+            - --port=8000
+            - --dtype=bfloat16
+            # 원래 262,144다. 24GB GPU에서 여러 요청을 같이 받으려고 줄인다(기술선택 근거 2-2절의 계산).
+            - --max-model-len=8192
+            - --disable-fastapi-docs
+          env:
+            - name: HOME
+              value: /home/vllm
+            - name: HF_HUB_OFFLINE
+              value: "1"
+            - name: VLLM_NO_USAGE_STATS
+              value: "1"
+            # GPU가 한 장이어도 PyTorch의 gloo가 포트를 연다. 정해 주지 않으면 호스트 이름의 주소(Pod IP)에 열린다.
+            - name: GLOO_SOCKET_IFNAME
+              value: lo
+          # 루프백에만 열려 있어 kubelet의 httpGet으로는 닿지 않는다. 컨테이너 안에서 부른다.
+          startupProbe:
+            exec:
+              command: ["curl", "-sf", "--max-time", "4", "http://127.0.0.1:8000/health"]
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 90 # 15분. 모델을 읽는 시간은 EKS 1회차에서 재고 줄인다.
+          livenessProbe:
+            exec:
+              command: ["curl", "-sf", "--max-time", "4", "http://127.0.0.1:8000/health"]
+            periodSeconds: 10
+            timeoutSeconds: 5
+          securityContext:
+            # 이미지에 준비된 사용자(vllm). 이미지의 기본값은 root다.
+            runAsUser: 2000
+            runAsGroup: 0
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          # g6.xlarge(4 vCPU, 16GiB)에 맞춘 예측값이다. EKS 1회차에서 재고 고친다.
+          resources:
+            requests:
+              cpu: "2"
+              memory: 8Gi
+              nvidia.com/gpu: "1"
+            limits:
+              memory: 12Gi
+              nvidia.com/gpu: "1"
+          volumeMounts:
+            - name: model-weights
+              mountPath: /models
+              readOnly: true
+            - name: home
+              mountPath: /home/vllm
+            - name: vllm-tmp
+              mountPath: /tmp
+            - name: shm
+              mountPath: /dev/shm
+        - name: model-gateway
+          image: nginx:1.30.9-alpine-slim@sha256:2192246648c6f5e77d39051cc572201eca0eb006a4bad0347eeab4768415b682
+          command: ["nginx", "-c", "/etc/model-gateway/nginx.conf", "-g", "daemon off;"]
+          ports:
+            - name: inference
+              containerPort: 8080
+            - name: metrics
+              containerPort: 8081
+          readinessProbe:
+            tcpSocket:
+              port: inference
+            periodSeconds: 5
+          securityContext:
+            runAsUser: 101
+            runAsGroup: 101
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          resources:
+            requests:
+              cpu: 50m
+              memory: 32Mi
+            limits:
+              memory: 128Mi
+          volumeMounts:
+            - name: gateway-config
+              mountPath: /etc/model-gateway
+              readOnly: true
+            - name: gateway-clients
+              mountPath: /etc/nginx/secrets
+              readOnly: true
+            - name: gateway-tmp
+              mountPath: /tmp
+      volumes:
+        - name: model-weights
+          persistentVolumeClaim:
+            claimName: model-weights
+            readOnly: true
+        - name: home
+          emptyDir: {}
+        - name: vllm-tmp
+          emptyDir: {}
+        - name: shm
+          emptyDir:
+            medium: Memory
+            sizeLimit: 2Gi
+        - name: gateway-config
+          configMap:
+            name: model-gateway
+        - name: gateway-clients
+          secret:
+            secretName: model-gateway-clients
+        - name: gateway-tmp
+          emptyDir: {}
+---
+# 이름을 vllm으로 하지 않는다. Kubernetes가 서비스 이름으로 만드는 환경 변수(VLLM_PORT)를 vLLM이 자기 설정으로 읽는다.
+apiVersion: v1
+kind: Service
+metadata:
+  name: model-gateway
+  namespace: serving
+spec:
+  selector:
+    app: vllm
+  ports:
+    - name: inference
+      port: 8080
+      targetPort: inference
+    - name: metrics
+      port: 8081
+      targetPort: metrics

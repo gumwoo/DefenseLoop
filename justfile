@@ -180,6 +180,10 @@ local-up:
 local-check:
     bash scripts/local-check.sh
 
+# Model Gateway(nginx) 설정을 가짜 vLLM 앞에 띄워 노출 경로를 점검한다. Docker가 떠 있어야 한다.
+model-gateway-check:
+    uv run --project {{agent}} python scripts/model-gateway-selftest.py
+
 # 로컬 kind 클러스터를 지운다(DB 데이터도 지워진다)
 local-down:
     kind delete cluster --name defenseloop
