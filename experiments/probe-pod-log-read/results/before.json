@@ -1,0 +1,840 @@
+{
+  "variant": "before",
+  "logBytes": 10487948,
+  "logLines": 14505,
+  "firstSecondAllStored": null,
+  "readUntilMoved": false,
+  "reads": [
+    {
+      "startedAtSeconds": 0.0,
+      "sinceSeconds": 1,
+      "sent": "closed by client: ConnectionResetError",
+      "sentSeconds": 7.0,
+      "storedLinesAfter": 4124,
+      "lastLineStored": false
+    },
+    {
+      "startedAtSeconds": 8.2,
+      "sinceSeconds": 9,
+      "sent": "closed by client: ConnectionResetError",
+      "sentSeconds": 7.0,
+      "storedLinesAfter": 6662,
+      "lastLineStored": false
+    },
+    {
+      "startedAtSeconds": 16.3,
+      "sinceSeconds": 17,
+      "sent": "closed by client: ConnectionResetError",
+      "sentSeconds": 7.0,
+      "storedLinesAfter": 8203,
+      "lastLineStored": false
+    },
+    {
+      "startedAtSeconds": 24.4,
+      "sinceSeconds": 25,
+      "sent": "closed by client: ConnectionResetError",
+      "sentSeconds": 7.0,
+      "storedLinesAfter": 9019,
+      "lastLineStored": false
+    },
+    {
+      "startedAtSeconds": 32.5,
+      "sinceSeconds": 33,
+      "sent": "closed by client: ConnectionResetError",
+      "sentSeconds": 7.0,
+      "storedLinesAfter": 9449,
+      "lastLineStored": false
+    },
+    {
+      "startedAtSeconds": 40.6,
+      "sinceSeconds": 41,
+      "sent": "closed by client: ConnectionResetError",
+      "sentSeconds": 7.0,
+      "storedLinesAfter": 9449,
+      "lastLineStored": false
+    },
+    {
+      "startedAtSeconds": 48.7,
+      "sinceSeconds": 49,
+      "sent": "closed by client: ConnectionResetError",
+      "sentSeconds": 7.0,
+      "storedLinesAfter": 9970,
+      "lastLineStored": false
+    },
+    {
+      "startedAtSeconds": 56.8,
+      "sinceSeconds": 57,
+      "sent": "closed by client: ConnectionResetError",
+      "sentSeconds": 7.0,
+      "storedLinesAfter": 10356,
+      "lastLineStored": false
+    },
+    {
+      "startedAtSeconds": 64.9,
+      "sinceSeconds": 66,
+      "sent": "closed by client: ConnectionResetError",
+      "sentSeconds": 7.0,
+      "storedLinesAfter": 10356,
+      "lastLineStored": false
+    },
+    {
+      "startedAtSeconds": 72.9,
+      "sinceSeconds": 74,
+      "sent": "closed by client: ConnectionResetError",
+      "sentSeconds": 7.0,
+      "storedLinesAfter": 10356,
+      "lastLineStored": false
+    }
+  ],
+  "samples": [
+    {
+      "seconds": 0.4,
+      "read": 1,
+      "storedLines": 70,
+      "lastLineStored": false,
+      "readUntilMoved": false
+    },
+    {
+      "seconds": 1.1,
+      "read": 1,
+      "storedLines": 496,
+      "lastLineStored": false,
+      "readUntilMoved": false
+    },
+    {
+      "seconds": 1.9,
+      "read": 1,
+      "storedLines": 900,
+      "lastLineStored": false,
+      "readUntilMoved": false
+    },
+    {
+      "seconds": 2.6,
+      "read": 1,
+      "storedLines": 1323,
+      "lastLineStored": false,
+      "readUntilMoved": false
+    },
+    {
+      "seconds": 3.4,
+      "read": 1,
+      "storedLines": 1810,
+      "lastLineStored": false,
+      "readUntilMoved": false
+    },
+    {
+      "seconds": 4.1,
+      "read": 1,
+      "storedLines": 2260,
+      "lastLineStored": false,
+      "readUntilMoved": false
+    },
+    {
+      "seconds": 4.9,
+      "read": 1,
+      "storedLines": 2747,
+      "lastLineStored": false,
+      "readUntilMoved": false
+    },
+    {
+      "seconds": 5.6,
+      "read": 1,
+      "storedLines": 3190,
+      "lastLineStored": false,
+      "readUntilMoved": false
+    },
+    {
+      "seconds": 6.4,
+      "read": 1,
+      "storedLines": 3678,
+      "lastLineStored": false,
+      "readUntilMoved": false
+    },
+    {
+      "seconds": 7.1,
+      "read": 1,
+      "storedLines": 4124,
+      "lastLineStored": false,
+      "readUntilMoved": false
+    },
+    {
+      "seconds": 7.9,
+      "read": 1,
+      "storedLines": 4124,
+      "lastLineStored": false,
+      "readUntilMoved": false
+    },
+    {
+      "seconds": 8.6,
+      "read": 2,
+      "storedLines": 4124,
+      "lastLineStored": false,
+      "readUntilMoved": false
+    },
+    {
+      "seconds": 9.4,
+      "read": 2,
+      "storedLines": 4124,
+      "lastLineStored": false,
+      "readUntilMoved": false
+    },
+    {
+      "seconds": 10.1,
+      "read": 2,
+      "storedLines": 4124,
+      "lastLineStored": false,
+      "readUntilMoved": false
+    },
+    {
+      "seconds": 10.9,
+      "read": 2,
+      "storedLines": 4124,
+      "lastLineStored": false,
+      "readUntilMoved": false
+    },
+    {
+      "seconds": 11.6,
+      "read": 2,
+      "storedLines": 4254,
+      "lastLineStored": false,
+      "readUntilMoved": false
+    },
+    {
+      "seconds": 12.4,
+      "read": 2,
+      "storedLines": 4738,
+      "lastLineStored": false,
+      "readUntilMoved": false
+    },
+    {
+      "seconds": 13.1,
+      "read": 2,
+      "storedLines": 5143,
+      "lastLineStored": false,
+      "readUntilMoved": false
+    },
+    {
+      "seconds": 13.9,
+      "read": 2,
+      "storedLines": 5666,
+      "lastLineStored": false,
+      "readUntilMoved": false
+    },
+    {
+      "seconds": 14.7,
+      "read": 2,
+      "storedLines": 6167,
+      "lastLineStored": false,
+      "readUntilMoved": false
+    },
+    {
+      "seconds": 15.4,
+      "read": 2,
+      "storedLines": 6662,
+      "lastLineStored": false,
+      "readUntilMoved": false
+    },
+    {
+      "seconds": 16.2,
+      "read": 2,
+      "storedLines": 6662,
+      "lastLineStored": false,
+      "readUntilMoved": false
+    },
+    {
+      "seconds": 16.9,
+      "read": 3,
+      "storedLines": 6662,
+      "lastLineStored": false,
+      "readUntilMoved": false
+    },
+    {
+      "seconds": 17.7,
+      "read": 3,
+      "storedLines": 6662,
+      "lastLineStored": false,
+      "readUntilMoved": false
+    },
+    {
+      "seconds": 18.5,
+      "read": 3,
+      "storedLines": 6662,
+      "lastLineStored": false,
+      "readUntilMoved": false
+    },
+    {
+      "seconds": 19.2,
+      "read": 3,
+      "storedLines": 6662,
+      "lastLineStored": false,
+      "readUntilMoved": false
+    },
+    {
+      "seconds": 19.9,
+      "read": 3,
+      "storedLines": 6662,
+      "lastLineStored": false,
+      "readUntilMoved": false
+    },
+    {
+      "seconds": 20.7,
+      "read": 3,
+      "storedLines": 6662,
+      "lastLineStored": false,
+      "readUntilMoved": false
+    },
+    {
+      "seconds": 21.5,
+      "read": 3,
+      "storedLines": 6909,
+      "lastLineStored": false,
+      "readUntilMoved": false
+    },
+    {
+      "seconds": 22.2,
+      "read": 3,
+      "storedLines": 7356,
+      "lastLineStored": false,
+      "readUntilMoved": false
+    },
+    {
+      "seconds": 23.0,
+      "read": 3,
+      "storedLines": 7878,
+      "lastLineStored": false,
+      "readUntilMoved": false
+    },
+    {
+      "seconds": 23.7,
+      "read": 3,
+      "storedLines": 8203,
+      "lastLineStored": false,
+      "readUntilMoved": false
+    },
+    {
+      "seconds": 24.5,
+      "read": 4,
+      "storedLines": 8203,
+      "lastLineStored": false,
+      "readUntilMoved": false
+    },
+    {
+      "seconds": 25.2,
+      "read": 4,
+      "storedLines": 8203,
+      "lastLineStored": false,
+      "readUntilMoved": false
+    },
+    {
+      "seconds": 26.0,
+      "read": 4,
+      "storedLines": 8203,
+      "lastLineStored": false,
+      "readUntilMoved": false
+    },
+    {
+      "seconds": 26.7,
+      "read": 4,
+      "storedLines": 8203,
+      "lastLineStored": false,
+      "readUntilMoved": false
+    },
+    {
+      "seconds": 27.5,
+      "read": 4,
+      "storedLines": 8203,
+      "lastLineStored": false,
+      "readUntilMoved": false
+    },
+    {
+      "seconds": 28.2,
+      "read": 4,
+      "storedLines": 8203,
+      "lastLineStored": false,
+      "readUntilMoved": false
+    },
+    {
+      "seconds": 29.0,
+      "read": 4,
+      "storedLines": 8203,
+      "lastLineStored": false,
+      "readUntilMoved": false
+    },
+    {
+      "seconds": 29.8,
+      "read": 4,
+      "storedLines": 8203,
+      "lastLineStored": false,
+      "readUntilMoved": false
+    },
+    {
+      "seconds": 30.5,
+      "read": 4,
+      "storedLines": 8445,
+      "lastLineStored": false,
+      "readUntilMoved": false
+    },
+    {
+      "seconds": 31.3,
+      "read": 4,
+      "storedLines": 8860,
+      "lastLineStored": false,
+      "readUntilMoved": false
+    },
+    {
+      "seconds": 32.0,
+      "read": 4,
+      "storedLines": 9019,
+      "lastLineStored": false,
+      "readUntilMoved": false
+    },
+    {
+      "seconds": 32.8,
+      "read": 5,
+      "storedLines": 9019,
+      "lastLineStored": false,
+      "readUntilMoved": false
+    },
+    {
+      "seconds": 33.5,
+      "read": 5,
+      "storedLines": 9019,
+      "lastLineStored": false,
+      "readUntilMoved": false
+    },
+    {
+      "seconds": 34.3,
+      "read": 5,
+      "storedLines": 9019,
+      "lastLineStored": false,
+      "readUntilMoved": false
+    },
+    {
+      "seconds": 35.1,
+      "read": 5,
+      "storedLines": 9019,
+      "lastLineStored": false,
+      "readUntilMoved": false
+    },
+    {
+      "seconds": 35.8,
+      "read": 5,
+      "storedLines": 9019,
+      "lastLineStored": false,
+      "readUntilMoved": false
+    },
+    {
+      "seconds": 36.6,
+      "read": 5,
+      "storedLines": 9019,
+      "lastLineStored": false,
+      "readUntilMoved": false
+    },
+    {
+      "seconds": 37.3,
+      "read": 5,
+      "storedLines": 9019,
+      "lastLineStored": false,
+      "readUntilMoved": false
+    },
+    {
+      "seconds": 38.1,
+      "read": 5,
+      "storedLines": 9019,
+      "lastLineStored": false,
+      "readUntilMoved": false
+    },
+    {
+      "seconds": 38.9,
+      "read": 5,
+      "storedLines": 9019,
+      "lastLineStored": false,
+      "readUntilMoved": false
+    },
+    {
+      "seconds": 39.6,
+      "read": 5,
+      "storedLines": 9420,
+      "lastLineStored": false,
+      "readUntilMoved": false
+    },
+    {
+      "seconds": 40.4,
+      "read": 5,
+      "storedLines": 9449,
+      "lastLineStored": false,
+      "readUntilMoved": false
+    },
+    {
+      "seconds": 41.1,
+      "read": 6,
+      "storedLines": 9449,
+      "lastLineStored": false,
+      "readUntilMoved": false
+    },
+    {
+      "seconds": 41.9,
+      "read": 6,
+      "storedLines": 9449,
+      "lastLineStored": false,
+      "readUntilMoved": false
+    },
+    {
+      "seconds": 42.7,
+      "read": 6,
+      "storedLines": 9449,
+      "lastLineStored": false,
+      "readUntilMoved": false
+    },
+    {
+      "seconds": 43.5,
+      "read": 6,
+      "storedLines": 9449,
+      "lastLineStored": false,
+      "readUntilMoved": false
+    },
+    {
+      "seconds": 44.3,
+      "read": 6,
+      "storedLines": 9449,
+      "lastLineStored": false,
+      "readUntilMoved": false
+    },
+    {
+      "seconds": 45.0,
+      "read": 6,
+      "storedLines": 9449,
+      "lastLineStored": false,
+      "readUntilMoved": false
+    },
+    {
+      "seconds": 45.8,
+      "read": 6,
+      "storedLines": 9449,
+      "lastLineStored": false,
+      "readUntilMoved": false
+    },
+    {
+      "seconds": 46.6,
+      "read": 6,
+      "storedLines": 9449,
+      "lastLineStored": false,
+      "readUntilMoved": false
+    },
+    {
+      "seconds": 47.4,
+      "read": 6,
+      "storedLines": 9449,
+      "lastLineStored": false,
+      "readUntilMoved": false
+    },
+    {
+      "seconds": 48.2,
+      "read": 6,
+      "storedLines": 9449,
+      "lastLineStored": false,
+      "readUntilMoved": false
+    },
+    {
+      "seconds": 49.0,
+      "read": 7,
+      "storedLines": 9449,
+      "lastLineStored": false,
+      "readUntilMoved": false
+    },
+    {
+      "seconds": 49.7,
+      "read": 7,
+      "storedLines": 9449,
+      "lastLineStored": false,
+      "readUntilMoved": false
+    },
+    {
+      "seconds": 50.4,
+      "read": 7,
+      "storedLines": 9449,
+      "lastLineStored": false,
+      "readUntilMoved": false
+    },
+    {
+      "seconds": 51.2,
+      "read": 7,
+      "storedLines": 9449,
+      "lastLineStored": false,
+      "readUntilMoved": false
+    },
+    {
+      "seconds": 51.9,
+      "read": 7,
+      "storedLines": 9449,
+      "lastLineStored": false,
+      "readUntilMoved": false
+    },
+    {
+      "seconds": 52.7,
+      "read": 7,
+      "storedLines": 9449,
+      "lastLineStored": false,
+      "readUntilMoved": false
+    },
+    {
+      "seconds": 53.4,
+      "read": 7,
+      "storedLines": 9449,
+      "lastLineStored": false,
+      "readUntilMoved": false
+    },
+    {
+      "seconds": 54.2,
+      "read": 7,
+      "storedLines": 9449,
+      "lastLineStored": false,
+      "readUntilMoved": false
+    },
+    {
+      "seconds": 54.9,
+      "read": 7,
+      "storedLines": 9449,
+      "lastLineStored": false,
+      "readUntilMoved": false
+    },
+    {
+      "seconds": 55.7,
+      "read": 7,
+      "storedLines": 9878,
+      "lastLineStored": false,
+      "readUntilMoved": false
+    },
+    {
+      "seconds": 56.4,
+      "read": 7,
+      "storedLines": 9970,
+      "lastLineStored": false,
+      "readUntilMoved": false
+    },
+    {
+      "seconds": 57.2,
+      "read": 8,
+      "storedLines": 9970,
+      "lastLineStored": false,
+      "readUntilMoved": false
+    },
+    {
+      "seconds": 57.9,
+      "read": 8,
+      "storedLines": 9970,
+      "lastLineStored": false,
+      "readUntilMoved": false
+    },
+    {
+      "seconds": 58.6,
+      "read": 8,
+      "storedLines": 9970,
+      "lastLineStored": false,
+      "readUntilMoved": false
+    },
+    {
+      "seconds": 59.4,
+      "read": 8,
+      "storedLines": 9970,
+      "lastLineStored": false,
+      "readUntilMoved": false
+    },
+    {
+      "seconds": 60.1,
+      "read": 8,
+      "storedLines": 9970,
+      "lastLineStored": false,
+      "readUntilMoved": false
+    },
+    {
+      "seconds": 60.9,
+      "read": 8,
+      "storedLines": 9970,
+      "lastLineStored": false,
+      "readUntilMoved": false
+    },
+    {
+      "seconds": 61.7,
+      "read": 8,
+      "storedLines": 9970,
+      "lastLineStored": false,
+      "readUntilMoved": false
+    },
+    {
+      "seconds": 62.4,
+      "read": 8,
+      "storedLines": 9970,
+      "lastLineStored": false,
+      "readUntilMoved": false
+    },
+    {
+      "seconds": 63.2,
+      "read": 8,
+      "storedLines": 9970,
+      "lastLineStored": false,
+      "readUntilMoved": false
+    },
+    {
+      "seconds": 63.9,
+      "read": 8,
+      "storedLines": 10352,
+      "lastLineStored": false,
+      "readUntilMoved": false
+    },
+    {
+      "seconds": 64.7,
+      "read": 8,
+      "storedLines": 10356,
+      "lastLineStored": false,
+      "readUntilMoved": false
+    },
+    {
+      "seconds": 65.4,
+      "read": 9,
+      "storedLines": 10356,
+      "lastLineStored": false,
+      "readUntilMoved": false
+    },
+    {
+      "seconds": 66.2,
+      "read": 9,
+      "storedLines": 10356,
+      "lastLineStored": false,
+      "readUntilMoved": false
+    },
+    {
+      "seconds": 66.9,
+      "read": 9,
+      "storedLines": 10356,
+      "lastLineStored": false,
+      "readUntilMoved": false
+    },
+    {
+      "seconds": 67.8,
+      "read": 9,
+      "storedLines": 10356,
+      "lastLineStored": false,
+      "readUntilMoved": false
+    },
+    {
+      "seconds": 68.5,
+      "read": 9,
+      "storedLines": 10356,
+      "lastLineStored": false,
+      "readUntilMoved": false
+    },
+    {
+      "seconds": 69.3,
+      "read": 9,
+      "storedLines": 10356,
+      "lastLineStored": false,
+      "readUntilMoved": false
+    },
+    {
+      "seconds": 70.0,
+      "read": 9,
+      "storedLines": 10356,
+      "lastLineStored": false,
+      "readUntilMoved": false
+    },
+    {
+      "seconds": 70.8,
+      "read": 9,
+      "storedLines": 10356,
+      "lastLineStored": false,
+      "readUntilMoved": false
+    },
+    {
+      "seconds": 71.6,
+      "read": 9,
+      "storedLines": 10356,
+      "lastLineStored": false,
+      "readUntilMoved": false
+    },
+    {
+      "seconds": 72.3,
+      "read": 9,
+      "storedLines": 10356,
+      "lastLineStored": false,
+      "readUntilMoved": false
+    },
+    {
+      "seconds": 73.1,
+      "read": 10,
+      "storedLines": 10356,
+      "lastLineStored": false,
+      "readUntilMoved": false
+    },
+    {
+      "seconds": 73.8,
+      "read": 10,
+      "storedLines": 10356,
+      "lastLineStored": false,
+      "readUntilMoved": false
+    },
+    {
+      "seconds": 74.6,
+      "read": 10,
+      "storedLines": 10356,
+      "lastLineStored": false,
+      "readUntilMoved": false
+    },
+    {
+      "seconds": 75.3,
+      "read": 10,
+      "storedLines": 10356,
+      "lastLineStored": false,
+      "readUntilMoved": false
+    },
+    {
+      "seconds": 76.1,
+      "read": 10,
+      "storedLines": 10356,
+      "lastLineStored": false,
+      "readUntilMoved": false
+    },
+    {
+      "seconds": 76.9,
+      "read": 10,
+      "storedLines": 10356,
+      "lastLineStored": false,
+      "readUntilMoved": false
+    },
+    {
+      "seconds": 77.6,
+      "read": 10,
+      "storedLines": 10356,
+      "lastLineStored": false,
+      "readUntilMoved": false
+    },
+    {
+      "seconds": 78.4,
+      "read": 10,
+      "storedLines": 10356,
+      "lastLineStored": false,
+      "readUntilMoved": false
+    },
+    {
+      "seconds": 79.3,
+      "read": 10,
+      "storedLines": 10356,
+      "lastLineStored": false,
+      "readUntilMoved": false
+    },
+    {
+      "seconds": 80.1,
+      "read": 10,
+      "storedLines": 10356,
+      "lastLineStored": false,
+      "readUntilMoved": false
+    },
+    {
+      "seconds": 80.9,
+      "read": 10,
+      "storedLines": 10356,
+      "lastLineStored": false,
+      "readUntilMoved": false
+    }
+  ]
+}
