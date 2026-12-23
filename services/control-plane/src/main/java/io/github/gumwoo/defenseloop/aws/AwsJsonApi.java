@@ -63,10 +63,19 @@ public final class AwsJsonApi {
 
     /** @param profile AWS 설정 파일의 프로필. null이면 SDK가 정한 순서로 찾는다(EKS에서는 Pod Identity) */
     public static AwsJsonApi wafv2(String region, String profile) {
+        return create("wafv2", "AWSWAF_20190729", region, profile);
+    }
+
+    /** CloudWatch Logs. @param profile {@link #wafv2}와 같다 */
+    public static AwsJsonApi logs(String region, String profile) {
+        return create("logs", "Logs_20140328", region, profile);
+    }
+
+    private static AwsJsonApi create(String service, String targetPrefix, String region, String profile) {
         return new AwsJsonApi(
-                URI.create("https://wafv2." + region + ".amazonaws.com/"),
-                "wafv2",
-                "AWSWAF_20190729",
+                URI.create("https://" + service + "." + region + ".amazonaws.com/"),
+                service,
+                targetPrefix,
                 region,
                 profile == null
                         ? DefaultCredentialsProvider.builder().build()

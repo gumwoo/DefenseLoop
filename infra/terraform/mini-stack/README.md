@@ -8,8 +8,8 @@
 - EC2 1대(기본 `t4g.small`, Amazon Linux 2023). Docker로 Juice Shop을 띄우고, 요청 세트를 보내는 클라이언트 역할도 같이 한다. 이미지는 `deploy/base/juice-shop.yaml`의 digest를 그대로 읽는다. 접속은 SSH 없이 SSM Session Manager로만 한다.
 - Internal ALB(HTTP 80) → 인스턴스 3000번. 보안 그룹은 인스턴스 ↔ ALB 사이(ALB → 인스턴스 3000, 인스턴스 → ALB 80)만 열고, 그 밖에 인스턴스가 밖으로 나가는 연결은 443만 허용한다.
 - WAF Web ACL(REGIONAL, 기본 허용)에 표지 규칙과 AWS 관리형 규칙 그룹 4개를 넣어 ALB에 연결한다. 표지 규칙은 WAF executor가 바꾼 정책이 켜졌는지 묻는 데 쓴다([WAF 어댑터](../../../docs/design/waf-adapter.md)). 로그는 CloudWatch Logs `aws-waf-logs-defenseloop-mini`에 7일 남는다.
-
 - WAF executor가 쓸 IAM 역할 `defenseloop-mini-waf-executor`. 이 Web ACL 하나를 읽고 바꾸는 권한만 있다(관리형 규칙 그룹 리소스 권한이 더 있는 이유는 `waf_executor.tf`). ARN은 출력값 `waf_executor_role_arn`이다.
+- control-plane이 WAF 로그를 읽을 IAM 역할 `defenseloop-mini-waf-log-reader`. 이 로그 그룹 하나의 `FilterLogEvents` 권한만 있다. ARN은 출력값 `waf_log_reader_role_arn`이다.
 
 ## 쓰는 법
 
