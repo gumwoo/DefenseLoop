@@ -8,6 +8,8 @@ spring:
             certificate: base64:${CORAZA_KUBERNETES_CA}
 
 defenseloop:
+  response:
+    max-log-wait: 5m # Pod 로그는 바로 읽힌다. 기본값은 로그가 늦게 오는 AWS WAF에 맞춘 것이다
   execution:
     coraza:
       asset-id: asset-coraza-crs

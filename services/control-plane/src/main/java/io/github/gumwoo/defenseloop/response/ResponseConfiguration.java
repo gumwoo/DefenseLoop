@@ -18,7 +18,8 @@ class ResponseConfiguration {
     /**
      * @param confirmInterval 쓴 정책이 WAF에 켜졌는지, WAF 로그가 다 왔는지 다시 볼 때까지의 간격
      * @param maxPropagationWait 정책을 쓴 뒤 이 시간이 지나도 켜지지 않으면 되돌린다
-     * @param maxLogWait 요청 세트를 보내기 시작한 뒤 이 시간이 지나도 WAF 로그가 다 오지 않으면 사람에게 넘긴다
+     * @param maxLogWait 요청 세트를 보내기 시작한 뒤 이 시간이 지나도 WAF 로그가 다 오지 않으면 사람에게 넘긴다. 로그가
+     *     늦게 오는 AWS WAF에 맞춘 기본값이다
      * @param busyRetryInterval 같은 자산을 다른 사건이 바꾸는 중일 때 다시 시도할 때까지의 간격
      * @param maxRuleChanges 대응안 하나가 바꿀 수 있는 규칙 수. 넘으면 사람에게 넘긴다
      * @param normalRequestRules WAF(자산 ID)마다 정상 요청에 걸린 규칙을 적은 파일
@@ -28,7 +29,7 @@ class ResponseConfiguration {
     record Properties(
             @DefaultValue("5s") Duration confirmInterval,
             @DefaultValue("5m") Duration maxPropagationWait,
-            @DefaultValue("5m") Duration maxLogWait,
+            @DefaultValue("15m") Duration maxLogWait,
             @DefaultValue("30s") Duration busyRetryInterval,
             @DefaultValue("10") int maxRuleChanges,
             @DefaultValue Map<String, Resource> normalRequestRules,

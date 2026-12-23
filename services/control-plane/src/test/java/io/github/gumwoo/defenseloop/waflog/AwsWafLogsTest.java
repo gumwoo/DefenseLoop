@@ -1,0 +1,223 @@
+package io.github.gumwoo.defenseloop.waflog;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+import com.sun.net.httpserver.HttpServer;
+import io.github.gumwoo.defenseloop.LoopbackServer;
+import io.github.gumwoo.defenseloop.TestcontainersConfiguration;
+import io.github.gumwoo.defenseloop.aws.AwsApiException;
+import io.github.gumwoo.defenseloop.aws.AwsJsonApi;
+import java.net.URI;
+import java.nio.charset.StandardCharsets;
+import java.time.Duration;
+import java.time.Instant;
+import java.time.InstantSource;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
+import java.util.concurrent.CopyOnWriteArrayList;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.context.annotation.Import;
+import software.amazon.awssdk.auth.credentials.AwsBasicCredentials;
+import software.amazon.awssdk.auth.credentials.StaticCredentialsProvider;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
+
+/** FilterLogEvents만 있는 CloudWatch Logs 흉내에서 로그를 가져온다. nextToken은 다음에 줄 페이지의 번호다. */
+@Import(TestcontainersConfiguration.class)
+@SpringBootTest
+class AwsWafLogsTest {
+
+    private static final JsonMapper JSON = JsonMapper.builder().build();
+    private static final Instant NOW = Instant.parse("2026-12-23T01:00:00Z");
+
+    private final List<String> targets = new CopyOnWriteArrayList<>();
+    private final List<JsonNode> requests = new CopyOnWriteArrayList<>();
+    /** 페이지마다 든 로그. */
+    private final List<List<String>> pages = new CopyOnWriteArrayList<>();
+
+    /** 다음 요청부터 이 오류로 거절한다. */
+    private volatile String refusal;
+
+    private Instant now = NOW;
+
+    private final HttpServer api = LoopbackServer.start(exchange -> {
+        try (exchange) {
+            targets.add(exchange.getRequestHeaders().getFirst("X-Amz-Target"));
+            JsonNode request = JSON.readTree(exchange.getRequestBody().readAllBytes());
+            requests.add(request);
+            byte[] body = answer(request.path("nextToken").asString("0")).getBytes(StandardCharsets.UTF_8);
+            exchange.sendResponseHeaders(refusal != null ? 400 : 200, body.length);
+            exchange.getResponseBody().write(body);
+        }
+    });
+
+    @Autowired
+    WafLogIngest ingest;
+
+    @Autowired
+    RequestRules requestRules;
+
+    @AfterEach
+    void stop() {
+        api.stop(0);
+    }
+
+    private String answer(String token) {
+        if (refusal != null) {
+            return "{\"__type\": \"" + refusal + "\", \"message\": \"refused\"}";
+        }
+        int page = Integer.parseInt(token);
+        var answer = JSON.createObjectNode();
+        var events = answer.putArray("events");
+        pages.get(page).forEach(message -> events.addObject().put("message", message));
+        if (page + 1 < pages.size()) {
+            answer.put("nextToken", Integer.toString(page + 1));
+        }
+        return answer.toString();
+    }
+
+    /** 빈 페이지 뒤에도 로그가 있을 수 있다(FilterLogEvents 문서). */
+    @Test
+    void readsEveryPageEvenAfterAnEmptyOne() {
+        String first = testId();
+        String second = testId();
+        String last = testId();
+        pages.add(List.of(record(first, "SQLi_BODY"), record(second, "SQLi_COOKIE")));
+        pages.add(List.of());
+        pages.add(List.of(record(last, "SQLi_BODY")));
+
+        source(Duration.ofSeconds(30)).collect(Duration.ofSeconds(90));
+        source(Duration.ofSeconds(30)).collect(Duration.ofSeconds(90)); // 이미 저장한 것은 건너뛴다.
+
+        assertThat(requestRules.byTestId(List.of(first, second, last)))
+                .isEqualTo(Map.of(
+                        first, List.of(new RequestRules.Request("ALLOW", "Default_Action", Set.of("SQLi_BODY"))),
+                        second, List.of(new RequestRules.Request("ALLOW", "Default_Action", Set.of("SQLi_COOKIE"))),
+                        last, List.of(new RequestRules.Request("ALLOW", "Default_Action", Set.of("SQLi_BODY")))));
+    }
+
+    /** 이 PC의 시계가 AWS보다 앞서면, 지난 시간만큼만 앞부터 읽어서는 방금 남은 로그를 놓친다. */
+    @Test
+    void asksForLogsFromBeforeThePeriodInCaseTheClocksDiffer() {
+        pages.add(List.of());
+        pages.add(List.of());
+
+        source(Duration.ofSeconds(30)).collect(Duration.ofSeconds(90));
+
+        long start = NOW.minusSeconds(90).minus(Duration.ofMinutes(5)).toEpochMilli();
+        assertThat(targets).containsOnly("Logs_20140328.FilterLogEvents");
+        assertThat(requests)
+                .containsExactly(
+                        JSON.readTree("{\"logGroupName\": \"aws-waf-logs-lab\", \"startTime\": " + start + "}"),
+                        JSON.readTree("{\"logGroupName\": \"aws-waf-logs-lab\", \"startTime\": " + start
+                                + ", \"nextToken\": \"1\"}"));
+    }
+
+    /**
+     * 로그가 많아도 작업의 lease를 넘기지 않고, 다시 부르면 이어 읽는다. 늘 처음부터 읽으면, 요청을 많이 보내는 것만으로 재검증이 자기 로그까지 가지 못하게 막을 수 있다.
+     */
+    @Test
+    void continuesFromWhereTheTimeLimitStoppedIt() {
+        String first = testId();
+        String second = testId();
+        pages.add(List.of(record(first, "SQLi_BODY")));
+        pages.add(List.of(record(second, "SQLi_BODY")));
+        WafLogSource source = source(Duration.ZERO);
+
+        readOnePage(source, 60);
+        assertThat(requestRules.byTestId(List.of(first, second))).containsOnlyKeys(first);
+
+        now = NOW.plusSeconds(35);
+        source.collect(Duration.ofSeconds(95));
+        assertThat(requestRules.byTestId(List.of(first, second))).containsOnlyKeys(first, second);
+
+        // 끝까지 읽었으면 다시 처음부터 읽는다. 앞쪽 시각의 로그가 늦게 올 수 있다.
+        readOnePage(source, 95);
+        assertThat(requests)
+                .extracting(request -> request.path("nextToken").asString(""))
+                .containsExactly("", "1", "");
+    }
+
+    /** 앞 재검증이 읽다 만 곳에서 이어 읽으면, 그 뒤로 쌓인 로그를 모두 지나야 이번 로그에 닿는다. */
+    @Test
+    void doesNotContinueAnEarlierReplay() {
+        pages.add(List.of());
+        pages.add(List.of());
+        WafLogSource source = source(Duration.ZERO);
+
+        readOnePage(source, 60);
+        now = NOW.plus(Duration.ofHours(1));
+        readOnePage(source, 60);
+
+        assertThat(requests.getLast().has("nextToken")).isFalse();
+        assertThat(requests.getLast().path("startTime").asLong()
+                        - requests.getFirst().path("startTime").asLong())
+                .isEqualTo(Duration.ofHours(1).toMillis());
+    }
+
+    /** 토큰이 거절되면 다음에는 처음부터 읽는다. 호출이 몰려 거절됐을 때도 그러면, 로그가 많을 때 끝까지 가지 못한다. */
+    @ParameterizedTest
+    @CsvSource({"InvalidParameterException, ''", "ThrottlingException, 1"})
+    void startsOverOnlyWhenTheTokenIsRefused(String error, String nextToken) {
+        pages.add(List.of());
+        pages.add(List.of());
+        pages.add(List.of());
+        WafLogSource source = source(Duration.ZERO);
+
+        readOnePage(source, 60);
+        refusal = error;
+        assertThatThrownBy(() -> source.collect(Duration.ofSeconds(60))).isInstanceOf(AwsApiException.class);
+        refusal = null;
+        readOnePage(source, 60);
+
+        assertThat(requests)
+                .extracting(request -> request.path("nextToken").asString(""))
+                .containsExactly("", "1", nextToken);
+    }
+
+    @Test
+    void refusedRequestIsNotAnEmptyLog() {
+        refusal = "ThrottlingException";
+
+        assertThatThrownBy(() -> source(Duration.ofSeconds(30)).collect(Duration.ofSeconds(1)))
+                .isInstanceOfSatisfying(
+                        AwsApiException.class, e -> assertThat(e.code()).isEqualTo("ThrottlingException"));
+    }
+
+    /** 시간 제한이 0인 소스는 한 페이지만 읽고 다 읽지 못했다고 알린다. */
+    private static void readOnePage(WafLogSource source, int seconds) {
+        assertThatThrownBy(() -> source.collect(Duration.ofSeconds(seconds))).hasMessageContaining("more pages");
+    }
+
+    private WafLogSource source(Duration timeLimit) {
+        AwsJsonApi logs = new AwsJsonApi(
+                URI.create("http://localhost:" + api.getAddress().getPort() + "/"),
+                "logs",
+                "Logs_20140328",
+                "ap-northeast-2",
+                StaticCredentialsProvider.create(AwsBasicCredentials.create("AKIDEXAMPLE", "secret-value")));
+        InstantSource clock = () -> now;
+        return new AwsWafLogs("asset-aws", logs, "aws-waf-logs-lab", timeLimit, clock, ingest);
+    }
+
+    private static String testId() {
+        return "aws-logs-" + UUID.randomUUID();
+    }
+
+    /** 규칙 하나가 관측으로 걸리고 통과한 요청의 기록. */
+    private static String record(String testId, String ruleId) {
+        return """
+                {"timestamp": 1, "action": "ALLOW", "terminatingRuleId": "Default_Action", \
+                "terminatingRuleType": "REGULAR", "ruleGroupList": [{"ruleGroupId": "AWS#AWSManagedRulesSQLiRuleSet", \
+                "nonTerminatingMatchingRules": [{"ruleId": "%s", "action": "COUNT", "overriddenAction": "BLOCK"}]}], \
+                "httpRequest": {"headers": [{"name": "x-defenseloop-test-id", "value": "%s"}]}}""".formatted(ruleId, testId);
+    }
+}
