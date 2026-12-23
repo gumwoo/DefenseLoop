@@ -90,7 +90,7 @@ final class IncidentViews {
      * 승인하면 WAF 정책에서 바꿀 규칙. 모델이 아니라 control-plane이 WAF 로그로 정한다(docs/design/rule-planning.md).
      *
      * @param action 바꾼 뒤의 동작
-     * @param keptRuleIds 사건의 요청에 걸렸지만 정상 요청에도 걸려 차단하지 않는 규칙. 관측으로 내릴 때는 비어 있다
+     * @param keptRuleIds 사건의 요청에 걸렸지만 정상 요청에도 걸리거나 요청의 형태만 보는 것이라 차단하지 않는 규칙. 관측으로 내릴 때는 비어 있다
      * @param uncoveredRequests 규칙을 바꿔도 계속 통과하는 사건의 요청 수
      */
     record RuleChange(

@@ -108,7 +108,7 @@ final class RuleAnalysis {
                 item.id(),
                 reading(blocked, kinds),
                 rules.isEmpty() ? "none" : String.join(",", rules),
-                wafDecision(blocked, kinds));
+                wafDecision(blocked, log.stoppedBy(), kinds));
     }
 
     /** @return WAF 로그가 아니거나 형식이 다르면 null */
@@ -140,14 +140,14 @@ final class RuleAnalysis {
     }
 
     /** 값의 뜻은 eval/label-guide.md 2-2절의 판정표와 같다. */
-    private static String wafDecision(boolean blocked, Set<WafRuleKind> kinds) {
+    private static String wafDecision(boolean blocked, String stoppedBy, Set<WafRuleKind> kinds) {
         if (kinds.contains(WafRuleKind.UNCLASSIFIED)) {
             return UNKNOWN;
         }
         if (!blocked) {
             return kinds.isEmpty() ? "pass" : "matched";
         }
-        if (kinds.size() == 2) {
+        if (kinds.size() == 2 && !WafRuleKind.stoppedByAwsContentRule(stoppedBy)) {
             return "mixed";
         }
         return kinds.contains(WafRuleKind.CONTENT)
