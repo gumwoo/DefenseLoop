@@ -1,9 +1,9 @@
 "use client";
 
 import { type FormEvent, useState } from "react";
-import { type Csrf, login } from "@/api";
+import { login } from "@/api";
 
-export function LoginScreen({ csrf, onLoggedIn }: { csrf: Csrf; onLoggedIn: () => Promise<boolean> }) {
+export function LoginScreen({ onLoggedIn }: { onLoggedIn: () => Promise<boolean> }) {
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [sending, setSending] = useState(false);
@@ -14,14 +14,15 @@ export function LoginScreen({ csrf, onLoggedIn }: { csrf: Csrf; onLoggedIn: () =
     setSending(true);
     setError(undefined);
     try {
-      if (await login(csrf, username, password)) {
+      if (await login(username, password)) {
         // 로그인하면 세션과 CSRF 토큰이 바뀐다. 세션을 다시 읽는다. 로그인 상태면 이 화면은 사라진다.
         if (await onLoggedIn()) {
           return;
         }
         setError("로그인은 됐지만 세션을 확인하지 못했습니다. 브라우저가 쿠키를 막고 있는지 확인하세요.");
+      } else {
+        setError("아이디 또는 비밀번호가 올바르지 않습니다.");
       }
-      setError("아이디 또는 비밀번호가 올바르지 않습니다.");
     } catch {
       setError("로그인하지 못했습니다. 페이지를 새로 고친 뒤 다시 시도하세요.");
     }

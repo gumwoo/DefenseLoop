@@ -2,7 +2,7 @@
   콘솔 토큰. korean-product-ui 스킬의 기본값을 관리 화면에 맞게 줄였다.
   크기는 실제 운영 콘솔(Grafana, OpenSearch, Cloudscape, GitLab)을 같은 창 폭에서 잰 값에 맞췄다:
   본문 14px, 버튼·입력 32px. 좁은 화면에서만 손가락 크기(44px)로 키운다.
-  강조색은 하나(--accent)다. 상태색은 사람이 처리할 상태(승인 대기·사람 판단 필요)에만 쓴다.
+  강조색은 하나(--accent)다. 상태색은 사람이 처리할 상태(승인 대기·수동 조치 필요)에만 쓴다.
   모서리는 4px 하나, 구역은 상자 대신 구분선으로 나눈다. 연한 배경을 깐 알약 모양 라벨은 쓰지 않는다.
 */
 :root {
@@ -55,7 +55,9 @@
 
   --r: 4px;
 
+  --page: 1200px;
   --header: 48px;
+  --bar: 44px;
   --control: 32px;
   --tap: 44px;
 }
@@ -68,6 +70,12 @@
 
 html {
   -webkit-text-size-adjust: 100%;
+  /* 초점이나 화면을 옮길 때 붙어 있는 머리글에 가려지지 않게 한다. 상세에서는 이동 막대도 붙어 있다. */
+  scroll-padding-top: var(--header);
+}
+
+html:has(.detail-bar) {
+  scroll-padding-top: calc(var(--header) + var(--bar));
 }
 
 body {
@@ -97,6 +105,7 @@ p {
 
 button,
 input,
+select,
 textarea {
   font: inherit;
   color: inherit;
@@ -176,7 +185,7 @@ textarea {
   font-weight: 500;
 }
 
-.btn-text:hover {
+.btn-text:hover:not(:disabled) {
   color: var(--text-1);
   background: var(--fill);
 }
@@ -238,47 +247,20 @@ textarea.input {
   color: var(--danger);
 }
 
-/*
-  상태 표시. 목록 행은 배경 없이 모양과 글자로 그린다(Cloudscape status indicator, Elastic health 방식).
-  모양이 다르므로 색을 구분하지 못해도 읽힌다: 빈 원(그 밖의 상태), 찬 원(승인 대기), 마름모(사람 판단 필요).
-*/
+/* 상태 표시. 목록 행은 배경 없이 글자로만 그린다. 상태 이름이 글자로 있으므로 색을 구분하지 못해도 읽힌다. */
 .state {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
   color: var(--text-2);
   font-size: var(--fs-caption);
   font-weight: 600;
   white-space: nowrap;
 }
 
-.state::before {
-  content: "";
-  flex: none;
-  width: 8px;
-  height: 8px;
-  border: 1.5px solid currentColor;
-  border-radius: 50%;
-}
-
 .state-waiting {
   color: var(--waiting);
 }
 
-.state-waiting::before {
-  background: currentColor;
-}
-
 .state-danger {
   color: var(--danger);
-}
-
-.state-danger::before {
-  width: 7px;
-  height: 7px;
-  border-radius: 1px;
-  background: currentColor;
-  transform: rotate(45deg);
 }
 
 /* 사건 상세 머리에만 쓰는 상태 라벨. 화면에 하나뿐이라 진한 바탕을 쓴다. */
@@ -423,128 +405,178 @@ textarea.input {
   background: var(--fill);
 }
 
-/* 작업 화면: 왼쪽 목록, 오른쪽 상세 */
+/*
+  작업 화면. 사건 목록과 사건 상세 중 하나만 보인다.
+  제목, 검색칸, 표, 이동 막대, 상세는 모두 --sp-2 안쪽에서 시작한다.
+*/
 .workspace {
-  display: grid;
-  grid-template-columns: minmax(320px, 400px) minmax(0, 1fr);
-  height: calc(100vh - var(--header));
+  max-width: var(--page);
+  margin: 0 auto;
+  padding: 0 var(--sp-4);
 }
 
-.list-pane {
-  display: flex;
-  flex-direction: column;
-  min-height: 0;
-  border-right: 1px solid var(--line);
-  background: var(--bg);
-}
-
-.detail-pane {
-  min-width: 0;
-  overflow-y: auto;
+.workspace:focus {
+  outline: none;
 }
 
 .list-head {
-  padding: var(--sp-4) var(--sp-4) var(--sp-1);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--sp-1) var(--sp-5);
+  padding: var(--sp-5) var(--sp-2) var(--sp-1);
+}
+
+.list-head .todo {
+  display: flex;
+  gap: var(--sp-4);
+}
+
+.list-head .state {
+  font-size: var(--fs-sub);
 }
 
 .list-head h1 {
   font-size: var(--fs-title);
 }
 
-.filters {
-  display: flex;
-  padding: 0 var(--sp-2);
-  overflow-x: auto;
-  border-bottom: 1px solid var(--line);
-  scrollbar-width: none;
-}
-
-.filter {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  min-height: 36px;
-  padding: 0 var(--sp-2);
-  border: 0;
-  border-bottom: 2px solid transparent;
-  background: none;
-  color: var(--text-3);
-  font-size: var(--fs-sub);
-  font-weight: 500;
-  white-space: nowrap;
-  cursor: pointer;
-}
-
-.filter:hover {
-  color: var(--text-1);
-}
-
-.filter[aria-pressed="true"] {
-  border-bottom-color: var(--text-1);
-  color: var(--text-1);
-  font-weight: 600;
-}
-
-.filter .num {
-  color: var(--text-3);
-  font-weight: 500;
-}
-
-.incident-list {
-  flex: 1;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  overflow-y: auto;
-}
-
-.incident-list li + li {
-  border-top: 1px solid var(--line);
-}
-
-/* 칸의 최소 너비를 0으로 두지 않으면 긴 URL이나 경로가 칸을 늘려 화면이 옆으로 밀린다. 아래 상세의 칸도 같다. */
-.incident-row {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: var(--sp-1);
-  width: 100%;
-  padding: 10px var(--sp-4);
-  border: 0;
-  background: none;
-  text-align: left;
-  cursor: pointer;
-}
-
-.incident-row:hover {
-  background: var(--bg-2);
-}
-
-.incident-row[aria-current="true"] {
-  background: var(--accent-weak);
-}
-
-.incident-row .title {
-  font-weight: 600;
-  line-height: 1.45;
-}
-
-.incident-row .meta {
+/* 검색과 조건. 표 위에 한 줄로 둔다. */
+.conditions {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--sp-2);
-  font-size: var(--fs-caption);
-  color: var(--text-3);
+  gap: var(--sp-2) var(--sp-4);
+  padding: var(--sp-2) var(--sp-2) var(--sp-3);
+  border-bottom: 1px solid var(--line);
 }
 
-.incident-row .meta > span {
-  min-width: 0;
+.search {
+  position: relative;
+  flex: 1 1 140px;
+  max-width: 280px;
+}
+
+.search svg {
+  position: absolute;
+  top: 50%;
+  left: 10px;
+  transform: translateY(-50%);
+  color: var(--text-3);
+  pointer-events: none;
+}
+
+.search .input {
+  padding-left: 34px;
+}
+
+.conditions label {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  color: var(--text-2);
+  font-size: var(--fs-sub);
+  white-space: nowrap;
+}
+
+.conditions select {
+  width: 120px;
+  cursor: pointer;
+}
+
+.conditions .by-state select {
+  width: 140px;
+}
+
+.conditions .matched {
+  color: var(--text-2);
+  font-size: var(--fs-sub);
+}
+
+/* 비어 있을 때도 스크린 리더가 알림 자리로 알고 있어야 해서 지우지 않고 자리만 차지하지 않게 한다. */
+.conditions .matched:empty {
+  position: absolute;
+}
+
+.conditions .btn {
+  margin-left: calc(var(--sp-2) * -1);
+}
+
+/* 사건 표. 칸 너비를 고정해 조건을 바꾸거나 목록을 다시 읽어도 칸이 움직이지 않는다. 남는 폭은 모두 사건 제목에 준다. */
+.incidents {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+}
+
+.incidents th,
+.incidents td {
+  padding: 10px var(--sp-2);
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+  vertical-align: top;
+}
+
+.incidents th {
+  color: var(--text-3);
+  font-size: var(--fs-caption);
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+/* 줄 높이를 맞춰 글자 크기가 다른 칸도 첫 줄이 나란하다. 띄어쓰기 없는 긴 이름은 칸 안에서 자른다. */
+.incidents td {
+  color: var(--text-2);
+  font-size: var(--fs-sub);
+  line-height: 20px;
+  overflow-wrap: anywhere;
+}
+
+.incidents .state {
+  font-size: var(--fs-sub);
+}
+
+.incidents .title {
+  font-size: var(--fs-body);
+  font-weight: 600;
+}
+
+.incidents .title a {
+  color: var(--text-1);
+  text-decoration: none;
+}
+
+.incidents tbody tr {
+  cursor: pointer;
+}
+
+.incidents tbody tr:hover {
+  background: var(--bg-2);
+}
+
+.incidents tbody tr:hover .title a {
+  text-decoration: underline;
+}
+
+.col-state {
+  width: 136px;
+}
+
+.col-target {
+  width: 220px;
+}
+
+.col-risk {
+  width: 88px;
+}
+
+.col-when {
+  width: 168px;
 }
 
 .empty {
   display: grid;
   gap: var(--sp-2);
-  padding: var(--sp-6) var(--sp-4);
+  padding: var(--sp-6) var(--sp-2);
   color: var(--text-2);
 }
 
@@ -552,13 +584,34 @@ textarea.input {
   color: var(--text-1);
 }
 
-/* 사건 상세 */
+/* 상세 위의 이동 막대. 긴 상세를 내려도 승인 대기 건수와 이전·다음이 보이게 붙여 둔다. */
+.detail-bar {
+  position: sticky;
+  top: var(--header);
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  gap: var(--sp-1);
+  flex-wrap: wrap;
+  min-height: var(--bar);
+  border-bottom: 1px solid var(--line);
+  background: var(--bg);
+}
+
+.detail-bar .waiting {
+  margin-left: auto;
+}
+
+.detail-bar .failed {
+  color: var(--danger);
+}
+
+/* 사건 상세. 칸의 최소 너비를 0으로 두지 않으면 긴 URL이나 경로가 칸을 늘려 화면이 옆으로 밀린다. 아래의 칸도 같다. */
 .detail {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: var(--sp-5);
-  max-width: 960px;
-  padding: var(--sp-5) var(--sp-6) var(--sp-8);
+  padding: var(--sp-5) var(--sp-2) var(--sp-8);
 }
 
 .detail-top {
@@ -567,7 +620,7 @@ textarea.input {
   gap: 10px;
 }
 
-.detail-top h2 {
+.detail-top h1 {
   font-size: var(--fs-title);
 }
 
@@ -610,7 +663,7 @@ textarea.input {
   border-top: 1px solid var(--line);
 }
 
-.section h3 {
+.section h2 {
   font-size: var(--fs-heading);
 }
 
@@ -736,26 +789,42 @@ details summary {
 }
 
 /* 로그인 */
+/*
+  로그인 화면과 서버에 연결하지 못한 화면. 옅은 바탕에 흰 상자 하나를 둔다.
+  크기는 Datadog·Elastic·Grafana 로그인 화면을 같은 창 폭(1440px)에서 본 값에 맞췄다: 입력칸 폭 355~414px, 높이 36~43px.
+  상자를 가운데에 맞추지 않고 위에서부터 놓는다. 가운데에 맞추면 오류 문구가 나올 때 상자가 위로 밀린다.
+*/
 .login {
+  --control: 40px;
+
   display: grid;
   min-height: 100vh;
   place-items: start center;
-  padding: 12vh var(--sp-5) var(--sp-8);
+  padding: max(var(--sp-6), calc(45vh - 200px)) var(--sp-4) var(--sp-8);
+  background: var(--fill);
+}
+
+.login > * {
+  width: 100%;
+  max-width: 424px;
+  padding: var(--sp-8);
+  border: 1px solid var(--line);
+  border-radius: var(--r);
+  background: var(--bg);
 }
 
 .login form {
   display: grid;
   gap: var(--sp-4);
-  width: 100%;
-  max-width: 360px;
 }
 
 .login h1 {
-  font-size: var(--fs-title);
+  margin-bottom: var(--sp-2);
+  font-size: 24px;
 }
 
 .loading {
-  padding: var(--sp-6) var(--sp-4);
+  padding: var(--sp-6) var(--sp-2);
   color: var(--text-3);
 }
 
@@ -763,40 +832,26 @@ details summary {
   justify-self: start;
 }
 
-.only-narrow {
-  display: none;
-}
-
 @media (max-width: 959px) {
   .workspace {
-    display: block;
-    height: auto;
+    padding: 0 var(--sp-2);
   }
 
-  .list-pane {
-    border-right: 0;
+  .detail-bar {
+    position: static;
   }
 
-  .incident-list {
-    overflow: visible;
-  }
-
-  .workspace[data-view="detail"] .list-pane,
-  .workspace[data-view="list"] .detail-pane {
-    display: none;
+  .detail-bar .btn {
+    min-width: var(--tap);
   }
 
   .detail {
-    padding: var(--sp-4) var(--sp-4) var(--sp-8);
+    padding: var(--sp-4) var(--sp-2) var(--sp-8);
   }
 
   .facts {
     grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
     gap: var(--sp-3) var(--sp-4);
-  }
-
-  .only-narrow {
-    display: inline-flex;
   }
 
   .app-header {
@@ -816,7 +871,6 @@ details summary {
   /* 좁은 화면에서는 손가락으로 누르므로 44px로 키운다. 입력 글자 16px은 iOS가 확대하지 않는 크기다. */
   .btn,
   .btn-text,
-  .filter,
   .input,
   .nav-button,
   .account-item {
@@ -833,7 +887,7 @@ details summary {
     line-height: 20px;
   }
 
-  /* 근거 표는 행마다 항목·값·근거를 위아래로 쌓는다. */
+  .incidents thead,
   .findings thead {
     position: absolute;
     width: 1px;
@@ -842,6 +896,63 @@ details summary {
     clip-path: inset(50%);
   }
 
+  /* 검색칸이 한 줄이고, 선택상자는 그 아래에 들어가는 만큼 나란히 둔다. 140px보다 좁으면 "수동 조치 필요"가 잘린다. */
+  .search {
+    flex-basis: 100%;
+    max-width: none;
+  }
+
+  .conditions label {
+    flex: 1 1 140px;
+    display: grid;
+    gap: 2px;
+    font-size: var(--fs-caption);
+  }
+
+  .conditions label select,
+  .conditions .by-state select {
+    width: 100%;
+  }
+
+  /* 건수와 초기화는 그 아래 줄로 내린다. 같은 줄에 두면 조건을 걸 때 선택상자가 줄어 고른 값이 잘린다. */
+  .conditions .matched:not(:empty) {
+    flex: 1 1 calc(100% - 100px);
+  }
+
+  /* 사건 표는 행마다 제목을 첫 줄에, 나머지를 둘째 줄에 둔다. 값이 없는 칸은 숨긴다. */
+  .incidents tr {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--sp-1) var(--sp-2);
+    padding: var(--sp-3) var(--sp-2);
+    border-bottom: 1px solid var(--line);
+  }
+
+  .incidents td {
+    padding: 0;
+    border: 0;
+    color: var(--text-3);
+    font-size: var(--fs-caption);
+  }
+
+  .incidents .state {
+    font-size: var(--fs-caption);
+  }
+
+  .incidents .title {
+    order: -1;
+    flex: 0 0 100%;
+  }
+
+  .incidents .risk::before {
+    content: "위험도 ";
+  }
+
+  .incidents .none {
+    display: none;
+  }
+
+  /* 근거 표는 행마다 항목·값·근거를 위아래로 쌓는다. */
   .findings tr {
     display: grid;
     gap: 2px;

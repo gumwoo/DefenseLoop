@@ -12,7 +12,7 @@ export const stateLabel: Record<IncidentState, string> = {
   RESOLVED: "해결됨",
   ROLLING_BACK: "되돌리는 중",
   ROLLED_BACK: "되돌림",
-  MANUAL_REQUIRED: "사람 판단 필요",
+  MANUAL_REQUIRED: "수동 조치 필요",
 };
 
 /** 색은 사람이 처리할 상태에만 쓴다. 나머지는 모두 회색이다. */
@@ -32,12 +32,13 @@ export const stateTone: Record<IncidentState, Tone> = {
   MANUAL_REQUIRED: "danger",
 };
 
-export type Filter = "all" | "approval" | "manual" | "open" | "closed";
+export type StateGroup = "todo" | "approval" | "manual" | "open" | "closed";
 
-export const filters: { id: Filter; label: string; states?: IncidentState[] }[] = [
-  { id: "all", label: "전체" },
+/** 목록에서 고르는 상태. 처리 필요는 사람이 처리할 두 상태를 함께 본다. */
+export const stateGroups: { id: StateGroup; label: string; states: IncidentState[] }[] = [
+  { id: "todo", label: "처리 필요", states: ["VALIDATED", "MANUAL_REQUIRED"] },
   { id: "approval", label: "승인 대기", states: ["VALIDATED"] },
-  { id: "manual", label: "사람 판단 필요", states: ["MANUAL_REQUIRED"] },
+  { id: "manual", label: "수동 조치 필요", states: ["MANUAL_REQUIRED"] },
   {
     id: "open",
     label: "진행 중",
@@ -81,7 +82,7 @@ export function assetKindLabel(kind: string): string {
 const templates: Record<string, string> = {
   "waf-rule-block-v1": "WAF 규칙을 차단으로 변경",
   "waf-rule-count-v1": "WAF 규칙을 관측으로 변경",
-  MANUAL_REQUIRED: "사람이 판단",
+  MANUAL_REQUIRED: "수동 조치",
 };
 
 export function templateLabel(id: string): string {
@@ -160,7 +161,7 @@ const violations: Record<string, string> = {
   INCIDENT_MISMATCH: "다른 사건의 분석 결과",
   EVIDENCE_NOT_PROVIDED: "이 사건에 제공하지 않은 근거를 인용함",
   ASSET_NOT_REGISTERED: "등록되지 않은 자산을 영향 범위에 넣음",
-  MANUAL_REQUIRED_SELECTED: "모델이 사람 판단 필요로 응답함",
+  MANUAL_REQUIRED_SELECTED: "모델이 수동 조치가 필요하다고 응답함",
   TEMPLATE_NOT_ALLOWED: "허용 목록에 없는 대응 템플릿",
   IMPACT_SCOPE_EMPTY: "영향 자산이 비어 있음",
   UNCERTAINTY_HIGH: "불확실성이 높은데 대응을 선택함",
