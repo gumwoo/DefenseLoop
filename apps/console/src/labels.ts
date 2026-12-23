@@ -60,6 +60,7 @@ export const incidentTypeLabel: Record<IncidentType, string> = {
   WEB_ATTACK_BLOCKED: "WAF가 막은 공격",
   WAF_MISS: "WAF가 놓친 공격",
   WAF_FALSE_POSITIVE: "오탐(정상 요청)",
+  UNDETERMINED: "판단 못 함",
 };
 
 export const riskLabel: Record<RiskLevel, string> = {

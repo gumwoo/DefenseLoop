@@ -35,7 +35,8 @@ SPLITS = ["test", "validation", "holdout"]
 MIN_INCIDENTS = 30  # 이보다 적으면 "참고"(eval/dataset-size.md 3절)
 LEVELS = [level.value for level in RiskLevel]
 TYPES = [kind.value for kind in IncidentType]
-THREATS = ["위협", "정상"]
+UNSURE = "판단 못 함"
+THREATS = ["위협", "정상", UNSURE]
 # 위협/정상 분류로 재는 판정. WAF가 막았거나 규칙에 걸린 사건이다(라벨 기준서 3절).
 FLAGGED = {"content", "policy", "mixed", "other", "matched"}
 
@@ -276,7 +277,10 @@ def type_of(found: Incident | AnalysisResult) -> str:
 
 
 def threat_of(found: Incident | AnalysisResult) -> str:
-    return "정상" if type_of(found) == "WAF_FALSE_POSITIVE" else "위협"
+    kind = type_of(found)
+    if kind == IncidentType.UNDETERMINED:
+        return UNSURE
+    return "정상" if kind == IncidentType.WAF_FALSE_POSITIVE else "위협"
 
 
 def risk_of(found: Incident | AnalysisResult) -> str:

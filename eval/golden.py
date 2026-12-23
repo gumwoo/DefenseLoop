@@ -32,7 +32,8 @@ VALUES = {
 }
 FIELDS = [*VALUES, "matchedRule"]
 
-# 사건 유형마다 정답을 적는 필드(라벨 기준서 5절 "쓰는 사건 유형"). S2(VULNERABLE_IMAGE)는 아직 받지 않는다.
+# 사건 유형마다 정답을 적는 필드(라벨 기준서 5절 "쓰는 사건 유형"). 여기 없는 유형은 정답으로 쓸 수 없다.
+# UNDETERMINED는 모델의 답에만 쓰고, S2(VULNERABLE_IMAGE)는 아직 받지 않는다.
 S1_FIELDS = {"assetExposed", "matchedRule", "wafDecision"}
 FIELDS_OF = {
     "WEB_ATTACK_BLOCKED": S1_FIELDS,
@@ -112,6 +113,9 @@ def expected_template(incident: Incident) -> str:
 
 
 def label_problems(incident: Incident) -> Iterator[str]:
+    if incident.incident_type not in FIELDS_OF:
+        yield f"정답의 incidentType은 {', '.join(FIELDS_OF)} 가운데 하나다"
+        return
     if set(incident.findings) != FIELDS_OF[incident.incident_type]:
         yield f"findings의 필드는 {sorted(FIELDS_OF[incident.incident_type])}이어야 한다"
     for name, value in incident.findings.items():

@@ -13,6 +13,7 @@ class IncidentType(StrEnum):
     WEB_ATTACK_BLOCKED = "WEB_ATTACK_BLOCKED"
     WAF_MISS = "WAF_MISS"
     WAF_FALSE_POSITIVE = "WAF_FALSE_POSITIVE"
+    UNDETERMINED = "UNDETERMINED"
 
 
 class RiskLevel(StrEnum):
@@ -51,7 +52,7 @@ class AnalysisResult(BaseModel):
     incidentType: Annotated[
         IncidentType,
         Field(
-            description="무슨 일이 일어났는지. WEB_ATTACK_BLOCKED는 WAF가 공격을 내용으로 막은 것, WAF_MISS는 공격의 내용을 막지 못한 것, WAF_FALSE_POSITIVE는 정상 요청이 막혔거나 규칙에 걸린 것."
+            description="무슨 일이 일어났는지. WEB_ATTACK_BLOCKED는 WAF가 공격을 내용으로 막은 것, WAF_MISS는 공격의 내용을 막지 못한 것, WAF_FALSE_POSITIVE는 정상 요청이 막혔거나 규칙에 걸린 것, UNDETERMINED는 주어진 근거로 셋을 가릴 수 없다는 것."
         ),
     ]
     riskLevel: RiskLevel

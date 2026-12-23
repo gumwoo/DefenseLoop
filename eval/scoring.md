@@ -31,7 +31,7 @@ just eval-check
 | 필드                 | 내용                                                                                                                                                                      |
 | -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `incidentId`         | 사건 ID                                                                                                                                                                   |
-| `incidentType`       | `WEB_ATTACK_BLOCKED`, `WAF_MISS`, `WAF_FALSE_POSITIVE`. S2·S3은 아직 받지 않는다                                                                                          |
+| `incidentType`       | `WEB_ATTACK_BLOCKED`, `WAF_MISS`, `WAF_FALSE_POSITIVE`. 계약의 `UNDETERMINED`는 답에만 쓴다. S2·S3은 아직 받지 않는다                                                     |
 | `split`              | `test`, `validation`, `holdout`, `train`. 요청 세트 v1과 같은 이름이다                                                                                                    |
 | `holdoutFamily`      | hold-out 계열 이름. hold-out이 아니면 생략                                                                                                                                |
 | `group`              | 그룹 이름(평가 데이터 크기 4절 관계 1·2로 묶은 것). v1에서 나온 사건은 [`requests.jsonl`](../waf/requests/eval-v1/requests.jsonl)의 `group`을 쓴다                        |
@@ -51,7 +51,7 @@ just eval-check
 채점기는 채점하기 전에 세트 전체를 검사하고, 하나라도 어기면 점수를 내지 않는다.
 
 - 위 표의 형식, 라벨 기준서 5절의 값, 사건 ID 중복
-- 사건 유형과 `wafDecision`이 라벨 기준서 3절에 맞는지. 다시 실행하거나 사람이 보고 유형을 정하는 판정(`mixed`, `other`, `unknown`, 정상 요청의 `unverified`)은 막지 않는다.
+- `incidentType`이 정답으로 쓸 수 있는 세 유형 가운데 하나인지, `wafDecision`이 그 유형에 맞는지(라벨 기준서 3절). 다시 실행하거나 사람이 보고 유형을 정하는 판정(`mixed`, `other`, `unknown`, 정상 요청의 `unverified`)은 막지 않는다.
 - `templateIds`가 라벨 기준서 6절의 표와 맞는지. 대응이 필요 없는 사건의 `manualReasons`에는 3과 4를 쓸 수 없다.
 - `wafDecision`이 `unknown`인 사건의 정답이 `MANUAL_REQUIRED`이고 이유에 1이 있는지(라벨 기준서 6절)
 - 앱 영향이나 노출이 `unknown`인 `WAF_MISS`의 정답이 `MANUAL_REQUIRED`이고 이유에 1이 있는지(라벨 기준서 4-1절)
@@ -128,7 +128,8 @@ just eval-check
 
 사건 유형, 위협/정상, 위험도를 같은 방법으로 잰다. 값마다 precision, recall, F1과 혼동 행렬을 낸다. 혼동 행렬에는 "답 없음·계약 위반" 칸이 따로 있다.
 
-- 위협/정상은 따로 답하지 않고 답한 `incidentType`에서 읽는다. `WAF_FALSE_POSITIVE`가 정상, 나머지가 위협이다. WAF가 막았거나 규칙에 걸린 사건(`wafDecision`이 `content`, `policy`, `mixed`, `other`, `matched`)만 잰다(라벨 기준서 3절).
+- 위협/정상은 따로 답하지 않고 답한 `incidentType`에서 읽는다. `WAF_FALSE_POSITIVE`가 정상, `UNDETERMINED`가 "판단 못 함", 나머지가 위협이다. WAF가 막았거나 규칙에 걸린 사건(`wafDecision`이 `content`, `policy`, `mixed`, `other`, `matched`)만 잰다(라벨 기준서 3절).
+- `UNDETERMINED`("판단 못 함")는 맞힌 것으로 세지 않는다. 정답에 없는 값이라 recall이 낮아진다. 다만 다른 값의 precision은 낮추지 않으므로, 틀린 유형을 고른 답보다 macro F1이 덜 깎일 수 있다(이 문서의 결정).
 - macro F1은 채점하는 묶음에 정답이 있는 값만 평균 낸다(이 문서의 결정). 모델이 낸 값까지 넣으면 비교군마다 평균 내는 값이 달라진다.
 - 정답이 하나뿐이면 macro F1을 재지 않는다(이 문서의 결정). 늘 그 값을 답하면 만점이 되기 때문이다.
 - macro F1은 비율이 아니라서 Wilson 구간을 붙이지 않는다. 정답이 가장 적은 값이 30건보다 적으면 "참고"다(이 문서의 결정). 고정 테스트 세트가 위험도 등급마다 최소 건수인 10건만 채우면(평가 데이터 크기 4절) 위험도는 참고가 된다.

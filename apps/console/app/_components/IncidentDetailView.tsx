@@ -125,11 +125,15 @@ export function IncidentDetailView({ detail, role, csrf, onDecided, onSessionEnd
       {detail.state === "MANUAL_REQUIRED" && (
         <section className="section section-decide" aria-labelledby="decide-title">
           <h2 id="decide-title">결정</h2>
-          {plan?.analysis?.incidentType === "WAF_MISS" && plan.analysis.templateId === "NO_ACTION" && (
-            <p className="notice notice-error">
-              사건 유형은 WAF가 놓친 공격인데 대응 없음을 선택한 분석 결과입니다. 요청 로그를 직접 확인하세요.
-            </p>
-          )}
+          {plan?.analysis?.templateId === "NO_ACTION" &&
+            (plan.analysis.incidentType === "WAF_MISS" || plan.analysis.incidentType === "UNDETERMINED") && (
+              <p className="notice notice-error">
+                {plan.analysis.incidentType === "WAF_MISS"
+                  ? "사건 유형은 WAF가 놓친 공격인데 대응 없음을 선택한 분석 결과입니다."
+                  : "사건 유형을 판단하지 못했는데 대응 없음을 선택한 분석 결과입니다."}{" "}
+                요청 로그를 직접 확인하세요.
+              </p>
+            )}
           {role === "SECURITY_OPERATOR" ? (
             <DecisionForm
               key={detail.id}

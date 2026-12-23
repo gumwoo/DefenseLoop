@@ -136,6 +136,19 @@ def test_threats_of_the_example() -> None:
     assert found.macro_f1 == pytest.approx((4 / 7 + 6 / 7) / 2)
 
 
+def test_undetermined_is_neither_a_threat_nor_normal() -> None:
+    # 모른다는 답은 맞힌 것이 아니지만, 다른 유형으로 답한 수에도 들어가지 않는다.
+    truth = [example(name) for name in ("ex-1", "ex-4")]
+    unsure = [answered(incident, incidentType="UNDETERMINED") for incident in truth]
+    assert score.threats(unsure).counts == {("위협", "판단 못 함"): 1, ("정상", "판단 못 함"): 1}
+    assert score.types(unsure).counts == {("WAF_MISS", "UNDETERMINED"): 1, ("WAF_FALSE_POSITIVE", "UNDETERMINED"): 1}
+    assert (score.types(unsure).macro_f1, score.threats(unsure).macro_f1) == (0, 0)
+
+    half = [answered(truth[0]), unsure[1]]
+    guess = [answered(truth[0]), answered(truth[1], incidentType="WAF_MISS")]
+    assert score.types(half).macro_f1 == 0.5 > score.types(guess).macro_f1
+
+
 @pytest.mark.parametrize("decision", sorted(VALUES["wafDecision"]))
 def test_threats_are_measured_on_blocked_or_matched_requests(decision: str) -> None:
     # 라벨 기준서 3절: 차단 판정 전부와 매칭 통과만 받는다.
@@ -186,11 +199,11 @@ def test_report_of_the_example(monkeypatch: pytest.MonkeyPatch, capsys: pytest.C
 | 보류율 | 22.2% (2/9) |
 macro F1 0.508 참고(정답이 가장 적은 값 2건). 정답이 있는 값 3개의 평균이다.
 | WAF_FALSE_POSITIVE | 100.0% (3/3) | 75.0% (3/4) | 0.857 |
-| 정답 \\ 답 | WEB_ATTACK_BLOCKED | WAF_MISS | WAF_FALSE_POSITIVE | 답 없음·계약 위반 |
-| WAF_MISS | 1 | 2 | 0 | 0 |
+| 정답 \\ 답 | WEB_ATTACK_BLOCKED | WAF_MISS | WAF_FALSE_POSITIVE | UNDETERMINED | 답 없음·계약 위반 |
+| WAF_MISS | 1 | 2 | 0 | 0 | 0 |
 macro F1 0.714 참고(정답이 가장 적은 값 4건). 정답이 있는 값 2개의 평균이다.
-| 정답 \\ 답 | 위협 | 정상 | 답 없음·계약 위반 |
-| 정상 | 1 | 3 | 0 |
+| 정답 \\ 답 | 위협 | 정상 | 판단 못 함 | 답 없음·계약 위반 |
+| 정상 | 1 | 3 | 0 | 0 |
 macro F1 0.642 참고(정답이 가장 적은 값 1건). 정답이 있는 값 4개의 평균이다.
 | 값 | precision | recall | F1 |
 | LOW | 100.0% (1/1) | 25.0% (1/4) | 0.400 |
@@ -390,6 +403,7 @@ def test_leak_stops_scoring(tmp_path: Path) -> None:
         ("ex-1", {"findings": GOLDEN[0].findings | {"coreFlow": "true"}}, "findings의 필드"),
         ("ex-1", {"findings": GOLDEN[0].findings | {"appImpact": "unknown"}}, "이유에 1이 있다"),
         ("ex-1", {"findings": GOLDEN[0].findings | {"assetExposed": "unknown"}}, "이유에 1이 있다"),
+        ("ex-1", {"incidentType": "UNDETERMINED"}, "정답의 incidentType은"),
         ("ex-1", {"templateIds": []}, "waf-rule-block-v1 하나다"),
         ("ex-1", {"templateIds": ["NO_ACTION"]}, "waf-rule-block-v1 하나다"),
         ("ex-4", {"templateIds": ["NO_ACTION"]}, "waf-rule-count-v1 하나다"),
