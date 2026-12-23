@@ -1,0 +1,12 @@
+# AWS(EKS) 오버레이. 지금은 AI 서빙 영역만 있다.
+# base와 ALB, Pod Identity 같은 나머지는 EKS 1회차를 준비하면서 넣는다(개발계획 5단계).
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - vllm.yaml
+  - network-policies.yaml
+configMapGenerator:
+  - name: model-gateway
+    namespace: serving
+    files:
+      - nginx.conf=model-gateway.conf

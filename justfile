@@ -154,7 +154,7 @@ control-plane-run env=".env" profiles="local":
     done < <(tr -d '\r' < "{{env}}" | grep -E '^(CONSOLE_[A-Z]+_PASSWORD_HASH|NVD_API_KEY)=' || true)
     cd {{control_plane}} && ./gradlew bootTestRun --args='--spring.profiles.active={{profiles}}'
 
-# just local-up을 먼저 돌린다. Coraza는 http://127.0.0.1:18090에서도 부를 수 있다. 실행기와 로그 읽기 토큰은 8시간 뒤 끝나므로 그 뒤에는 다시 띄운다.
+# just local-up을 먼저 돌린다. Coraza는 http://localhost:18090으로 부른다(IP로 부르면 920350에 걸린다). 실행기와 로그 읽기 토큰은 8시간 뒤 끝나므로 그 뒤에는 다시 띄운다.
 # control-plane을 로컬 kind의 Coraza에 연결해 띄운다. 승인하면 WAF 정책이 실제로 바뀐다.
 control-plane-run-kind env=".env":
     #!/usr/bin/env bash
@@ -197,6 +197,10 @@ local-up:
 # 로컬 환경 점검(NetworkPolicy, Coraza 규칙 기록과 정책 반영, WAF 실행기 권한, pgvector)
 local-check:
     bash scripts/local-check.sh
+
+# Model Gateway(nginx) 설정을 가짜 vLLM 앞에 띄워 노출 경로를 점검한다. Docker가 떠 있어야 한다.
+model-gateway-check:
+    uv run --project {{agent}} python scripts/model-gateway-selftest.py
 
 # 로컬 kind 클러스터를 지운다(DB 데이터도 지워진다)
 local-down:

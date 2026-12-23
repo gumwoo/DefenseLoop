@@ -108,8 +108,10 @@
 실제 WAF로 보려면 `just local-up`으로 kind를 띄운 뒤 `just control-plane-run-kind`를 돌린다. 승인하면 Coraza 정책이 실제로 바뀐다. "검색 API에 SQL 인젝션 시도 반복" 사건을 승인하면 942190, 942270, 942360이 차단으로 올라가고, 재검증까지 끝나면 사건이 `RESOLVED`가 된다. 한 번 돌렸을 때 승인하고 약 24초 뒤에 끝났다([기록](../../experiments/probe-coraza-policy-reload/results/kind-reverify.txt)). 아래 요청은 승인 전에는 앱까지 가고(500), 정책이 켜진 뒤에는 WAF가 막는다(403).
 
 ```sh
-curl -s -o /dev/null -w "%{http_code}\n" "http://127.0.0.1:18090/rest/products/search?q=%27%29%29%20UNION%20SELECT%20id%2Cemail%2Cpassword%2Crole%2CdeluxeToken%2ClastLoginIp%2CprofileImage%2CtotpSecret%2CisActive%20FROM%20Users--"
+curl -s -o /dev/null -w "%{http_code}\n" "http://localhost:18090/rest/products/search?q=%27%29%29%20UNION%20SELECT%20id%2Cemail%2Cpassword%2Crole%2CdeluxeToken%2ClastLoginIp%2CprofileImage%2CtotpSecret%2CisActive%20FROM%20Users--"
 ```
+
+주소는 `localhost`로 쓴다. IP로 부르면 모든 요청이 `920350`에도 걸린다([WAF 로그로 사건 만들기](waf-incident.md#한계)).
 
 다 봤으면 `just local-policy-reset`으로 정책을 처음 상태로 되돌린다. 되돌리지 않고 다시 띄우면 이 사건은 "지금 정책에 사건의 요청을 막는 규칙이 이미 있음"으로 사람에게 넘어가 승인할 수 없다.
 

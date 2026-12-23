@@ -76,7 +76,7 @@ public class ResponsePlans {
                 .update();
     }
 
-    /** 대응안에서 모델이 고른 템플릿. 검증 규칙을 통과한 대응안에만 부른다. */
+    /** 대응안에서 고른 템플릿. 검증 규칙을 통과한 대응안에만 부른다. */
     public String templateIdOf(UUID planId) {
         String raw = jdbc.sql("SELECT raw FROM analysis_result WHERE id = :id")
                 .param("id", planId)
@@ -95,8 +95,8 @@ public class ResponsePlans {
     @Transactional(propagation = Propagation.MANDATORY)
     public UUID renew(UUID incidentId, UUID planId) {
         UUID renewed = jdbc.sql("""
-                        INSERT INTO analysis_result (incident_id, raw, target_asset_id, received_at)
-                        SELECT incident_id, raw, target_asset_id, received_at FROM analysis_result WHERE id = :id
+                        INSERT INTO analysis_result (incident_id, raw, target_asset_id, received_at, analyzer)
+                        SELECT incident_id, raw, target_asset_id, received_at, analyzer FROM analysis_result WHERE id = :id
                         RETURNING id
                         """).param("id", planId).query(UUID.class).single();
         replace(incidentId, renewed);

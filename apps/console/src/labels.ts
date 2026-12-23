@@ -1,5 +1,5 @@
 // 화면에 보이는 이름. 값 자체(상태, 코드)는 API가 주는 그대로 두고, 모르는 값은 원래 이름으로 보여 준다.
-import type { AnalysisResult, IncidentState, Role, RuleChange } from "@/api";
+import type { AnalysisResult, IncidentState, ResponsePlan, Role, RuleChange } from "@/api";
 
 export const stateLabel: Record<IncidentState, string> = {
   DETECTED: "탐지됨",
@@ -86,6 +86,11 @@ export function assetKindLabel(kind: string): string {
   return assetKinds[kind] ?? kind;
 }
 
+/** 모델이 쓴 값의 이름. 모델은 "__proto__"처럼 객체에 원래 있는 이름도 쓸 수 있어, 직접 적은 이름만 찾는다. */
+function nameOf(names: Record<string, string>, value: string): string {
+  return Object.hasOwn(names, value) ? names[value] : value;
+}
+
 const templates: Record<string, string> = {
   "waf-rule-block-v1": "WAF 규칙을 차단으로 변경",
   "waf-rule-count-v1": "WAF 규칙을 관측으로 변경",
@@ -94,7 +99,7 @@ const templates: Record<string, string> = {
 };
 
 export function templateLabel(id: string): string {
-  return templates[id] ?? id;
+  return nameOf(templates, id);
 }
 
 /** 규칙을 바꾼 뒤의 동작마다 화면에 쓰는 말. */
@@ -128,19 +133,45 @@ export function ruleKindLabel(ruleId: string): string {
 
 const findingFields: Record<string, string> = {
   matchedRule: "걸린 규칙",
-  wafDecision: "WAF 판정",
   requestCount: "요청 수",
+  wafDecision: "WAF 판정",
   kevListed: "KEV 등재",
   affectedVersion: "영향받는 버전",
   assetExposed: "자산 노출",
 };
 
 export function findingLabel(field: string): string {
-  return findingFields[field] ?? field;
+  return nameOf(findingFields, field);
 }
+
+// 값의 뜻은 eval/label-guide.md 2-2절의 판정표다.
+const findingValues: Record<string, Record<string, string>> = {
+  matchedRule: { none: "없음", unknown: "알 수 없음" },
+  wafDecision: {
+    content: "막힘(공격 탐지 규칙에 걸림)",
+    policy: "막힘(메서드 규칙에 걸림)",
+    mixed: "막힘(공격 탐지 규칙과 메서드 규칙에 걸림)",
+    other: "막힘(탐지 규칙에 걸리지 않음)",
+    matched: "통과(규칙에 걸림)",
+    unverified: "통과(걸린 규칙을 확인할 수 없음)",
+    pass: "통과(규칙에 걸리지 않음)",
+    unknown: "정할 수 없음(분류하지 않은 규칙에 걸렸거나 기록을 읽지 못함)",
+  },
+};
+
+export function findingValueLabel(field: string, value: string): string {
+  return Object.hasOwn(findingValues, field) ? nameOf(findingValues[field], value) : value;
+}
+
+export const analyzerLabel: Record<ResponsePlan["analyzer"], string> = {
+  MODEL: "모델 출력",
+  RULES: "규칙 분석",
+};
 
 const actors: Record<string, string> = {
   "system:analysis": "분석 에이전트",
+  "system:rule-analysis": "규칙 분석",
+  "system:detection": "탐지",
   "system:validator": "검증기",
   "system:response": "대응 워커",
   "system:local-samples": "로컬 시연 데이터",
@@ -170,7 +201,7 @@ const violations: Record<string, string> = {
   INCIDENT_MISMATCH: "다른 사건의 분석 결과",
   EVIDENCE_NOT_PROVIDED: "이 사건에 제공하지 않은 근거를 인용함",
   ASSET_NOT_REGISTERED: "등록되지 않은 자산을 영향 범위에 넣음",
-  MANUAL_REQUIRED_SELECTED: "모델이 수동 조치가 필요하다고 응답함",
+  MANUAL_REQUIRED_SELECTED: "분석 결과가 수동 조치를 선택함",
   NO_ACTION_SELECTED: "분석 결과가 대응 없음을 선택함",
   TEMPLATE_NOT_ALLOWED: "허용 목록에 없는 대응 템플릿",
   IMPACT_SCOPE_EMPTY: "영향 자산이 비어 있음",

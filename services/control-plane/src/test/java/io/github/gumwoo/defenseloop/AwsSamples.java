@@ -2,7 +2,6 @@ package io.github.gumwoo.defenseloop;
 
 import io.github.gumwoo.defenseloop.LocalSamples.LoggedRequest;
 import io.github.gumwoo.defenseloop.analysis.AnalysisIntake;
-import io.github.gumwoo.defenseloop.incident.IncidentState;
 import io.github.gumwoo.defenseloop.incident.IncidentTransitions;
 import io.github.gumwoo.defenseloop.waflog.WafLogFormat;
 import io.github.gumwoo.defenseloop.waflog.WafLogIngest;
@@ -18,6 +17,7 @@ import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Profile;
 import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.transaction.support.TransactionTemplate;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -61,7 +61,11 @@ class AwsSamples {
 
     @Bean
     ApplicationRunner insertAwsSamples(
-            JdbcClient jdbc, WafLogIngest wafLog, AnalysisIntake intake, IncidentTransitions transitions) {
+            JdbcClient jdbc,
+            WafLogIngest wafLog,
+            AnalysisIntake intake,
+            IncidentTransitions transitions,
+            TransactionTemplate transaction) {
         return args -> {
             List<String> logs = Files.readAllLines(LOGS);
             LocalSamples.asset(jdbc, LocalSamples.WEB_APP, "WEB_APP", "Juice Shop (미니 스택)", "AWS");
@@ -71,12 +75,11 @@ class AwsSamples {
                 for (String testId : sample.requests()) {
                     requests.add(logged(logs, testId));
                 }
-                UUID id = LocalSamples.incident(
-                        jdbc, wafLog, transitions, sample.key(), sample.title(), IncidentState.TRIAGED, WAF, requests);
+                UUID id = LocalSamples.incident(jdbc, wafLog, sample.key(), sample.title(), WAF, requests);
                 String analysis = LocalSamples.plan("HIGH", "LOW", "waf-rule-block-v1", """
                         {"field": "requestCount", "value": "%d", "evidenceIds": ["%s"]}""".formatted(
                                 requests.size(), LocalSamples.evidenceId(sample.key(), 0)));
-                intake.receive(id, analysis.formatted(id, WAF));
+                LocalSamples.analyzed(transaction, transitions, intake, id, analysis.formatted(id, WAF));
             }
             log.info("사건 {}개를 넣었다. 승인하면 미니 스택의 Web ACL이 실제로 바뀐다.", SAMPLES.size());
         };

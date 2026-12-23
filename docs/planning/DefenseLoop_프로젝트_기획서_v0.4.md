@@ -85,7 +85,7 @@ flowchart TD
 ### 환경 분리 및 책임
 - 테스트 영역: 외부에 공개하지 않은 실습 애플리케이션, 승인된 요청 세트, 가상 데이터만 사용. 테스트 실행기에 관리 API·DB·GPU·실제 운영 자격 증명 접근을 허용하지 않는다.
 - 관리 영역: 웹/API, 정책 실행기, 감사 저장소. 테스트 영역과 분리하고 필요한 로그 전달 경로 및 제한된 정책 API만 허용한다.
-- AI 서빙 영역: 내부 서비스 엔드포인트를 통한 인증된 호출만 허용. 자체 모델이 인터넷이나 클라우드 제어 권한에 직접 접근하지 않는다. vLLM의 API 키 설정만 보안 경계로 사용하지 않고 네트워크·인증 프록시로 접근을 제한한다. vLLM 문서상 `--api-key`는 `/v1`, `/v2`, `/inference`, `/cohere` 경로만 보호하며 `/invocations`(추론), `/metrics`, `/tokenize`, `/score`, `/pooling` 등은 키 설정과 무관하게 인증 없이 열린다. 또한 Kubernetes NetworkPolicy는 L4(포트) 단위라 HTTP 경로를 제한하지 못한다. 그래서 Model Gateway를 vLLM과 같은 Pod의 사이드카 프록시(Envoy 또는 nginx)로 두고 역할을 나눈다.
+- AI 서빙 영역: 내부 서비스 엔드포인트를 통한 인증된 호출만 허용. 자체 모델이 인터넷이나 클라우드 제어 권한에 직접 접근하지 않는다. vLLM의 API 키 설정만 보안 경계로 사용하지 않고 네트워크·인증 프록시로 접근을 제한한다. vLLM 문서상 `--api-key`는 `/v1`, `/v2`, `/inference`, `/cohere` 경로만 보호하며 `/invocations`(추론), `/metrics`, `/tokenize`, `/score`, `/pooling` 등은 키 설정과 무관하게 인증 없이 열린다. 또한 Kubernetes NetworkPolicy는 L4(포트) 단위라 HTTP 경로를 제한하지 못한다. 그래서 Model Gateway를 vLLM과 같은 Pod의 사이드카 프록시(nginx)로 두고 역할을 나눈다.
   - vLLM은 Pod 루프백(127.0.0.1)에만 바인딩해 Pod 밖에서 직접 접근할 수 없게 한다.
   - 프록시 추론 포트: 인증 후 `/v1/chat/completions`, `/v1/models`만 전달한다(경로 제한).
   - 프록시 메트릭 포트: `/metrics`만 전달한다.

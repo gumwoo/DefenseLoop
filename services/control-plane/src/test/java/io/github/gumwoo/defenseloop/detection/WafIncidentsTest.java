@@ -9,6 +9,7 @@ import io.github.gumwoo.defenseloop.detection.WafIncidents.Waf;
 import io.github.gumwoo.defenseloop.evidence.IncidentEvidence;
 import io.github.gumwoo.defenseloop.incident.DetectedIncidents;
 import io.github.gumwoo.defenseloop.incident.IncidentTransitions;
+import io.github.gumwoo.defenseloop.waflog.CorazaLog;
 import io.github.gumwoo.defenseloop.waflog.IncidentRequests;
 import io.github.gumwoo.defenseloop.waflog.WafLogFormat;
 import io.github.gumwoo.defenseloop.waflog.WafLogIngest;
@@ -19,21 +20,16 @@ import java.io.InputStreamReader;
 import java.io.StringReader;
 import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
-import java.nio.file.Path;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneOffset;
-import java.util.ArrayList;
 import java.util.Collections;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
-import java.util.stream.Stream;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -42,7 +38,6 @@ import org.springframework.context.annotation.Import;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.transaction.support.TransactionTemplate;
-import org.yaml.snakeyaml.Yaml;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 import tools.jackson.databind.node.ObjectNode;
@@ -57,7 +52,6 @@ import tools.jackson.databind.node.ObjectNode;
 class WafIncidentsTest {
 
     private static final JsonMapper JSON = JsonMapper.builder().build();
-    private static final Path MEASURED = Path.of("../../experiments/probe-coraza-policy-reload/results/requests.jsonl");
 
     private static final String WAF = "asset-test-waf";
     private static final String APP = "asset-test-app";
@@ -137,7 +131,7 @@ class WafIncidentsTest {
 
     /** 원자료: experiments/probe-coraza-policy-reload. 요청의 메서드와 경로는 그때 보낸 요청 세트에서 읽는다. */
     @Test
-    void measuredRequestsBecomeAFewDozenIncidents() throws IOException {
+    void measuredRequestsBecomeAFewDozenIncidents() {
         measured("observe");
         group();
         assertThat(all()).hasSize(36).extracting(Incident::requests).satisfies(counts -> {
@@ -155,7 +149,7 @@ class WafIncidentsTest {
     @Test
     void moreRequestsThanOneBatchAreAllCounted() {
         String log = IntStream.range(0, 2_500)
-                .mapToObj(i -> auditLog(START, false, "GET", "/a/" + i, null, "942100"))
+                .mapToObj(i -> CorazaLog.line(START, false, "GET", "/a/" + i, null, "942100"))
                 .collect(Collectors.joining("\n"));
         ingest(log);
         group();
@@ -234,7 +228,7 @@ class WafIncidentsTest {
         // 모으는 사건도 끝나면 그 뒤의 요청은 다시 따로 묶는다. 끝나기 전의 요청이 늦게 들어온 것은 거기에 센다.
         Instant ended = START.plusSeconds(++second);
         end(titled("WAF를 통과한 요청: 여러 경로 규칙 913100"), "RESOLVED", ended);
-        ingest(auditLog(ended, false, "GET", "/scan-11", null, "913100"));
+        ingest(CorazaLog.line(ended, false, "GET", "/scan-11", null, "913100"));
         group();
         assertThat(all()).hasSize(14);
         assertThat(titled("WAF를 통과한 요청: 여러 경로 규칙 913100").requests()).isEqualTo(6);
@@ -267,8 +261,8 @@ class WafIncidentsTest {
     void onlyTheEarliestRequestWithAReplayedIdIsLeftOut() {
         String replayed = UUID.randomUUID() + "-attack-0001";
         replayRequest(replayed);
-        ingest(auditLog(START.plusSeconds(1), false, "GET", "/copied", replayed, "942100"));
-        ingest(auditLog(START, false, "GET", "/replayed", replayed, "942100"));
+        ingest(CorazaLog.line(START.plusSeconds(1), false, "GET", "/copied", replayed, "942100"));
+        ingest(CorazaLog.line(START, false, "GET", "/replayed", replayed, "942100"));
         group();
         assertThat(all()).extracting(Incident::title).containsExactly("WAF를 통과한 요청: GET /copied 규칙 942100");
     }
@@ -419,7 +413,7 @@ class WafIncidentsTest {
      * <p>이 한계는 docs/design/waf-incident.md에 적었다.
      */
     @Test
-    void largestMeasuredIncidentGetsTwentyDifferentPaths() throws IOException {
+    void largestMeasuredIncidentGetsTwentyDifferentPaths() {
         Map<String, String> uriOfTest = measured("observe");
         run(Duration.ZERO);
         Incident reviews = titled("WAF를 통과한 요청: PUT /rest/products/{n}/reviews 규칙 911100");
@@ -464,16 +458,16 @@ class WafIncidentsTest {
         assertThat(all()).singleElement().extracting(Incident::requests).isEqualTo(4);
 
         end(incident, "ROLLED_BACK", START.plusSeconds(600));
-        ingest(auditLog(START.plusSeconds(600), false, "GET", "/a", null, "942100"));
+        ingest(CorazaLog.line(START.plusSeconds(600), false, "GET", "/a", null, "942100"));
         group();
         assertThat(all())
                 .as("끝나기 전의 요청이 늦게 들어옴")
                 .singleElement()
                 .satisfies(late -> assertThat(late.requests()).isEqualTo(5));
 
-        ingest(auditLog(START.plusSeconds(601), false, "GET", "/a", null, "942100"));
+        ingest(CorazaLog.line(START.plusSeconds(601), false, "GET", "/a", null, "942100"));
         group();
-        ingest(auditLog(START.plusSeconds(602), false, "GET", "/a", null, "942100"));
+        ingest(CorazaLog.line(START.plusSeconds(602), false, "GET", "/a", null, "942100"));
         group();
         assertThat(all())
                 .extracting(Incident::state, Incident::requests)
@@ -507,7 +501,7 @@ class WafIncidentsTest {
     /** 규칙 하나에 걸린 값이 로그에 남은 요청. Coraza처럼 값의 따옴표와 줄바꿈을 바꿔 적는다. */
     private void passedWithData(String method, String uri, String rule, String data) {
         ObjectNode log =
-                (ObjectNode) JSON.readTree(auditLog(START.plusSeconds(++second), false, method, uri, null, rule));
+                (ObjectNode) JSON.readTree(CorazaLog.line(START.plusSeconds(++second), false, method, uri, null, rule));
         ObjectNode message = (ObjectNode) log.at("/messages/0");
         String written = data.replace("\"", "\\\"").replace("\n", "\\n");
         message.put("error_message", message.path("error_message").asString() + " [data \"" + written + "\"]");
@@ -516,7 +510,7 @@ class WafIncidentsTest {
 
     /** 앞의 요청보다 1초 뒤의 요청. @return 원본 로그 ID */
     private String send(boolean blocked, String method, String uri, String testId, String... rules) {
-        String line = auditLog(START.plusSeconds(++second), blocked, method, uri, testId, rules);
+        String line = CorazaLog.line(START.plusSeconds(++second), blocked, method, uri, testId, rules);
         ingest(line);
         return JSON.readTree(line).at("/transaction/id").asString();
     }
@@ -531,77 +525,15 @@ class WafIncidentsTest {
         }
     }
 
-    /** 막혔으면 rules의 마지막이 막은 규칙이다. */
-    private static String auditLog(
-            Instant at, boolean blocked, String method, String uri, String testId, String... rules) {
-        List<Map<String, String>> messages = new ArrayList<>();
-        for (int i = 0; i < rules.length; i++) {
-            boolean stopped = blocked && i == rules.length - 1;
-            messages.add(Map.of(
-                    "error_message",
-                    "[client \"192.0.2.1\"] Coraza: %s [id \"%s\"]"
-                            .formatted(stopped ? "Access denied" : "Warning", rules[i])));
-        }
-        return JSON.writeValueAsString(Map.of(
-                "transaction",
-                Map.of(
-                        "id",
-                        UUID.randomUUID().toString(),
-                        "unix_timestamp",
-                        at.getEpochSecond() * 1_000_000_000 + at.getNano(),
-                        "is_interrupted",
-                        blocked,
-                        "client_ip",
-                        "192.0.2.1",
-                        "request",
-                        Map.of(
-                                "method",
-                                method,
-                                "uri",
-                                uri,
-                                "headers",
-                                testId == null ? Map.of() : Map.of("x-defenseloop-test-id", List.of(testId)))),
-                "messages",
-                messages));
-    }
-
     /**
      * 요청 세트를 실제 Coraza에 보내 잰 기록을 로그로 넣는다.
      *
      * @return 시험 ID마다 보낸 주소
      */
-    private Map<String, String> measured(String run) throws IOException {
-        Map<String, String> methods = new HashMap<>();
-        Map<String, String> uris = new HashMap<>();
-        for (String file : List.of("benign-flow", "hard-negative", "attack")) {
-            JsonNode set;
-            try (InputStream yaml = new ClassPathResource("requests/" + file + ".yaml").getInputStream()) {
-                set = JSON.valueToTree(new Yaml().load(yaml));
-            }
-            for (JsonNode test : set.path("tests")) {
-                JsonNode input = test.at("/stages/0/input");
-                String id = input.at("/headers/X-DefenseLoop-Test-Id").asString();
-                methods.put(id, input.path("method").asString());
-                uris.put(id, input.path("uri").asString());
-            }
-        }
-        try (Stream<String> lines = Files.lines(MEASURED)) {
-            lines.map(JSON::readTree)
-                    .filter(row -> row.path("run").asString().equals(run))
-                    .forEach(row -> {
-                        String id = row.path("testId").asString();
-                        send(
-                                row.path("blocked").asBoolean(),
-                                methods.get(id),
-                                uris.get(id),
-                                null,
-                                row.path("rules")
-                                        .valueStream()
-                                        .map(JsonNode::asString)
-                                        .toArray(String[]::new));
-                    });
-        }
-        return uris;
+    private Map<String, String> measured(String run) {
+        return CorazaLog.measured(run).stream()
+                .peek(sent -> send(sent.blocked(), sent.method(), sent.uri(), null, sent.rules()))
+                .collect(Collectors.toMap(CorazaLog.Measured::testId, CorazaLog.Measured::uri));
     }
 
     private void replayRequest(String testId) {

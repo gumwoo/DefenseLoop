@@ -1,0 +1,54 @@
+# serving 네임스페이스의 기본은 들어오고 나가는 트래픽 모두 차단이다. 모델이 인터넷이나 다른 Pod에 닿지 못한다. DNS도 막는다.
+# nginx와 vLLM 사이는 Pod 안의 루프백이라 정책과 상관없다.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: default-deny
+  namespace: serving
+spec:
+  podSelector: {}
+  policyTypes: [Ingress, Egress]
+---
+# 추론 포트는 분석 에이전트에게만 연다. 실험 C의 부하 발생기를 만들 때 여기에 더한다.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: inference-from-agent
+  namespace: serving
+spec:
+  podSelector:
+    matchLabels:
+      app: vllm
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: defenseloop
+          podSelector:
+            matchLabels:
+              app: agent
+      ports:
+        - port: 8080
+---
+# 메트릭 포트는 Prometheus에게만 연다. 라벨은 Prometheus Operator가 자기가 만든 Pod에 붙이는 것이다.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: metrics-from-prometheus
+  namespace: serving
+spec:
+  podSelector:
+    matchLabels:
+      app: vllm
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: monitoring
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: prometheus
+      ports:
+        - port: 8081
