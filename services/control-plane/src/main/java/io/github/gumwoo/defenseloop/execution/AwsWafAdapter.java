@@ -45,6 +45,7 @@ public final class AwsWafAdapter implements WafAdapter {
     private final String webAclName;
     private final String webAclId;
     private final URI entryUrl;
+    private final List<URI> probeUrls;
     private final Resolver resolver;
     private final RestClient probe = PolicyProbe.client();
 
@@ -56,18 +57,27 @@ public final class AwsWafAdapter implements WafAdapter {
     /**
      * @param assetId 이 WAF의 자산 ID
      * @param entryUrl Web ACL이 붙은 ALB 주소
+     * @param probeUrls 표지 요청을 보낼 주소. 비어 있으면 entryUrl의 이름이 가리키는 주소를 모두 찾는다
      */
-    public AwsWafAdapter(String assetId, AwsJsonApi wafv2, String webAclName, String webAclId, URI entryUrl) {
-        this(assetId, wafv2, webAclName, webAclId, entryUrl, InetAddress::getAllByName);
+    public AwsWafAdapter(
+            String assetId, AwsJsonApi wafv2, String webAclName, String webAclId, URI entryUrl, List<URI> probeUrls) {
+        this(assetId, wafv2, webAclName, webAclId, entryUrl, probeUrls, InetAddress::getAllByName);
     }
 
     AwsWafAdapter(
-            String assetId, AwsJsonApi wafv2, String webAclName, String webAclId, URI entryUrl, Resolver resolver) {
+            String assetId,
+            AwsJsonApi wafv2,
+            String webAclName,
+            String webAclId,
+            URI entryUrl,
+            List<URI> probeUrls,
+            Resolver resolver) {
         this.assetId = assetId;
         this.wafv2 = wafv2;
         this.webAclName = webAclName;
         this.webAclId = webAclId;
         this.entryUrl = entryUrl;
+        this.probeUrls = List.copyOf(probeUrls);
         this.resolver = resolver;
     }
 
@@ -161,6 +171,9 @@ public final class AwsWafAdapter implements WafAdapter {
 
     /** 이름이 가리키는 주소마다 하나씩. 이름으로 물으면 그 가운데 한 곳만 답한다. */
     private List<URI> nodes() {
+        if (!probeUrls.isEmpty()) {
+            return probeUrls;
+        }
         try {
             List<URI> nodes = new ArrayList<>();
             for (InetAddress address : resolver.resolve(entryUrl.getHost())) {

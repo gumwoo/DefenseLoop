@@ -17,6 +17,7 @@ import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -43,6 +44,8 @@ import tools.jackson.databind.json.JsonMapper;
  * <p>사건과 근거는 SQL로 넣고, WAF 로그와 분석 결과는 실제 입구({@link WafLogIngest}, {@link AnalysisIntake})로 넣는다. 그래서 검증, 바꿀 규칙 계산, 전이는 실제 규칙을 따른다. 시작하고 1분 뒤 사건 하나가
  * 분석 결과를 받아, 콘솔이 전이를 실시간으로 받는 것을 볼 수 있다.
  *
+ * <p>AWS WAF에 연결할 때의 사건은 {@link AwsSamples}에 있다.
+ *
  * <p>{@link TestControlPlaneApplication}만 이 설정을 넣는다. 테스트의 Spring 컨텍스트에는 들어가지 않는다.
  */
 @TestConfiguration(proxyBeanMethods = false)
@@ -54,22 +57,25 @@ class LocalSamples {
     /** 감사 로그에 남는 이름. 사람이 한 일처럼 보이지 않게 한다. */
     private static final String ACTOR = "system:local-samples";
 
-    private static final String WEB_APP = "asset-juice-shop";
+    static final String WEB_APP = "asset-juice-shop";
     private static final String WAF = "asset-coraza-crs";
     private static final Duration LATE_ARRIVAL = Duration.ofMinutes(1);
     private static final Path MEASURED = Path.of("../../experiments/probe-coraza-policy-reload/results/requests.jsonl");
 
     /**
-     * @param analysis 분석 결과 원문. null이면 분석 전에 머문다. %s는 사건 ID로 바뀐다
+     * @param analysis 분석 결과 원문. null이면 분석 전에 머문다. 첫 %s는 사건 ID로, 다음 %s는 WAF의 자산 ID로 바뀐다
      * @param requests 사건의 요청마다 걸린 규칙을 빈칸으로 이은 것. 요청 세트 v0를 보내 잰 기록에 있는 조합이다(experiments/probe-coraza-policy-reload).
      *     비어 있으면 WAF 로그를 붙이지 않는다
      */
     record Sample(String key, String title, IncidentState state, String analysis, String... requests) {}
 
-    private static String plan(String risk, String uncertainty, String template, String findings) {
+    /** WAF 로그 한 줄. 사건의 근거와는 시험 ID로 잇는다. */
+    record LoggedRequest(WafLogFormat format, String testId, String line) {}
+
+    static String plan(String risk, String uncertainty, String template, String findings) {
         return """
                 {"incidentId": "%%s", "riskLevel": "%s", "uncertainty": "%s", "templateId": "%s",
-                 "impactScope": ["%s"], "findings": [%s]}""".formatted(risk, uncertainty, template, WAF, findings);
+                 "impactScope": ["%%s"], "findings": [%s]}""".formatted(risk, uncertainty, template, findings);
     }
 
     private static final String SQLI_FINDINGS = """
@@ -131,9 +137,9 @@ class LocalSamples {
                      "evidenceIds": ["ev-waf-review-nosql"]}"""),
             "911100 942290");
 
-    /** kind에 연결하지 않았을 때 쓰는 메모리 안의 WAF. 정책을 바꾸는 코드는 실제와 같고, 바꾼 정책은 바로 켜진 것으로 친다. 재검증 요청에는 실제로 잰 규칙이 걸린다. */
+    /** 실제 WAF에 연결하지 않았을 때 쓰는 메모리 안의 WAF. 정책을 바꾸는 코드는 실제와 같고, 바꾼 정책은 바로 켜진 것으로 친다. 재검증 요청에는 실제로 잰 규칙이 걸린다. */
     @Bean
-    @Profile("!kind")
+    @Profile("!kind & !aws")
     InMemoryWaf inMemoryWaf() {
         RestClient alwaysActive = RestClient.builder()
                 .baseUrl("http://localhost")
@@ -152,13 +158,13 @@ class LocalSamples {
     record InMemoryWaf(WafAdapter adapter, SimulatedWaf traffic) {}
 
     @Bean
-    @Profile("!kind")
+    @Profile("!kind & !aws")
     WafAdapter inMemoryAdapter(InMemoryWaf waf) {
         return waf.adapter();
     }
 
     @Bean
-    @Profile("!kind")
+    @Profile("!kind & !aws")
     WafLogSource inMemoryLogs(InMemoryWaf waf, WafLogIngest ingest) {
         return waf.traffic().logs(WAF, ingest);
     }
@@ -181,6 +187,7 @@ class LocalSamples {
     }
 
     @Bean
+    @Profile("!aws")
     ApplicationRunner insertLocalSamples(
             JdbcClient jdbc,
             WafLogIngest wafLog,
@@ -189,12 +196,12 @@ class LocalSamples {
             Environment environment) {
         return args -> {
             boolean realWaf = environment.matchesProfiles("kind");
-            asset(jdbc, WEB_APP, "WEB_APP", "Juice Shop (실습 웹앱)");
-            asset(jdbc, WAF, "WAF_WEB_ACL", realWaf ? "Coraza CRS 규칙 세트" : "Coraza CRS 규칙 세트(메모리 흉내)");
+            asset(jdbc, WEB_APP, "WEB_APP", "Juice Shop (실습 웹앱)", "LOCAL");
+            asset(jdbc, WAF, "WAF_WEB_ACL", realWaf ? "Coraza CRS 규칙 세트" : "Coraza CRS 규칙 세트(메모리 흉내)", "LOCAL");
             for (Sample sample : SAMPLES) {
                 UUID id = incident(jdbc, wafLog, transitions, sample);
                 if (sample.analysis() != null) {
-                    intake.receive(id, sample.analysis().formatted(id));
+                    intake.receive(id, sample.analysis().formatted(id, WAF));
                 }
             }
             UUID late = incident(jdbc, wafLog, transitions, LATE);
@@ -208,7 +215,7 @@ class LocalSamples {
             Thread.ofVirtual().name("local-samples").start(() -> {
                 try {
                     Thread.sleep(LATE_ARRIVAL);
-                    intake.receive(late, LATE.analysis().formatted(late));
+                    intake.receive(late, LATE.analysis().formatted(late, WAF));
                 } catch (InterruptedException e) {
                     Thread.currentThread().interrupt();
                 }
@@ -216,54 +223,72 @@ class LocalSamples {
         };
     }
 
-    private static void asset(JdbcClient jdbc, String id, String kind, String name) {
-        jdbc.sql("INSERT INTO asset (id, kind, name, environment) VALUES (?, ?, ?, 'LOCAL')")
-                .params(id, kind, name)
+    static void asset(JdbcClient jdbc, String id, String kind, String name, String environment) {
+        jdbc.sql("INSERT INTO asset (id, kind, name, environment) VALUES (?, ?, ?, ?)")
+                .params(id, kind, name, environment)
                 .update();
     }
 
     private static UUID incident(JdbcClient jdbc, WafLogIngest wafLog, IncidentTransitions transitions, Sample sample)
             throws IOException {
-        UUID id = jdbc.sql("""
+        List<LoggedRequest> requests = new ArrayList<>();
+        for (String rules : sample.requests()) {
+            String testId = evidenceId(sample.key(), requests.size());
+            requests.add(new LoggedRequest(WafLogFormat.CORAZA_AUDIT_JSON, testId, auditLog(testId, rules)));
+        }
+        return incident(jdbc, wafLog, transitions, sample.key(), sample.title(), sample.state(), WAF, requests);
+    }
+
+    static UUID incident(
+            JdbcClient jdbc,
+            WafLogIngest wafLog,
+            IncidentTransitions transitions,
+            String key,
+            String title,
+            IncidentState state,
+            String waf,
+            List<LoggedRequest> requests)
+            throws IOException {
+        UUID id =
+                jdbc.sql("""
                         INSERT INTO incident (dedup_key, title, source_asset_id, target_asset_id)
                         VALUES (?, ?, ?, ?) RETURNING id
-                        """)
-                .params(sample.key(), sample.title(), WEB_APP, WAF)
-                .query(UUID.class)
-                .single();
-        String evidence = "ev-waf-" + sample.key().substring("sample:".length());
+                        """).params(key, title, WEB_APP, waf).query(UUID.class).single();
         // 첫 요청은 분석 결과가 인용하는 근거에 붙인다. 요청이 없는 사건도 그 근거는 있어야 한다.
-        for (int i = 0; i < Math.max(1, sample.requests().length); i++) {
-            String suffix = i == 0 ? "" : "-" + (i + 1);
-            if (i < sample.requests().length) {
-                String auditLog = auditLog(sample.key() + suffix, sample.requests()[i]);
-                wafLog.ingest(WafLogFormat.CORAZA_AUDIT_JSON, new BufferedReader(new StringReader(auditLog)));
+        for (int i = 0; i < Math.max(1, requests.size()); i++) {
+            String testId = null;
+            if (i < requests.size()) {
+                LoggedRequest request = requests.get(i);
+                wafLog.ingest(request.format(), new BufferedReader(new StringReader(request.line())));
+                testId = request.testId();
             }
             jdbc.sql("""
                             WITH added AS (
                                 INSERT INTO evidence
                                     (id, source, source_ref, content, content_sha256, collected_at, waf_event_id)
                                 VALUES (?, 'WAF_LOG', 'local-sample', ?, encode(sha256(convert_to(?, 'UTF8')), 'hex'),
-                                        now(), (SELECT id FROM waf_event WHERE source_event_id = ?))
+                                        now(), (SELECT id FROM waf_event WHERE test_id = ?))
                                 RETURNING id
                             )
                             INSERT INTO incident_evidence (incident_id, evidence_id) SELECT ?, id FROM added
-                            """)
-                    .params(evidence + suffix, sample.title(), sample.title(), sample.key() + suffix, id)
-                    .update();
+                            """).params(evidenceId(key, i), title, title, testId, id).update();
         }
-        if (sample.state() == IncidentState.TRIAGED) {
+        if (state == IncidentState.TRIAGED) {
             transitions.transition(id, IncidentState.DETECTED, IncidentState.TRIAGED, ACTOR, "로컬 시연 데이터: 분석 대상으로 분류");
         }
         return id;
     }
 
+    static String evidenceId(String key, int index) {
+        return "ev-waf-" + key.substring("sample:".length()) + (index == 0 ? "" : "-" + (index + 1));
+    }
+
     /** 모든 규칙이 관측인 Coraza를 통과한 요청의 감사 로그. 수집기가 읽는 필드만 있다. */
-    private static String auditLog(String id, String rules) {
+    private static String auditLog(String testId, String rules) {
         String messages = Stream.of(rules.split(" "))
                 .map("{\"error_message\": \"[client \\\"192.0.2.1\\\"] Coraza: Warning. [id \\\"%s\\\"]\"}"::formatted)
                 .collect(Collectors.joining(", "));
         return """
-                {"transaction": {"id": "%s", "unix_timestamp": %d, "is_interrupted": false}, "messages": [%s]}""".formatted(id, System.currentTimeMillis() * 1_000_000, messages);
+                {"transaction": {"id": "%s", "unix_timestamp": %d, "is_interrupted": false, "request": {"headers": {"x-defenseloop-test-id": ["%s"]}}}, "messages": [%s]}""".formatted(testId, System.currentTimeMillis() * 1_000_000, testId, messages);
     }
 }

@@ -122,11 +122,12 @@ AWS는 변경이 퍼지는 데 수 초에서 수 분이 걸리고, 그동안 일
 ### 권한과 설정
 
 - 실행기 역할(`waf-executor`)은 이 Web ACL 하나의 `GetWebACL`과 `UpdateWebACL`만 갖는다. 관리형 규칙 그룹 리소스(`managedruleset`)에도 `UpdateWebACL`을 허용해 두었다. IAM 참조에는 선택 항목으로 나오지만, 이 권한이 없어 관리형 그룹이 든 Web ACL을 고치다 거절된 공개 사례가 있다([예](https://github.com/aws-samples/amazon-cloudfront-waf-secretsmanager/issues/3)).
-- 설정은 `defenseloop.execution.aws-waf.*`(`asset-id`, `region`, `profile`, `web-acl-name`, `web-acl-id`, `waf-url`)다. `profile`은 이 PC에서만 쓴다. EKS에서는 넣지 않는다. 그러면 Pod Identity의 자격 증명을 쓴다.
+- 설정은 `defenseloop.execution.aws-waf.*`(`asset-id`, `region`, `profile`, `web-acl-name`, `web-acl-id`, `waf-url`, `probe-urls`)다. `profile`과 `probe-urls`는 이 PC에서만 쓴다. EKS에서는 넣지 않는다. 그러면 Pod Identity의 자격 증명을 쓰고, 표지 요청을 보낼 주소는 `waf-url`의 이름으로 찾는다.
+- 미니 스택의 ALB는 VPC 안에서만 닿아 이 PC에서는 포트 포워딩으로 붙는다. 포워딩 하나는 ALB 주소 하나로만 가므로 주소마다 하나씩 열고 그 주소들을 `probe-urls`에 적는다. `just control-plane-run-aws`가 넣어 준다([미니 스택의 "회차 진행"](../../infra/terraform/mini-stack/README.md)).
 
 ### 확인한 것과 회차에서 볼 것
 
-2026-12-23에 실제 AWS에 조회 호출만 보냈다(원자료 없음). 서명한 `DescribeManagedRuleGroup`이 성공했고, 없는 Web ACL을 읽으면 `WAFNonexistentItemException`이 왔다. 테스트 자료의 규칙 목록을 어댑터로 바꿔 `CheckCapacity`에 넣으면 오류 없이 용량이 나왔다. 아래는 실제 Web ACL이 있어야 알 수 있다.
+2026-12-23에 실제 AWS에 조회 호출만 보냈다(원자료 없음). 서명한 `DescribeManagedRuleGroup`이 성공했고, 없는 Web ACL을 읽으면 `WAFNonexistentItemException`이 왔다. 테스트 자료의 규칙 목록을 어댑터로 바꿔 `CheckCapacity`에 넣으면 오류 없이 용량이 나왔다. 아래는 실제 Web ACL이 있어야 알 수 있다. 보는 순서는 [미니 스택의 "회차 진행"](../../infra/terraform/mini-stack/README.md)에 있다.
 
 - 보낸 사양을 `GetWebACL`이 그대로, 쓴 직후에도 돌려주는지. 다르면 우리가 쓴 정책도 `CHANGED`로 보인다. 되돌릴 때 쓰기 전의 정책이 읽히면 이미 되돌린 것으로 잘못 본다.
 - 변경이 켜질 때까지 걸리는 시간, 콘솔에서 동시에 바꿨을 때의 충돌, 되돌리기.
@@ -165,4 +166,4 @@ AWS는 변경이 퍼지는 데 수 초에서 수 분이 걸리고, 그동안 일
 
 - 승인된 계획에서만 `RuleActionChange`를 만들 수 있게 하는 타입(하네스 설계의 `validation::approved-plan`). 지금은 누구나 만들 수 있다. 다만 WAF에 쓰는 것은 승인된 대응안의 `policy_change` 행에서 읽은 것뿐이다.
 - 외부 호출 전의 의도 기록과 승인 화면에 보여 줄 정책의 전후 비교. 둘 다 쓰기 전에 바뀔 사양을 미리 계산해야 한다. 지금 승인 화면은 규칙 번호와 바뀌는 동작만 보여 준다.
-- AWS WAF로 루프를 돌리는 데 필요한 나머지: AWS 규칙으로 잰 정상 요청 규칙 목록, 실행 프로필. 목록이 없으면 어댑터 설정을 넣어도 앱이 뜨지 않는다. 목록은 미니 스택에 정상 요청 세트를 보내 재야 만들 수 있다. control-plane을 어디서 띄울지도 정해야 한다. 미니 스택의 ALB는 VPC 안에서만 닿고, 이 PC에서 포트 포워딩으로 붙으면 주소가 하나라 `verify`가 ALB 주소 하나만 본다.
+- 실제 AWS WAF로 루프 돌리기. 실행 프로필(`application-aws.yaml`)과 재는 도구는 있고, 정상 요청에 걸린 AWS 규칙 목록은 미니 스택에서 재야 생긴다. 목록이 없으면 앱이 뜨지 않는다.

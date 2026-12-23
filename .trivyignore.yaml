@@ -11,7 +11,7 @@ misconfigurations:
   - id: AWS-0054
     paths:
       - "infra/terraform/mini-stack/alb.tf"
-    statement: 미니 스택 ALB는 내부(internal) ALB이고 요청 세트는 같은 VPC의 인스턴스에서만 보낸다. 사설 인증서 없이 WAF 동작만 재는 실험용 스택이라 HTTP 리스너만 둔다. 매일 destroy한다.
+    statement: 미니 스택 ALB는 내부(internal) ALB이고 요청 세트는 같은 VPC의 인스턴스를 거쳐서만 들어온다. 사설 인증서 없이 WAF 동작만 재는 실험용 스택이라 HTTP 리스너만 둔다. 매일 destroy한다.
   - id: AWS-0104
     paths:
       - "infra/terraform/mini-stack/app.tf"

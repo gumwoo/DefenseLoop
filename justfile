@@ -201,5 +201,18 @@ aws-plan stack profile="defenseloop":
     terraform init -input=false
     terraform plan -input=false -out={{stack}}.tfplan
 
+# 미니 스택의 AWS WAF(모든 규칙이 관측)로 요청 세트를 보내, 걸린 규칙과 로그가 늦는 정도를 잰다
+aws-measure:
+    uv run --project {{agent}} python scripts/with-mini-stack.py uv run --project {{agent}} python experiments/probe-aws-waf-request-set/run.py
+
+# just aws-measure와 just normal-request-rules를 먼저 돌린다. 순서는 infra/terraform/mini-stack/README.md에 있다.
+# control-plane을 미니 스택의 AWS WAF에 연결해 띄운다. 승인하면 Web ACL이 실제로 바뀐다.
+control-plane-run-aws env=".env":
+    uv run --project {{agent}} python scripts/with-mini-stack.py just control-plane-run "{{env}}" local,aws
+
+# AWS에 남은 리소스를 찾는다(조회만). terraform destroy 뒤에 돌린다.
+aws-leftover-check:
+    uv run --project {{agent}} python scripts/aws-leftover-check.py
+
 # CI 필수 검사와 같은 내용
 check: fmt-check lint test gen-check reqset-check tf-check dup

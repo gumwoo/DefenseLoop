@@ -9,8 +9,10 @@ import io.github.gumwoo.defenseloop.execution.RuleActionChange.Action;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
 import java.net.URI;
+import java.net.UnknownHostException;
 import java.nio.charset.StandardCharsets;
 import java.util.Base64;
+import java.util.List;
 import java.util.Set;
 import java.util.function.Consumer;
 import java.util.stream.Stream;
@@ -47,6 +49,7 @@ class AwsWafAdapterTest {
                 "lab-acl",
                 "a1b2c3d4-5678-90ab-cdef-EXAMPLE11111",
                 URI.create("http://alb.test:" + first.server.getAddress().getPort()),
+                List.of(),
                 host -> new InetAddress[] {first.address(), second.address()});
     }
 
@@ -205,6 +208,27 @@ class AwsWafAdapterTest {
         assertThat(adapter.verify(restored)).isEqualTo(Propagation.ACTIVE);
     }
 
+    /** 포트 포워딩으로 붙으면 이름 하나로 모든 노드를 찾을 수 없다. 적어 준 주소에 모두 묻고, 이름은 찾지 않는다. */
+    @Test
+    void asksEveryProbeUrlInsteadOfTheName() {
+        AwsWafAdapter forwarded = new AwsWafAdapter(
+                "asset-aws",
+                api.client(),
+                "lab-acl",
+                "a1b2c3d4-5678-90ab-cdef-EXAMPLE11111",
+                first.url(),
+                List.of(first.url(), second.url()),
+                host -> {
+                    throw new UnknownHostException(host);
+                });
+        PolicySnapshot policy = forwarded.read();
+
+        first.load();
+        assertThat(forwarded.verify(policy)).isEqualTo(Propagation.PENDING);
+        second.load();
+        assertThat(forwarded.verify(policy)).isEqualTo(Propagation.ACTIVE);
+    }
+
     /** 사람이 콘솔에서 규칙만 풀면 표지는 남는다. 같은 규칙을 다시 올릴 때 표지가 그대로면, 규칙이 풀린 정책을 새 정책으로 본다. */
     @Test
     void markerIsNewEvenIfTheChangeWasUndoneByHand() {
@@ -243,7 +267,7 @@ class AwsWafAdapterTest {
     @Test
     void missingWebAclIsAnError() {
         AwsWafAdapter other =
-                new AwsWafAdapter("asset-aws", api.client(), "other-acl", "a1b2c3d4", URI.create("http://alb.test:80"));
+                new AwsWafAdapter("asset-aws", api.client(), "other-acl", "a1b2c3d4", first.url(), List.of());
 
         assertThatThrownBy(other::read).isInstanceOf(AwsApiException.class);
     }
@@ -301,6 +325,11 @@ class AwsWafAdapterTest {
 
         InetAddress address() {
             return server.getAddress().getAddress();
+        }
+
+        URI url() {
+            return URI.create("http://" + address().getHostAddress() + ":"
+                    + server.getAddress().getPort());
         }
 
         void load() {

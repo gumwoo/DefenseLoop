@@ -50,7 +50,7 @@ resource "aws_lb_target_group_attachment" "app" {
   port             = 3000
 }
 
-# 내부 ALB라 HTTP만 연다. 요청 세트는 VPC 안의 인스턴스에서만 보낸다(.trivyignore.yaml에 이유를 적었다).
+# 내부 ALB라 HTTP만 연다. 요청 세트는 VPC 안의 인스턴스를 거쳐서만 들어온다(.trivyignore.yaml에 이유를 적었다).
 resource "aws_lb_listener" "http" {
   load_balancer_arn = aws_lb.main.arn
   port              = 80

@@ -1,0 +1,20 @@
+# 미니 스택의 AWS WAF를 실제로 바꾼다. local과 함께 켠다(just control-plane-run-aws). AWS_WAF_* 값은 scripts/with-mini-stack.py가 만든다.
+defenseloop:
+  response:
+    normal-request-rules:
+      asset-aws-waf: classpath:policies/aws-managed-normal-request-rules.json
+  execution:
+    aws-waf:
+      asset-id: asset-aws-waf
+      region: ${AWS_WAF_REGION}
+      profile: ${AWS_WAF_EXECUTOR_PROFILE}
+      web-acl-name: ${AWS_WAF_WEB_ACL_NAME}
+      web-acl-id: ${AWS_WAF_WEB_ACL_ID}
+      waf-url: ${AWS_WAF_URL}
+      probe-urls: ${AWS_WAF_PROBE_URLS}
+  waflog:
+    aws-waf:
+      asset-id: asset-aws-waf
+      region: ${AWS_WAF_REGION}
+      profile: ${AWS_WAF_LOG_PROFILE} # 로그만 읽는 역할. 실행기 역할과 다르다
+      log-group: ${AWS_WAF_LOG_GROUP}
