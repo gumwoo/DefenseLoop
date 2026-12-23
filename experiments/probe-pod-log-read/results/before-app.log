@@ -1,0 +1,50 @@
+2026-12-23T13:48:28.726+09:00  WARN 32484 --- [control-plane] [  waf-log-watch] i.g.g.defenseloop.detection.WafLogWatch  : asset-coraza-crs의 로그를 읽지 못했다. 다음에 같은 자리부터 다시 읽는다
+org.springframework.web.client.ResourceAccessException: I/O error on GET request for "https://127.0.0.1:65215/api/v1/namespaces/lab/pods/coraza-0/log": closed
+Caused by: java.io.IOException: closed
+Caused by: java.io.IOException: fixed content-length: 10487948, bytes received: 2998272
+Caused by: java.io.IOException: subscription cancelled
+2026-12-23T13:48:36.961+09:00  WARN 32484 --- [control-plane] [  waf-log-watch] i.g.g.defenseloop.detection.WafLogWatch  : asset-coraza-crs의 로그를 읽지 못했다. 다음에 같은 자리부터 다시 읽는다
+org.springframework.web.client.ResourceAccessException: I/O error on GET request for "https://127.0.0.1:65215/api/v1/namespaces/lab/pods/coraza-0/log": closed
+Caused by: java.io.IOException: closed
+Caused by: java.io.IOException: fixed content-length: 10487948, bytes received: 4833280
+Caused by: java.io.IOException: subscription cancelled
+2026-12-23T13:48:45.079+09:00  WARN 32484 --- [control-plane] [  waf-log-watch] i.g.g.defenseloop.detection.WafLogWatch  : asset-coraza-crs의 로그를 읽지 못했다. 다음에 같은 자리부터 다시 읽는다
+org.springframework.web.client.ResourceAccessException: I/O error on GET request for "https://127.0.0.1:65215/api/v1/namespaces/lab/pods/coraza-0/log": closed
+Caused by: java.io.IOException: closed
+Caused by: java.io.IOException: fixed content-length: 10487948, bytes received: 5947392
+Caused by: java.io.IOException: subscription cancelled
+2026-12-23T13:48:53.186+09:00  WARN 32484 --- [control-plane] [  waf-log-watch] i.g.g.defenseloop.detection.WafLogWatch  : asset-coraza-crs의 로그를 읽지 못했다. 다음에 같은 자리부터 다시 읽는다
+org.springframework.web.client.ResourceAccessException: I/O error on GET request for "https://127.0.0.1:65215/api/v1/namespaces/lab/pods/coraza-0/log": closed
+Caused by: java.io.IOException: closed
+Caused by: java.io.IOException: fixed content-length: 10487948, bytes received: 6537216
+Caused by: java.io.IOException: subscription cancelled
+2026-12-23T13:49:01.261+09:00  WARN 32484 --- [control-plane] [  waf-log-watch] i.g.g.defenseloop.detection.WafLogWatch  : asset-coraza-crs의 로그를 읽지 못했다. 다음에 같은 자리부터 다시 읽는다
+org.springframework.web.client.ResourceAccessException: I/O error on GET request for "https://127.0.0.1:65215/api/v1/namespaces/lab/pods/coraza-0/log": closed
+Caused by: java.io.IOException: closed
+Caused by: java.io.IOException: fixed content-length: 10487948, bytes received: 6848512
+Caused by: java.io.IOException: subscription cancelled
+2026-12-23T13:49:09.329+09:00  WARN 32484 --- [control-plane] [  waf-log-watch] i.g.g.defenseloop.detection.WafLogWatch  : asset-coraza-crs의 로그를 읽지 못했다. 다음에 같은 자리부터 다시 읽는다
+org.springframework.web.client.ResourceAccessException: I/O error on GET request for "https://127.0.0.1:65215/api/v1/namespaces/lab/pods/coraza-0/log": closed
+Caused by: java.io.IOException: closed
+Caused by: java.io.IOException: fixed content-length: 10487948, bytes received: 5865472
+Caused by: java.io.IOException: subscription cancelled
+2026-12-23T13:49:17.386+09:00  WARN 32484 --- [control-plane] [  waf-log-watch] i.g.g.defenseloop.detection.WafLogWatch  : asset-coraza-crs의 로그를 읽지 못했다. 다음에 같은 자리부터 다시 읽는다
+org.springframework.web.client.ResourceAccessException: I/O error on GET request for "https://127.0.0.1:65215/api/v1/namespaces/lab/pods/coraza-0/log": closed
+Caused by: java.io.IOException: closed
+Caused by: java.io.IOException: fixed content-length: 10487948, bytes received: 7225344
+Caused by: java.io.IOException: subscription cancelled
+2026-12-23T13:49:25.528+09:00  WARN 32484 --- [control-plane] [  waf-log-watch] i.g.g.defenseloop.detection.WafLogWatch  : asset-coraza-crs의 로그를 읽지 못했다. 다음에 같은 자리부터 다시 읽는다
+org.springframework.web.client.ResourceAccessException: I/O error on GET request for "https://127.0.0.1:65215/api/v1/namespaces/lab/pods/coraza-0/log": closed
+Caused by: java.io.IOException: closed
+Caused by: java.io.IOException: fixed content-length: 10487948, bytes received: 7503872
+Caused by: java.io.IOException: subscription cancelled
+2026-12-23T13:49:33.586+09:00  WARN 32484 --- [control-plane] [  waf-log-watch] i.g.g.defenseloop.detection.WafLogWatch  : asset-coraza-crs의 로그를 읽지 못했다. 다음에 같은 자리부터 다시 읽는다
+org.springframework.web.client.ResourceAccessException: I/O error on GET request for "https://127.0.0.1:65215/api/v1/namespaces/lab/pods/coraza-0/log": closed
+Caused by: java.io.IOException: closed
+Caused by: java.io.IOException: fixed content-length: 10487948, bytes received: 6963200
+Caused by: java.io.IOException: subscription cancelled
+2026-12-23T13:49:41.618+09:00  WARN 32484 --- [control-plane] [  waf-log-watch] i.g.g.defenseloop.detection.WafLogWatch  : asset-coraza-crs의 로그를 읽지 못했다. 다음에 같은 자리부터 다시 읽는다
+org.springframework.web.client.ResourceAccessException: I/O error on GET request for "https://127.0.0.1:65215/api/v1/namespaces/lab/pods/coraza-0/log": closed
+Caused by: java.io.IOException: closed
+Caused by: java.io.IOException: fixed content-length: 10487948, bytes received: 6029312
+Caused by: java.io.IOException: subscription cancelled
