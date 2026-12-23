@@ -27,9 +27,10 @@ import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import tools.jackson.databind.json.JsonMapper;
 
 /**
- * 모델이 쓴 분석 결과를 받아 저장하고, 검증하고, 사건을 옮긴다. 규칙은 docs/design/approval-flow.md를 따른다.
+ * 분석 결과를 받아 저장하고, 검증하고, 사건을 옮긴다. 규칙은 docs/design/approval-flow.md를 따른다. 모델이 쓴 결과와 규칙으로 만든 결과를 똑같이 검증한다.
  *
  * <p>세 가지를 사건 행을 잠근 한 트랜잭션에서 한다. 따로 하면 검증하는 사이 다시 분석된 사건이, 검증하지 않은 분석 결과로 PROPOSED가 될 수 있다.
  *
@@ -49,7 +50,8 @@ public class AnalysisIntake {
         NOT_FOUND
     }
 
-    private static final String ANALYSIS = "system:analysis";
+    static final String RULE_ANALYSIS = "system:rule-analysis";
+    private static final String MODEL_ANALYSIS = "system:analysis";
     private static final String VALIDATOR = "system:validator";
 
     // 대응안이라고 볼 수 없는 결과. PROPOSED를 거치지 않는다(상태 머신의 TRIAGED -> MANUAL_REQUIRED).
@@ -57,6 +59,16 @@ public class AnalysisIntake {
             EnumSet.of(Code.SCHEMA_INVALID, Code.MANUAL_REQUIRED_SELECTED, Code.TARGET_MISSING);
 
     private static final int MAX_VIOLATIONS_IN_REASON = 10;
+
+    /**
+     * 분석 결과를 쓴 쪽.
+     *
+     * @param analyzer {@code analysis_result.analyzer}
+     * @param handedOver 대응을 고르지 않은 이유. 모델이 쓴 결과에는 없다(null)
+     */
+    private record Author(String analyzer, String actor, String handedOver) {}
+
+    private static final JsonMapper JSON = JsonMapper.builder().build();
 
     private final JdbcClient jdbc;
     private final ResponsePlans plans;
@@ -81,12 +93,25 @@ public class AnalysisIntake {
     }
 
     /**
-     * 분석 결과 하나를 받는다. 호출한 쪽에 트랜잭션이 있으면 거기에 참여한다.
+     * 모델이 쓴 분석 결과 하나를 받는다. 호출한 쪽에 트랜잭션이 있으면 거기에 참여한다.
      *
      * @param raw 모델이 쓴 원문. 계약에 맞지 않아도 된다.
      */
     @Transactional
     public Outcome receive(UUID incidentId, String raw) {
+        return receive(incidentId, raw, new Author("MODEL", MODEL_ANALYSIS, null));
+    }
+
+    /** 규칙으로 만든 분석 결과를 받는다. */
+    @Transactional
+    Outcome receive(UUID incidentId, RuleAnalysis.Answer answer) {
+        return receive(
+                incidentId,
+                JSON.writeValueAsString(answer.result()),
+                new Author("RULES", RULE_ANALYSIS, answer.handedOver()));
+    }
+
+    private Outcome receive(UUID incidentId, String raw, Author author) {
         Optional<LockedIncident> incident = plans.lock(incidentId);
         if (incident.isEmpty()) {
             return Outcome.NOT_FOUND;
@@ -97,16 +122,20 @@ public class AnalysisIntake {
         String targetAssetId = incident.get().targetAssetId();
         String text = storable(raw);
         ValidationResult result = validator.validate(text, context(incidentId, targetAssetId));
-        UUID analysisResultId = store(incidentId, text, targetAssetId);
+        UUID analysisResultId = store(incidentId, text, targetAssetId, author.analyzer());
         plans.replace(incidentId, analysisResultId);
 
         List<Violation> violations =
                 result instanceof ValidationResult.Rejected rejected ? rejected.violations() : List.of();
         if (violations.stream().map(Violation::code).anyMatch(NO_PROPOSAL::contains)) {
-            move(incidentId, TRIAGED, MANUAL_REQUIRED, ANALYSIS, "no proposal: " + describe(violations));
+            // 넘긴 이유가 있으면 그것을 남긴다. 넘긴 것 말고 다른 위반이 있으면 넘긴 이유만으로는 설명이 안 된다.
+            boolean explained = author.handedOver() != null
+                    && violations.stream().allMatch(it -> it.code() == Code.MANUAL_REQUIRED_SELECTED);
+            String reason = explained ? author.handedOver() : "no proposal: " + describe(violations);
+            move(incidentId, TRIAGED, MANUAL_REQUIRED, author.actor(), reason);
             return Outcome.MANUAL_REQUIRED;
         }
-        move(incidentId, TRIAGED, PROPOSED, ANALYSIS, "analysis result " + analysisResultId);
+        move(incidentId, TRIAGED, PROPOSED, author.actor(), "analysis result " + analysisResultId);
         if (!violations.isEmpty()) {
             move(incidentId, PROPOSED, MANUAL_REQUIRED, VALIDATOR, "rejected: " + describe(violations));
             return Outcome.MANUAL_REQUIRED;
@@ -127,15 +156,16 @@ public class AnalysisIntake {
         return new ValidationContext(incidentId.toString(), evidence.idsOf(incidentId), kindByAsset.keySet(), target);
     }
 
-    private UUID store(UUID incidentId, String text, String targetAssetId) {
+    private UUID store(UUID incidentId, String text, String targetAssetId, String analyzer) {
         return jdbc.sql("""
-                        INSERT INTO analysis_result (incident_id, raw, target_asset_id)
-                        VALUES (:incidentId, :raw, :targetAssetId)
+                        INSERT INTO analysis_result (incident_id, raw, target_asset_id, analyzer)
+                        VALUES (:incidentId, :raw, :targetAssetId, :analyzer)
                         RETURNING id
                         """)
                 .param("incidentId", incidentId)
                 .param("raw", text)
                 .param("targetAssetId", targetAssetId)
+                .param("analyzer", analyzer)
                 .query(UUID.class)
                 .single();
     }

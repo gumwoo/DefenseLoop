@@ -4,7 +4,7 @@
 
 - 구현은 `detection` 모듈이다. [`RequestGroup`](../../services/control-plane/src/main/java/io/github/gumwoo/defenseloop/detection/RequestGroup.java)이 묶는 기준을, [`WafIncidents`](../../services/control-plane/src/main/java/io/github/gumwoo/defenseloop/detection/WafIncidents.java)가 사건 만들기와 근거 붙이기를, [`WafLogWatch`](../../services/control-plane/src/main/java/io/github/gumwoo/defenseloop/detection/WafLogWatch.java)가 로그를 주기마다 읽는 일을 한다. 테이블은 [`V9__waf_incident.sql`](../../services/control-plane/src/main/resources/db/migration/V9__waf_incident.sql)이다.
 - 기본으로 꺼져 있다. 환경 변수 `DEFENSELOOP_DETECTION_ENABLED=true`를 주고 띄우면 켜진다. 지금은 로컬 Coraza의 로그만 읽는다.
-- 사건은 `TRIAGED`에서 멈춘다. 분석을 요청하는 코드가 아직 없다. CVE 근거도 붙이지 않는다.
+- 근거를 붙인 사건은 `TRIAGED`에서 분석을 기다린다. [규칙으로 하는 분석](rule-analysis.md)을 켜면 이어서 분석하고, 꺼 두면 거기서 멈춘다. CVE 근거는 붙이지 않는다.
 
 ## 정한 것
 
@@ -115,7 +115,7 @@
 - 같은 요청이 다른 종류로 세어질 수 있다. 여러 인자가 한 규칙에 걸리면 Coraza가 그 가운데 어느 값을 먼저 남길지 정해져 있지 않다. 그만큼 가짓수가 늘고 근거 자리를 더 쓴다.
 - 규칙에 걸리지 않은 공격은 사건이 되지 않는다. 위의 기록에서 공격 48건 가운데 3건이다(`attack-0029`, `0031`, `0038`).
 - 1분 사이에 WAF가 다시 시작하거나 로그 파일이 바뀌면 그 사이의 로그는 읽지 못한다. 읽고 저장하는 데 1분이 넘게 걸리면 그만큼 다음 읽기가 늦어져 이런 일이 더 잘 생긴다. Kubernetes의 Pod 로그는 지금 컨테이너의 지금 파일만 읽는다. [재시작](waf-adapter.md#한계)과 [파일 교체](reverification.md#한계) 모두 밖에서 일으킬 수 있다.
-- 로컬에서 WAF를 IP(`http://127.0.0.1:…`)로 부르면 모든 요청이 `920350`에 걸린다. 정상 방문도 사건이 되고, 대응안에 `920350` 차단이 들어가 적용하면 IP로 부른 요청이 모두 막힌다. 로컬에서 시험할 때는 `localhost`로 부르거나 `Host`에 이름을 넣는다.
+- 로컬에서 WAF를 IP(`http://127.0.0.1:…`)로 부르면 모든 요청이 `920350`에 걸린다. 정상 방문도 사건이 되고, 대응안에 `920350` 차단이 들어가 적용하면 IP로 부른 요청이 모두 막힌다. [규칙으로 하는 분석](rule-analysis.md)은 이 규칙이 걸린 사건에 차단을 제안하지 않고 사람에게 넘긴다. 로컬에서 시험할 때는 `localhost`로 부르거나 `Host`에 이름을 넣는다.
 - 재검증 요청의 시험 ID를 알아낸 사람이 같은 ID로 공격을 보내고, 그 로그가 재검증 요청의 로그보다 먼저 저장되면 그 공격은 사건이 되지 않는다. 시험 ID는 요청마다 새로 만들고, WAF와 그 뒤의 앱만 본다.
 - 사건이 끝난 시각은 DB의 시계고 요청 시각은 WAF의 시계다. WAF의 시계가 느리면 끝난 직후에 온 요청이 끝난 사건에 세어지고, 빠르면 끝나기 직전에 온 요청으로 새 사건이 생긴다. 앱이 꺼진 사이에 이 PC의 시계가 뒤로 가면 그만큼의 로그를 읽지 않는다.
 - 이미 막고 있는 공격도 사건이 된다. 정상 요청이 막힌 것과 로그로는 가릴 수 없다.

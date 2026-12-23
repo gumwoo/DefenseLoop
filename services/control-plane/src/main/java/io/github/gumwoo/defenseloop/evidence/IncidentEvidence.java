@@ -14,10 +14,30 @@ import org.springframework.transaction.annotation.Transactional;
 @Repository
 public class IncidentEvidence {
 
+    /**
+     * @param source 근거가 나온 곳({@code evidence.source})
+     * @param content 근거의 내용. 요청을 보낸 쪽이 쓴 값이 들어 있을 수 있다
+     */
+    public record Item(String id, String source, String content) {}
+
     private final JdbcClient jdbc;
 
     IncidentEvidence(JdbcClient jdbc) {
         this.jdbc = jdbc;
+    }
+
+    /** 사건에 붙은 근거 모두. ID 순서다. */
+    public List<Item> of(UUID incidentId) {
+        return jdbc.sql("""
+                        SELECT e.id, e.source, e.content
+                        FROM incident_evidence i
+                        JOIN evidence e ON e.id = i.evidence_id
+                        WHERE i.incident_id = :incidentId
+                        ORDER BY e.id
+                        """)
+                .param("incidentId", incidentId)
+                .query((rs, row) -> new Item(rs.getString("id"), rs.getString("source"), rs.getString("content")))
+                .list();
     }
 
     public Set<String> idsOf(UUID incidentId) {

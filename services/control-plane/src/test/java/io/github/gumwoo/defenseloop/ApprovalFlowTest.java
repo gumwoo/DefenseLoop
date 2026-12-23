@@ -572,6 +572,7 @@ class ApprovalFlowTest {
         assertThat(detail.get("state").asString()).isEqualTo("APPROVED");
         assertThat(detail.get("plan").get("id").asString()).isEqualTo(plan.toString());
         assertThat(detail.get("plan").get("raw").asString()).isEqualTo(rawOf(plan));
+        assertThat(detail.get("plan").get("analyzer").asString()).isEqualTo("MODEL");
         assertThat(detail.get("plan").get("analysis").get("templateId").asString())
                 .isEqualTo("waf-rule-block-v1");
         assertThat(detail.get("plan").get("change")).isEqualTo(JSON.readTree("""

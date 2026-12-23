@@ -1,12 +1,12 @@
 # 분석 결과 수신과 승인
 
-모델이 쓴 분석 결과를 받아 저장하고, 검증하고, 사람이 승인하거나 반려하기까지의 규칙이다. 사건 상태는 [상태 머신](incident-state-machine.md), 검증 규칙은 [결정적 검증기](plan-validation.md)가 기준이다.
+분석 결과를 받아 저장하고, 검증하고, 사람이 승인하거나 반려하기까지의 규칙이다. 사건 상태는 [상태 머신](incident-state-machine.md), 검증 규칙은 [결정적 검증기](plan-validation.md)가 기준이다.
 
 - 구현
   - 받기: `analysis` 모듈의 [`AnalysisIntake`](../../services/control-plane/src/main/java/io/github/gumwoo/defenseloop/analysis/AnalysisIntake.java)
   - 승인·반려: `incident` 모듈의 [`ResponsePlans`](../../services/control-plane/src/main/java/io/github/gumwoo/defenseloop/incident/ResponsePlans.java)와 [`ResponsePlanController`](../../services/control-plane/src/main/java/io/github/gumwoo/defenseloop/incident/ResponsePlanController.java)
-  - 테이블: [`V4__analysis_result.sql`](../../services/control-plane/src/main/resources/db/migration/V4__analysis_result.sql)
-- 지금 `AnalysisIntake`를 부르는 것은 테스트와 로컬 샘플([`LocalSamples`](../../services/control-plane/src/test/java/io/github/gumwoo/defenseloop/LocalSamples.java), `just control-plane-run`으로 띄울 때)뿐이다. 에이전트 연결은 4단계 이후다.
+  - 테이블: [`V4__analysis_result.sql`](../../services/control-plane/src/main/resources/db/migration/V4__analysis_result.sql). 누가 답했는지는 [`V11__analysis_result_analyzer.sql`](../../services/control-plane/src/main/resources/db/migration/V11__analysis_result_analyzer.sql)
+- `AnalysisIntake`를 부르는 것은 [규칙으로 하는 분석](rule-analysis.md)과 테스트, 로컬 샘플([`LocalSamples`](../../services/control-plane/src/test/java/io/github/gumwoo/defenseloop/LocalSamples.java), `just control-plane-run`으로 띄울 때)이다. 규칙으로 만든 답도 모델의 답과 똑같이 검증한다. 에이전트 연결은 4단계 이후다.
 - 승인자가 보는 화면과 조회 API는 [콘솔](console.md)에 있다.
 
 ## 분석 결과 받기
@@ -28,11 +28,12 @@
 - 검증을 통과한 사건은 `PROPOSED`에서 바꿀 규칙이 정해지기를 기다린다. 정해지면 `VALIDATED`가 되고, 바꿀 규칙이 없으면 `MANUAL_REQUIRED`로 간다([바꿀 규칙 정하기](rule-planning.md)). WAF 정책을 읽어야 해서 이 트랜잭션에서 함께 하지 않는다. 작업 등록은 이 트랜잭션에 들어 있어, 등록이 실패하면 대응안 저장도 롤백된다.
 - 호출한 쪽에 트랜잭션이 있으면 거기에 참여한다. 분석 워커를 만들 때 `JobQueue.succeed`와 묶을 수 있다([작업 큐](job-queue.md)의 "완료와 펜싱"). 같은 트랜잭션에서 근거를 먼저 붙이고 부르지는 않는다. 그런 호출 둘이 겹치면 교착이 난다(PostgreSQL이 하나를 끊는다).
 - 검증을 통과했다는 기록은 따로 남기지 않는다. `system:validator`의 기록은 거절뿐이다. 바꿀 규칙은 통과한 대응안에만 정하므로, `PROPOSED → VALIDATED` 기록이 있으면 통과한 것이다.
-- 감사 로그의 사유에는 규칙 코드와 위치만 쓴다. 10개까지만 쓰고 나머지는 개수로 적는다. 대응안이 아닌 이유(위 표의 둘째 줄)는 맨 앞에 쓴다.
+- 감사 로그의 사유에는 규칙 코드와 위치만 쓴다. 10개까지만 쓰고 나머지는 개수로 적는다. 대응안이 아닌 이유(위 표의 둘째 줄)는 맨 앞에 쓴다. 규칙으로 하는 분석이 사람에게 넘긴 것이면 코드 대신 넘긴 이유를 한국어로 쓴다.
 
 ### 저장하는 것
 
 - 받은 것은 계약에 맞지 않아도 저장한다. 모델이 무엇을 잘못 썼는지 볼 수 있어야 한다. 고치거나 지울 수 없다(트리거가 막는다).
+- 모델이 쓴 것인지 규칙으로 만든 것인지 `analyzer`에 남긴다([규칙으로 하는 분석](rule-analysis.md#누가-답했는지)).
 - 형식은 `TEXT`다. JSONB는 같은 키 가운데 뒤의 값만 남기고, `\u0000`이 든 값은 저장에 실패한다.
 - PostgreSQL이 받지 못하는 글자는 검증하기 전에 바꾼다. NUL 문자는 U+FFFD로, 짝이 없는 surrogate는 `?`로 바꾼다. 그래서 검증한 글자와 저장한 글자가 늘 같다. 이런 글자가 든 결과만 받은 원문과 다르다.
 - `target_asset_id`는 검증할 때의 대상 자산이다. 사건의 대상이 그 뒤에 바뀌면 승인을 거절하는 데 쓰고, 무엇을 승인했는지도 여기에 남는다.

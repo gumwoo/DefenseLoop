@@ -441,7 +441,7 @@ class ResponseWorkerTest {
         Incident renewed = withCurrentPlan(incident);
         assertThat(renewed.plan()).isNotEqualTo(incident.plan());
         assertThat(jdbc.sql("""
-                        SELECT count(*) FROM analysis_result a JOIN analysis_result b USING (incident_id, raw, target_asset_id, received_at)
+                        SELECT count(*) FROM analysis_result a JOIN analysis_result b USING (incident_id, raw, target_asset_id, received_at, analyzer)
                         WHERE a.id = ? AND b.id = ?
                         """)
                         .params(incident.plan(), renewed.plan())
@@ -1558,8 +1558,8 @@ class ResponseWorkerTest {
         String raw = """
                 {"incidentId": "%s", "riskLevel": "HIGH", "uncertainty": "LOW", "templateId": "%s",
                  "impactScope": [], "findings": [{"field": "a", "value": "941999", "evidenceIds": ["b"]}]}""".formatted(incident, templateId);
-        return jdbc.sql("INSERT INTO analysis_result (incident_id, raw, target_asset_id, received_at)"
-                        + " VALUES (?, ?, ?, now() - interval '1 hour') RETURNING id")
+        return jdbc.sql("INSERT INTO analysis_result (incident_id, raw, target_asset_id, received_at, analyzer)"
+                        + " VALUES (?, ?, ?, now() - interval '1 hour', 'RULES') RETURNING id")
                 .params(incident, raw, target)
                 .query(UUID.class)
                 .single();

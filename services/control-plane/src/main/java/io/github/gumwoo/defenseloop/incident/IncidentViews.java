@@ -21,7 +21,7 @@ final class IncidentViews {
             @NotNull List<IncidentSummary> incidents,
             @NotNull boolean truncated) {}
 
-    /** @param riskLevel 지금 대응안에서 모델이 쓴 위험도. 대응안이 없거나 계약 스키마에 맞지 않으면 없다 */
+    /** @param riskLevel 지금 대응안의 위험도. 대응안이 없거나 계약 스키마에 맞지 않으면 없다 */
     @JsonInclude(JsonInclude.Include.NON_NULL)
     record IncidentSummary(
             @NotNull UUID id,
@@ -55,7 +55,7 @@ final class IncidentViews {
             @NotNull List<HistoryEntry> history) {}
 
     /**
-     * 대응안. {@code raw}와 {@code analysis}는 모델이 쓴 신뢰하지 않는 값이고, 나머지는 control-plane이 정한 값이다.
+     * 대응안. {@code raw}와 {@code analysis}는 {@code analyzer}가 쓴 값이다. 모델이 썼으면 신뢰하지 않는 값이다. 나머지는 control-plane이 정한 값이다.
      *
      * @param id 승인·반려 API의 대응안 ID
      * @param targetAssetId 검증할 때의 대상 자산
@@ -67,10 +67,18 @@ final class IncidentViews {
     record ResponsePlan(
             @NotNull UUID id,
             @NotNull Instant receivedAt,
+            @NotNull Analyzer analyzer,
             String targetAssetId,
             @NotNull String raw,
             AnalysisResult analysis,
             RuleChange change) {}
+
+    /** 분석 결과를 쓴 쪽. */
+    enum Analyzer {
+        MODEL,
+        /** 정해 둔 규칙(docs/design/rule-analysis.md). */
+        RULES
+    }
 
     enum RuleAction {
         /** 걸린 것을 로그에만 남긴다. */
