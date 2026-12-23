@@ -24,25 +24,21 @@ type Props = {
   detail: IncidentDetail;
   role: Role;
   csrf: Csrf;
-  onBack: () => void;
   onDecided: () => void;
   onSessionEnded: () => void;
 };
 
-export function IncidentDetailView({ detail, role, csrf, onBack, onDecided, onSessionEnded }: Props) {
+export function IncidentDetailView({ detail, role, csrf, onDecided, onSessionEnded }: Props) {
   const plan = detail.plan;
   const targetChanged = plan !== undefined && (plan.targetAssetId ?? null) !== (detail.target?.id ?? null);
 
   return (
     <article className="detail" aria-labelledby="incident-title">
       <div className="detail-top">
-        <button type="button" className="btn btn-text back only-narrow" onClick={onBack}>
-          ← 사건 목록
-        </button>
         <div>
           <StateLabel state={detail.state} />
         </div>
-        <h2 id="incident-title">{detail.title}</h2>
+        <h1 id="incident-title">{detail.title}</h1>
         <dl className="facts">
           <div>
             <dt>대상 자산</dt>
@@ -79,7 +75,7 @@ export function IncidentDetailView({ detail, role, csrf, onBack, onDecided, onSe
 
       {detail.state === "VALIDATED" && plan && (
         <section className="section section-decide" aria-labelledby="decide-title">
-          <h3 id="decide-title">결정</h3>
+          <h2 id="decide-title">결정</h2>
           {plannedAgain(detail.history) && (
             <p className="notice">
               그 사이 WAF 정책이나 정상 요청 기준이 바뀌어, 승인한 대응안을 적용하지 않고 규칙을 다시 정했습니다. 다시
@@ -103,7 +99,7 @@ export function IncidentDetailView({ detail, role, csrf, onBack, onDecided, onSe
       )}
 
       <section className="section" aria-labelledby="history-title">
-        <h3 id="history-title">기록</h3>
+        <h2 id="history-title">기록</h2>
         {detail.history.length === 0 ? (
           <p className="muted">기록 없음</p>
         ) : (
@@ -173,7 +169,7 @@ function plannedAgain(history: HistoryEntry[]): boolean {
   return [...history].reverse().find((e) => e.toState === "PROPOSED")?.fromState === "APPLYING";
 }
 
-/** 사람 판단이 필요해진 마지막 전이의 사유. */
+/** 수동 조치가 필요해진 마지막 전이의 사유. */
 function ManualReason({ history }: { history: HistoryEntry[] }) {
   const entry = [...history].reverse().find((e) => e.toState === "MANUAL_REQUIRED");
   if (!entry) {
@@ -184,7 +180,7 @@ function ManualReason({ history }: { history: HistoryEntry[] }) {
   const byPerson = entry.actor.startsWith("user:");
   return (
     <section className="section" aria-labelledby="manual-title">
-      <h3 id="manual-title">사람 판단 필요 사유</h3>
+      <h2 id="manual-title">수동 조치 필요 사유</h2>
       {byPerson ? (
         <p>
           {actorLabel(entry.actor)} 계정이 대응안을 반려함{entry.reason ? `: ${entry.reason}` : ""}
@@ -214,9 +210,9 @@ function ChangeSection({ change }: { change: RuleChange }) {
   ];
   return (
     <section className="section" aria-labelledby="change-title">
-      <h3 id="change-title">
+      <h2 id="change-title">
         WAF에서 바꿀 규칙 <span className="heading-note">WAF 로그로 계산</span>
-      </h3>
+      </h2>
       {change.uncoveredRequests > 0 && (
         <p className="notice">
           이 사건의 요청 {change.uncoveredRequests}건은 규칙을 바꿔도 계속 통과합니다. 차단할 수 있는 규칙에 걸리지 않은
@@ -263,7 +259,7 @@ function PlanSection({ plan }: { plan: ResponsePlan | undefined }) {
   if (!plan) {
     return (
       <section className="section" aria-labelledby="plan-title">
-        <h3 id="plan-title">대응안</h3>
+        <h2 id="plan-title">대응안</h2>
         <p className="muted">분석 결과 없음</p>
       </section>
     );
@@ -272,9 +268,9 @@ function PlanSection({ plan }: { plan: ResponsePlan | undefined }) {
   return (
     <section className="section" aria-labelledby="plan-title">
       <div className="section-head">
-        <h3 id="plan-title">
+        <h2 id="plan-title">
           대응안 <span className="heading-note">모델 출력</span>
-        </h3>
+        </h2>
         <span className="hint num">받은 시각 {formatDateTime(plan.receivedAt)}</span>
       </div>
       {analysis ? (

@@ -1,0 +1,270 @@
+{
+  "variant": "after",
+  "loginSideBySide": {
+    "tried": 5,
+    "loggedIn": 5,
+    "tries": [
+      {
+        "answer": "로그인됨",
+        "requests": [
+          "95ms DELETE /api/session: S2 → 204",
+          "99ms GET /api/session: S2 → 200, S3",
+          "3103ms GET /api/incidents/events: S3 → 401",
+          "3106ms GET /api/session (배경): S3 → 200, S4",
+          "3111ms GET /api/session: S4 → 200",
+          "3464ms GET /api/session: S4 → 200",
+          "3470ms POST /api/session: S4 → 204, S5",
+          "4413ms GET /api/session: S5 → 200",
+          "4421ms GET /api/incidents/events: S5 → 200"
+        ]
+      },
+      {
+        "answer": "로그인됨",
+        "requests": [
+          "92ms DELETE /api/session: S5 → 204",
+          "95ms GET /api/session: S5 → 200, S6",
+          "3110ms GET /api/incidents/events: S6 → 401",
+          "3115ms GET /api/session (배경): S6 → 200, S7",
+          "3122ms GET /api/session: S7 → 200",
+          "3496ms GET /api/session: S7 → 200",
+          "3500ms POST /api/session: S7 → 204, S8",
+          "4597ms GET /api/session: S8 → 200",
+          "4608ms GET /api/incidents/events: S8 → 200"
+        ]
+      },
+      {
+        "answer": "로그인됨",
+        "requests": [
+          "90ms DELETE /api/session: S8 → 204",
+          "93ms GET /api/session: S8 → 200, S9",
+          "3097ms GET /api/incidents/events: S9 → 401",
+          "3099ms GET /api/session (배경): S9 → 200, S10",
+          "3105ms GET /api/session: S10 → 200",
+          "3473ms GET /api/session: S10 → 200",
+          "3477ms POST /api/session: S10 → 204, S11",
+          "4183ms GET /api/session: S11 → 200",
+          "4189ms GET /api/incidents/events: S11 → 200"
+        ]
+      },
+      {
+        "answer": "로그인됨",
+        "requests": [
+          "90ms DELETE /api/session: S11 → 204",
+          "92ms GET /api/session: S11 → 200, S12",
+          "3100ms GET /api/incidents/events: S12 → 401",
+          "3102ms GET /api/session (배경): S12 → 200, S13",
+          "3109ms GET /api/session: S13 → 200",
+          "3460ms GET /api/session: S13 → 200",
+          "3464ms POST /api/session: S13 → 204, S14",
+          "4234ms GET /api/session: S14 → 200",
+          "4240ms GET /api/incidents/events: S14 → 200"
+        ]
+      },
+      {
+        "answer": "로그인됨",
+        "requests": [
+          "92ms DELETE /api/session: S14 → 204",
+          "94ms GET /api/session: S14 → 200, S15",
+          "3097ms GET /api/incidents/events: S15 → 401",
+          "3100ms GET /api/session (배경): S15 → 200, S16",
+          "3102ms GET /api/session: S16 → 200",
+          "3448ms GET /api/session: S16 → 200",
+          "3451ms POST /api/session: S16 → 204, S17",
+          "4135ms GET /api/session: S17 → 200",
+          "4141ms GET /api/incidents/events: S17 → 200"
+        ]
+      }
+    ]
+  },
+  "tabs": {
+    "opened": 8,
+    "listShown": 8,
+    "each": [
+      {
+        "number": 1,
+        "listShown": true,
+        "ms": 306,
+        "openStreams": 1
+      },
+      {
+        "number": 2,
+        "listShown": true,
+        "ms": 290,
+        "openStreams": 1
+      },
+      {
+        "number": 3,
+        "listShown": true,
+        "ms": 294,
+        "openStreams": 1
+      },
+      {
+        "number": 4,
+        "listShown": true,
+        "ms": 309,
+        "openStreams": 1
+      },
+      {
+        "number": 5,
+        "listShown": true,
+        "ms": 346,
+        "openStreams": 1
+      },
+      {
+        "number": 6,
+        "listShown": true,
+        "ms": 295,
+        "openStreams": 1
+      },
+      {
+        "number": 7,
+        "listShown": true,
+        "ms": 288,
+        "openStreams": 1
+      },
+      {
+        "number": 8,
+        "listShown": true,
+        "ms": 273,
+        "openStreams": 1
+      }
+    ]
+  },
+  "loginAfterLogoutInAnotherTab": {
+    "tried": 5,
+    "loggedIn": 5,
+    "tries": [
+      {
+        "answer": "로그인됨",
+        "requests": [
+          "5ms GET /api/session (배경): S3 → 200, S4",
+          "6ms GET /api/incidents/events: S3 → 401",
+          "9ms GET /api/session (배경): S4 → 200, S5",
+          "328ms GET /api/session: S5 → 200",
+          "333ms POST /api/session: S5 → 204, S6",
+          "1005ms GET /api/session: S6 → 200",
+          "1012ms GET /api/incidents/events: S6 → 200"
+        ]
+      },
+      {
+        "answer": "로그인됨",
+        "requests": [
+          "9ms GET /api/session (배경): S7 → 200, S8",
+          "9ms GET /api/incidents/events: S7 → 401",
+          "19ms GET /api/session (배경): S8 → 200, S9",
+          "389ms GET /api/session: S9 → 200",
+          "395ms POST /api/session: S9 → 204, S10",
+          "1605ms GET /api/session: S10 → 200",
+          "1615ms GET /api/incidents/events: S10 → 200"
+        ]
+      },
+      {
+        "answer": "로그인됨",
+        "requests": [
+          "16ms GET /api/session (배경): S11 → 200, S12",
+          "17ms GET /api/incidents/events: S11 → 401",
+          "23ms GET /api/session (배경): S12 → 200, S13",
+          "352ms GET /api/session: S13 → 200",
+          "357ms POST /api/session: S13 → 204, S14",
+          "1559ms GET /api/session: S14 → 200",
+          "1569ms GET /api/incidents/events: S14 → 200"
+        ]
+      },
+      {
+        "answer": "로그인됨",
+        "requests": [
+          "16ms GET /api/session (배경): S15 → 200, S16",
+          "17ms GET /api/incidents/events: S15 → 401",
+          "21ms GET /api/session (배경): S16 → 200, S17",
+          "356ms GET /api/session: S17 → 200",
+          "362ms POST /api/session: S17 → 204, S18",
+          "1278ms GET /api/session: S18 → 200",
+          "1286ms GET /api/incidents/events: S18 → 200"
+        ]
+      },
+      {
+        "answer": "로그인됨",
+        "requests": [
+          "12ms GET /api/session (배경): S19 → 200, S20",
+          "12ms GET /api/incidents/events: S19 → 401",
+          "16ms GET /api/session (배경): S19 → 200, S21",
+          "389ms GET /api/session: S21 → 200",
+          "393ms POST /api/session: S21 → 204, S22",
+          "1164ms GET /api/session: S22 → 200",
+          "1170ms GET /api/incidents/events: S22 → 200"
+        ]
+      }
+    ]
+  },
+  "loginAfterSessionEnded": {
+    "tried": 5,
+    "loggedIn": 5,
+    "tries": [
+      {
+        "answer": "로그인됨",
+        "requests": [
+          "18ms GET /api/session (배경): S22 → 200, S23",
+          "19ms GET /api/incidents/events: S22 → 401",
+          "23ms GET /api/session (배경): S23 → 200, S24",
+          "347ms GET /api/session: S24 → 200",
+          "352ms POST /api/session: S24 → 204, S25",
+          "1247ms GET /api/session: S25 → 200",
+          "1254ms GET /api/incidents/events: S25 → 200"
+        ]
+      },
+      {
+        "answer": "로그인됨",
+        "requests": [
+          "5ms GET /api/session (배경): S25 → 200, S26",
+          "5ms GET /api/incidents/events: S25 → 401",
+          "9ms GET /api/session (배경): S26 → 200, S27",
+          "387ms GET /api/session: S27 → 200",
+          "391ms POST /api/session: S27 → 204, S28",
+          "1140ms GET /api/session: S28 → 200",
+          "1146ms GET /api/incidents/events: S28 → 200"
+        ]
+      },
+      {
+        "answer": "로그인됨",
+        "requests": [
+          "11ms GET /api/session (배경): S28 → 200, S29",
+          "12ms GET /api/incidents/events: S28 → 401",
+          "16ms GET /api/session (배경): S29 → 200, S30",
+          "338ms GET /api/session: S30 → 200",
+          "341ms POST /api/session: S30 → 204, S31",
+          "1224ms GET /api/session: S31 → 200",
+          "1232ms GET /api/incidents/events: S31 → 200"
+        ]
+      },
+      {
+        "answer": "로그인됨",
+        "requests": [
+          "6ms GET /api/session (배경): S31 → 200, S32",
+          "7ms GET /api/incidents/events: S31 → 401",
+          "10ms GET /api/session (배경): S32 → 200, S33",
+          "335ms GET /api/session: S33 → 200",
+          "342ms POST /api/session: S33 → 204, S34",
+          "973ms GET /api/session: S34 → 200",
+          "979ms GET /api/incidents/events: S34 → 200"
+        ]
+      },
+      {
+        "answer": "로그인됨",
+        "requests": [
+          "10ms GET /api/session (배경): S34 → 200, S35",
+          "11ms GET /api/incidents/events: S34 → 401",
+          "13ms GET /api/session (배경): S35 → 200, S36",
+          "333ms GET /api/session: S36 → 200",
+          "337ms POST /api/session: S36 → 204, S37",
+          "1173ms GET /api/session: S37 → 200",
+          "1181ms GET /api/incidents/events: S37 → 200"
+        ]
+      }
+    ]
+  },
+  "moves": {
+    "tries": 20,
+    "opened": 20,
+    "openStreams": 1
+  }
+}

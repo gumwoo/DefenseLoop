@@ -47,7 +47,9 @@ export function getSession(background = false): Promise<Session> {
 }
 
 /** 맞지 않으면 false. 계정이 없든 비밀번호가 틀리든 서버는 같은 401을 준다. */
-export async function login(csrf: Csrf, username: string, password: string): Promise<boolean> {
+export async function login(username: string, password: string): Promise<boolean> {
+  // 로그인 화면이 떠 있는 동안에도 다른 탭의 스트림이나 배경 요청이 로그인 전 세션을 끝낼 수 있다(IdleSessionFilter). 토큰은 보내기 직전에 받는다.
+  const { csrf } = await getSession();
   const response = await fetch("/api/session", {
     method: "POST",
     headers: { [csrf.header]: csrf.token, "Content-Type": "application/x-www-form-urlencoded" },

@@ -1,0 +1,227 @@
+{
+  "variant": "connection-only",
+  "loginSideBySide": {
+    "tried": 5,
+    "loggedIn": 0,
+    "tries": [
+      {
+        "answer": "로그인하지 못했습니다. 페이지를 새로 고친 뒤 다시 시도하세요.",
+        "requests": [
+          "92ms DELETE /api/session: S2 → 204",
+          "99ms GET /api/session: S2 → 200, S3",
+          "3113ms GET /api/incidents/events: S3 → 401",
+          "3117ms GET /api/session (배경): S3 → 200, S4",
+          "3123ms GET /api/session: S4 → 200",
+          "3483ms POST /api/session: S4 → 403"
+        ]
+      },
+      {
+        "answer": "로그인하지 못했습니다. 페이지를 새로 고친 뒤 다시 시도하세요.",
+        "requests": [
+          "92ms DELETE /api/session: S5 → 204",
+          "97ms GET /api/session: S5 → 200, S6",
+          "3105ms GET /api/incidents/events: S6 → 401",
+          "3109ms GET /api/session (배경): S6 → 200, S7",
+          "3114ms GET /api/session: S7 → 200",
+          "3454ms POST /api/session: S7 → 403"
+        ]
+      },
+      {
+        "answer": "로그인하지 못했습니다. 페이지를 새로 고친 뒤 다시 시도하세요.",
+        "requests": [
+          "92ms DELETE /api/session: S8 → 204",
+          "95ms GET /api/session: S8 → 200, S9",
+          "3102ms GET /api/incidents/events: S9 → 401",
+          "3107ms GET /api/session (배경): S9 → 200, S10",
+          "3112ms GET /api/session: S10 → 200",
+          "3468ms POST /api/session: S10 → 403"
+        ]
+      },
+      {
+        "answer": "로그인하지 못했습니다. 페이지를 새로 고친 뒤 다시 시도하세요.",
+        "requests": [
+          "93ms DELETE /api/session: S11 → 204",
+          "95ms GET /api/session: S11 → 200, S12",
+          "3099ms GET /api/incidents/events: S12 → 401",
+          "3102ms GET /api/session (배경): S12 → 200, S13",
+          "3105ms GET /api/session: S13 → 200",
+          "3438ms POST /api/session: S13 → 403"
+        ]
+      },
+      {
+        "answer": "로그인하지 못했습니다. 페이지를 새로 고친 뒤 다시 시도하세요.",
+        "requests": [
+          "95ms DELETE /api/session: S14 → 204",
+          "97ms GET /api/session: S14 → 200, S15",
+          "3103ms GET /api/incidents/events: S15 → 401",
+          "3105ms GET /api/session (배경): S15 → 200, S16",
+          "3108ms GET /api/session: S16 → 200",
+          "3446ms POST /api/session: S16 → 403"
+        ]
+      }
+    ]
+  },
+  "tabs": {
+    "opened": 8,
+    "listShown": 8,
+    "each": [
+      {
+        "number": 1,
+        "listShown": true,
+        "ms": 301,
+        "openStreams": 1
+      },
+      {
+        "number": 2,
+        "listShown": true,
+        "ms": 290,
+        "openStreams": 1
+      },
+      {
+        "number": 3,
+        "listShown": true,
+        "ms": 296,
+        "openStreams": 1
+      },
+      {
+        "number": 4,
+        "listShown": true,
+        "ms": 286,
+        "openStreams": 1
+      },
+      {
+        "number": 5,
+        "listShown": true,
+        "ms": 343,
+        "openStreams": 1
+      },
+      {
+        "number": 6,
+        "listShown": true,
+        "ms": 297,
+        "openStreams": 1
+      },
+      {
+        "number": 7,
+        "listShown": true,
+        "ms": 406,
+        "openStreams": 1
+      },
+      {
+        "number": 8,
+        "listShown": true,
+        "ms": 594,
+        "openStreams": 1
+      }
+    ]
+  },
+  "loginAfterLogoutInAnotherTab": {
+    "tried": 5,
+    "loggedIn": 1,
+    "tries": [
+      {
+        "answer": "로그인됨",
+        "requests": [
+          "14ms GET /api/session (배경): S3 → 200, S4",
+          "14ms GET /api/incidents/events: S3 → 응답 없음",
+          "339ms POST /api/session: S4 → 204, S5",
+          "1034ms GET /api/session: S5 → 200",
+          "1045ms GET /api/incidents/events: S5 → 200"
+        ]
+      },
+      {
+        "answer": "로그인하지 못했습니다. 페이지를 새로 고친 뒤 다시 시도하세요.",
+        "requests": [
+          "12ms GET /api/session (배경): S6 → 200, S7",
+          "13ms GET /api/incidents/events: S6 → 401",
+          "20ms GET /api/session (배경): S7 → 200, S8",
+          "341ms POST /api/session: S8 → 403"
+        ]
+      },
+      {
+        "answer": "로그인하지 못했습니다. 페이지를 새로 고친 뒤 다시 시도하세요.",
+        "requests": [
+          "19ms GET /api/session (배경): S10 → 200, S11",
+          "20ms GET /api/incidents/events: S10 → 401",
+          "24ms GET /api/session (배경): S11 → 200, S12",
+          "366ms POST /api/session: S12 → 403"
+        ]
+      },
+      {
+        "answer": "로그인하지 못했습니다. 페이지를 새로 고친 뒤 다시 시도하세요.",
+        "requests": [
+          "5ms GET /api/session (배경): S14 → 200, S15",
+          "6ms GET /api/incidents/events: S14 → 401",
+          "10ms GET /api/session (배경): S15 → 200, S16",
+          "329ms POST /api/session: S16 → 403"
+        ]
+      },
+      {
+        "answer": "로그인하지 못했습니다. 페이지를 새로 고친 뒤 다시 시도하세요.",
+        "requests": [
+          "16ms GET /api/session (배경): S18 → 200, S19",
+          "17ms GET /api/incidents/events: S18 → 401",
+          "22ms GET /api/session (배경): S19 → 200, S20",
+          "348ms POST /api/session: S20 → 403"
+        ]
+      }
+    ]
+  },
+  "loginAfterSessionEnded": {
+    "tried": 5,
+    "loggedIn": 1,
+    "tries": [
+      {
+        "answer": "로그인하지 못했습니다. 페이지를 새로 고친 뒤 다시 시도하세요.",
+        "requests": [
+          "4ms GET /api/session (배경): S21 → 200, S22",
+          "5ms GET /api/incidents/events: S21 → 401",
+          "7ms GET /api/session (배경): S22 → 200, S23",
+          "324ms POST /api/session: S23 → 403"
+        ]
+      },
+      {
+        "answer": "로그인하지 못했습니다. 페이지를 새로 고친 뒤 다시 시도하세요.",
+        "requests": [
+          "14ms GET /api/session (배경): S24 → 200, S25",
+          "14ms GET /api/incidents/events: S24 → 401",
+          "17ms GET /api/session (배경): S25 → 200, S26",
+          "345ms POST /api/session: S26 → 403"
+        ]
+      },
+      {
+        "answer": "로그인하지 못했습니다. 페이지를 새로 고친 뒤 다시 시도하세요.",
+        "requests": [
+          "5ms GET /api/session (배경): S27 → 200, S28",
+          "5ms GET /api/incidents/events: S27 → 401",
+          "8ms GET /api/session (배경): S28 → 200, S29",
+          "330ms POST /api/session: S29 → 403"
+        ]
+      },
+      {
+        "answer": "로그인하지 못했습니다. 페이지를 새로 고친 뒤 다시 시도하세요.",
+        "requests": [
+          "12ms GET /api/session (배경): S30 → 200, S31",
+          "12ms GET /api/incidents/events: S30 → 401",
+          "15ms GET /api/session (배경): S31 → 200, S32",
+          "343ms POST /api/session: S32 → 403"
+        ]
+      },
+      {
+        "answer": "로그인됨",
+        "requests": [
+          "11ms GET /api/session (배경): S33 → 200, S34",
+          "12ms GET /api/incidents/events: S33 → 401",
+          "344ms POST /api/session: S34 → 204, S35",
+          "1296ms GET /api/session: S35 → 200",
+          "1307ms GET /api/incidents/events: S35 → 200"
+        ]
+      }
+    ]
+  },
+  "moves": {
+    "tries": 20,
+    "opened": 20,
+    "openStreams": 1
+  }
+}
