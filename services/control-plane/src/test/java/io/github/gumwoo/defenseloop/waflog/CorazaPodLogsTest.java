@@ -2,10 +2,15 @@ package io.github.gumwoo.defenseloop.waflog;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
 import com.sun.net.httpserver.HttpServer;
 import io.github.gumwoo.defenseloop.LoopbackServer;
 import io.github.gumwoo.defenseloop.TestcontainersConfiguration;
+import java.io.BufferedReader;
+import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.ArrayList;
@@ -15,6 +20,7 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.atomic.AtomicLong;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -22,6 +28,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import org.springframework.context.annotation.Import;
+import org.springframework.http.client.JdkClientHttpRequestFactory;
 import org.springframework.web.client.RestClient;
 
 /** Pod 목록과 로그 주소만 있는 Kubernetes API 서버 흉내에서 로그를 가져온다. */
@@ -85,6 +92,31 @@ class CorazaPodLogsTest {
                         PODS + "?labelSelector=app%3Dcoraza",
                         PODS + "/coraza-a/log?container=coraza&sinceSeconds=91",
                         PODS + "/coraza-b/log?container=coraza&sinceSeconds=91");
+    }
+
+    /** 저장이 오래 걸려도 클라이언트의 시간 제한에 끊기지 않는다. */
+    @Test
+    void storingMayTakeLongerThanTheReadTimeout() throws IOException {
+        pod("coraza-a", "Running", "줄\n".repeat(50_000));
+        JdkClientHttpRequestFactory requests = new JdkClientHttpRequestFactory();
+        requests.setReadTimeout(Duration.ofSeconds(1));
+        RestClient client = RestClient.builder()
+                .baseUrl("http://localhost:" + api.getAddress().getPort())
+                .requestFactory(requests)
+                .build();
+        AtomicLong stored = new AtomicLong();
+        WafLogIngest slow = mock();
+        when(slow.ingest(any(), any())).then(call -> {
+            BufferedReader lines = call.getArgument(1);
+            lines.readLine();
+            Thread.sleep(1_500);
+            stored.set(1 + lines.lines().count());
+            return null;
+        });
+
+        new CorazaPodLogs("asset-coraza", client, "lab", "app=coraza", "coraza", slow).collect(Duration.ofSeconds(1));
+
+        assertThat(stored).hasValue(50_000);
     }
 
     /** 오류 응답의 본문을 로그로 읽으면 로그가 없는 것과 가져오지 못한 것을 가릴 수 없다. */

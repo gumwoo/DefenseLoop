@@ -16,6 +16,9 @@ defenseloop:
   collector:
     # KEV·EPSS·CVE List·NVD를 인터넷에서 받는다(docs/design/vulnerability-collector.md). NVD 키는 환경 변수 NVD_API_KEY로만 받는다.
     enabled: false
+  detection:
+    # WAF 로그를 1분마다 읽어 사건을 만든다(docs/design/waf-incident.md). 환경 변수 DEFENSELOOP_DETECTION_ENABLED=true로 켠다.
+    enabled: false
 
 spring:
   application:

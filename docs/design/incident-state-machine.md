@@ -98,7 +98,4 @@ stateDiagram-v2
 - `RESOLVED → ROLLING_BACK`을 둔다. 롤백 API(`POST /api/response-plans/{id}/rollback`)를 해결된 사건에도 쓸 수 있게 하기 위해서다.
 - 전파 확인이 최대 대기 시간을 넘기면 변경 전으로 되돌린 뒤 `MANUAL_REQUIRED`로 보낸다. 그대로 두고 넘기면 WAF가 거절한 정책이 남는다([적용 워커](response-worker.md)).
 - `MANUAL_REQUIRED`에서 나가는 길은 재분석(`TRIAGED`)과 사람이 닫기(`RESOLVED`) 두 가지다.
-
-## 아직 정하지 않은 것
-
-- `ROLLED_BACK` 뒤에 다시 대응해야 할 때의 처리. `incident.dedup_key`가 유니크라 같은 탐지로 새 사건을 만들 수 없다. 사건을 새로 만들지, 재개 전이(`ROLLED_BACK`에서 나가는 길)를 둘지 함께 정해야 한다. 탐지가 다시 들어오는 경로인 사건 등록(WAF 로그 수집)을 구현할 때 정한다.
+- `ROLLED_BACK`에서 나가는 길은 두지 않는다. 같은 요청이 다시 오면 새 사건을 만든다([WAF 로그로 사건 만들기](waf-incident.md)).

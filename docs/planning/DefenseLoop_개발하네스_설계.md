@@ -86,6 +86,7 @@
 | `jobs` | 작업 큐, lease, heartbeat | — |
 | `collector` | KEV·EPSS·cvelistV5·NVD 수집 | `evidence` |
 | `waflog` | WAF 로그(Coraza, AWS WAF) 가져오기·정규화·저장 | `kubernetes`, `aws` |
+| `detection` | WAF 로그를 사건으로 묶고 근거로 붙이기 | `evidence`, `incident`, `waflog` |
 | `kubernetes` | Kubernetes API에 붙는 HTTP 클라이언트. 계정(토큰)은 부르는 모듈이 정한다 | — |
 | `aws` | AWS API에 서명해 붙는 HTTP 클라이언트. 자격 증명은 부르는 모듈이 정한다 | — |
 | `audit` | 감사 기록 | — |

@@ -76,5 +76,5 @@
 ## 아직 하지 않은 것
 
 - 재분석 요청(`MANUAL_REQUIRED → TRIAGED`)과 사람이 닫기(`MANUAL_REQUIRED → RESOLVED`) API.
-- 대상 자산을 정하는 방법. 지금은 사건을 넣는 쪽이 `incident.target_asset_id`를 채운다. 비어 있으면 `MANUAL_REQUIRED`로 간다.
+- 대상 자산을 정하는 방법. 지금은 사건을 넣는 쪽이 `incident.target_asset_id`를 채운다. [WAF 로그로 만든 사건](waf-incident.md)은 설정에 적은 WAF다. 비어 있으면 `MANUAL_REQUIRED`로 간다.
 - `incident.risk_level`을 채우지 않는다. 콘솔은 읽을 때 대응안 원문에서 `riskLevel`을 꺼내 보여 준다([콘솔](console.md)의 "조회 API"). 칼럼을 쓸 곳(정렬, 검색)이 생기면 그때 옮긴다.

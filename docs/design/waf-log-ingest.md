@@ -117,8 +117,7 @@
 
 ## 아직 하지 않은 것
 
-- 늘 로그를 가져오는 수집기. 지금은 재검증이 보낸 요청의 결과를 볼 때만 가져온다. Coraza는 Kubernetes API의 Pod 로그([`CorazaPodLogs`](../../services/control-plane/src/main/java/io/github/gumwoo/defenseloop/waflog/CorazaPodLogs.java)), AWS는 CloudWatch Logs다.
+- AWS 로그를 늘 가져오기. 지금은 재검증이 보낸 요청의 결과를 볼 때만 CloudWatch Logs에서 가져온다. Coraza의 로그([`CorazaPodLogs`](../../services/control-plane/src/main/java/io/github/gumwoo/defenseloop/waflog/CorazaPodLogs.java))는 [WAF 로그로 사건 만들기](waf-incident.md)를 켜면 1분마다 가져온다.
 - 실제 AWS 로그로 형식 확인하기. 특히 요청 헤더가 남는지 본다(3단계 AWS 회차).
-- 이벤트로 사건을 만들고 근거로 붙이는 일. 근거가 이벤트를 가리키는 열(`evidence.waf_event_id`)은 있고, [바꿀 규칙 정하기](rule-planning.md)가 이 열을 따라 걸린 규칙을 읽는다. 지금 이 열을 채우는 것은 테스트와 로컬 샘플뿐이다. 사건에 근거로 붙은 이벤트는 지울 수 없다(외래 키). 보존 기간을 정할 때 함께 본다.
-- 보존 기간과 삭제.
+- 보존 기간과 삭제. 근거로 붙은 이벤트는 지울 수 없다(외래 키).
 - 처리량. 줄마다 INSERT 한 번이다. 측정하지 않았다.
