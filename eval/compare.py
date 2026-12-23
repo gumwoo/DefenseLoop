@@ -38,7 +38,7 @@ from score import (
 
 RESAMPLES = 10_000
 SEED = 20261223  # 같은 입력이면 늘 같은 구간이 나오게 한다.
-# 맞은 수가 갈린 그룹이 이보다 적으면 모두 한쪽으로 갈려도 우연과 가릴 수 없다(부호 검정 양쪽 5%: 2/2^5 > 0.05 > 2/2^6).
+# 결과가 갈린 그룹이 이보다 적으면 모두 한쪽으로 갈려도 우연과 가릴 수 없다(부호 검정 양쪽 5%: 2/2^5 > 0.05 > 2/2^6).
 MIN_GROUPS = 6
 
 BETTER, WORSE, UNCLEAR = "개선", "악화", "차이를 확인하지 못함"
@@ -82,11 +82,6 @@ class Difference:
 
 def share(count: Counter[Hashable]) -> float:
     return count[True] / (count[True] + count[False])
-
-
-def right(count: Counter[Hashable]) -> int:
-    """맞은 수. 분류는 (정답, 답)이 같은 칸이다."""
-    return sum(n for key, n in count.items() if key is True or (isinstance(key, tuple) and key[0] == key[1]))
 
 
 def measures(incidents: list[Incident], allowed: frozenset[str]) -> dict[str, Measure | None]:
@@ -170,7 +165,8 @@ def difference(
     draw = random.Random(SEED)
     resampled = [values(draw.choices(range(len(rows)), k=len(rows))) for _ in range(RESAMPLES)]
     edges = quantiles([after - before for before, after in resampled], n=40, method="inclusive")
-    changed = sum(right(before) != right(after) for before, after in pairs)
+    # 맞은 수만 보면 안 된다. 틀린 답이 다른 틀린 답으로 바뀌어도 precision이 달라져 macro F1이 움직인다.
+    changed = sum(before != after for before, after in pairs)
     return Difference(name, *values(range(len(rows))), edges[0], edges[-1], incidents, changed)
 
 
@@ -204,7 +200,7 @@ def report(base: list[Case], new: list[Case], allowed: frozenset[str], joined: d
 
     lines = [
         f"사건 {len(base)}건, 그룹 {len({joined[case.truth.group] for case in base})}개",
-        *table(["지표", "기준", "새 비교군", "차이와 95% 구간", "사건", "맞은 수가 갈린 그룹", "판정"], rows),
+        *table(["지표", "기준", "새 비교군", "차이와 95% 구간", "사건", "결과가 갈린 그룹", "판정"], rows),
         # 한 항목이 줄고 다른 항목이 늘면 제한 준수 하나로는 보이지 않는다.
         f"- 제한을 어긴 수: {', '.join(f'{name} {old.hits} → {now.hits}' for (name, old), now in broken)}",
         f"- 재지 않음: {listed(name for name, d in found.items() if not d)}",

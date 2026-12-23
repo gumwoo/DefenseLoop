@@ -204,12 +204,42 @@ def test_interval_touching_zero_is_unclear(monkeypatch: pytest.MonkeyPatch) -> N
     assert (found.low, found.changed_groups, found.verdict) == (0, 7, UNCLEAR)
 
 
-def test_wrong_to_wrong_does_not_count_as_changed() -> None:
-    # 틀린 등급이 다른 틀린 등급으로 바뀌었을 뿐이다. 맞은 수는 그대로다.
+def test_wrong_to_wrong_without_an_effect_is_unclear() -> None:
+    # 틀린 등급이 정답에 없는 다른 등급으로 바뀌었다. 평균 내는 값의 precision이 그대로라 macro F1도 그대로다.
     truths = mixed(20)
     base = [case(t, riskLevel="MEDIUM") if n < 7 else case(t) for n, t in enumerate(truths)]
     new = [case(t, riskLevel="HIGH") if n < 7 else case(t) for n, t in enumerate(truths)]
-    assert compared(base, new)["위험도 macro F1"].changed_groups == 0
+    found = compared(base, new)["위험도 macro F1"]
+    assert (found.low, found.high, found.verdict) == (0, 0, UNCLEAR)
+
+
+def test_unsure_answers_turned_into_wrong_ones_block() -> None:
+    # 오탐 20건을 모른다고 하던 모델이 모두 공격이라고 답한다. 맞은 수는 그대로지만 WAF_MISS의 precision이 떨어진다.
+    attacks, normal = mixed(40), [incident(f"f{g}", "ex-4", f"f{g}") for g in range(20)]
+    base = [case(t, right=n >= 20) for n, t in enumerate(attacks)]
+    base += [case(t, incidentType="UNDETERMINED") for t in normal]
+    new = [*map(case, attacks), *(case(t, incidentType="WAF_MISS") for t in normal)]
+    found = compared(base, new)
+    assert found[MAIN].verdict == BETTER
+    assert found["사건 유형 macro F1"].changed_groups == 20
+    assert [name for name, d in found.items() if d.blocks] == ["사건 유형 macro F1", "위협/정상 macro F1"]
+
+
+def test_silence_is_not_a_missed_response() -> None:
+    truths = mixed(8)
+    right = [case(t) for t in truths]
+    silent = [Case(truths[0], False, None), *right[1:]]  # 정답이 차단인 사건에 답이 없다.
+    assert compared(right, silent)["대응을 놓치지 않은 비율"].new == 1
+
+
+def test_small_denominator_is_marked_by_measure() -> None:
+    truths = [*mixed(30), incident("m", "ex-2", "m")]
+    same = [case(t) for t in truths]
+    rows = {
+        line.split(" | ")[0].strip("| "): line for line in printed(same, same).splitlines() if line.startswith("| ")
+    }
+    assert "] |" in rows[MAIN]  # 31건이다.
+    assert "] 참고 |" in rows[RECALL]  # 1건이다.
 
 
 def test_adoption_needs_a_better_main_measure() -> None:

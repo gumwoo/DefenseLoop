@@ -264,6 +264,11 @@ def test_no_threat_case_is_not_measured() -> None:
     assert printed.count("재지 않음(대상 사건 없음)") == 1
 
 
+def test_report_counts_joined_groups_once() -> None:
+    linked = [example("ex-1", basisIncidentIds=["ex-7"]), example("ex-7")]
+    assert "그룹 1개" in score.report([answered(i) for i in linked], ALLOWED, joined_groups(linked))
+
+
 def test_reference_mark_of_macro_f1() -> None:
     # 등급마다 30건이면 참고가 아니다. 한 등급이라도 29건이면 참고다.
     enough = [answered(example("ex-7"))] * 30 + [answered(example("ex-9"))] * 30
@@ -452,8 +457,19 @@ def test_wrong_label_is_found(name: str, changes: dict[str, Any], message: str) 
         ("ex-1", {"humanLabels": ["riskLevel", "templateIds", "impactScope"], "riskOverrideReason": "이유"}),
         # 막은 공격도 근거끼리 맞지 않으면 사람에게 넘긴다(라벨 기준서 6절 2번).
         ("ex-7", {"templateIds": ["MANUAL_REQUIRED"], "manualReasons": [2], "uncertainty": "HIGH"}),
+        # 막은 공격은 노출을 몰라도 LOW이고 대응이 필요 없다(라벨 기준서 4절).
+        ("ex-7", {"findings": GOLDEN[6].findings | {"assetExposed": "unknown"}}),
     ],
-    ids=["mixed-blocked", "mixed-miss", "unverified", "passed", "do-not-run", "off-table-risk", "blocked-but-unclear"],
+    ids=[
+        "mixed-blocked",
+        "mixed-miss",
+        "unverified",
+        "passed",
+        "do-not-run",
+        "off-table-risk",
+        "blocked-but-unclear",
+        "blocked-exposure-unknown",
+    ],
 )
 def test_right_label_is_accepted(name: str, changes: dict[str, Any]) -> None:
     assert list(label_problems(example(name, **changes))) == []
