@@ -1,0 +1,11 @@
+[
+  "NoUserAgent_HEADER",
+  "SizeRestrictions_QUERYSTRING",
+  "SizeRestrictions_Cookie_HEADER",
+  "SizeRestrictions_BODY",
+  "SizeRestrictions_URIPATH",
+  "RestrictedExtensions_URIPATH",
+  "RestrictedExtensions_QUERYARGUMENTS",
+  "Host_localhost_HEADER",
+  "PROPFIND_METHOD"
+]

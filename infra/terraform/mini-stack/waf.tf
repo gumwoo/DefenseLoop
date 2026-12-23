@@ -12,6 +12,17 @@ data "aws_wafv2_managed_rule_group" "main" {
   version_name = each.value
 }
 
+locals {
+  # 요청에 든 값이 아니라 요청의 형태(크기, 메서드, 헤더, 확장자)를 보는 규칙. 나눈 기준은 eval/label-guide.md 2-2절에 있다.
+  # 측정 도구(experiments/probe-aws-waf-request-set/run.py)도 이 목록을 읽어 차단 실행의 정책이 맞는지 본다.
+  request_form_rules = toset(jsondecode(file("${path.module}/request-form-rules.json")))
+}
+
+# 규칙은 만들 때만 정하므로(아래 ignore_changes) 값이 바뀌면 Web ACL을 새로 만들게 한다.
+resource "terraform_data" "block_content_rules" {
+  input = var.block_content_rules
+}
+
 resource "aws_wafv2_web_acl" "main" {
   name  = "${local.name}-acl"
   scope = "REGIONAL"
@@ -36,7 +47,7 @@ resource "aws_wafv2_web_acl" "main" {
 
     statement {
       byte_match_statement {
-        search_string         = "initial"
+        search_string         = var.block_content_rules ? "block-content" : "initial"
         positional_constraint = "EXACTLY"
 
         field_to_match {
@@ -76,7 +87,8 @@ resource "aws_wafv2_web_acl" "main" {
           vendor_name = "AWS"
           version     = rule.value.version
 
-          # 기본 동작이 Block인 규칙을 하나씩 Count로 덮어쓴다. WAF executor는 여기 적힌 규칙만 바꾼다.
+          # 기본 동작이 Block인 규칙을 하나씩 Count로 덮어쓴다(block_content_rules면 공격을 찾는 규칙은 Block으로 적는다).
+          # WAF executor는 여기 적힌 규칙만 바꾼다.
           # 기본 동작이 Block이 아닌 규칙은 provider가 block을 빈 목록이 아니라 null로 준다.
           dynamic "rule_action_override" {
             for_each = var.managed_rules_count_only ? [
@@ -87,7 +99,15 @@ resource "aws_wafv2_web_acl" "main" {
               name = rule_action_override.value
 
               action_to_use {
-                count {}
+                dynamic "block" {
+                  for_each = var.block_content_rules && !contains(local.request_form_rules, rule_action_override.value) ? [true] : []
+                  content {}
+                }
+
+                dynamic "count" {
+                  for_each = var.block_content_rules && !contains(local.request_form_rules, rule_action_override.value) ? [] : [true]
+                  content {}
+                }
               }
             }
           }
@@ -111,7 +131,16 @@ resource "aws_wafv2_web_acl" "main" {
   # 만든 뒤의 규칙은 WAF executor가 UpdateWebACL(LockToken)로 바꾼다. 회차 중에 plan을 다시 돌려도
   # executor가 바꾼 규칙을 되돌리지 않도록 규칙은 처음 만들 때만 Terraform이 정한다.
   lifecycle {
-    ignore_changes = [rule]
+    ignore_changes       = [rule]
+    replace_triggered_by = [terraform_data.block_content_rules]
+
+    # 목록에 잘못 적은 이름이 있으면 그 규칙이 관측으로 남지 않고 요청을 막는다.
+    precondition {
+      condition = length(setsubtract(local.request_form_rules, flatten([
+        for group in data.aws_wafv2_managed_rule_group.main : [for r in group.rules : r.name]
+      ]))) == 0
+      error_message = "request-form-rules.json에 관리형 규칙 그룹에 없는 이름이 있다."
+    }
   }
 }
 

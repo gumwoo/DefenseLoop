@@ -34,7 +34,7 @@
 
 control-plane은 이 PC에서 띄우고, ALB에는 EC2를 거치는 SSM 포트 포워딩으로 붙는다. [`with-mini-stack.py`](../../../scripts/with-mini-stack.py)가 ALB의 주소마다 포워딩을 하나씩 열고, 스택의 두 역할을 쓰는 임시 AWS 프로필을 만들고, 끝나면 둘 다 치운다. `~/.aws/config`는 고치지 않는다.
 
-EC2에서 띄우지 않는 이유는 둘이다. 탐지가 아직 없어 사건을 손으로 넣는데, 그 코드가 테스트 쪽에 있어 실행 jar에는 없다. jar를 옮길 저장소와 Java, PostgreSQL, 콘솔에 접속할 길도 더 필요하다. 이 회차에서 볼 것은 WAF의 동작이라 앱이 어디서 돌든 상관없다.
+EC2에서 띄우지 않는 이유는 둘이다. AWS WAF의 로그를 늘 읽어 사건을 만드는 설정이 아직 없어([WAF 사건](../../../docs/design/waf-incident.md)) 사건을 손으로 넣는데, 그 코드가 테스트 쪽에 있어 실행 jar에는 없다. jar를 옮길 저장소와 Java, PostgreSQL, 콘솔에 접속할 길도 더 필요하다. 이 회차에서 볼 것은 WAF의 동작이라 앱이 어디서 돌든 상관없다.
 
 아래 명령은 저장소 루트의 Git Bash에서 돌린다.
 
@@ -42,8 +42,12 @@ EC2에서 띄우지 않는 이유는 둘이다. 탐지가 아직 없어 사건�
    - `withoutLog`가 비어 있지 않다. 재검증은 모든 요청의 로그가 있어야 끝난다. 전부 없으면 로그에 시험 ID 헤더가 남지 않는 것일 수 있다. 경로를 조작한 위험 요청만 없고 `requests.jsonl`의 `status`가 400이면 아래 "ALB가 요청을 끊었을 때"대로 한다.
    - `sendSeconds`가 45에 가깝다. control-plane은 45초가 지나면 나머지 요청을 보내지 않고, 그러면 기준을 재지 못한다.
    - `logSeenAfterSeconds`의 최댓값이 900에 가깝다. control-plane은 로그를 15분까지만 기다린다(`defenseloop.response.max-log-wait`).
-2. `just normal-request-rules`: 그 기록에서 `policies/aws-managed-normal-request-rules.json`을 만든다. 이 파일이 있어야 앱이 뜬다.
-3. 아래 네 가지를 이 순서로 본다. `just control-plane-run-aws`로 띄우면 `http://127.0.0.2:8080`에 콘솔이 뜬다. 승인하면 Web ACL이 실제로 바뀐다. 사건 다섯 개의 WAF 로그는 1번에서 받은 것이다. 걸린 규칙이 없거나 모두 정상 요청에도 걸린 사건은 "수동 조치 필요"로 간다. 상태만 보지 말고 타임라인의 사유까지 본다. 같은 상태가 다른 이유로도 나온다.
+2. `just aws-measure-v1 observe`: 평가용 요청 세트 v1(533건)을 분할마다 따로 보내고 로그를 한꺼번에 기다린다(최대 20분). 앱을 띄우기 전, 모든 규칙이 관측일 때 해야 한다. 결과는 `results-v1/observe/`에 남고 1번의 기록과 섞이지 않는다.
+   - 로그가 없는 요청이 있으면 실패로 끝난다. 그 요청의 `status`가 400이고 경로를 조작한 것이면 ALB가 끊은 것으로 적고 이어 간다. v1은 재검증에 쓰지 않아 세트를 줄이지 않아도 된다.
+   - `rateLimited`가 있으면 비밀번호 재설정과 2단계 인증이 5분에 100건을 넘은 것이다. WAF 기록에는 영향이 없다.
+3. `just normal-request-rules`: 1번의 기록에서 `policies/aws-managed-normal-request-rules.json`을 만든다. 이 파일이 있어야 앱이 뜬다.
+4. 아래 네 가지를 이 순서로 본다. `just control-plane-run-aws`로 띄우면 `http://127.0.0.2:8080`에 콘솔이 뜬다. 승인하면 Web ACL이 실제로 바뀐다. 사건 다섯 개의 WAF 로그는 1번에서 받은 것이다. 걸린 규칙이 없거나 모두 정상 요청에도 걸린 사건은 "수동 조치 필요"로 간다. 상태만 보지 말고 타임라인의 사유까지 본다. 같은 상태가 다른 이유로도 나온다.
+5. 앱을 끄고 "차단 실행"을 한다. Web ACL을 새로 만들어 앱과 콘솔에서 바꾼 규칙이 없어지므로 마지막에 한다.
 
 ### 볼 것
 
@@ -84,11 +88,41 @@ python -c "import json; d = json.load(open('before.json', encoding='utf-8')); a 
 aws wafv2 update-web-acl --cli-input-json file://stale.json
 ```
 
+### 차단 실행
+
+막은 공격 사건은 공격을 찾는 규칙이 차단일 때만 나온다. 그 규칙 36개를 Block으로 둔 Web ACL로 바꾸고 v1을 한 번 더 보낸다. 요청 형태를 보는 9개([`request-form-rules.json`](request-form-rules.json))는 Count로 둔다. 나눈 기준은 [라벨 기준서](../../../eval/label-guide.md) 2-2절에 있다.
+
+1. 저장소 루트의 Git Bash에서 `TF_VAR_block_content_rules=true just aws-plan mini-stack`.
+2. plan을 검토한다. 추가 3, 변경 2, 삭제 3이어야 한다(예측. provider 소스를 읽고 셌다). Web ACL, ALB와의 연결, 로그 설정이 새로 만들어지고 실행기 권한과 `terraform_data`가 바뀐다. EC2, ALB, 로그 그룹이 교체되거나 지워지면 적용하지 않는다.
+3. "쓰는 법" 4번처럼 사람이 적용한다.
+4. `just aws-measure-v1 block`. 결과는 `results-v1/block/`에 남는다. 권한 오류로 멈추면 실행기 권한이 새 Web ACL에 아직 반영되지 않은 것일 수 있으니 잠시 뒤 다시 돌린다.
+   - `differsFromObserve`가 있으면 새 정책이나 로그가 다 켜지기 전에 보낸 것일 수 있다. 다시 돌려도 남으면 그 요청의 두 기록을 견준다.
+
+이것을 적용한 뒤에 변수 없이 plan을 다시 만들어 적용하면 모든 규칙이 관측인 Web ACL로 돌아간다.
+
+앱이나 콘솔에서 규칙을 바꾼 뒤에야 2번을 빠뜨린 것을 알았으면 변수 없이 plan을 다시 만들어도 바뀌는 것이 없다. 이 디렉터리에서 Web ACL만 새로 만드는 plan을 만들어 사람이 적용한다.
+
+```sh
+AWS_PROFILE=defenseloop terraform plan -replace=aws_wafv2_web_acl.main -out=mini-stack.tfplan
+```
+
+### 예상 시간
+
+모두 예측이고 재지 않았다. 로그가 제한 시간 안에 온다고 봤다. 오지 않는 요청이 하나라도 있으면 측정마다 20분을 다 기다린다.
+
+- 띄우고 앱이 답할 때까지 10분 안팎
+- 1번 v0 측정 5~20분, 2번 v1 관측 5~20분. 보내는 것은 한 건에 0.1~0.3초로 보면 v0이 1분 안팎, v1이 1~3분이고 나머지는 로그를 기다리는 시간이다.
+- 4번 "볼 것" 1~2시간. 승인할 때마다 적용 전과 후에 로그를 기다린다.
+- 5번 차단 실행 15~30분. Web ACL을 새로 만드는 몇 분과 측정 한 번이다.
+- 지우고 남은 것을 보는 데 10분 안팎
+
+합치면 1시간 45분에서 3시간 반이다. 시간이 모자라면 4번은 다음 회차로 미룰 수 있다. 1번과 2번, 5번은 같은 회차에서 해야 앱과 규칙이 같은 상태에서 견줄 수 있다.
+
 ### ALB가 요청을 끊었을 때
 
 ALB는 루트 위로 올라가는 경로(`/%2e%2e/…`)를 뒤로 넘기지 않고 400으로 끊는 일이 있다([2021년 실측 글](https://dev.classmethod.jp/articles/apache-cve-alb-nginx/)). 이때 WAF 로그가 남는지는 모른다. 로그가 없으면 재검증이 끝나지 않아 모든 승인이 15분 뒤 "수동 조치 필요"로 간다.
 
-그런 요청을 뺀 세트를 저장소 밖에 만들고, 출력에 나온 `export` 줄을 같은 터미널에서 돌린 뒤 `just normal-request-rules`부터 이어 간다. 위험 요청이 아니거나 400이 아닌 것이 섞여 있으면 만들지 않는다. 어떤 요청을 뺐는지 기록에 적는다.
+그런 요청을 뺀 세트를 저장소 밖에 만들고, 출력에 나온 `export` 줄을 같은 터미널에서 돌린 뒤 "회차 진행"의 2번(`just aws-measure-v1 observe`)부터 이어 간다. 위험 요청이 아니거나 400이 아닌 것이 섞여 있으면 만들지 않는다. 어떤 요청을 뺐는지 기록에 적는다.
 
 ```sh
 uv run --project services/agent python experiments/probe-aws-waf-request-set/reduced_set.py <저장소 밖의 폴더>
@@ -109,7 +143,7 @@ uv run --project services/agent python experiments/probe-aws-waf-request-set/red
 
 ## 정해 둔 것
 
-- WAF 규칙은 처음 만들 때만 Terraform이 정한다(`lifecycle.ignore_changes = [rule]`). 회차 중에는 WAF executor가 `UpdateWebACL`로 규칙을 바꾸므로, 그 사이에 plan을 다시 돌려도 바꾼 규칙을 되돌리지 않는다. 매일 destroy하므로 다음 회차는 처음 규칙으로 시작한다.
+- WAF 규칙은 처음 만들 때만 Terraform이 정한다(`lifecycle.ignore_changes = [rule]`). 회차 중에는 WAF executor가 `UpdateWebACL`로 규칙을 바꾸므로, 그 사이에 plan을 다시 돌려도 바꾼 규칙을 되돌리지 않는다. `block_content_rules`의 값을 바꾸면 Web ACL을 새로 만든다("차단 실행"). 매일 destroy하므로 다음 회차는 처음 규칙으로 시작한다.
 - 관리형 규칙은 처음에 모두 Count다(`managed_rules_count_only`, 기본 `true`). 그룹 전체가 아니라 규칙마다 Count로 덮어쓴다. WAF executor는 여기 적힌 규칙만 Block으로 올릴 수 있다. `false`로 만들면 AWS의 기본 동작(대부분 Block)이고 WAF executor는 아무 규칙도 바꾸지 못한다.
 - 덮어쓸 규칙 이름은 plan 때 AWS에서 읽는다. 이름을 잘못 적어도 AWS가 오류 없이 무시하기 때문이다.
 - 관리형 규칙 그룹은 버전을 고정한다(`managed_rule_groups`). AWS가 그 버전을 내리면 plan이 실패할 것이다(추정). 그때 `aws wafv2 list-available-managed-rule-group-versions --vendor-name AWS --scope REGIONAL --name <그룹>`으로 새 버전을 찾아 바꾼다.

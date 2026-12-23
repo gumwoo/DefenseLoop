@@ -1,4 +1,4 @@
-"""미니 스택에 붙어서 명령 하나를 돌린다(just aws-measure, just control-plane-run-aws).
+"""미니 스택에 붙어서 명령 하나를 돌린다(just aws-measure, just aws-measure-v1, just control-plane-run-aws).
 
 ALB는 VPC 안에서만 닿는다. EC2를 거치는 SSM 포트 포워딩을 ALB의 주소마다 하나씩 연다.
 바꾼 정책은 주소마다 따로 켜지므로 주소마다 물을 수 있어야 한다.
