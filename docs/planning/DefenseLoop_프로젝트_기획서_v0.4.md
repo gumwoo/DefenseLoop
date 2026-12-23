@@ -205,7 +205,7 @@ NVD 수집 및 보강 누락 대응:
 - 4. 동일한 평가 입력, RAG 데이터, 정책 템플릿, 출력 제한으로 기본 모델과 비교. 검증 세트로 조정하고 고정 테스트 세트는 릴리스 후보 검증에만 사용한다.
 - 5. 보안 제약 준수·근거 일치·분류 지표가 기준보다 악화된 모델은 배포하지 않는다. 모든 실험 설정과 학습 결과는 MLflow 또는 버전 관리된 실험 리포트로 기록한다.
 
-예시 학습 레코드 구조(실제 비밀·공격 페이로드 제외): `incident_features`, `asset_context`, `evidence_ids`, `allowed_action_ids` → `incident_type`, `severity`, `evidence_ids`, `action_template_id`, `needs_review`, `rationale`. 모델의 자체 confidence 숫자를 보안 실행 결정으로 삼지 않고, 근거 존재 여부와 결정적 정책 검증으로 집행을 제한한다.
+예시 학습 레코드 구조(실제 비밀과 요청 본문 전체는 제외. 요청 값은 경로, 쿼리, WAF 규칙에 걸린 값(규칙마다 280자까지)만 `incident_features`에 넣음): `incident_features`, `asset_context`, `evidence_ids`, `allowed_action_ids` → `incident_type`, `severity`, `evidence_ids`, `action_template_id`, `needs_review`, `rationale`. 모델의 자체 confidence 숫자를 보안 실행 결정으로 삼지 않고, 근거 존재 여부와 결정적 정책 검증으로 집행을 제한한다.
 
 ## 9. MLOps 및 자체 모델 서빙
 

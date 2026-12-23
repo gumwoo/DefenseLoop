@@ -1,5 +1,6 @@
 package io.github.gumwoo.defenseloop.waflog;
 
+import io.github.gumwoo.defenseloop.waflog.WafEvent.MatchedData;
 import io.github.gumwoo.defenseloop.waflog.WafEvent.MatchedRule;
 import io.github.gumwoo.defenseloop.waflog.WafEvent.RateBasedRule;
 import io.github.gumwoo.defenseloop.waflog.WafEvent.RequestSummary;
@@ -44,8 +45,10 @@ final class AwsWafLogParser {
 
         // 규칙 그룹 안의 규칙은 ruleGroupList에 따로 남는다. 최상위 terminatingRuleId는 그룹을 가리킬 뿐 그룹 안의 규칙을 알려 주지 않는다.
         List<MatchedRule> matched = new ArrayList<>();
+        List<MatchedData> matchedData = new ArrayList<>();
         for (JsonNode rule : JsonFields.array(root, "nonTerminatingMatchingRules")) {
             matched.add(matchedRule(rule, null));
+            addMatchedData(matchedData, rule);
         }
         List<JsonNode> groups = JsonFields.array(root, "ruleGroupList");
         int terminatingGroup = terminatingGroup(groups, terminatingRuleId, terminatingRuleType);
@@ -54,6 +57,9 @@ final class AwsWafLogParser {
             JsonNode group = groups.get(i);
             String groupId = JsonFields.optionalString(group, "ruleGroupId");
             JsonNode terminating = terminatingRule(group);
+            if (terminating != null) {
+                addMatchedData(matchedData, terminating);
+            }
             if (terminating != null && i == terminatingGroup) {
                 groupRule = JsonFields.requiredString(terminating, "ruleId");
             } else if (terminating != null) {
@@ -63,8 +69,12 @@ final class AwsWafLogParser {
             }
             for (JsonNode rule : JsonFields.array(group, "nonTerminatingMatchingRules")) {
                 matched.add(matchedRule(rule, groupId));
+                addMatchedData(matchedData, rule);
             }
         }
+        // 문서 예시에서는 그룹 안의 규칙이 막아도 걸린 값이 최상위에만 있다.
+        addMatchedData(
+                matchedData, groupRule != null ? groupRule : terminatingRuleId, root, "terminatingRuleMatchDetails");
         List<RateBasedRule> rateBased = new ArrayList<>();
         for (JsonNode rule : JsonFields.array(root, "rateBasedRuleList")) {
             rateBased.add(new RateBasedRule(
@@ -97,6 +107,7 @@ final class AwsWafLogParser {
                 terminatingRuleType,
                 groupRule,
                 matched,
+                matchedData,
                 rateBased,
                 labels,
                 request,
@@ -152,6 +163,27 @@ final class AwsWafLogParser {
                 JsonFields.optionalString(rule, "action"),
                 JsonFields.optionalString(rule, "overriddenAction"),
                 groupId);
+    }
+
+    private static void addMatchedData(List<MatchedData> matchedData, JsonNode rule) {
+        addMatchedData(matchedData, JsonFields.optionalString(rule, "ruleId"), rule, "ruleMatchDetails");
+    }
+
+    /** AWS는 SQL 주입과 XSS 규칙에만 걸린 값을 조각으로 나눠 남긴다(예: {@code ["10", "AND", "1"]}). 조각을 빈칸으로 잇는다. */
+    private static void addMatchedData(List<MatchedData> matchedData, String ruleId, JsonNode parent, String field) {
+        List<String> pieces = new ArrayList<>();
+        for (JsonNode detail : JsonFields.array(parent, field)) {
+            for (JsonNode piece : JsonFields.array(detail, "matchedData")) {
+                String text = JsonFields.text(piece);
+                if (text != null) {
+                    pieces.add(text);
+                }
+            }
+        }
+        MatchedData data = new MatchedData(ruleId, String.join(" ", pieces));
+        if (!pieces.isEmpty() && !matchedData.contains(data)) {
+            matchedData.add(data);
+        }
     }
 
     /** AWS는 헤더를 {name, value} 목록으로 남긴다. */

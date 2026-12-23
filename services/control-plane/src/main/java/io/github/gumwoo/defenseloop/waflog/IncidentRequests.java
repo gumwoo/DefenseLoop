@@ -9,8 +9,9 @@ import java.util.List;
 import java.util.UUID;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
+import tools.jackson.databind.json.JsonMapper;
 
-/** 저장한 이벤트를 사건으로 묶는 데 쓴다. {@link RequestRules}와 달리 요청을 보낸 쪽이 쓴 값(메서드, 경로, 쿼리)도 준다. */
+/** 저장한 이벤트를 사건으로 묶는 데 쓴다. {@link RequestRules}와 달리 요청을 보낸 쪽이 쓴 값(메서드, 경로, 쿼리, 규칙에 걸린 값)도 준다. */
 @Repository
 public class IncidentRequests {
 
@@ -35,6 +36,7 @@ public class IncidentRequests {
      * 사건의 근거로 고른 이벤트.
      *
      * @param sourceEventId 원본 로그의 ID({@link WafEvent#sourceEventId})
+     * @param matchedData 규칙에 걸린 요청 값({@link WafEvent#matchedData})
      */
     public record Picked(
             long id,
@@ -44,15 +46,18 @@ public class IncidentRequests {
             String method,
             String path,
             String query,
-            RequestRules.Request rules) {}
+            RequestRules.Request rules,
+            List<WafEvent.MatchedData> matchedData) {}
 
     /** @param kinds 사건의 요청이 서로 다른 몇 가지인지. 고른 것만 센 수가 아니다 */
     public record Selection(int kinds, List<Picked> picked) {}
 
     private final JdbcClient jdbc;
+    private final JsonMapper json;
 
-    IncidentRequests(JdbcClient jdbc) {
+    IncidentRequests(JdbcClient jdbc, JsonMapper json) {
         this.jdbc = jdbc;
+        this.json = json;
     }
 
     /** 이른 요청부터 limit개. */
@@ -103,7 +108,7 @@ public class IncidentRequests {
                         FROM (
                             SELECT w.*, md5(w.incident_id::text || w.id) AS shuffled,
                                    row_number() OVER (
-                                       PARTITION BY http_method, path, query, action, matched_rules,
+                                       PARTITION BY http_method, path, query, action, matched_rules, matched_data,
                                                     terminating_rule_id, terminating_group_rule_id
                                        ORDER BY md5(w.incident_id::text || w.id)) AS nth
                             FROM waf_event w
@@ -124,7 +129,8 @@ public class IncidentRequests {
                                 rs.getString("http_method"),
                                 rs.getString("path"),
                                 rs.getString("query"),
-                                RequestRules.request(rs))))
+                                RequestRules.request(rs),
+                                List.of(json.readValue(rs.getString("matched_data"), WafEvent.MatchedData[].class)))))
                 .list();
         return new Selection(
                 rows.isEmpty() ? 0 : rows.getFirst().kinds(),

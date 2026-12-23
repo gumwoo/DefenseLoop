@@ -9,6 +9,7 @@ import io.github.gumwoo.defenseloop.waflog.IncidentRequests;
 import io.github.gumwoo.defenseloop.waflog.IncidentRequests.Picked;
 import io.github.gumwoo.defenseloop.waflog.IncidentRequests.Selection;
 import io.github.gumwoo.defenseloop.waflog.IncidentRequests.Ungrouped;
+import io.github.gumwoo.defenseloop.waflog.WafEvent;
 import io.github.gumwoo.defenseloop.waflog.WafLogFormat;
 import java.time.Duration;
 import java.time.Instant;
@@ -50,7 +51,8 @@ class WafIncidents {
             String query,
             String action,
             String stoppedBy,
-            List<String> matchedRules) {}
+            List<String> matchedRules,
+            List<WafEvent.MatchedData> matchedData) {}
 
     /** @param endedAt 끝난 시각. 열려 있으면 null */
     private record Latest(UUID incidentId, Instant endedAt) {
@@ -297,7 +299,8 @@ class WafIncidents {
                 request.query(),
                 request.rules().action(),
                 request.rules().terminatingRuleId(),
-                request.rules().matchedRuleIds().stream().sorted().toList());
+                request.rules().matchedRuleIds().stream().sorted().toList(),
+                request.matchedData());
         return new WafLogFact(
                 request.id(), request.sourceEventId(), JSON.writeValueAsString(content), request.ingestedAt());
     }
