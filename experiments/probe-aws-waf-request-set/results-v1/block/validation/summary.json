@@ -1,0 +1,51 @@
+{
+  "sent": 60,
+  "sendSeconds": 1.6,
+  "withoutResponse": [],
+  "withoutLog": ["v1-c911983c3c4a"],
+  "moreThanOneLog": [],
+  "blocked": [
+    "v1-2a90bb1e223c",
+    "v1-f834787859c8",
+    "v1-cbf1c5526394",
+    "v1-516a037e2191",
+    "v1-b3c377e08161",
+    "v1-d0cc1ddf05bc",
+    "v1-fafa4f3d5880",
+    "v1-c4ec507371b3",
+    "v1-5fbc414fc682",
+    "v1-7e591b4765ca",
+    "v1-8a1f40b78130",
+    "v1-73355ad289a0",
+    "v1-41825cb01f17",
+    "v1-930f62cc94b3",
+    "v1-f87f009dec44",
+    "v1-8bff427881e7",
+    "v1-c6fdd0a2b149",
+    "v1-c8565d12a15d",
+    "v1-55bdba8d961a",
+    "v1-c51091516ec8",
+    "v1-40194896d22e",
+    "v1-b705258bd06b",
+    "v1-c414f56aad13",
+    "v1-7573d30ee38b",
+    "v1-c59bae391ed7",
+    "v1-c12bd7881c17",
+    "v1-0895dd947fbb"
+  ],
+  "maxRecordsPerLogEvent": 1,
+  "logIngestedAfterSeconds": {
+    "min": 2.6,
+    "median": 6.9,
+    "max": 15.4
+  },
+  "logSeenAfterSeconds": {
+    "min": 9.2,
+    "median": 26.4,
+    "max": 27.4
+  },
+  "rateLimited": [],
+  "unexpectedStatus": [],
+  "differsFromObserve": [],
+  "notCompared": ["v1-c911983c3c4a"]
+}

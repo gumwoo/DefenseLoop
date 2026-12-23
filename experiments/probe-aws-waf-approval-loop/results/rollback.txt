@@ -1,0 +1,25 @@
+# 2026-12-23(KST), 미니 스택의 AWS WAF. 승인한 대응이 정상 요청을 막았을 때 자동으로 되돌아가는지 본 기록. 한 번 돌린 결과다.
+# 정상 요청에 걸린 규칙 목록을 비운 채 앱을 띄웠다. 목록이 규칙을 놓친 상황을 흉내 낸 것이다.
+# [Web ACL] 줄은 앱과 따로 GetWebACL로 4초마다 조회해 바뀔 때만 적은 것이라 실제로 바뀐 시각보다 늦다. 표지는 base64의 앞 10자다(aW5pdGlhbA = initial). 타임라인의 시각은 UTC다.
+로그인 204
+20:57:19 리뷰 작성 API에 명령 주입 시도 (/rest/products/reviews) VALIDATED 바꿀 규칙 ['UNIXShellCommandsVariables_BODY']
+20:57:21   [Web ACL] 차단 [] 관측 45 표지 aW5pdGlhbA
+20:57:25 승인 204
+20:57:25 APPROVED
+20:57:26 APPLYING
+20:57:57 VERIFYING
+20:58:01   [Web ACL] 차단 ['UNIXShellCommandsVariables_BODY'] 관측 44 표지 ZjA0N2YxYm
+20:58:31 ROLLED_BACK
+20:58:34   [Web ACL] 차단 [] 관측 45 표지 aW5pdGlhbA
+
+타임라인
+   11:57:06 TRIAGED system:local-samples | 로컬 시연 데이터: 분석 대상으로 분류
+   11:57:06 PROPOSED system:analysis | analysis result 97d07427-3d79-46af-9df3-8dd8f371622a
+   11:57:08 VALIDATED system:response | 바꿀 규칙 1개를 정함
+   11:57:25 APPROVED user:operator | 미니 스택 회차 확인(사용자가 시켜 시험 계정으로 승인)
+   11:57:25 PLAN_APPROVED user:operator | 미니 스택 회차 확인(사용자가 시켜 시험 계정으로 승인)
+   11:57:26 APPLYING system:response | 적용 시작
+   11:57:56 VERIFYING system:response | WAF 정책 변경. 켜지기를 기다림
+   11:58:19 POLICY_ACTIVE system:response | 정책을 바꾼 지 약 15초 뒤에 확인
+   11:58:31 ROLLING_BACK system:response | 재검증 실패: 통과하던 정상 요청 1건이 막힘
+   11:58:31 ROLLED_BACK system:response | 변경 전 정책으로 되돌림

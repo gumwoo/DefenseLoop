@@ -1,6 +1,6 @@
 # WAF 어댑터
 
-승인된 대응을 WAF에 적용하고, 반영됐는지 확인하고, 되돌리는 규칙이다. 구현은 로컬 Coraza와 AWS WAF 둘이다. AWS WAF 구현은 아직 실제 Web ACL에 붙여 보지 않았다. 가짜 API로 시험했고, 미니 스택 회차에서 확인한다.
+승인된 대응을 WAF에 적용하고, 반영됐는지 확인하고, 되돌리는 규칙이다. 구현은 로컬 Coraza와 AWS WAF 둘이다. AWS WAF 구현은 가짜 API로 시험했고, 2026-12-23 미니 스택에서 실제 Web ACL로 적용과 되돌리기를 확인했다([기록](../../experiments/probe-aws-waf-approval-loop/README.md)).
 
 - 인터페이스는 `execution` 모듈의 [`WafAdapter`](../../services/control-plane/src/main/java/io/github/gumwoo/defenseloop/execution/WafAdapter.java), Coraza 구현은 [`CorazaAdapter`](../../services/control-plane/src/main/java/io/github/gumwoo/defenseloop/execution/CorazaAdapter.java)와 [`CorazaPolicy`](../../services/control-plane/src/main/java/io/github/gumwoo/defenseloop/execution/CorazaPolicy.java), AWS 구현은 [`AwsWafAdapter`](../../services/control-plane/src/main/java/io/github/gumwoo/defenseloop/execution/AwsWafAdapter.java)와 [`AwsWafPolicy`](../../services/control-plane/src/main/java/io/github/gumwoo/defenseloop/execution/AwsWafPolicy.java)다.
 - 로컬 매니페스트는 [`coraza.yaml`](../../deploy/overlays/local/coraza.yaml), 재로드 스크립트는 [`coraza-run.sh`](../../deploy/overlays/local/coraza-run.sh), 실행기 권한은 [`waf-executor.yaml`](../../deploy/overlays/local/waf-executor.yaml)이다.
@@ -125,14 +125,16 @@ AWS는 변경이 퍼지는 데 수 초에서 수 분이 걸리고, 그동안 일
 - 설정은 `defenseloop.execution.aws-waf.*`(`asset-id`, `region`, `profile`, `web-acl-name`, `web-acl-id`, `waf-url`, `probe-urls`)다. `profile`과 `probe-urls`는 이 PC에서만 쓴다. EKS에서는 넣지 않는다. 그러면 Pod Identity의 자격 증명을 쓰고, 표지 요청을 보낼 주소는 `waf-url`의 이름으로 찾는다.
 - 미니 스택의 ALB는 VPC 안에서만 닿아 이 PC에서는 포트 포워딩으로 붙는다. 포워딩 하나는 ALB 주소 하나로만 가므로 주소마다 하나씩 열고 그 주소들을 `probe-urls`에 적는다. `just control-plane-run-aws`가 넣어 준다([미니 스택의 "회차 진행"](../../infra/terraform/mini-stack/README.md)).
 
-### 확인한 것과 회차에서 볼 것
+### 실제 AWS에서 확인한 것
 
-2026-12-23에 실제 AWS에 조회 호출만 보냈다(원자료 없음). 서명한 `DescribeManagedRuleGroup`이 성공했고, 없는 Web ACL을 읽으면 `WAFNonexistentItemException`이 왔다. 테스트 자료의 규칙 목록을 어댑터로 바꿔 `CheckCapacity`에 넣으면 오류 없이 용량이 나왔다. 아래는 실제 Web ACL이 있어야 알 수 있다. 보는 순서는 [미니 스택의 "회차 진행"](../../infra/terraform/mini-stack/README.md)에 있다.
+2026-12-23 미니 스택에서 상황마다 한 번씩 봤다([기록](../../experiments/probe-aws-waf-approval-loop/README.md)).
 
-- 보낸 사양을 `GetWebACL`이 그대로, 쓴 직후에도 돌려주는지. 다르면 우리가 쓴 정책도 `CHANGED`로 보인다. 되돌릴 때 쓰기 전의 정책이 읽히면 이미 되돌린 것으로 잘못 본다.
-- 변경이 켜질 때까지 걸리는 시간, 콘솔에서 동시에 바꿨을 때의 충돌, 되돌리기.
-- 규칙에 걸린 요청의 로그 모양. 남이 공개한 로그로는 [WAF 로그 수집](waf-log-ingest.md)에 적은 것과 같다.
-- 실행기 역할의 권한이 모자라거나 남지 않는지.
+- 보낸 사양을 `GetWebACL`이 그대로 돌려줬다. 세 번 적용하는 동안 `CHANGED`가 나온 것은 다른 쪽이 실제로 바꾼 한 번뿐이다. 앱은 쓴 지 5초 뒤에 처음 읽는다. 그보다 일찍 읽어도 새 정책이 오는지는 보지 않았다. 옛 정책이 읽히면 `CHANGED`나 이미 되돌린 것으로 잘못 본다.
+- 변경은 쓴 지 약 15초와 약 10초 뒤에 켜진 것으로 확인됐다(두 번).
+- 되돌리기는 규칙과 표지를 모두 변경 전으로 돌려놓았다.
+- 옛 `LockToken`으로 쓰면 AWS가 `WAFOptimisticLockException`으로 거절한다. 어댑터가 아니라 스크립트로 봤다.
+- 실행기 역할의 권한으로 읽고 쓸 수 있었다. 관리형 규칙 그룹 리소스의 권한을 빼도 되는지는 보지 않았다.
+- 없는 Web ACL을 읽으면 `WAFNonexistentItemException`이 온다(회차 전에 조회만 보내 봤다. 원자료 없음).
 
 ## 부르는 쪽이 지킬 것
 
@@ -166,4 +168,3 @@ AWS는 변경이 퍼지는 데 수 초에서 수 분이 걸리고, 그동안 일
 
 - 승인된 계획에서만 `RuleActionChange`를 만들 수 있게 하는 타입(하네스 설계의 `validation::approved-plan`). 지금은 누구나 만들 수 있다. 다만 WAF에 쓰는 것은 승인된 대응안의 `policy_change` 행에서 읽은 것뿐이다.
 - 외부 호출 전의 의도 기록과 승인 화면에 보여 줄 정책의 전후 비교. 둘 다 쓰기 전에 바뀔 사양을 미리 계산해야 한다. 지금 승인 화면은 규칙 번호와 바뀌는 동작만 보여 준다.
-- 실제 AWS WAF로 루프 돌리기. 실행 프로필(`application-aws.yaml`)과 재는 도구는 있고, 정상 요청에 걸린 AWS 규칙 목록은 미니 스택에서 재야 생긴다. 목록이 없으면 앱이 뜨지 않는다.

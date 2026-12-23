@@ -1,0 +1,19 @@
+{
+  "sent": 242,
+  "sendSeconds": 9.0,
+  "withoutResponse": [],
+  "withoutLog": ["attack-0037", "attack-0040", "attack-0041"],
+  "moreThanOneLog": [],
+  "blocked": [],
+  "maxRecordsPerLogEvent": 1,
+  "logIngestedAfterSeconds": {
+    "min": 1.7,
+    "median": 7.5,
+    "max": 16.3
+  },
+  "logSeenAfterSeconds": {
+    "min": 7.4,
+    "median": 22.1,
+    "max": 36.1
+  }
+}

@@ -39,7 +39,7 @@ EC2에서 띄우지 않는 이유는 둘이다. AWS WAF의 로그를 늘 읽어 
 아래 명령은 저장소 루트의 Git Bash에서 돌린다.
 
 1. `just aws-measure`: 모든 규칙이 관측인 상태로 요청 세트 v0(242건)를 보내고 로그를 기다린다(최대 20분). apply 직후면 앱이 뜰 때까지 5분까지 기다린다. 결과는 [`probe-aws-waf-request-set`](../../../experiments/probe-aws-waf-request-set/README.md)에 남는다. 다음 가운데 하나면 여기서 멈추고 원인을 찾는다.
-   - `withoutLog`가 비어 있지 않다. 재검증은 모든 요청의 로그가 있어야 끝난다. 전부 없으면 로그에 시험 ID 헤더가 남지 않는 것일 수 있다. 경로를 조작한 위험 요청만 없고 `requests.jsonl`의 `status`가 400이면 아래 "ALB가 요청을 끊었을 때"대로 한다.
+   - `withoutLog`가 비어 있지 않다. 재검증은 모든 요청의 로그가 있어야 끝난다. 전부 없으면 로그에 시험 ID 헤더가 남지 않는 것일 수 있다. 경로를 조작한 위험 요청만 없고 `requests.jsonl`의 `status`가 400이면 아래 "ALB가 요청을 끊었을 때"대로 한다. 1회차에서 그랬다.
    - `sendSeconds`가 45에 가깝다. control-plane은 45초가 지나면 나머지 요청을 보내지 않고, 그러면 기준을 재지 못한다.
    - `logSeenAfterSeconds`의 최댓값이 900에 가깝다. control-plane은 로그를 15분까지만 기다린다(`defenseloop.response.max-log-wait`).
 2. `just aws-measure-v1 observe`: 평가용 요청 세트 v1(533건)을 분할마다 따로 보내고 로그를 한꺼번에 기다린다(최대 20분). 앱을 띄우기 전, 모든 규칙이 관측일 때 해야 한다. 결과는 `results-v1/observe/`에 남고 1번의 기록과 섞이지 않는다.
@@ -57,7 +57,7 @@ EC2에서 띄우지 않는 이유는 둘이다. AWS WAF의 로그를 늘 읽어 
    - 타임라인을 남기고 앱을 끈다.
 2. **적용 전에 다른 쪽이 정책을 바꿈, 적용과 재검증**
    - 보통대로 다시 띄운다. AWS 콘솔에서 규칙을 바꾸는 화면을 먼저 열어 둔다. 바꿀 규칙은 요청 세트에 한 번도 걸리지 않은 것(`requests.jsonl`의 `rules`에 없는 것)으로 고른다.
-   - 사건 하나를 승인하고, "적용 중"인 동안 그 규칙을 Count에서 Block으로 바꾼다. 기준을 재는 로그가 다 오기 전에 바꿔야 한다. 늦으면 앱이 먼저 정책을 쓴다.
+   - 사건 하나를 승인하고, "적용 중"인 동안 그 규칙을 Count에서 Block으로 바꾼다. 기준을 재는 로그가 다 오기 전에 바꿔야 한다. 늦으면 앱이 먼저 정책을 쓴다. 1회차에서는 그 사이가 25~30초라 콘솔 대신 앱의 상태를 보고 바꾸는 스크립트를 썼다([기록](../../../experiments/probe-aws-waf-approval-loop/README.md)).
    - 맞으면 로그가 다 온 뒤 "승인 대기"로 돌아온다. 다시 승인하면 "해결됨"이 되고, 콘솔에서 바꾼 규칙도 Block으로 남는다. "정책을 바꾼 지 약 N초 뒤에 확인"이 켜지기까지의 시간이다.
 3. **적용 뒤에 다른 쪽이 정책을 바꿈**
    - 다음 사건을 승인한다. 앞 사건이 정책을 바꿨으므로 곧바로 "승인 대기"로 한 번 돌아온다. 다시 승인한다.
@@ -93,7 +93,7 @@ aws wafv2 update-web-acl --cli-input-json file://stale.json
 막은 공격 사건은 공격을 찾는 규칙이 차단일 때만 나온다. 그 규칙 36개를 Block으로 둔 Web ACL로 바꾸고 v1을 한 번 더 보낸다. 요청 형태를 보는 9개([`request-form-rules.json`](request-form-rules.json))는 Count로 둔다. 나눈 기준은 [라벨 기준서](../../../eval/label-guide.md) 2-2절에 있다.
 
 1. 저장소 루트의 Git Bash에서 `TF_VAR_block_content_rules=true just aws-plan mini-stack`.
-2. plan을 검토한다. 추가 3, 변경 2, 삭제 3이어야 한다(예측. provider 소스를 읽고 셌다). Web ACL, ALB와의 연결, 로그 설정이 새로 만들어지고 실행기 권한과 `terraform_data`가 바뀐다. EC2, ALB, 로그 그룹이 교체되거나 지워지면 적용하지 않는다.
+2. plan을 검토한다. 추가 3, 변경 2, 삭제 3이어야 한다(1회차에서 이대로 나왔다). Web ACL, ALB와의 연결, 로그 설정이 새로 만들어지고 실행기 권한과 `terraform_data`가 바뀐다. EC2, ALB, 로그 그룹이 교체되거나 지워지면 적용하지 않는다.
 3. "쓰는 법" 4번처럼 사람이 적용한다.
 4. `just aws-measure-v1 block`. 결과는 `results-v1/block/`에 남는다. 권한 오류로 멈추면 실행기 권한이 새 Web ACL에 아직 반영되지 않은 것일 수 있으니 잠시 뒤 다시 돌린다.
    - `differsFromObserve`가 있으면 새 정책이나 로그가 다 켜지기 전에 보낸 것일 수 있다. 다시 돌려도 남으면 그 요청의 두 기록을 견준다.
@@ -106,21 +106,18 @@ aws wafv2 update-web-acl --cli-input-json file://stale.json
 AWS_PROFILE=defenseloop terraform plan -replace=aws_wafv2_web_acl.main -out=mini-stack.tfplan
 ```
 
-### 예상 시간
+### 걸린 시간
 
-모두 예측이고 재지 않았다. 로그가 제한 시간 안에 온다고 봤다. 오지 않는 요청이 하나라도 있으면 측정마다 20분을 다 기다린다.
+1회차(2026-12-23)는 apply를 시작해 destroy가 끝난 것을 볼 때까지 약 49분이었다([원자료](../../../experiments/probe-aws-waf-approval-loop/results/round.txt)). 위에 적은 시간당 비용으로 계산하면 약 0.05 USD다(실측 아님).
 
-- 띄우고 앱이 답할 때까지 10분 안팎
-- 1번 v0 측정 5~20분, 2번 v1 관측 5~20분. 보내는 것은 한 건에 0.1~0.3초로 보면 v0이 1분 안팎, v1이 1~3분이고 나머지는 로그를 기다리는 시간이다.
-- 4번 "볼 것" 1~2시간. 승인할 때마다 적용 전과 후에 로그를 기다린다.
-- 5번 차단 실행 15~30분. Web ACL을 새로 만드는 몇 분과 측정 한 번이다.
-- 지우고 남은 것을 보는 데 10분 안팎
-
-합치면 1시간 45분에서 3시간 반이다. 시간이 모자라면 4번은 다음 회차로 미룰 수 있다. 1번과 2번, 5번은 같은 회차에서 해야 앱과 규칙이 같은 상태에서 견줄 수 있다.
+- 띄우기: 약 3분. ALB를 만드는 데 2분 32초가 걸렸다.
+- `just aws-measure`, `just aws-measure-v1 observe`, `just aws-measure-v1 block`: 각각 약 4분. 이 가운데 3분은 ALB가 끊어 로그가 없는 요청을 더 기다린 것이다.
+- "볼 것" 네 가지: 약 1분과 2분. 승인을 스크립트로 이어서 했고, 앱을 두 번 띄우는 시간은 뺐다. 콘솔에서 손으로 하면 더 걸린다.
+- 나머지는 멈춘 첫 측정과 도구 수정, 앱 띄우기, 차단용 plan 적용, 지우기, 다음 명령을 준비한 시간이다.
 
 ### ALB가 요청을 끊었을 때
 
-ALB는 루트 위로 올라가는 경로(`/%2e%2e/…`)를 뒤로 넘기지 않고 400으로 끊는 일이 있다([2021년 실측 글](https://dev.classmethod.jp/articles/apache-cve-alb-nginx/)). 이때 WAF 로그가 남는지는 모른다. 로그가 없으면 재검증이 끝나지 않아 모든 승인이 15분 뒤 "수동 조치 필요"로 간다.
+ALB는 루트 위로 올라가는 경로(`/%2e%2e/…`)를 뒤로 넘기지 않고 400으로 끊는 일이 있다([2021년 실측 글](https://dev.classmethod.jp/articles/apache-cve-alb-nginx/)). 1회차에서도 400으로 끊겼고 WAF 로그가 남지 않았다. v0에서 3건(`attack-0037`, `attack-0040`, `attack-0041`), v1에서 7건이고 v1의 7건은 두 번 보내 두 번 모두 그랬다. 로그가 없으면 재검증이 끝나지 않아 모든 승인이 15분 뒤 "수동 조치 필요"로 간다.
 
 그런 요청을 뺀 세트를 저장소 밖에 만들고, 출력에 나온 `export` 줄을 같은 터미널에서 돌린 뒤 "회차 진행"의 2번(`just aws-measure-v1 observe`)부터 이어 간다. 위험 요청이 아니거나 400이 아닌 것이 섞여 있으면 만들지 않는다. 어떤 요청을 뺐는지 기록에 적는다.
 

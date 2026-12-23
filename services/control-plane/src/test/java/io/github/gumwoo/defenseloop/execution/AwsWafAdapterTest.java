@@ -27,7 +27,7 @@ import tools.jackson.databind.json.JsonMapper;
 import tools.jackson.databind.node.ArrayNode;
 import tools.jackson.databind.node.ObjectNode;
 
-/** Web ACL을 읽고 쓰는 규칙(docs/design/waf-adapter.md). 실제 AWS WAF에서의 동작은 미니 스택 회차에서 본다. */
+/** Web ACL을 읽고 쓰는 규칙(docs/design/waf-adapter.md). 실제 AWS WAF에서 확인한 것도 그 문서에 있다. */
 class AwsWafAdapterTest {
 
     private static final JsonMapper JSON = JsonMapper.builder().build();

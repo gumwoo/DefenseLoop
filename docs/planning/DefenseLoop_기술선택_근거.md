@@ -197,7 +197,7 @@
     - Count 모드로 운영 트래픽을 먼저 관측하라고 권장한다(확인).
   - 호출 방법: AWS SDK는 서명과 자격 증명에만 쓰고 `GetWebACL`·`UpdateWebACL`은 JSON 그대로 주고받는다. WAFV2 클라이언트는 자기가 모르는 필드를 버려, 설정 전체를 교체할 때 그 설정이 지워진다(ADR-004).
   - 관리형 규칙 그룹은 버전을 고정한다. 고정하지 않으면 AWS가 기본 버전을 옮길 때 승인한 정책의 규칙이 바뀐다. 고정한 버전도 만료되고, 만료된 뒤에는 AWS가 기본 버전으로 옮기고 다른 변경을 거절하므로 회차 전에 확인한다.
-  - Internal ALB 연결: WAF FAQ에 리전 리소스(ALB 등)에서 "internet-facing resources as well as internal resources"를 보호할 수 있다고 적혀 있다(확인). 실제 연결은 미니 스택 회차(개발계획 3단계)에서 apply로 실측한다. 1단계에서는 연결까지 들어간 `plan`만 만들었다(`infra/terraform/mini-stack`).
+  - Internal ALB 연결: WAF FAQ에 리전 리소스(ALB 등)에서 "internet-facing resources as well as internal resources"를 보호할 수 있다고 적혀 있다(확인). 2026-12-23 미니 스택 회차에서 Internal ALB에 Web ACL을 연결해 로그와 차단을 확인했다(실측, [기록](../../experiments/probe-aws-waf-request-set/README.md)).
 - **비용(확인)**
   - 2027-01-31 사용분까지: Web ACL 5 USD/월 + 룰당 1 USD/월 + 100만 요청당 0.60 USD.
   - 2027-02-01 사용분부터 요금 체계 변경: 보호 리소스당 0.01 USD/시간 + 100만 요청당 0.60 USD. Web ACL·룰 요금 폐지. 프로젝트 기간이 이 날짜를 걸치므로 비용 보고를 두 기간으로 나눈다.
@@ -481,7 +481,7 @@ GPU를 상시 켜면 g6.xlarge만 722.41 USD로 합계가 약 두 배가 된다(
 |---|---|---|
 | NVD 선별 보강 기준 | 확인. KEV 등재 CVE(1영업일 내 목표), 연방정부 사용 소프트웨어, EO 14028 핵심 소프트웨어. 나머지는 Lowest Priority, 2026-03-01 이전 적체분은 Not Scheduled. CNA가 점수를 준 CVE에는 NIST 별도 점수를 더 이상 기본 제공하지 않음 | NIST 2026-04-15 공지 |
 | Qwen3.5 LoRA 호환성 | vLLM LoRA 서빙 지원 확인. 학습은 QLoRA 비권장(Unsloth), `transformers v5` 필수. bf16 LoRA 4B 10GB(Unsloth 수치) | vLLM 지원 모델 표, Unsloth Qwen3.5 가이드 |
-| WAF + Internal ALB | 문서상 가능 확인("internal resources" 보호 가능). 실제 연결은 3단계 미니 스택 회차에서 실측 | AWS WAF FAQ, 연결 가능 리소스 문서 |
+| WAF + Internal ALB | 문서상 가능 확인("internal resources" 보호 가능). 2026-12-23 미니 스택에서 실제로 연결해 확인(실측) | AWS WAF FAQ, 연결 가능 리소스 문서 |
 | AWS 공식 GPU 요금·쿼터 | 요금 확인(g6.xlarge 0.9896 USD/시간 등). G·VT 온디맨드 쿼터 기본값 0 vCPU 확인. 실험 계정 적용값도 0 vCPU 확인, 8 vCPU 증가 요청은 거절됨 | AWS 요금 데이터(2026-12-17 공시), EC2 쿼터 문서, Service Quotas 조회(2026-12-20), AWS 답신(2026-12-22) |
 
 ## 9. 남은 미확인 (구현 중 확인)

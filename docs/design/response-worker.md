@@ -61,7 +61,7 @@
 | `CHANGED`(다른 쪽이 바꿈) | 건드리지 않고 `MANUAL_REQUIRED`로 보낸다                                     |
 
 - 최대 대기 시간이 지나면 되돌린다. 거절된 정책을 ConfigMap에 남겨 두면 Pod가 재시작할 때 WAF와 앱이 함께 멈추기 때문이다([WAF 어댑터](waf-adapter.md)의 "한계").
-- 5분은 kind에서 켜질 때까지 걸린 시간(한 번씩 재서 바꿀 때 약 34초, 71초, 15초, 56초, 되돌릴 때 약 88초와 58초. 원자료: [`kind-roundtrip.txt`](../../experiments/probe-coraza-policy-reload/results/kind-roundtrip.txt), [`kind-approval.txt`](../../experiments/probe-coraza-policy-reload/results/kind-approval.txt), [`kind-reverify.txt`](../../experiments/probe-coraza-policy-reload/results/kind-reverify.txt), [`kind-rollback.txt`](../../experiments/probe-coraza-policy-reload/results/kind-rollback.txt))보다 넉넉하게 잡은 값이다. AWS는 재지 않았다.
+- 5분은 kind에서 켜질 때까지 걸린 시간(한 번씩 재서 바꿀 때 약 34초, 71초, 15초, 56초, 되돌릴 때 약 88초와 58초. 원자료: [`kind-roundtrip.txt`](../../experiments/probe-coraza-policy-reload/results/kind-roundtrip.txt), [`kind-approval.txt`](../../experiments/probe-coraza-policy-reload/results/kind-approval.txt), [`kind-reverify.txt`](../../experiments/probe-coraza-policy-reload/results/kind-reverify.txt), [`kind-rollback.txt`](../../experiments/probe-coraza-policy-reload/results/kind-rollback.txt))보다 넉넉하게 잡은 값이다. AWS에서는 바꿀 때만 두 번 재서 약 15초와 10초였다([기록](../../experiments/probe-aws-waf-approval-loop/README.md)).
 - 시간은 `APPLIED` 행의 `created_at`부터 DB 시계로 잰다. 최대 대기 시간이 지난 뒤에 켜진 것을 확인하면 되돌리지 않는다.
 
 ## 재검증과 되돌리기
@@ -95,7 +95,7 @@
 | `defenseloop.response.normal-request-rules.<자산 ID>` | 없음             | 그 WAF에서 정상 요청에 걸린 규칙 파일. 어댑터가 있는데 없으면 시작하지 않는다                                                          |
 | `defenseloop.response.request-set`                    | 빌드에 넣은 세트 | 재검증에 보내는 세트의 `manifest.json`                                                                                                 |
 | `defenseloop.execution.coraza.*`                      | 없음             | Coraza 연결. 없으면 어댑터를 만들지 않는다                                                                                             |
-| `defenseloop.execution.aws-waf.*`                     | 없음             | AWS WAF 연결([WAF 어댑터](waf-adapter.md)). `aws` 프로필이 넣는다. 정상 요청 규칙 파일을 재기 전에는 앱이 시작하지 않는다              |
+| `defenseloop.execution.aws-waf.*`                     | 없음             | AWS WAF 연결([WAF 어댑터](waf-adapter.md)). `aws` 프로필이 넣는다. 정상 요청 규칙 파일이 없으면 앱이 시작하지 않는다                   |
 | `defenseloop.waflog.coraza.*`                         | 없음             | Coraza 로그를 읽는 연결. 어댑터가 있는데 없으면 시작하지 않는다                                                                        |
 | `defenseloop.waflog.aws-waf.*`                        | 없음             | AWS WAF 로그를 읽는 연결([WAF 로그 수집](waf-log-ingest.md)). 어댑터가 있는데 없으면 시작하지 않는다                                   |
 

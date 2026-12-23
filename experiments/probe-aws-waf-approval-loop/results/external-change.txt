@@ -1,0 +1,71 @@
+# 2026-12-23(KST), 미니 스택의 AWS WAF. 앱이 대응을 적용하는 사이에 다른 쪽이 정책을 바꾸면 어떻게 되는지 본 기록. 한 번 돌린 결과다.
+# 다른 쪽은 사람이 이 PC에서 실행한 스크립트다. 앱의 상태가 바뀌는 때에 맞춰 규칙 EC2MetaDataSSRF_COOKIE(요청 세트에 걸린 적이 없다)를 UpdateWebACL로 바꿨다.
+# [Web ACL] 줄과 타임라인의 시각은 rollback.txt와 같다. 승인은 시험 계정으로 했다.
+
+## 다른 쪽(사람이 실행한 스크립트의 출력)
+21:03:31 준비됨. 앱이 첫 사건을 적용하기를 기다린다.
+21:03:33 1. 앱이 첫 사건을 적용하는 중
+21:03:35   EC2MetaDataSSRF_COOKIE -> Block
+21:05:33 2. 앱이 둘째 사건을 적용한 뒤 확인하는 중
+21:05:35   EC2MetaDataSSRF_COOKIE -> Count
+21:05:38 3. 잠금 충돌
+21:05:40   EC2MetaDataSSRF_COOKIE -> Block
+21:05:41   옛 토큰으로 쓰기: 거절됨 aws: [ERROR]: An error occurred (WAFOptimisticLockException) when calling the UpdateWebACL operation: AWS WAF couldn't save your changes because someone changed the resource after you started to edit it. Reapply your changes.
+21:05:43   EC2MetaDataSSRF_COOKIE -> Count
+
+## 앱
+21:03:33 로그인 204
+21:03:33 승인 204 검색 API에 SQL 인젝션 시도 반복 (/ 바꿀 규칙 ['SQLiExtendedPatterns_QUERYARGUMENTS', 'SQLi_QUERYARGUMENTS']
+21:03:33   APPROVED
+21:03:33   APPLYING
+21:03:34   [Web ACL] 차단 [] 관측 45 표지 aW5pdGlhbA
+21:03:40   [Web ACL] 차단 ['EC2MetaDataSSRF_COOKIE'] 관측 44 표지 aW5pdGlhbA
+21:03:58   PROPOSED
+21:03:58   VALIDATED
+21:03:58 승인 204 검색 API에 SQL 인젝션 시도 반복 (/ 바꿀 규칙 ['SQLiExtendedPatterns_QUERYARGUMENTS', 'SQLi_QUERYARGUMENTS']
+21:03:58   APPROVED
+21:03:59   APPLYING
+21:04:25   VERIFYING
+21:04:26   [Web ACL] 차단 ['EC2MetaDataSSRF_COOKIE', 'SQLi_QUERYARGUMENTS', 'SQLiExtendedPatterns_QUERYARGUMENTS'] 관측 42 표지 ZDQwYjU5YT
+21:05:01   RESOLVED
+21:05:01 승인 204 로그인 API에 SQL 인젝션 시도 (/re 바꿀 규칙 ['SQLiExtendedPatterns_BODY', 'SQLi_BODY']
+21:05:01   APPROVED
+21:05:02   VALIDATED
+21:05:02 승인 204 로그인 API에 SQL 인젝션 시도 (/re 바꿀 규칙 ['SQLiExtendedPatterns_BODY', 'SQLi_BODY']
+21:05:02   APPROVED
+21:05:03   APPLYING
+21:05:32   VERIFYING
+21:05:34   [Web ACL] 차단 ['EC2MetaDataSSRF_COOKIE', 'SQLi_QUERYARGUMENTS', 'SQLi_BODY', 'SQLiExtendedPatterns_QUERYARGUMENTS', 'SQLiExtendedPatterns_BODY'] 관측 40 표지 N2MxMDcxM2
+21:05:37   MANUAL_REQUIRED
+21:05:39   [Web ACL] 차단 ['SQLi_QUERYARGUMENTS', 'SQLi_BODY', 'SQLiExtendedPatterns_QUERYARGUMENTS', 'SQLiExtendedPatterns_BODY'] 관측 41 표지 N2MxMDcxM2
+
+ 검색 API에 SQL 인젝션 시도 반복 (/rest/products/search) RESOLVED
+    12:00:14 TRIAGED system:local-samples | 로컬 시연 데이터: 분석 대상으로 분류
+    12:00:14 PROPOSED system:analysis | analysis result 0b686175-466a-4f00-9d35-5aba1e0b7978
+    12:00:16 VALIDATED system:response | 바꿀 규칙 2개를 정함
+    12:03:33 APPROVED user:operator | 미니 스택 회차 확인(사용자가 시켜 시험 계정으로 승인)
+    12:03:33 PLAN_APPROVED user:operator | 미니 스택 회차 확인(사용자가 시켜 시험 계정으로 승인)
+    12:03:33 APPLYING system:response | 적용 시작
+    12:03:58 PROPOSED system:response | 대응을 정한 뒤 WAF 정책이 바뀌어 바꿀 규칙을 다시 정함
+    12:03:58 VALIDATED system:response | 바꿀 규칙 2개를 정함
+    12:03:58 APPROVED user:operator | 미니 스택 회차 확인(사용자가 시켜 시험 계정으로 승인)
+    12:03:58 PLAN_APPROVED user:operator | 미니 스택 회차 확인(사용자가 시켜 시험 계정으로 승인)
+    12:03:59 APPLYING system:response | 적용 시작
+    12:04:24 VERIFYING system:response | WAF 정책 변경. 켜지기를 기다림
+    12:04:41 POLICY_ACTIVE system:response | 정책을 바꾼 지 약 10초 뒤에 확인
+    12:05:01 RESOLVED system:response | 재검증 통과: 정상 요청 194건 모두 통과, 공격 요청 45건 가운데 차단 0 → 7건
+
+ 로그인 API에 SQL 인젝션 시도 (/rest/user/login) MANUAL_REQUIRED
+    12:00:14 TRIAGED system:local-samples | 로컬 시연 데이터: 분석 대상으로 분류
+    12:00:14 PROPOSED system:analysis | analysis result 77ae203c-649f-4e68-bf09-fda877aeb3d1
+    12:00:16 VALIDATED system:response | 바꿀 규칙 2개를 정함
+    12:05:01 APPROVED user:operator | 미니 스택 회차 확인(사용자가 시켜 시험 계정으로 승인)
+    12:05:01 PLAN_APPROVED user:operator | 미니 스택 회차 확인(사용자가 시켜 시험 계정으로 승인)
+    12:05:02 APPLYING system:response | 적용 시작
+    12:05:02 PROPOSED system:response | 대응을 정한 뒤 WAF 정책이 바뀌어 바꿀 규칙을 다시 정함
+    12:05:02 VALIDATED system:response | 바꿀 규칙 2개를 정함
+    12:05:02 APPROVED user:operator | 미니 스택 회차 확인(사용자가 시켜 시험 계정으로 승인)
+    12:05:02 PLAN_APPROVED user:operator | 미니 스택 회차 확인(사용자가 시켜 시험 계정으로 승인)
+    12:05:03 APPLYING system:response | 적용 시작
+    12:05:32 VERIFYING system:response | WAF 정책 변경. 켜지기를 기다림
+    12:05:37 MANUAL_REQUIRED system:response | 켜지기를 기다리는 동안 다른 쪽이 WAF 정책을 바꿈

@@ -27,7 +27,7 @@
 
 - 한 줄에 기록 하나다. 빈 줄은 건너뛴다.
 - 기록은 [`AwsWafLogs`](../../services/control-plane/src/main/java/io/github/gumwoo/defenseloop/waflog/AwsWafLogs.java)가 CloudWatch Logs에서 꺼내 한 줄씩 넣는다(아래 "AWS 로그 가져오기").
-- 테스트의 AWS 로그는 합성이다. AWS WAF 개발자 안내서의 필드 설명과 예시 구조를 따르고, 이 저장소의 시험 ID와 AWS 문서의 예시 계정(111122223333)을 넣었다. 실제 로그와 맞는지는 3단계 AWS 회차에서 확인한다.
+- 테스트의 AWS 로그는 합성이다. AWS WAF 개발자 안내서의 필드 설명과 예시 구조를 따르고, 이 저장소의 시험 ID와 AWS 문서의 예시 계정(111122223333)을 넣었다. 2026-12-23 미니 스택의 실제 로그도 이 파서로 모두 읽혔다([측정](../../experiments/probe-aws-waf-request-set/README.md), 파서로 읽은 결과는 원자료 없음). 요청 헤더도 남아 시험 ID로 이을 수 있었다.
 
 ## AWS 로그 가져오기
 
@@ -48,7 +48,9 @@
 - AWS WAF 문서는 로그 전달이 최선 노력 방식이고 로그가 몰려 제한에 걸릴 때처럼 드물게 빠질 수 있다고 한다([문서](https://docs.aws.amazon.com/waf/latest/developerguide/logging-management.html)). 재검증 요청 하나의 로그만 빠져도, 나머지에서 나빠진 것이 보이지 않으면 결과는 "알 수 없음"이다.
 - 개발자 안내서의 [CloudWatch Logs 쪽](https://docs.aws.amazon.com/waf/latest/developerguide/logging-cw-logs.html)에는 로그가 얼마나 늦는지 없다. AWS의 [문제 해결 글](https://repost.aws/knowledge-center/waf-logs-filtered-missing-incomplete)은 보통 최대 10분이라고 한다(검색 결과에 인용된 문장으로만 봤다. 사이트가 자동 접근을 막아 원문은 열지 못했다). 그래서 로그를 기다리는 시간의 기본값을 15분으로 두었다([적용 워커](response-worker.md)의 `max-log-wait`).
 
-실제 로그 그룹을 읽은 적은 없다. 없는 로그 그룹을 물어 `ResourceNotFoundException`이 오는 것까지만 봤다(원자료 없음). 회차에서 볼 것은 로그가 늦는 정도, 로그 이벤트 하나에 기록이 하나씩 있는지, 역할의 권한이 충분한지다.
+2026-12-23 미니 스택에서 이 역할의 권한으로 실제 로그 그룹을 읽어 재검증까지 했다([기록](../../experiments/probe-aws-waf-approval-loop/README.md)). 요청 세트 v0을 보냈을 때 로그가 저장될 때까지 중앙값 11.6초, 최대 20.4초였다([측정](../../experiments/probe-aws-waf-request-set/README.md)). 한 번 잰 값이라 15분은 줄이지 않았다. 로그 이벤트 하나에 기록이 하나씩 있었다. 로그 그룹에는 AWS가 전달을 확인하려고 남긴 문장도 하나 있는데, 읽지 못하는 줄이라 경고만 남기고 넘어간다(코드로 본 것).
+
+ALB가 WAF 앞에서 400으로 끊은 요청은 로그가 없다. 루트 위로 올라가는 경로(`/%2e%2e/…`)가 그랬다. 이런 요청이 세트에 있으면 재검증이 끝나지 않는다([미니 스택](../../infra/terraform/mini-stack/README.md)의 "ALB가 요청을 끊었을 때").
 
 ## 필드 대응
 
@@ -68,7 +70,7 @@
 | `http_method`               | `request.method`                                                                            | `httpRequest.httpMethod`                                                                                                      |
 | `path`, `query`             | `request.uri`를 첫 `?`에서 나눈 앞뒤(뒤가 비어 있으면 null)                                 | `httpRequest.uri`, `httpRequest.args`(빈 문자열이면 null)                                                                     |
 | `client_ip`                 | `transaction.client_ip`                                                                     | `httpRequest.clientIp`                                                                                                        |
-| `web_acl_id`                | 없음                                                                                        | `webaclId`(필드 설명은 GUID, 문서 예시는 ARN)                                                                                 |
+| `web_acl_id`                | 없음                                                                                        | `webaclId`(필드 설명은 GUID, 문서 예시와 실제 로그는 ARN)                                                                     |
 
 - 헤더 이름은 대소문자를 가리지 않는다.
 - Coraza는 요청 헤더 이름을 JSON 키로 남긴다. Jackson 기본값은 키를 50,000자까지만 받아 그보다 긴 헤더 이름 하나로 감사 줄 전체가 거절되므로, 키 한도를 문자열 값과 같게(1억 자) 올렸다. 지금 이미지는 Caddy가 헤더 이름 24,000자 요청을 431로 돌려보내 이 경우가 WAF까지 오지 않지만(16,000자는 통과), 파서가 앞단 프록시 설정에 기대지 않게 했다.
@@ -86,14 +88,14 @@
   - 규칙마다 동작을 남기지 않아 `matched_rules[].action`은 null이다.
   - 차단한 요청은 `response.status`가 0으로 남아(Caddy는 403을 보냈다) 응답 상태는 옮기지 않았다.
 - AWS
-  - `terminatingRuleId`는 아무 규칙도 요청을 끝내지 않으면 `Default_Action`이다. 규칙 그룹이 끝냈으면 그룹을 가리킨다. 필드 설명은 이때 `ruleGroupId`와 같다고 하지만, 문서 예시에는 Web ACL 안의 참조 이름(`RG-Reference`)과 ARN 형식의 `ruleGroupId`가 따로 나온다. 관리형 그룹도 다르다. 남이 공개한 [실제 로그](https://dev.classmethod.jp/en/articles/aws-waf-known-bad-inputs-java4shell/)에서 앞은 Web ACL의 규칙 이름이고 뒤는 `AWS#AWSManagedRulesKnownBadInputsRuleSet#Version_1.28`이었다. 이 저장소의 로그로는 3단계 회차에서 확인한다.
+  - `terminatingRuleId`는 아무 규칙도 요청을 끝내지 않으면 `Default_Action`이다. 규칙 그룹이 끝냈으면 그룹을 가리킨다. 필드 설명은 이때 `ruleGroupId`와 같다고 하지만, 문서 예시에는 Web ACL 안의 참조 이름(`RG-Reference`)과 ARN 형식의 `ruleGroupId`가 따로 나온다. 관리형 그룹도 다르다. 남이 공개한 [실제 로그](https://dev.classmethod.jp/en/articles/aws-waf-known-bad-inputs-java4shell/)에서 앞은 Web ACL의 규칙 이름이고 뒤는 `AWS#AWSManagedRulesKnownBadInputsRuleSet#Version_1.28`이었다. 미니 스택의 로그도 같은 모양이었다(`AWSManagedRulesSQLiRuleSet`과 `AWS#AWSManagedRulesSQLiRuleSet#Version_2.5`). 그룹 안의 규칙은 `SQLi_BODY`처럼 Terraform에 적은 이름 그대로 남는다.
   - 그룹 안에서 끝낸 규칙은 `terminating_group_rule_id`에 따로 둔다. `terminatingRuleType`이 `GROUP`이나 `MANAGED_RULE_GROUP`일 때만 채운다. `terminatingRule`이 있는 그룹이 하나면 그 그룹의 규칙이다. 둘 이상이면 `ruleGroupId`가 `terminatingRuleId`와 같은 그룹만 고르고, 그런 그룹이 없으면 고르지 않고 null로 둔다. 어느 그룹이 끝냈는지 로그만으로 가릴 수 없는데, 틀린 규칙을 차단 규칙으로 적는 것보다 비워 두는 편이 판정기에 안전하다.
   - 고르지 않은 그룹에 있는 `terminatingRule`은 AWS가 남긴 동작 그대로 `matched_rules`에 넣는다. 그룹 전체를 Count로 덮어쓰면(mini-stack은 규칙마다 덮어쓰므로 해당하지 않는다) AWS가 "막았을 규칙"을 이 자리에 남길 수 있는데, 받은 문서로는 확인하지 못했다. 이때 `ALLOW` 이벤트의 `matched_rules`에 동작이 `BLOCK`인 규칙이 들어간다.
   - 규칙 그룹 안의 규칙을 Count로 덮어쓰면 원래 동작이 `overriddenAction`에 남는다. 오탐을 볼 때 "Count가 아니었으면 막혔을 요청"을 가릴 수 있어 `matched_rules[].overriddenAction`으로 옮긴다.
   - `rateBasedRuleList`는 Web ACL에서 평가한 속도 기반 규칙 전부다. 이 요청이 속도 규칙에 막혔는지는 `terminating_rule_type = 'RATE_BASED'`로 본다. 평가하지 못한 규칙은 `rateBasedRuleId`가 `NO_EVALUATION_PERFORMED`다.
   - `evaluationWindowSec`가 문서 예시에 문자열로 나온다. 정수와 숫자로 된 문자열을 모두 받고 그 밖의 값은 null로 둔다.
   - `labels`는 AWS가 처음 100개만 남긴다.
-  - 걸린 값은 SQL 주입과 XSS 규칙에만 남는다([필드 설명](https://docs.aws.amazon.com/waf/latest/developerguide/logging-fields.html)). 그 밖의 규칙에 걸린 요청은 `matched_data`가 비어 있다. 값은 조각 배열로 오고([예시](https://docs.aws.amazon.com/waf/latest/developerguide/logging-examples.html)의 `["10", "AND", "1"]`) 빈칸으로 이어 저장한다. 규칙 하나에 걸린 조건이 여럿이면 모두 잇는다. 규칙 그룹이 막은 요청은 예시에서 값이 최상위 `terminatingRuleMatchDetails`에만 있어, 그룹 안에서 끝낸 규칙을 알면 그 규칙의 값으로 둔다. 두 문서에 길이 한도가 없어 Coraza와 맞춰 280자에서 자른다. 위치(`location`)는 옮기지 않는다. 관리형 규칙은 이름에 위치가 있고(`SQLi_BODY`), JSON 본문이면 AWS가 `UNKNOWN`으로 적는다(문서 예시). 실제 로그로는 확인하지 못했다.
+  - 걸린 값은 SQL 주입과 XSS 규칙에만 남는다([필드 설명](https://docs.aws.amazon.com/waf/latest/developerguide/logging-fields.html)). 그 밖의 규칙에 걸린 요청은 `matched_data`가 비어 있다. 값은 조각 배열로 오고([예시](https://docs.aws.amazon.com/waf/latest/developerguide/logging-examples.html)의 `["10", "AND", "1"]`) 빈칸으로 이어 저장한다. 규칙 하나에 걸린 조건이 여럿이면 모두 잇는다. 규칙 그룹이 막은 요청은 예시에서 값이 최상위 `terminatingRuleMatchDetails`에만 있어, 그룹 안에서 끝낸 규칙을 알면 그 규칙의 값으로 둔다. 두 문서에 길이 한도가 없어 Coraza와 맞춰 280자에서 자른다. 위치(`location`)는 옮기지 않는다. 관리형 규칙은 이름에 위치가 있고(`SQLi_BODY`), JSON 본문이면 AWS가 `UNKNOWN`으로 적는다(문서 예시). 미니 스택의 로그에서는 `JSON_BODY`나 `BODY`였다. 값은 `SQLi_*`와 `CrossSiteScripting_*`에만 있었고, 정규식으로 보는 규칙은 `SQLiExtendedPatterns_*`까지 위치만 남고 값이 없었다. 규칙 그룹이 막은 요청의 값은 예시처럼 최상위에만 있었다.
   - 옮기지 않는 것: `excludedRules`(규칙 그룹 안의 규칙을 제외했을 때의 목록. 필드 설명으로는 제외한 규칙에 걸린 것이 여기 남는 것으로 읽히지만 확인하지 못했다. 이 저장소의 Terraform은 규칙 제외를 쓰지 않는다), 헤더 전체, `country`.
 
 ## 처리 규칙
@@ -101,7 +103,7 @@
 - 같은 `(source, source_event_id)`가 이미 있으면 넣지 않고 `duplicates`로 센다. 중간에 실패한 묶음은 처음부터 다시 넣으면 된다.
   - 시험 ID는 유니크가 아니다. 같은 시험을 다시 보내거나, WAF에 닿는 누군가가 같은 시험 ID 헤더를 붙이면 같은 `test_id`의 이벤트가 여럿 생긴다. 그래서 재검증은 요청마다 새 UUID를 시험 ID 앞에 붙이고, 그래도 이벤트가 둘 이상이면 결과를 모르는 것으로 친다.
   - Coraza `transaction.id`는 Coraza가 요청마다 만든다(표본에서 영문 16자).
-  - AWS는 `httpRequest.requestId` 대신 기록 줄(앞뒤 공백 제외)의 SHA-256을 키로 쓴다. `requestId`는 ALB 앞에서는 trace ID인데(AWS 문서) 클라이언트가 보낸 `X-Amzn-Trace-Id`가 얼마나 반영되는지 확인하지 못했고, 문서 예시(ALB)에는 문자열 `"null"`이 나온다. 이 값을 키로 쓰면 서로 다른 요청이 같은 키가 되어 뒤의 요청이 중복으로 버려지거나(공격자가 자기 요청을 로그에서 지우는 경로), 긴 값이 유니크 인덱스 한도에 걸려 수집이 멈춘다. 같은 기록을 다시 넣으면 줄이 그대로 같으므로 중복은 걸러진다. 대신 같은 기록이 바이트가 다르게(필드 순서 등) 다시 오면 두 번 저장된다. `requestId`는 저장하지 않는다.
+  - AWS는 `httpRequest.requestId` 대신 기록 줄(앞뒤 공백 제외)의 SHA-256을 키로 쓴다. `requestId`는 ALB 앞에서는 trace ID인데(AWS 문서) 클라이언트가 보낸 `X-Amzn-Trace-Id`가 얼마나 반영되는지 확인하지 못했고, 문서 예시(ALB)에는 문자열 `"null"`이 나온다. 미니 스택의 로그에는 모두 trace ID가 있었다. 이 값을 키로 쓰면 서로 다른 요청이 같은 키가 되어 뒤의 요청이 중복으로 버려지거나(공격자가 자기 요청을 로그에서 지우는 경로), 긴 값이 유니크 인덱스 한도에 걸려 수집이 멈춘다. 같은 기록을 다시 넣으면 줄이 그대로 같으므로 중복은 걸러진다. 대신 같은 기록이 바이트가 다르게(필드 순서 등) 다시 오면 두 번 저장된다. `requestId`는 저장하지 않는다.
 - 줄마다 따로 커밋한다. `ingest`는 트랜잭션을 열지 않는다.
 - 공격자가 쓴 값 때문에 줄을 거절하지 않는다. 거절하면 그 요청이 로그에서 사라진다. 거절은 WAF가 만드는 값이 없거나 틀린 경우에만 한다.
 - 이벤트로 보이지만 다음에 해당하면 그 줄을 거절(`rejected`)하고 다음 줄로 간다.
@@ -125,6 +127,5 @@
 ## 아직 하지 않은 것
 
 - AWS 로그를 늘 가져오기. 지금은 재검증이 보낸 요청의 결과를 볼 때만 CloudWatch Logs에서 가져온다. Coraza의 로그([`CorazaPodLogs`](../../services/control-plane/src/main/java/io/github/gumwoo/defenseloop/waflog/CorazaPodLogs.java))는 [WAF 로그로 사건 만들기](waf-incident.md)를 켜면 1분마다 가져온다.
-- 실제 AWS 로그로 형식 확인하기. 특히 요청 헤더가 남는지 본다(3단계 AWS 회차).
 - 보존 기간과 삭제. 근거로 붙은 이벤트는 지울 수 없다(외래 키).
 - 처리량. 줄마다 INSERT 한 번이다. 측정하지 않았다.
