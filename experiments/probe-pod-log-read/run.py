@@ -90,6 +90,7 @@ class Api(http.server.ThreadingHTTPServer):
         self.body = body
         self.reads: list[dict[str, Any]] = []
         context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+        context.minimum_version = ssl.TLSVersion.TLSv1_2
         context.load_cert_chain(cert, key)
         self.socket = context.wrap_socket(self.socket, server_side=True)
 
