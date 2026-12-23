@@ -150,8 +150,8 @@ const findingValues: Record<string, Record<string, string>> = {
   matchedRule: { none: "없음", unknown: "알 수 없음" },
   wafDecision: {
     content: "막힘(공격 탐지 규칙에 걸림)",
-    policy: "막힘(메서드 규칙에 걸림)",
-    mixed: "막힘(공격 탐지 규칙과 메서드 규칙에 걸림)",
+    policy: "막힘(요청 형태를 보는 규칙에 걸림)",
+    mixed: "막힘(공격 탐지 규칙과 요청 형태를 보는 규칙에 걸림)",
     other: "막힘(탐지 규칙에 걸리지 않음)",
     matched: "통과(규칙에 걸림)",
     unverified: "통과(걸린 규칙을 확인할 수 없음)",

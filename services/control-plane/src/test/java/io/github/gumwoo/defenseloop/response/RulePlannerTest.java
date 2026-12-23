@@ -46,6 +46,15 @@ class RulePlannerTest {
         assertThat(block(NOTHING, passed("942100"))).isEqualTo(new Plan.NoChange("걸린 규칙이 모두 정상 요청에도 걸려 차단하지 않음"));
     }
 
+    /** 큰 본문이나 User-Agent가 없는 것처럼 정상 요청도 가질 수 있는 형태다. 공격에 함께 걸렸다고 차단하면 그런 정상 요청이 막힌다. */
+    @Test
+    void rulesThatOnlyLookAtTheFormOfARequestAreKept() {
+        assertThat(block(NOTHING, passed("SizeRestrictions_BODY", "SQLi_BODY")))
+                .isEqualTo(change(Action.BLOCK, Set.of("SQLi_BODY"), Set.of("SizeRestrictions_BODY")));
+        assertThat(block(NOTHING, passed("SizeRestrictions_BODY", "942100")))
+                .isEqualTo(new Plan.NoChange("걸린 규칙이 정상 요청에도 걸리거나 요청의 형태만 보는 것이라 차단하지 않음"));
+    }
+
     /** 승인하는 사람이 사건의 요청이 모두 막힌다고 읽으면 안 된다. 지금 정책이 이미 막는 요청은 세지 않는다. */
     @Test
     void requestsThatStillPassAfterTheChangeAreCounted() {
@@ -164,11 +173,38 @@ class RulePlannerTest {
         });
     }
 
+    /** 같은 요청 세트를 미니 스택의 AWS WAF에 보내 잰 기록. 로그가 남지 않은 요청 3건은 규칙 목록이 없어 뺀다. */
+    @Test
+    void measuredAwsRequestsLeadToRulesThatNormalRequestsDoNotHit() throws IOException {
+        Set<String> normal = normalRules("aws-managed-normal-request-rules.json");
+        Map<String, Integer> attacks = new TreeMap<>();
+        Map<String, Integer> others = new TreeMap<>();
+        for (JsonNode request : measured("probe-aws-waf-request-set", "observe")) {
+            if (request.has("rules")) {
+                Plan plan = RulePlanner.choose(
+                        Action.BLOCK, List.of(passed(rules(request))), NOTHING, normal, rule -> true);
+                String outcome = plan instanceof Plan.NoChange none ? none.reason() : "바꿀 규칙이 있음";
+                (request.get("label").asString().equals("attack") ? attacks : others).merge(outcome, 1, Integer::sum);
+            }
+        }
+
+        assertThat(attacks)
+                .isEqualTo(Map.of(
+                        "바꿀 규칙이 있음", 31,
+                        "걸린 규칙이 모두 정상 요청에도 걸려 차단하지 않음", 8,
+                        "걸린 규칙이 정상 요청에도 걸리거나 요청의 형태만 보는 것이라 차단하지 않음", 1,
+                        "사건의 요청에 걸린 탐지 규칙이 없음", 5));
+        assertThat(others).isEqualTo(Map.of("걸린 규칙이 모두 정상 요청에도 걸려 차단하지 않음", 3, "사건의 요청에 걸린 탐지 규칙이 없음", 191));
+    }
+
     private static Set<String> normalRulesOfCoraza() throws IOException {
-        return Set.copyOf(
-                JSON.readTree(Files.readString(Path.of("../../policies/coraza-crs-normal-request-rules.json")))
-                        .get("rules")
-                        .propertyNames());
+        return normalRules("coraza-crs-normal-request-rules.json");
+    }
+
+    private static Set<String> normalRules(String file) throws IOException {
+        return Set.copyOf(JSON.readTree(Files.readString(Path.of("../../policies/" + file)))
+                .get("rules")
+                .propertyNames());
     }
 
     private static Set<String> rulesBlockedInTheExperiment() throws IOException {
@@ -181,16 +217,20 @@ class RulePlannerTest {
     }
 
     private static List<JsonNode> measuredAttacks(String run) throws IOException {
-        List<JsonNode> attacks = new ArrayList<>();
-        for (String line :
-                Files.readAllLines(Path.of("../../experiments/probe-coraza-policy-reload/results/requests.jsonl"))) {
+        return measured("probe-coraza-policy-reload", run).stream()
+                .filter(request -> request.get("label").asString().equals("attack"))
+                .toList();
+    }
+
+    private static List<JsonNode> measured(String experiment, String run) throws IOException {
+        List<JsonNode> requests = new ArrayList<>();
+        for (String line : Files.readAllLines(Path.of("../../experiments/" + experiment + "/results/requests.jsonl"))) {
             JsonNode request = JSON.readTree(line);
-            if (request.get("run").asString().equals(run)
-                    && request.get("label").asString().equals("attack")) {
-                attacks.add(request);
+            if (request.get("run").asString().equals(run)) {
+                requests.add(request);
             }
         }
-        return attacks;
+        return requests;
     }
 
     private static String[] rules(JsonNode request) {
@@ -221,7 +261,7 @@ class RulePlannerTest {
                 Stream.of(requests).toList(),
                 blocked,
                 normal,
-                rule -> rule.startsWith("9") && !rule.startsWith("980"));
+                rule -> !rule.startsWith("980") && !rule.startsWith("200"));
     }
 
     private static Plan change(Action action, Set<String> ruleIds, Set<String> kept) {

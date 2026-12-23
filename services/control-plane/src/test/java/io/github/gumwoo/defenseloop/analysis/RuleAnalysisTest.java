@@ -57,13 +57,17 @@ class RuleAnalysisTest {
                 "ALLOW, -, 911100, matched, 911100, MEDIUM, UNDETERMINED",
                 "ALLOW, -, 920350, unknown, 920350, MEDIUM, UNDETERMINED",
                 "ALLOW, -, 942100 920350, unknown, '920350,942100', CRITICAL, WAF_MISS",
-                "ALLOW, -, SQLi_BODY, unknown, SQLi_BODY, MEDIUM, UNDETERMINED",
+                "ALLOW, Default_Action, SizeRestrictions_BODY, matched, SizeRestrictions_BODY, MEDIUM, UNDETERMINED",
+                "ALLOW, Default_Action, SQLi_BODY NewRule_BODY, unknown, 'NewRule_BODY,SQLi_BODY', CRITICAL, WAF_MISS",
                 "ALLOW, Default_Action, 949110, pass, none, MEDIUM, UNDETERMINED",
                 "BLOCK, 942100, -, content, 942100, LOW, UNDETERMINED",
                 "BLOCK, 942100, 911100, mixed, '911100,942100', LOW, UNDETERMINED",
                 "BLOCK, 911100, -, policy, 911100, LOW, UNDETERMINED",
                 "BLOCK, 200002, -, other, none, LOW, UNDETERMINED",
-                "BLOCK, SQLi_BODY, -, unknown, SQLi_BODY, LOW, UNDETERMINED",
+                "BLOCK, SQLi_BODY, -, content, SQLi_BODY, LOW, UNDETERMINED",
+                "BLOCK, SQLi_BODY, SizeRestrictions_BODY, content, 'SQLi_BODY,SizeRestrictions_BODY', LOW, UNDETERMINED",
+                "BLOCK, SizeRestrictions_BODY, SQLi_BODY, mixed, 'SQLi_BODY,SizeRestrictions_BODY', LOW, UNDETERMINED",
+                "BLOCK, SQLi_BODY, NewRule_BODY, unknown, 'NewRule_BODY,SQLi_BODY', LOW, UNDETERMINED",
                 "CAPTCHA, 942100, -, content, 942100, LOW, UNDETERMINED",
             })
     void anythingElseIsHandedToAPerson(
@@ -91,6 +95,10 @@ class RuleAnalysisTest {
     @Test
     void methodRuleBesideAnAttackRuleDoesNotHideTheAttack() {
         assertThat(analyze(passed("ev-1", "911100", "941100")).result().getTemplateId())
+                .isEqualTo("waf-rule-block-v1");
+        assertThat(analyze(passed("ev-1", "SizeRestrictions_BODY", "SQLi_BODY"))
+                        .result()
+                        .getTemplateId())
                 .isEqualTo("waf-rule-block-v1");
     }
 

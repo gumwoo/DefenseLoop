@@ -1,6 +1,7 @@
 package io.github.gumwoo.defenseloop.response;
 
 import io.github.gumwoo.defenseloop.evidence.IncidentEvidence;
+import io.github.gumwoo.defenseloop.evidence.WafRuleKind;
 import io.github.gumwoo.defenseloop.execution.PolicySnapshot;
 import io.github.gumwoo.defenseloop.execution.RuleActionChange;
 import io.github.gumwoo.defenseloop.execution.RuleActionChange.Action;
@@ -30,7 +31,7 @@ class RulePlanner {
     sealed interface Plan {
 
         /**
-         * @param keptRuleIds 정상 요청에도 걸려 차단하지 않는 규칙. 관측으로 내릴 때는 없다
+         * @param keptRuleIds 정상 요청에도 걸리거나 요청의 형태만 보는 것이라 차단하지 않는 규칙. 관측으로 내릴 때는 없다
          * @param uncoveredRequests 규칙을 바꿔도 계속 통과하는 사건의 요청 수. 관측으로 내릴 때는 0이다
          */
         record Change(RuleActionChange change, Set<String> keptRuleIds, int uncoveredRequests) implements Plan {}
@@ -130,11 +131,16 @@ class RulePlanner {
         if (matched.isEmpty()) {
             return new Plan.NoChange("사건의 요청에 걸린 탐지 규칙이 없음");
         }
-        Set<String> kept = new HashSet<>(matched);
-        kept.retainAll(normal);
-        matched.removeAll(normal);
+        // 큰 본문처럼 정상 요청도 가질 수 있는 형태를 보는 규칙은, 재 본 정상 요청에 걸린 적이 없어도 차단하지 않는다.
+        Set<String> kept = matched.stream()
+                .filter(ruleId -> normal.contains(ruleId) || WafRuleKind.of(ruleId) == WafRuleKind.POLICY)
+                .collect(Collectors.toSet());
+        matched.removeAll(kept);
         if (matched.isEmpty()) {
-            return new Plan.NoChange("걸린 규칙이 모두 정상 요청에도 걸려 차단하지 않음");
+            return new Plan.NoChange(
+                    normal.containsAll(kept)
+                            ? "걸린 규칙이 모두 정상 요청에도 걸려 차단하지 않음"
+                            : "걸린 규칙이 정상 요청에도 걸리거나 요청의 형태만 보는 것이라 차단하지 않음");
         }
         long uncovered = stillPassing.stream()
                 .filter(request -> Collections.disjoint(request.matchedRuleIds(), matched))

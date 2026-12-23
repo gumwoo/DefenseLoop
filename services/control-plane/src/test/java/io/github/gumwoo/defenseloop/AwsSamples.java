@@ -24,7 +24,7 @@ import tools.jackson.databind.json.JsonMapper;
 /**
  * just control-plane-run-aws로 띄운 콘솔에서 볼 사건. {@link LocalSamples}와 같은 방법으로 넣는다.
  *
- * <p>사건의 WAF 로그는 그 회차에 요청 세트를 보내 받은 것이다(just aws-measure). 어느 AWS 규칙이 걸리는지 미리 적어 두지 않는다. 걸린 규칙이 없거나 모두 정상 요청에도 걸리면 사건은
+ * <p>사건의 WAF 로그는 그 회차에 요청 세트를 보내 받은 것이다(just aws-measure). 어느 AWS 규칙이 걸리는지 미리 적어 두지 않는다. 걸린 규칙이 없거나, 모두 정상 요청에도 걸리거나 요청의 형태만 보는 것이면 사건은
  * 사람에게 넘어간다. 그래도 승인할 사건이 남도록 공격 종류를 여럿 둔다.
  */
 @TestConfiguration(proxyBeanMethods = false)

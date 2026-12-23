@@ -3,20 +3,71 @@ package io.github.gumwoo.defenseloop.evidence;
 import java.util.Set;
 import java.util.regex.Pattern;
 
-/** WAF 로그에 적힌 규칙 ID가 무엇을 뜻하는지. CRS 규칙을 나누는 기준은 eval/label-guide.md 2-2절이다. */
+/** WAF 로그에 적힌 규칙 ID가 무엇을 뜻하는지. CRS와 AWS 관리형 규칙을 나누는 기준은 eval/label-guide.md 2-2절이다. */
 public enum WafRuleKind {
-    /** 요청 값에서 공격을 찾는 CRS 규칙. */
+    /** 요청에 든 공격을 찾는 규칙. */
     CONTENT,
-    /** 요청 값이 아니라 형태를 보는 CRS 규칙. 허용하지 않는 메서드 하나다. */
+    /** 공격이 아니라 요청의 형태를 보는 규칙. CRS에서는 허용하지 않는 메서드 하나고, AWS에서는 크기·메서드·헤더·확장자를 보는 것이다. */
     POLICY,
     /** 요청을 탐지한 것이 아니다. */
     NOT_DETECTION,
-    /** 아직 나누지 않은 규칙. AWS WAF의 규칙은 모두 여기 든다. */
+    /** 아직 나누지 않은 규칙. 미니 스택에 넣지 않은 AWS 규칙 그룹의 규칙도 여기 든다. */
     UNCLASSIFIED;
 
     private static final Pattern CONTENT_RULE = Pattern.compile("(?:913|93[0-4]|94[1-4])[0-9]{3}");
 
     private static final String METHOD_RULE = "911100";
+
+    /** 미니 스택에 넣은 관리형 규칙 그룹 4개(infra/terraform/mini-stack)의 규칙. 로그에는 그룹 안의 이름 그대로 남는다. */
+    private static final Set<String> AWS_CONTENT_RULES = Set.of(
+            "CrossSiteScripting_BODY",
+            "CrossSiteScripting_COOKIE",
+            "CrossSiteScripting_QUERYARGUMENTS",
+            "CrossSiteScripting_URIPATH",
+            "EC2MetaDataSSRF_BODY",
+            "EC2MetaDataSSRF_COOKIE",
+            "EC2MetaDataSSRF_QUERYARGUMENTS",
+            "EC2MetaDataSSRF_URIPATH",
+            "ExploitablePaths_URIPATH",
+            "GenericLFI_BODY",
+            "GenericLFI_QUERYARGUMENTS",
+            "GenericLFI_URIPATH",
+            "GenericRFI_BODY",
+            "GenericRFI_QUERYARGUMENTS",
+            "GenericRFI_URIPATH",
+            "JavaDeserializationRCE_BODY",
+            "JavaDeserializationRCE_HEADER",
+            "JavaDeserializationRCE_QUERYSTRING",
+            "JavaDeserializationRCE_URIPATH",
+            "Log4JRCE_BODY",
+            "Log4JRCE_HEADER",
+            "Log4JRCE_QUERYSTRING",
+            "Log4JRCE_URIPATH",
+            "ReactJSRCE_BODY",
+            "SQLiExtendedPatterns_BODY",
+            "SQLiExtendedPatterns_HEADER",
+            "SQLiExtendedPatterns_QUERYARGUMENTS",
+            "SQLiExtendedPatterns_URIPATH",
+            "SQLi_BODY",
+            "SQLi_COOKIE",
+            "SQLi_QUERYARGUMENTS",
+            "SQLi_URIPATH",
+            "UNIXShellCommandsVariables_BODY",
+            "UNIXShellCommandsVariables_HEADER",
+            "UNIXShellCommandsVariables_QUERYSTRING",
+            "UserAgent_BadBots_HEADER");
+
+    /** infra/terraform/mini-stack/request-form-rules.json과 같다. */
+    private static final Set<String> AWS_POLICY_RULES = Set.of(
+            "NoUserAgent_HEADER",
+            "SizeRestrictions_QUERYSTRING",
+            "SizeRestrictions_Cookie_HEADER",
+            "SizeRestrictions_BODY",
+            "SizeRestrictions_URIPATH",
+            "RestrictedExtensions_URIPATH",
+            "RestrictedExtensions_QUERYARGUMENTS",
+            "Host_localhost_HEADER",
+            "PROPFIND_METHOD");
 
     /** 949·959·980은 CRS가 걸린 규칙의 점수를 더해 판정하고 알리는 규칙이고, 200은 본문을 읽지 못했거나 인자가 너무 많다는 Coraza 이미지의 기본 규칙이다. */
     private static final Pattern NOT_DETECTING_RULE = Pattern.compile("(?:949|959|980|200)[0-9]{3}");
@@ -32,9 +83,14 @@ public enum WafRuleKind {
                 || NOT_DETECTING_RULE.matcher(ruleId).matches()) {
             return NOT_DETECTION;
         }
-        if (ruleId.equals(METHOD_RULE)) {
+        if (ruleId.equals(METHOD_RULE) || AWS_POLICY_RULES.contains(ruleId)) {
             return POLICY;
         }
-        return CONTENT_RULE.matcher(ruleId).matches() ? CONTENT : UNCLASSIFIED;
+        return CONTENT_RULE.matcher(ruleId).matches() || AWS_CONTENT_RULES.contains(ruleId) ? CONTENT : UNCLASSIFIED;
+    }
+
+    /** 요청을 끝낸 규칙이 AWS의 내용 규칙인지. AWS는 규칙 하나가 요청을 끝내므로, 이때는 함께 걸린 다른 규칙이 없었어도 막혔다. */
+    public static boolean stoppedByAwsContentRule(String terminatingRuleId) {
+        return terminatingRuleId != null && AWS_CONTENT_RULES.contains(terminatingRuleId);
     }
 }

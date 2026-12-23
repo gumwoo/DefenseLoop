@@ -261,7 +261,7 @@ function ChangeSection({ change }: { change: RuleChange }) {
     ...change.ruleIds.map((id) => ({ id, result: <strong>{ruleChangeLabel[change.action]}</strong> })),
     ...change.keptRuleIds.map((id) => ({
       id,
-      result: <span className="muted">그대로 둠(정상 요청에도 걸림)</span>,
+      result: <span className="muted">그대로 둠(차단하면 정상 요청도 막힐 수 있음)</span>,
     })),
   ];
   return (
