@@ -124,13 +124,13 @@ console-login account:
     uv run --project {{agent}} python scripts/console-login.py {{account}}
 
 # control-plane을 local 프로필로 띄운다. DB는 Testcontainers가 만들어 끄면 지운다.
-# .env에서는 계정 해시 줄만 넘긴다. NVD 키 같은 다른 비밀은 control-plane에 필요 없다.
+# .env에서는 계정 해시와 NVD 키 줄만 넘긴다. NVD 키는 수집기를 켰을 때(DEFENSELOOP_COLLECTOR_ENABLED=true)만 쓴다.
 control-plane-run env=".env" profiles="local":
     #!/usr/bin/env bash
     set -euo pipefail
     while IFS='=' read -r name value; do
       export "$name=$value"
-    done < <(tr -d '\r' < "{{env}}" | grep -E '^CONSOLE_[A-Z]+_PASSWORD_HASH=' || true)
+    done < <(tr -d '\r' < "{{env}}" | grep -E '^(CONSOLE_[A-Z]+_PASSWORD_HASH|NVD_API_KEY)=' || true)
     cd {{control_plane}} && ./gradlew bootTestRun --args='--spring.profiles.active={{profiles}}'
 
 # just local-up을 먼저 돌린다. Coraza는 http://127.0.0.1:18090에서도 부를 수 있다. 실행기와 로그 읽기 토큰은 8시간 뒤 끝나므로 그 뒤에는 다시 띄운다.

@@ -90,6 +90,8 @@ spotless {
 
 tasks.withType<Test> {
     useJUnitPlatform()
+    // 셸에서 수집기를 켜 둔 채 테스트를 돌려도 인터넷으로 나가지 않게 한다.
+    environment("DEFENSELOOP_COLLECTOR_ENABLED", "false")
     // 설계 문서의 표, 계약 예시, 비밀번호 생성 스크립트, 콘솔 API 문서, 로컬 Coraza 설정, 허용 템플릿과 측정 기록을 쓰는 테스트가 있다. 그 파일만 바뀌어도 다시 돌린다.
     inputs.dir("../../docs/design")
     inputs.dir("../../contracts")

@@ -231,7 +231,7 @@
 
 - **이유**
   - 안전: LLM을 다루는 Python 에이전트와 결정적 검증기·실행기를 다른 프로세스·언어에 둔다. "LLM 출력은 신뢰하지 않는 입력"이라는 경계를 구조로 보여 준다.
-  - 기술: Spring Modulith의 이벤트 발행 기록(outbox)과 db-scheduler starter를 쓸 수 있다.
+  - 기술: Spring Modulith의 이벤트 발행 기록(outbox)을 쓸 수 있다.
 - **선택하지 않은 대안**: FastAPI는 언어를 통일할 수 있지만 control plane과 에이전트가 같은 런타임에 섞이기 쉽다. NestJS는 세 번째 언어만 늘어난다.
 
 ### 4-2. 콘솔: Next.js 정적 export(`output: 'export'`)
@@ -250,7 +250,7 @@
 - **이유**
   - 기술: 상태 전이(`UPDATE … WHERE state = :expected`), job 청구, 감사 기록, 이벤트 발행을 한 DB 트랜잭션에 묶는다. 분산 트랜잭션이 없다.
   - 비용: 이미 쓰는 PostgreSQL 외 추가 0.
-  - 주기 수집(KEV/EPSS)은 db-scheduler를 타이머 용도로만 쓴다.
+  - **주기 수집(2026-12-23 변경)**: db-scheduler를 타이머로 쓰려던 것을 넣지 않았다. 수집 실행 기록과 근거를 마지막으로 확인한 시각이 DB에 있어, 10분마다 받을 때가 됐는지 보는 스레드 하나로 충분하다. 규칙은 [docs/design/vulnerability-collector.md](../design/vulnerability-collector.md).
   - **WAF 전파 확인 같은 지연 실행(2026-12-22 변경)**: db-scheduler 대신 `job` 테이블에 실행 시각(`run_after`)을 둔다. 처음엔 db-scheduler로 다음 확인 작업을 예약하려 했다. 그러면 기다리는 작업은 db-scheduler 테이블에, 실행할 작업은 `job`에 나뉘고 확인할 때마다 둘을 거친다. 열 하나와 청구 조건 하나면 지금 작업을 끝내는 일, 사건 전이, 다음 작업 등록이 한 트랜잭션에 들어간다. 읽는 규칙은 [docs/design/job-queue.md](../design/job-queue.md).
 - **선택하지 않은 대안**
   - Temporal: 사람 승인 대기·타이머·재시도가 1급 기능이라 요구사항에는 가장 잘 맞는다. 그러나 self-host는 서버 여러 개와 별도 저장소를 운영해야 하고, Cloud는 외부 SaaS라 내부망 지향과 충돌한다.
