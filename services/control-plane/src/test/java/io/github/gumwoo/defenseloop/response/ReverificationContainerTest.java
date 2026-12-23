@@ -16,6 +16,7 @@ import java.io.BufferedReader;
 import java.io.IOException;
 import java.io.StringReader;
 import java.io.UncheckedIOException;
+import java.net.URI;
 import java.time.Duration;
 import java.util.List;
 import java.util.UUID;
@@ -40,7 +41,13 @@ import org.testcontainers.containers.GenericContainer;
         properties = {
             "defenseloop.response.confirm-interval=1s",
             // 942100은 정상 요청 1건에도 걸리는데 이 목록에는 없다.
-            "defenseloop.response.normal-request-rules.asset-real-coraza=classpath:normal-request-rules-incomplete.json"
+            "defenseloop.response.normal-request-rules.asset-real-coraza=classpath:normal-request-rules-incomplete.json",
+            // 재검증하는 동안에도 같은 로그로 사건을 만든다.
+            "defenseloop.detection.enabled=true",
+            "defenseloop.detection.interval=500ms",
+            "defenseloop.detection.gathering=0s",
+            "defenseloop.detection.coraza.waf-asset-id=asset-real-coraza",
+            "defenseloop.detection.coraza.app-asset-id=asset-behind-coraza"
         })
 class ReverificationContainerTest {
 
@@ -63,8 +70,9 @@ class ReverificationContainerTest {
 
         @Bean
         WafAdapter adapter(GenericContainer<?> coraza, ConfigMapApi api) {
-            RestClient waf = RestClient.create(CorazaContainer.url(coraza));
-            return new CorazaAdapter(ASSET, api.client(), waf, CorazaContainer.url(coraza), "lab", "coraza-policy");
+            // 로컬 kind처럼 IP로 부른다. Host가 IP라서 켜지기 전의 표지 요청이 CRS 920350에 걸린다.
+            URI entry = URI.create("http://127.0.0.1:" + coraza.getMappedPort(8080));
+            return new CorazaAdapter(ASSET, api.client(), RestClient.create(entry), entry, "lab", "coraza-policy");
         }
 
         @Bean
@@ -114,6 +122,41 @@ class ReverificationContainerTest {
         await().atMost(Duration.ofMinutes(1)).until(() -> stateOf(harmful), "ROLLED_BACK"::equals);
         assertThat(reasons(harmful)).contains("재검증 실패: 통과하던 정상 요청 1건이 막힘");
         assertThat(waf.read().sha256()).isEqualTo(kept);
+
+        onlyRequestsFromOutsideBecomeIncidents();
+    }
+
+    /** 재검증 요청과 표지 요청으로는 사건이 생기지 않고, 이미 쓴 시험 ID를 베껴 보낸 공격으로는 생긴다. */
+    private void onlyRequestsFromOutsideBecomeIncidents() {
+        String madeByDetection = "SELECT title || ' / ' || state FROM incident JOIN waf_incident ON incident_id = id";
+        await().atMost(Duration.ofSeconds(30))
+                .until(() -> count("SELECT count(*) FROM waf_event WHERE grouped_at IS NULL") == 0);
+        assertThat(jdbc.sql(madeByDetection).query(String.class).list()).isEmpty();
+        assertThat(count("SELECT count(*) FROM waf_event WHERE test_id IN (SELECT test_id FROM replay_request)"
+                        + " AND matched_rules <> '[]'"))
+                .isPositive();
+        assertThat(count("SELECT count(*) FROM waf_event WHERE terminating_rule_id = '10000'"))
+                .isPositive();
+
+        String usedId = jdbc.sql("SELECT test_id FROM replay_request LIMIT 1")
+                .query(String.class)
+                .single();
+        RestClient.create(waf.entryUrl())
+                .get()
+                .uri("/rest/products/search?q={q}", "')) UNION SELECT 1,2,3--")
+                .header(RequestSet.TEST_ID_HEADER, usedId)
+                .exchange((request, response) -> response.getStatusCode());
+        await().atMost(Duration.ofSeconds(30))
+                .untilAsserted(() -> assertThat(
+                                jdbc.sql(madeByDetection).query(String.class).list())
+                        .singleElement()
+                        .asString()
+                        .contains("GET /rest/products/search", "942100")
+                        .endsWith("/ TRIAGED"));
+    }
+
+    private int count(String query) {
+        return jdbc.sql(query).query(Integer.class).single();
     }
 
     /** 지금 정책을 기준으로 정해 승인까지 받은 대응. */

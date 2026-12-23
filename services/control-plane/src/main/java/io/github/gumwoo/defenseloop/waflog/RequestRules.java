@@ -23,11 +23,13 @@ public class RequestRules {
      */
     public record Request(String action, String terminatingRuleId, Set<String> matchedRuleIds) {}
 
-    private static final String SELECT = """
-            SELECT test_id, action, COALESCE(terminating_group_rule_id, terminating_rule_id) AS stopped_by,
-                   ARRAY(SELECT rule ->> 'ruleId' FROM jsonb_array_elements(matched_rules) AS rule) AS matched
-            FROM waf_event
+    /** {@link #request}가 읽는 열. */
+    static final String COLUMNS = """
+            action, COALESCE(terminating_group_rule_id, terminating_rule_id) AS stopped_by,
+            ARRAY(SELECT rule ->> 'ruleId' FROM jsonb_array_elements(matched_rules) AS rule) AS matched
             """;
+
+    private static final String SELECT = "SELECT test_id, " + COLUMNS + " FROM waf_event ";
 
     private final JdbcClient jdbc;
 
@@ -59,7 +61,7 @@ public class RequestRules {
         return found;
     }
 
-    private static Request request(ResultSet rs) throws SQLException {
+    static Request request(ResultSet rs) throws SQLException {
         Array matched = rs.getArray("matched");
         return new Request(
                 rs.getString("action"), rs.getString("stopped_by"), Set.copyOf(List.of((String[]) matched.getArray())));

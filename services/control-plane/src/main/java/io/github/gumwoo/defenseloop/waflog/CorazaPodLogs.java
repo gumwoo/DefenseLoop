@@ -1,6 +1,7 @@
 package io.github.gumwoo.defenseloop.waflog;
 
 import java.io.BufferedReader;
+import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
@@ -78,9 +79,12 @@ final class CorazaPodLogs implements WafLogSource {
         if (!response.getStatusCode().is2xxSuccessful()) {
             throw new IOException("pod log request failed: " + response.getStatusCode());
         }
+        // 다 받은 뒤에 저장한다. 클라이언트의 시간 제한은 본문을 다 읽을 때까지라서, 받으면서 저장하면 줄이 많을 때 중간에 끊긴다. 부르는 쪽은 다시 처음부터 읽으므로 뒤쪽 줄은 계속 읽지
+        // 못한다. kubelet이 주는 것은 로그 파일 하나(기본 10Mi)까지다.
+        byte[] lines = response.getBody().readAllBytes();
         ingest.ingest(
                 WafLogFormat.CORAZA_AUDIT_JSON,
-                new BufferedReader(new InputStreamReader(response.getBody(), StandardCharsets.UTF_8)));
+                new BufferedReader(new InputStreamReader(new ByteArrayInputStream(lines), StandardCharsets.UTF_8)));
         return null;
     }
 }
