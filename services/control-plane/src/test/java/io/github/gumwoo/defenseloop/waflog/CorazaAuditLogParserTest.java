@@ -3,6 +3,7 @@ package io.github.gumwoo.defenseloop.waflog;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import io.github.gumwoo.defenseloop.waflog.WafEvent.MatchedData;
 import io.github.gumwoo.defenseloop.waflog.WafEvent.MatchedRule;
 import io.github.gumwoo.defenseloop.waflog.WafEvent.RequestSummary;
 import java.time.Instant;
@@ -98,6 +99,85 @@ class CorazaAuditLogParserTest {
         assertThat(event.action()).isEqualTo("ALLOW");
         assertThat(event.terminatingRuleId()).isNull();
         assertThat(ruleIds(event.matchedRules())).containsExactly("920350");
+    }
+
+    /** 막은 규칙이 점수를 세는 949110이면 값이 없다. */
+    @Test
+    void requestValuesThatMatchedARuleAreKept() {
+        Map<String, WafEvent> events = fixtureEvents();
+        String xss = " found within ARGS:json.email: <script>alert(1)</script>";
+
+        assertThat(events.get("attack-sqli-001").matchedData())
+                .containsExactly(new MatchedData("942100", "Matched Data: s&1c found within ARGS:q: ' OR 1=1--"));
+        assertThat(events.get("attack-xss-001").matchedData())
+                .containsExactly(
+                        new MatchedData("941100", "Matched Data: XSS data" + xss),
+                        new MatchedData("941110", "Matched Data: <script>" + xss),
+                        new MatchedData("941160", "Matched Data: <script" + xss),
+                        new MatchedData("941390", "Matched Data: alert(" + xss));
+        assertThat(events.get("hard-negative-004").matchedData())
+                .containsExactly(new MatchedData("920350", "127.0.0.1"));
+        assertThat(events.get("benign-flow-001").matchedData()).isEmpty();
+    }
+
+    /** 로컬 Coraza는 탐지 규칙이 바로 막는다. */
+    @Test
+    void valueThatMatchedTheDenyingRuleIsKept() {
+        WafEvent event = parser.parse(
+                        withOnlyMessage(
+                                "[client \"192.168.0.1\"] Coraza: Access denied (phase 2). SQL Injection "
+                                        + "[file \"/x.conf\"] [line \"1\"] [id \"942100\"] [data \"Matched Data: x\"] [tag \"a\"]"))
+                .orElseThrow();
+
+        assertThat(event.terminatingRuleId()).isEqualTo("942100");
+        assertThat(event.matchedRules()).isEmpty();
+        assertThat(event.matchedData()).containsExactly(new MatchedData("942100", "Matched Data: x"));
+    }
+
+    /** 앞의 문구에는 요청 값이 이스케이프 없이, 뒤의 data와 uri에는 이스케이프돼 들어간다. */
+    @Test
+    void matchedValueIsUnescapedAndCannotBeForged() {
+        WafEvent event = parser.parse(withOnlyMessage(
+                        "[client \"192.168.0.1\"] Coraza: Warning. Pollution (ARGS_NAMES:x[id \"1\"] [data \"forged\"]) "
+                                + "[file \"/x.conf\"] [line \"1\"] [id \"921180\"] "
+                                + "[data \"a\\\"] [data \\\"b\\\"] $1 \\\\x41\\x41\\a\\b\\f\\n\\r\\t\\v\\x00\\u200b\\U0001f600\\U00110000가\\xea\\xb0\"] "
+                                + "[uri \"/?[data \\\"forged\\\"]\"] [msg_match_1 \"m\"] [data_match_1 \"second\"]"))
+                .orElseThrow();
+
+        assertThat(event.matchedData())
+                .containsExactly(
+                        new MatchedData(
+                                "921180",
+                                "a\"] [data \"b\"] $1 \\x41A\u0007\b\f\n\r\t\u000B\uFFFD\u200B\uD83D\uDE00\uFFFD가\uFFFD\uFFFD"));
+    }
+
+    /** 값 끝의 {@code [data }와 Coraza가 닫는 따옴표가 붙으면 새 항목의 시작처럼 보인다. */
+    @Test
+    void valueThatEndsLikeAFieldNameDoesNotHideItself() {
+        String line =
+                withOnlyMessage("[client \"192.168.0.1\"] Coraza: Warning. x[data  [file \"/x.conf\"] [line \"1\"] "
+                        + "[id \"942100\"] [rev \"\"] [msg \"x[data \"] [data \"] ' OR 1=1--[data \"] [severity \"critical\"] "
+                        + "[uri \"/?[data \"] [data_match_1 \"[data \"]");
+
+        assertThat(parser.parse(line).orElseThrow().matchedData())
+                .containsExactly(new MatchedData("942100", "] ' OR 1=1--[data "));
+    }
+
+    @Test
+    void messageWithoutAMatchedValueIsStillAnEvent() {
+        String start = "[client \"192.168.0.1\"] Coraza: Warning. x [id \"942100\"]";
+
+        for (String end : List.of("", " [data \"\"]", " [data \"cut\\")) {
+            WafEvent event = parser.parse(withOnlyMessage(start + end)).orElseThrow();
+            assertThat(ruleIds(event.matchedRules())).containsExactly("942100");
+            assertThat(event.matchedData()).isEmpty();
+        }
+    }
+
+    private static String withOnlyMessage(String errorMessage) {
+        ObjectNode root = (ObjectNode) JSON.readTree(sqliLine());
+        root.putArray("messages").addObject().put("error_message", errorMessage);
+        return JSON.writeValueAsString(root);
     }
 
     @Test

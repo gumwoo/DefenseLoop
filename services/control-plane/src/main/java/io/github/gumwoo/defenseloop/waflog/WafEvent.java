@@ -18,6 +18,7 @@ import java.util.regex.Pattern;
  * @param terminatingRuleType AWS의 규칙 종류(REGULAR, GROUP, MANAGED_RULE_GROUP, RATE_BASED). Coraza는 null
  * @param terminatingGroupRuleId 규칙 그룹이 요청을 끝냈을 때 그룹 안에서 끝낸 규칙. 아니면 null
  * @param matchedRules 요청을 끝내지 않고 걸린 규칙(AWS Count 등, Coraza에서 차단 규칙이 아닌 규칙)
+ * @param matchedData 규칙에 걸린 요청 값. 요청을 끝낸 규칙의 값도 있다. WAF가 값을 남기지 않은 규칙은 없다
  * @param rateBasedRules AWS가 평가한 속도 기반 규칙. 걸린 규칙만이 아니다
  * @param labels AWS 라벨. Coraza는 빈 목록
  * @param request 요청 요약. 값은 요청을 보낸 쪽이 쓴 문자열이다
@@ -33,6 +34,7 @@ public record WafEvent(
         String terminatingRuleType,
         String terminatingGroupRuleId,
         List<MatchedRule> matchedRules,
+        List<MatchedData> matchedData,
         List<RateBasedRule> rateBasedRules,
         List<String> labels,
         RequestSummary request,
@@ -50,6 +52,7 @@ public record WafEvent(
         Objects.requireNonNull(action, "action");
         Objects.requireNonNull(request, "request");
         matchedRules = List.copyOf(matchedRules);
+        matchedData = List.copyOf(matchedData);
         rateBasedRules = List.copyOf(rateBasedRules);
         labels = List.copyOf(labels);
     }
@@ -69,6 +72,20 @@ public record WafEvent(
      * @param ruleGroupId 규칙 그룹 안의 규칙이면 그룹 ID. 아니면 null
      */
     public record MatchedRule(String ruleId, String action, String overriddenAction, String ruleGroupId) {}
+
+    /**
+     * @param ruleId 규칙 ID. AWS 규칙 그룹이면 그룹 안의 규칙이고, 그룹 안에서 막은 규칙을 모르면 그룹을 가리키는 값이다
+     * @param text WAF가 로그에 남긴 값. 요청을 보낸 쪽이 쓴 문자열이다. {@value #MAX_TEXT}자에서 자른다
+     */
+    public record MatchedData(String ruleId, String text) {
+
+        /** Coraza가 값을 280바이트에서 자른다. AWS 문서에는 한도가 없어 같은 수로 맞춘다. */
+        static final int MAX_TEXT = 280;
+
+        public MatchedData {
+            text = text.substring(0, Math.min(text.length(), MAX_TEXT));
+        }
+    }
 
     /**
      * @param ruleId 규칙 ID. 평가하지 못한 규칙이면 {@code NO_EVALUATION_PERFORMED}

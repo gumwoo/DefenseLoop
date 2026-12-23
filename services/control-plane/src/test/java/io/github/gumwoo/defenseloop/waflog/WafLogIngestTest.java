@@ -129,6 +129,9 @@ class WafLogIngestTest {
         JsonNode matched = json(row.get("matched_rules"));
         assertThat(matched).hasSize(1);
         assertThat(matched.get(0).get("ruleId").stringValue()).isEqualTo("942100");
+        assertThat(json(row.get("matched_data")))
+                .isEqualTo(json("[{\"ruleId\": \"942100\","
+                        + " \"text\": \"Matched Data: s&1c found within ARGS:q: ' OR 1=1--\"}]"));
         assertThat(json(row.get("rate_based_rules"))).isEmpty();
         assertThat(json(row.get("labels"))).isEmpty();
         assertThat(jdbc.sql("SELECT count(*) FROM waf_event WHERE test_id IS NULL")
@@ -215,16 +218,19 @@ class WafLogIngestTest {
                 .orElseThrow()
                 .replace("\"attack-sqli-001\"", "\"" + incompressible(3000) + "\"")
                 .replace("q=%27%20OR%201%3D1--", "q=\\u0000\\ud800")
+                .replace("ARGS:q: ' OR 1=1--", "ARGS:q: \\u0000\\ud800")
                 .replace("ZnzWohENfXAQFsxA", "longTestIdLine01");
 
         assertThat(ingest(WafLogFormat.CORAZA_AUDIT_JSON, coraza + "\n" + Fixtures.text("coraza-audit.log")))
                 .isEqualTo(new IngestResult(7, 0, 3, 0));
         Map<String, Object> row = jdbc.sql(
-                        "SELECT test_id, query FROM waf_event WHERE source_event_id = 'longTestIdLine01'")
+                        "SELECT test_id, query, matched_data FROM waf_event WHERE source_event_id = 'longTestIdLine01'")
                 .query()
                 .singleRow();
         assertThat(row.get("test_id")).isNull();
         assertThat(row.get("query")).isEqualTo("q=\uFFFD?");
+        assertThat(json(row.get("matched_data")).get(0).get("text").stringValue())
+                .endsWith("ARGS:q: \uFFFD?");
     }
 
     @Test

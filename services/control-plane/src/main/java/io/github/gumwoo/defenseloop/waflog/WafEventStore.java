@@ -23,11 +23,12 @@ class WafEventStore {
         int rows = jdbc.sql("""
                         INSERT INTO waf_event (source, source_event_id, occurred_at, test_id, action, terminating_rule_id,
                                                terminating_rule_type, terminating_group_rule_id, matched_rules,
-                                               rate_based_rules, labels, http_method, path, query, client_ip, web_acl_id)
+                                               matched_data, rate_based_rules, labels, http_method, path, query,
+                                               client_ip, web_acl_id)
                         VALUES (:source, :sourceEventId, :occurredAt, :testId, :action, :terminatingRuleId,
                                 :terminatingRuleType, :terminatingGroupRuleId, CAST(:matchedRules AS jsonb),
-                                CAST(:rateBasedRules AS jsonb), CAST(:labels AS jsonb), :method, :path, :query,
-                                :clientIp, :webAclId)
+                                CAST(:matchedData AS jsonb), CAST(:rateBasedRules AS jsonb), CAST(:labels AS jsonb),
+                                :method, :path, :query, :clientIp, :webAclId)
                         ON CONFLICT (source, source_event_id) DO NOTHING
                         """)
                 .param("source", event.source().name())
@@ -39,6 +40,7 @@ class WafEventStore {
                 .param("terminatingRuleType", event.terminatingRuleType())
                 .param("terminatingGroupRuleId", event.terminatingGroupRuleId())
                 .param("matchedRules", json.writeValueAsString(event.matchedRules()))
+                .param("matchedData", json.writeValueAsString(event.matchedData()))
                 .param("rateBasedRules", json.writeValueAsString(event.rateBasedRules()))
                 .param("labels", json.writeValueAsString(event.labels()))
                 .param("method", event.request().method())

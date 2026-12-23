@@ -45,6 +45,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 import org.yaml.snakeyaml.Yaml;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
+import tools.jackson.databind.node.ObjectNode;
 
 /**
  * 로그를 실제 입구({@link WafLogIngest})로 넣고 사건과 근거를 본다. 규칙은 docs/design/waf-incident.md.
@@ -312,7 +313,7 @@ class WafIncidentsTest {
                 .containsEntry("source_event_id", first);
         assertThat(JSON.readTree((String) attached.get("content"))).isEqualTo(JSON.readTree("""
                 {"occurredAt": "2026-12-23T00:00:01Z", "method": "POST", "path": "/login", "query": "next=%2F",
-                 "action": "ALLOW", "stoppedBy": null, "matchedRules": ["942100", "942190"]}"""));
+                 "action": "ALLOW", "stoppedBy": null, "matchedRules": ["942100", "942190"], "matchedData": []}"""));
         assertThat(evidence.wafEventIdsOf(login.id())).containsExactly((Long) attached.get("event"));
 
         // 근거를 붙인 뒤에 온 요청은 수만 센다.
@@ -355,6 +356,29 @@ class WafIncidentsTest {
                         WHERE i.incident_id = ?
                         """).param(incident.id()).query(String.class).list())
                 .contains(other);
+    }
+
+    /** 요청 본문은 로그에 없다. 규칙에 걸린 값이 본문만 다른 요청을 가른다. */
+    @Test
+    void valuesThatMatchedARuleAreEvidenceAndTellRequestsApart() {
+        IntStream.range(0, 30).forEach(i -> passedWithData("POST", "/login", "942100", "ARGS:json.email: a' OR 1=1--"));
+        passedWithData("POST", "/login", "942100", "ARGS:json.email: \"<b>[data \n");
+        run(Duration.ZERO);
+
+        Incident incident = all().getFirst();
+        assertThat(incident.requests()).isEqualTo(31);
+        assertThat(reasons(incident)).containsExactly("요청 31건(서로 다른 요청 2가지) 가운데 20건을 근거로 붙이고 11건은 붙이지 않음");
+        List<JsonNode> matched = jdbc.sql("""
+                        SELECT e.content FROM incident_evidence i JOIN evidence e ON e.id = i.evidence_id
+                        WHERE i.incident_id = ?
+                        """).param(incident.id()).query(String.class).list().stream()
+                .map(content -> JSON.readTree(content).path("matchedData"))
+                .toList();
+        JsonNode repeated = JSON.readTree("""
+                [{"ruleId": "942100", "text": "ARGS:json.email: a' OR 1=1--"}]""");
+        JsonNode other = JSON.readTree("""
+                [{"ruleId": "942100", "text": "ARGS:json.email: \\"<b>[data \\n"}]""");
+        assertThat(matched).hasSize(20).contains(repeated).containsOnlyOnce(other);
     }
 
     @Test
@@ -478,6 +502,16 @@ class WafIncidentsTest {
 
     private void blocked(String method, String uri, String... rules) {
         send(true, method, uri, null, rules);
+    }
+
+    /** 규칙 하나에 걸린 값이 로그에 남은 요청. Coraza처럼 값의 따옴표와 줄바꿈을 바꿔 적는다. */
+    private void passedWithData(String method, String uri, String rule, String data) {
+        ObjectNode log =
+                (ObjectNode) JSON.readTree(auditLog(START.plusSeconds(++second), false, method, uri, null, rule));
+        ObjectNode message = (ObjectNode) log.at("/messages/0");
+        String written = data.replace("\"", "\\\"").replace("\n", "\\n");
+        message.put("error_message", message.path("error_message").asString() + " [data \"" + written + "\"]");
+        ingest(JSON.writeValueAsString(log));
     }
 
     /** 앞의 요청보다 1초 뒤의 요청. @return 원본 로그 ID */

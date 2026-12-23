@@ -2,7 +2,7 @@
 
 로컬 Coraza 감사 로그와 AWS WAF 로그를 같은 내부 이벤트(`waf_event`)로 바꿔 저장하는 규칙이다. [재검증](reverification.md)이 이 이벤트를 시험 ID로 찾아 요청마다 차단·허용과 걸린 규칙을 판정한다.
 
-- 구현은 `waflog` 모듈이다. [`WafLogIngest`](../../services/control-plane/src/main/java/io/github/gumwoo/defenseloop/waflog/WafLogIngest.java)가 줄을 읽고, [`CorazaAuditLogParser`](../../services/control-plane/src/main/java/io/github/gumwoo/defenseloop/waflog/CorazaAuditLogParser.java)와 [`AwsWafLogParser`](../../services/control-plane/src/main/java/io/github/gumwoo/defenseloop/waflog/AwsWafLogParser.java)가 [`WafEvent`](../../services/control-plane/src/main/java/io/github/gumwoo/defenseloop/waflog/WafEvent.java)로 바꾼다. 테이블은 [`V3__waf_event.sql`](../../services/control-plane/src/main/resources/db/migration/V3__waf_event.sql)이다.
+- 구현은 `waflog` 모듈이다. [`WafLogIngest`](../../services/control-plane/src/main/java/io/github/gumwoo/defenseloop/waflog/WafLogIngest.java)가 줄을 읽고, [`CorazaAuditLogParser`](../../services/control-plane/src/main/java/io/github/gumwoo/defenseloop/waflog/CorazaAuditLogParser.java)와 [`AwsWafLogParser`](../../services/control-plane/src/main/java/io/github/gumwoo/defenseloop/waflog/AwsWafLogParser.java)가 [`WafEvent`](../../services/control-plane/src/main/java/io/github/gumwoo/defenseloop/waflog/WafEvent.java)로 바꾼다. 테이블은 [`V3__waf_event.sql`](../../services/control-plane/src/main/resources/db/migration/V3__waf_event.sql)이고, `matched_data` 열은 [`V10__waf_event_matched_data.sql`](../../services/control-plane/src/main/resources/db/migration/V10__waf_event_matched_data.sql)에서 더했다.
 - 분석 에이전트(Python)가 아니라 control-plane에 둔 이유는 기술선택 근거 4-6절에 있다. 이 문서는 지금 코드가 하는 일, 이 코드를 부르는 쪽이 지킬 규칙, 아직 남은 일을 적는다.
 - 이벤트는 control-plane 안에서만 쓴다. 다른 서비스로 넘기게 되면 그때 `contracts/`에 스키마를 만든다.
 - 아래의 Coraza·PostgreSQL 동작 수치는 따로 링크한 것이 없으면 로컬 Docker로 한 번 돌린 [실험](../../experiments/probe-waf-log-ingest/README.md)의 원자료에서 왔다. 이 실험의 감사 로그 부분은 `ABFHKZ`였다.
@@ -18,7 +18,7 @@
   - CRI 로그 파일은 긴 줄을 나눈다. containerd는 `max_container_log_line_size`(기본 16384바이트)보다 긴 줄을 여러 줄로 나누고(containerd CRI 설정 문서), CRI 로그 형식은 나뉜 조각에 `P`, 마지막 조각에 `F` 태그를 붙인다(kubelet CRI 로깅 설계 문서). 접두사만 떼고 넣으면 첫 조각은 JSON이 아니어서 거절되고 나머지 조각은 건너뛴다. 감사 줄의 길이는 요청을 보낸 쪽이 늘릴 수 있다. 실험에서 헤더 이름이 16,000자인 요청의 감사 줄은 20,079바이트였다. 그래서 노드의 로그 파일을 읽는 쪽은 `P` 조각을 이어 붙인 뒤 넣어야 한다. Kubernetes API로 Pod 로그를 읽으면 이어진 한 줄로 온다. kind에서 헤더 이름이 16,000자인 요청을 하나 보내 두 쪽을 다 확인했다([기록](../../experiments/probe-coraza-policy-reload/results/kind-long-line.txt)).
 - 감사 로그 설정은 local 오버레이(`deploy/overlays/local/coraza.yaml`)에 넣었다.
   - `CORAZA_AUDIT_ENGINE=On`: 모든 요청을 남긴다. 이미지 기본값 `RelevantOnly`는 규칙에 걸렸거나 응답 상태가 기본 패턴 `^(?:5|4[0-9][0-35-9])`(5xx, 그리고 404·414처럼 끝자리가 4인 것을 뺀 4xx)에 맞는 요청만 남긴다. 기본값으로 띄운 이미지에 요청 7건을 보냈을 때 감사 기록은 차단된 2건(403)과 500 응답 2건, 모두 4건이었다. 200으로 통과한 3건은 남지 않았다. 정상 요청이 허용됐는지 로그로 확인하려면 `On`이어야 한다. `On`에서는 같은 7건이 모두 남았다.
-  - `CORAZA_AUDIT_LOG_PARTS=ABFHZ`: 걸린 규칙은 H의 `messages[].error_message`에 규칙마다 한 줄로 남는다. 요청·응답 본문(C, E, I)과 업로드 파일 정보(J)는 판정에 쓰지 않으므로 기본값 `ABIJDEFHZ`에서 뺐다. 기본값에서는 500 응답의 본문(E)이 기록에 들어갔다. 본문을 빼도 메시지에는 규칙에 걸린 인자 값이 남는다(`[data "Matched Data: … found within ARGS:json.email: …"]`, 값마다 280바이트까지). 이 모듈은 규칙 ID만 옮기고 이 값은 저장하지 않지만, 원본 표준 출력에는 남는다.
+  - `CORAZA_AUDIT_LOG_PARTS=ABFHZ`: 걸린 규칙은 H의 `messages[].error_message`에 규칙마다 한 줄로 남는다. 요청·응답 본문(C, E, I)과 업로드 파일 정보(J)는 판정에 쓰지 않으므로 기본값 `ABIJDEFHZ`에서 뺐다. 기본값에서는 500 응답의 본문(E)이 기록에 들어갔다. 본문을 빼도 메시지에는 규칙에 걸린 인자 값이 남는다(`[data "Matched Data: … found within ARGS:json.email: …"]`, 값마다 280바이트까지). 이 값은 `matched_data`로 저장한다(아래 "필드 대응").
   - 규칙 ID를 구조화된 필드(`data.id`)로 주는 K는 넣지 않는다. H와 K를 같이 켜면 Coraza v3.8.1은 걸린 값마다 그 규칙의 메시지 전체를 다시 넣어, 기록 크기가 걸린 값 수의 제곱으로 는다. 공격 값이 든 인자 200개(19,689바이트) 요청 하나의 감사 줄이 약 98MB였고, 300개 요청 하나로 Coraza가 그때의 메모리 한도(256MB)를 넘어 죽었다. K를 빼면 같은 300개 요청의 최고 메모리가 72MiB였다([실험](../../experiments/probe-coraza-large-request/README.md)). H를 빼고 K만 두면 막은 규칙을 알 수 없고, 걸린 값마다 규칙 원문이 들어가 기록도 더 크다. 업스트림 커밋 7e3e75e가 이 반복을 없앴지만 지금 이미지의 v3.8.1에는 없다. 그 수정이 든 버전에서 K를 다시 켜면 같은 규칙의 둘째 메시지부터 `error_message`가 비어 파서가 줄을 거절하므로, 이미지를 올려도 K는 켜지 않는다.
   - 위 두 값으로 띄운 이미지(uid 1000, 권한은 `NET_BIND_SERVICE`만)에서 감사 로그가 표준 출력에 나오는 것을 Docker로 확인했다([실험](../../experiments/probe-coraza-policy-reload/README.md)). 로컬 kind 클러스터에서는 부분이 `ABFHKZ`였을 때 200으로 통과한 요청과 규칙 ID가 감사 로그에 남고 요청·응답 본문은 남지 않았다. `ABFHZ`로 바꾼 뒤에도 통과한 요청과 규칙 ID가 kind의 감사 로그에 남는 것을 확인했다([기록](../../experiments/probe-coraza-policy-reload/results/kind-replan.txt)). 본문이 남지 않는 것은 Docker에서만 확인했다.
 - 형식은 JSON이다. Coraza에도 OCSF 출력이 있지만 AWS 로그 변환기가 어차피 필요하고, 이미지의 Coraza(v3.8.1)에는 OCSF 형식에서 부분 설정에 따라 panic하는 결함(GHSA-94qx-v882-xgh3)이 있어 쓰지 않는다(근거 4-6절). 지금 부분 설정(H는 있고 K는 없음)이 바로 그 조건이므로 형식을 OCSF로 바꾸면 안 된다. JSON 형식은 이 결함의 대상이 아니다.
@@ -62,6 +62,7 @@
 | `terminating_rule_type`     | 없음                                                                                        | `terminatingRuleType`                                                                                                         |
 | `terminating_group_rule_id` | 없음                                                                                        | 규칙 그룹이 요청을 끝냈을 때 그 그룹의 `terminatingRule.ruleId`(아래)                                                         |
 | `matched_rules`             | 차단한 규칙을 뺀 `messages[]`의 규칙 ID(아래)                                               | `nonTerminatingMatchingRules[]`, `ruleGroupList[].nonTerminatingMatchingRules[]`, 요청을 끝내지 않은 그룹의 `terminatingRule` |
+| `matched_data`              | `messages[]`마다 규칙 ID와 걸린 값(아래)                                                    | `terminatingRuleMatchDetails[]`, 규칙마다 `ruleMatchDetails[]`의 `matchedData[]`(아래)                                        |
 | `rate_based_rules`          | 없음                                                                                        | `rateBasedRuleList[]`의 `rateBasedRuleId`, 이름, `limitKey`, `maxRateAllowed`, `evaluationWindowSec`                          |
 | `labels`                    | 없음                                                                                        | `labels[].name`                                                                                                               |
 | `http_method`               | `request.method`                                                                            | `httpRequest.httpMethod`                                                                                                      |
@@ -75,6 +76,9 @@
 - Coraza
   - 규칙 ID는 `error_message`에서 마지막에 나오는 `[id "…"]`로 읽는다. 앞쪽의 규칙 문구에는 요청 값이 그대로 들어갈 수 있어(921180의 `HTTP Parameter Pollution (…)`에는 인자 이름이 들어간다. 지금 검사 수준에서는 돌지 않는 규칙이다) 첫 번째를 쓰면 공격자가 규칙 ID를 꾸밀 수 있다. 그 뒤에 나오는 요청 값(`[data "…"]` 등)은 Coraza가 따옴표를 `\"`로 바꿔 이 모양이 되지 않는다. 요청 세트 v0를 관측·차단 상태로 한 번씩 보낸 484건에서 이렇게 읽은 규칙과 K의 `data.id`(중복 제외)가 모두 같았다([실험](../../experiments/probe-coraza-large-request/README.md)).
   - `matched_rules`에는 규칙마다 한 건이 들어간다. 한 규칙에 여러 값이 걸려도 한 건이다.
+  - `matched_data`는 `error_message`의 규칙 ID 뒤에 나오는 `[data "…"]`로 읽는다. `[data "`를 바로 찾지 않고 규칙 ID부터 항목을 차례로 읽는다. 요청 값이 `[data `로 끝나면 Coraza가 닫는 따옴표와 붙어 새 항목의 시작처럼 보이고, 그것을 쓰면 저장한 값이 뒤의 고정 문구로 바뀌기 때문이다. Coraza가 값을 적을 때 바꾼 글자(`\"`, `\n`, `\x00` 등)는 되돌린다. CRS 규칙은 대부분 `Matched Data: 걸린 조각 found within 위치: 그 위치의 값` 모양으로 적는다. 조각과 위치에도 요청 값이 들어가 어디서 나뉘는지 믿을 수 없으므로 나누지 않고 문구 그대로 둔다.
+  - 규칙 하나가 여러 값에 걸리면 `matched_data`에는 `[data "…"]`의 값 하나만 둔다. 보통은 처음 걸린 값이고 나머지는 원본에 `[data_match_1 "…"]`로 이어진다. 인자를 도는 순서가 정해져 있지 않아(Go `map`, Coraza v3.8.1 소스), 같은 요청도 여러 인자가 한 규칙에 걸리면 남는 값이 다를 수 있다. 조건을 여럿 이은 규칙(chain)은 마지막에 걸린 값이다(Coraza 소스로만 확인). 인자를 많이 넣은 요청 하나가 저장량을 늘리지 못하게 한 것이다. 대신 같은 규칙에 걸리는 평범한 값을 함께 보내면, 공격 값이 그 규칙의 값으로 남지 않을 수 있다.
+  - 값 앞을 길게 채운 요청이 규칙에 걸리면 뒤쪽의 공격 부분은 280바이트에서 잘려 남지 않는다. 942100처럼 조각이 `s&1c` 같은 내부 표기인 규칙이면 무엇이 걸렸는지 `matched_data`로는 알 수 없다.
   - 감사 로그에는 규칙마다 차단했는지를 나타내는 필드가 없다. `is_interrupted`가 참일 때, `error_message`가 `[client "…"] Coraza: Access denied`로 시작하는 첫 메시지의 규칙을 차단 규칙으로 본다. 메시지 뒤쪽에는 요청 값이 들어가므로(`[data "Matched Data: …"]`) 앞부분에만 맞춘다. 그런 메시지가 없으면 `terminating_rule_id`는 null이다.
   - 이 판정은 Coraza의 메시지 문구에 기댄다. 문구가 바뀌면 차단 규칙이 경고 없이 null이 된다. 같은 표준 출력의 Caddy 줄(`"msg":"WAF rule violation detected"`)에는 `unique_id`(감사 로그의 `transaction.id`와 같다), `rule_id`, `"action":"deny"`가 구조화돼 있다. 두 줄을 이어 읽어야 해서 지금은 쓰지 않는다. 재검증은 `BLOCK`인데 `terminating_rule_id`가 null인 이벤트를 막힌 것으로 세되, 바꾼 규칙이 막은 것으로 치지 않는다. 본문 한도(128KiB)에 걸려 413으로 막힌 요청도 이렇게 남는다. 막았다는 메시지가 없고, 본문을 보기 전에 걸린 규칙만 `matched_rules`에 있다.
   - CRS 기본 설정(이상 점수 방식)에서는 차단을 949110 같은 평가 규칙이 내리고, 실제로 걸린 탐지 규칙(942100 등)은 `matched_rules`에 들어간다. 재검증은 요청을 막은 규칙 하나만 보므로 이 방식에는 맞지 않는다. 로컬 Coraza는 규칙마다 바로 막게 설정해 쓴다([WAF 어댑터](waf-adapter.md)).
@@ -89,7 +93,8 @@
   - `rateBasedRuleList`는 Web ACL에서 평가한 속도 기반 규칙 전부다. 이 요청이 속도 규칙에 막혔는지는 `terminating_rule_type = 'RATE_BASED'`로 본다. 평가하지 못한 규칙은 `rateBasedRuleId`가 `NO_EVALUATION_PERFORMED`다.
   - `evaluationWindowSec`가 문서 예시에 문자열로 나온다. 정수와 숫자로 된 문자열을 모두 받고 그 밖의 값은 null로 둔다.
   - `labels`는 AWS가 처음 100개만 남긴다.
-  - 옮기지 않는 것: `excludedRules`(규칙 그룹 안의 규칙을 제외했을 때의 목록. 필드 설명으로는 제외한 규칙에 걸린 것이 여기 남는 것으로 읽히지만 확인하지 못했다. 이 저장소의 Terraform은 규칙 제외를 쓰지 않는다), `terminatingRuleMatchDetails`·`ruleMatchDetails`(일치한 요청 값), 헤더 전체, `country`.
+  - 걸린 값은 SQL 주입과 XSS 규칙에만 남는다([필드 설명](https://docs.aws.amazon.com/waf/latest/developerguide/logging-fields.html)). 그 밖의 규칙에 걸린 요청은 `matched_data`가 비어 있다. 값은 조각 배열로 오고([예시](https://docs.aws.amazon.com/waf/latest/developerguide/logging-examples.html)의 `["10", "AND", "1"]`) 빈칸으로 이어 저장한다. 규칙 하나에 걸린 조건이 여럿이면 모두 잇는다. 규칙 그룹이 막은 요청은 예시에서 값이 최상위 `terminatingRuleMatchDetails`에만 있어, 그룹 안에서 끝낸 규칙을 알면 그 규칙의 값으로 둔다. 두 문서에 길이 한도가 없어 Coraza와 맞춰 280자에서 자른다. 위치(`location`)는 옮기지 않는다. 관리형 규칙은 이름에 위치가 있고(`SQLi_BODY`), JSON 본문이면 AWS가 `UNKNOWN`으로 적는다(문서 예시). 실제 로그로는 확인하지 못했다.
+  - 옮기지 않는 것: `excludedRules`(규칙 그룹 안의 규칙을 제외했을 때의 목록. 필드 설명으로는 제외한 규칙에 걸린 것이 여기 남는 것으로 읽히지만 확인하지 못했다. 이 저장소의 Terraform은 규칙 제외를 쓰지 않는다), 헤더 전체, `country`.
 
 ## 처리 규칙
 
@@ -111,9 +116,11 @@
 
 ## 공격자가 쓴 값
 
-- `path`, `query`, `test_id`는 요청을 보낸 쪽이 쓴 문자열이다. 이 모듈은 이 값을 해석하지 않고 정해진 열에 그대로 넣는다.
+- `path`, `query`, `test_id`, `matched_data`의 `text`는 요청을 보낸 쪽이 쓴 문자열이다. 이 모듈은 이 값을 해석하지 않고 정해진 열에 넣는다. `matched_data`만 "필드 대응"에 적은 대로 바뀐 글자를 되돌리고, 조각을 잇고, 자른다.
+- `matched_data`는 막은 규칙과 걸리기만 한 규칙의 값을 모두 넣는다. `matched_rules`와 나눠, 규칙만 읽는 쪽(재검증, 바꿀 규칙 정하기)이 요청 값을 받지 않게 했다. V10 전에 저장한 이벤트는 비어 있다.
+- Coraza의 `matched_data`에는 걸린 조각만이 아니라 그 조각이 든 인자의 값도 이어서 들어간다. Coraza가 문구 전체를 280바이트에서 자른다. 비밀번호나 토큰 칸의 값이 규칙에 걸리면 그 값도 저장된다. 지금은 실습 앱에 보낸 시험 요청만 다뤄 가리지 않는다. 실제 사용자의 요청을 받게 되면 가리는 방법을 먼저 정한다.
 - 거절 로그(WARN)에는 형식, 줄 번호, 정해진 이유 문구만 남긴다. 로그 값과 JSON 파서의 오류 메시지는 넣지 않는다.
-- 이 값을 LLM에 넘길 때의 처리는 분석 단계에서 정한다. 로그에 심긴 지시문이 잘못된 대응을 유도하는 위협은 허용 템플릿과 결정적 검증기가 막는다(근거 5-7절). 이 모듈은 그 일을 하지 않는다.
+- 모델에 주는 요청 값은 경로, 쿼리, `matched_data`까지다(근거 4-6절). 사건의 [근거](waf-incident.md)에 이 값들이 들어간다. LLM에 넘길 때의 처리는 분석 단계에서 정한다. 로그에 심긴 지시문이 잘못된 대응을 유도하는 위협은 허용 템플릿과 결정적 검증기가 막는다(근거 5-7절). 이 모듈은 그 일을 하지 않는다.
 
 ## 아직 하지 않은 것
 

@@ -3,6 +3,7 @@ package io.github.gumwoo.defenseloop.waflog;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import io.github.gumwoo.defenseloop.waflog.WafEvent.MatchedData;
 import io.github.gumwoo.defenseloop.waflog.WafEvent.MatchedRule;
 import io.github.gumwoo.defenseloop.waflog.WafEvent.RateBasedRule;
 import io.github.gumwoo.defenseloop.waflog.WafEvent.RequestSummary;
@@ -75,6 +76,49 @@ class AwsWafLogParserTest {
         assertThat(event.request().query()).as("empty args").isNull();
     }
 
+    /** 모양은 AWS WAF 개발자 안내서의 로그 예시를 따른다. */
+    @Test
+    void requestValuesThatMatchedARuleAreKept() {
+        String counted = with(json(1), r -> {
+            addDetail((ObjectNode) r.get("nonTerminatingMatchingRules").get(0), "ruleMatchDetails", "10", "AND", "1");
+            ObjectNode inGroup = (ObjectNode) r.get("ruleGroupList")
+                    .get(0)
+                    .get("nonTerminatingMatchingRules")
+                    .get(0);
+            addDetail(inGroup, "ruleMatchDetails", "a\u0000b");
+            addDetail(inGroup, "ruleMatchDetails", "x".repeat(300));
+        });
+        String blockedByRule = with(json(0), r -> {
+            r.put("terminatingRuleId", "lab-xss");
+            addDetail(r, "terminatingRuleMatchDetails", "<", "script");
+        });
+        String blockedByGroup = with(json(2), r -> addDetail(r, "terminatingRuleMatchDetails", "<", "frameset"));
+        Consumer<ObjectNode> inTheGroup = r -> {
+            ObjectNode rule = (ObjectNode) r.get("ruleGroupList").get(0).get("terminatingRule");
+            addDetail(rule, "ruleMatchDetails", "<", "frameset");
+        };
+        String blockedByGroupWithDetailsInside = with(json(2), inTheGroup);
+        String blockedByGroupWithDetailsInBoth = with((ObjectNode) JSON.readTree(blockedByGroup), inTheGroup);
+
+        assertThat(parser.parse(counted).orElseThrow().matchedData())
+                .containsExactly(
+                        new MatchedData("lab-sqli-count", "10 AND 1"),
+                        new MatchedData("SQLi_QUERYARGUMENTS", "a\uFFFDb " + "x".repeat(276)));
+        assertThat(parser.parse(blockedByRule).orElseThrow().matchedData())
+                .containsExactly(new MatchedData("lab-xss", "< script"));
+        for (String line : List.of(blockedByGroup, blockedByGroupWithDetailsInside, blockedByGroupWithDetailsInBoth)) {
+            assertThat(parser.parse(line).orElseThrow().matchedData())
+                    .containsExactly(new MatchedData("CrossSiteScripting_BODY", "< frameset"));
+        }
+        assertThat(fixture(2).matchedData()).as("null details").isEmpty();
+    }
+
+    private static void addDetail(ObjectNode rule, String field, String... matchedData) {
+        ArrayNode details = rule.get(field) instanceof ArrayNode existing ? existing : rule.putArray(field);
+        ArrayNode pieces = details.addObject().put("location", "BODY").putArray("matchedData");
+        List.of(matchedData).forEach(pieces::add);
+    }
+
     @Test
     void attackerControlledValuesNeverRejectTheRecord() {
         String line = with(json(0), r -> {
@@ -126,9 +170,10 @@ class AwsWafLogParserTest {
         String line = with(json(1), r -> {
             ObjectNode group = ((ArrayNode) r.get("ruleGroupList")).addObject();
             group.put("ruleGroupId", "AWS#AWSManagedRulesCommonRuleSet");
-            group.putObject("terminatingRule")
+            ObjectNode rule = group.putObject("terminatingRule")
                     .put("ruleId", "SizeRestrictions_BODY")
                     .put("action", "BLOCK");
+            addDetail(rule, "ruleMatchDetails", "x");
             group.putArray("nonTerminatingMatchingRules");
         });
 
@@ -138,6 +183,7 @@ class AwsWafLogParserTest {
         assertThat(event.terminatingGroupRuleId()).isNull();
         assertThat(event.matchedRules())
                 .contains(new MatchedRule("SizeRestrictions_BODY", "BLOCK", null, "AWS#AWSManagedRulesCommonRuleSet"));
+        assertThat(event.matchedData()).contains(new MatchedData("SizeRestrictions_BODY", "x"));
     }
 
     private static final MatchedRule SQLI_GROUP_RULE =
