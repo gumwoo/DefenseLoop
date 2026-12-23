@@ -16,6 +16,11 @@ output "web_acl_arn" {
   value = aws_wafv2_web_acl.main.arn
 }
 
+output "waf_executor_role_arn" {
+  description = "WAF executor가 쓸 역할. AWS 프로필의 role_arn에 넣는다."
+  value       = aws_iam_role.waf_executor.arn
+}
+
 output "waf_log_group" {
   description = "WAF 로그 그룹. destroy 전에 결과를 내보낸다."
   value       = aws_cloudwatch_log_group.waf.name

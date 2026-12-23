@@ -543,18 +543,20 @@ class ResponseWorker {
             handOver(job, ROLLING_BACK, "WAF 정책을 되돌렸는지 알 수 없음. 지금 정책 확인 필요");
             return;
         }
-        if (result instanceof ChangeResult.Applied restored) {
-            transaction.executeWithoutResult(status -> {
-                succeed(job);
-                policies.add(Kind.ROLLED_BACK, applied.assetId(), job.incidentId(), restored.current());
-                if (progress.retestId() == null) { // 정책이 켜지지 않아 재검증까지 가지 못했다.
-                    move(job, ROLLING_BACK, MANUAL_REQUIRED, "변경 전 정책으로 되돌림. 원인 확인 필요");
-                } else {
-                    move(job, ROLLING_BACK, ROLLED_BACK, "변경 전 정책으로 되돌림");
-                }
-            });
-        } else {
-            handOver(job, ROLLING_BACK, "적용한 뒤 다른 쪽이 WAF 정책을 바꿔 되돌리지 않음");
+        switch (result) {
+            case ChangeResult.Applied restored ->
+                transaction.executeWithoutResult(status -> {
+                    succeed(job);
+                    policies.add(Kind.ROLLED_BACK, applied.assetId(), job.incidentId(), restored.current());
+                    if (progress.retestId() == null) { // 정책이 켜지지 않아 재검증까지 가지 못했다.
+                        move(job, ROLLING_BACK, MANUAL_REQUIRED, "변경 전 정책으로 되돌림. 원인 확인 필요");
+                    } else {
+                        move(job, ROLLING_BACK, ROLLED_BACK, "변경 전 정책으로 되돌림");
+                    }
+                });
+            case ChangeResult.Conflict conflict -> handOver(job, ROLLING_BACK, "적용한 뒤 다른 쪽이 WAF 정책을 바꿔 되돌리지 않음");
+            case ChangeResult.NotApplicable notApplicable ->
+                handOver(job, ROLLING_BACK, "변경 전 정책으로 되돌리지 못함: " + notApplicable.reason());
         }
     }
 

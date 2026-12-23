@@ -10,7 +10,7 @@ public sealed interface ChangeResult {
     record Conflict() implements ChangeResult {}
 
     /**
-     * 지금 정책에는 이 변경을 할 수 없다. 다시 시도해도 같다.
+     * 지금은 이 변경을 할 수 없다. 자동으로 다시 시도하지 않고 사람이 사유를 본다.
      *
      * @param reason 감사 기록에 남길 수 있는 문구. 정책이나 로그에서 온 값은 넣지 않는다
      */

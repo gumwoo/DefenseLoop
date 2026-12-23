@@ -44,7 +44,7 @@
 | `VERIFYING`       | `MANUAL_REQUIRED` | 확인하는 동안 다른 쪽이 정책을 바꿈, 재검증 결과를 알 수 없거나 사람이 판단해야 함                                                                                                   |
 | `RESOLVED`        | `ROLLING_BACK`    | 승인된 롤백 요청                                                                                                                                                                     |
 | `ROLLING_BACK`    | `ROLLED_BACK`     | 지금 사양이 우리가 적용한 것과 같은지 해시로 보고 스냅샷으로 되돌림                                                                                                                  |
-| `ROLLING_BACK`    | `MANUAL_REQUIRED` | 현재 사양이 우리가 적용한 사양과 달라 자동 롤백하지 않음, 되돌린 결과를 모름, 전파 대기 시간 초과로 되돌림(켜지지 않은 원인을 사람이 확인)                                           |
+| `ROLLING_BACK`    | `MANUAL_REQUIRED` | 현재 사양이 우리가 적용한 사양과 달라 자동 롤백하지 않음, WAF가 되돌리기를 거절함, 되돌린 결과를 모름, 전파 대기 시간 초과로 되돌림(켜지지 않은 원인을 사람이 확인)                  |
 | `MANUAL_REQUIRED` | `TRIAGED`         | 사람이 재분석을 요청                                                                                                                                                                 |
 | `MANUAL_REQUIRED` | `RESOLVED`        | 사람이 처리 완료로 닫음                                                                                                                                                              |
 

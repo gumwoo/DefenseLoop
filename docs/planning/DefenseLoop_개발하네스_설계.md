@@ -81,12 +81,13 @@
 | `evidence` | 근거 저장, 검색 결과 ID 체계 | — |
 | `analysis` | 분석 에이전트 호출, LLM 출력 수신·저장, 검증기 호출과 전이 | `incident`, `evidence`, `validation` |
 | `validation` | 결정적 검증기, 허용 템플릿 | `evidence`, `contract`(계약에서 생성한 타입) |
-| `execution` | WAF·GitOps·NetworkPolicy 어댑터, reconcile | `validation::approved-plan`(named interface), `kubernetes` |
+| `execution` | WAF·GitOps·NetworkPolicy 어댑터, reconcile | `validation::approved-plan`(named interface), `kubernetes`, `aws` |
 | `response` | 바꿀 규칙 계산, 적용·재검증·롤백 워커, 작업 완료와 사건 전이를 한 트랜잭션에 묶기(ADR-001) | `jobs`, `incident`, `evidence`, `waflog`, `execution`, `validation`, `audit` |
 | `jobs` | 작업 큐, lease, heartbeat | — |
 | `collector` | KEV·EPSS·cvelistV5·NVD 수집 | `evidence` |
 | `waflog` | WAF 로그(Coraza, AWS WAF) 가져오기·정규화·저장 | `kubernetes` |
 | `kubernetes` | Kubernetes API에 붙는 HTTP 클라이언트. 계정(토큰)은 부르는 모듈이 정한다 | — |
+| `aws` | AWS API에 서명해 붙는 HTTP 클라이언트. 자격 증명은 부르는 모듈이 정한다 | — |
 | `audit` | 감사 기록 | — |
 | `auth` | 콘솔 로그인, 역할, 콘솔 주소 제한 | — |
 

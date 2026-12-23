@@ -2,6 +2,16 @@ data "aws_caller_identity" "current" {}
 
 data "aws_region" "current" {}
 
+# 고정한 버전에 든 규칙의 이름과 기본 동작. 없는 이름으로 덮어쓰면 AWS가 오류 없이 무시하므로 이름을 손으로 적지 않는다.
+data "aws_wafv2_managed_rule_group" "main" {
+  for_each = { for group in var.managed_rule_groups : group.name => group.version }
+
+  name         = each.key
+  vendor_name  = "AWS"
+  scope        = "REGIONAL"
+  version_name = each.value
+}
+
 resource "aws_wafv2_web_acl" "main" {
   name  = "${local.name}-acl"
   scope = "REGIONAL"
@@ -10,34 +20,83 @@ resource "aws_wafv2_web_acl" "main" {
     allow {}
   }
 
+  # 어느 정책이 켜져 있는지 묻는 표지 규칙. WAF executor는 정책을 바꿀 때 search_string도 새로 정하고,
+  # 그 값을 헤더로 보내 418이 오면 새 정책이 켜진 것으로 본다. 다른 규칙보다 먼저 봐야 한다.
+  rule {
+    name     = "defenseloop-policy-probe"
+    priority = 0
+
+    action {
+      block {
+        custom_response {
+          response_code = 418
+        }
+      }
+    }
+
+    statement {
+      byte_match_statement {
+        search_string         = "initial"
+        positional_constraint = "EXACTLY"
+
+        field_to_match {
+          single_header {
+            name = "x-defenseloop-policy-sha256"
+          }
+        }
+
+        text_transformation {
+          priority = 0
+          type     = "NONE"
+        }
+      }
+    }
+
+    visibility_config {
+      cloudwatch_metrics_enabled = true
+      metric_name                = "defenseloop-policy-probe"
+      sampled_requests_enabled   = true
+    }
+  }
+
   dynamic "rule" {
     for_each = var.managed_rule_groups
 
     content {
-      name     = rule.value
-      priority = rule.key
+      name     = rule.value.name
+      priority = rule.key + 1
 
       override_action {
-        dynamic "none" {
-          for_each = var.managed_rules_count_only ? [] : [1]
-          content {}
-        }
-        dynamic "count" {
-          for_each = var.managed_rules_count_only ? [1] : []
-          content {}
-        }
+        none {}
       }
 
       statement {
         managed_rule_group_statement {
-          name        = rule.value
+          name        = rule.value.name
           vendor_name = "AWS"
+          version     = rule.value.version
+
+          # 기본 동작이 Block인 규칙을 하나씩 Count로 덮어쓴다. WAF executor는 여기 적힌 규칙만 바꾼다.
+          # 기본 동작이 Block이 아닌 규칙은 provider가 block을 빈 목록이 아니라 null로 준다.
+          dynamic "rule_action_override" {
+            for_each = var.managed_rules_count_only ? [
+              for r in data.aws_wafv2_managed_rule_group.main[rule.value.name].rules : r.name if r.action[0].block != null
+            ] : []
+
+            content {
+              name = rule_action_override.value
+
+              action_to_use {
+                count {}
+              }
+            }
+          }
         }
       }
 
       visibility_config {
         cloudwatch_metrics_enabled = true
-        metric_name                = rule.value
+        metric_name                = rule.value.name
         sampled_requests_enabled   = true
       }
     }

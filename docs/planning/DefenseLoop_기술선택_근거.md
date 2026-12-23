@@ -169,7 +169,7 @@
 ### 2-7. 워크로드 ID·시크릿: EKS Pod Identity + AWS Secrets Store CSI Provider
 
 - **이유**
-  - 안전: executor 서비스 계정을 WAF / GitOps / NetworkPolicy 3개로 나누고 각각 다른 권한을 준다. WAF executor는 특정 Web ACL ARN의 `GetWebACL`·`UpdateWebACL`만 갖는다.
+  - 안전: executor 서비스 계정을 WAF / GitOps / NetworkPolicy 3개로 나누고 각각 다른 권한을 준다. WAF executor는 특정 Web ACL ARN의 `GetWebACL`·`UpdateWebACL`만 갖는다. 관리형 규칙 그룹을 쓰면 `managedruleset` 리소스의 `UpdateWebACL`도 필요하다([공개 사례](https://github.com/aws-samples/amazon-cloudfront-waf-secretsmanager/issues/3), 미니 스택 회차에서 확인).
   - Pod Identity는 세션 태그(네임스페이스·서비스 계정)로 IAM 조건을 걸 수 있다. 역할이 잘못 공유돼도 권한이 넓어지지 않는다(확인, EKS 문서).
   - ASCP는 시크릿을 파일로 마운트해서 Kubernetes Secret 사본이 etcd에 남지 않는다.
 - **선택하지 않은 대안**: IRSA는 세션 태그를 지원하지 않는다. External Secrets Operator는 K8s Secret으로 동기화하고, 2025-08 유지보수 인력 부족으로 릴리스를 멈춘 이력이 있다(현재 재개).
@@ -195,6 +195,8 @@
     - `LockToken` 낙관적 잠금. 다른 변경이 끼어들면 `WAFOptimisticLockException`(확인).
     - 변경 전파는 수 초~수 분(확인).
     - Count 모드로 운영 트래픽을 먼저 관측하라고 권장한다(확인).
+  - 호출 방법: AWS SDK는 서명과 자격 증명에만 쓰고 `GetWebACL`·`UpdateWebACL`은 JSON 그대로 주고받는다. WAFV2 클라이언트는 자기가 모르는 필드를 버려, 설정 전체를 교체할 때 그 설정이 지워진다(ADR-004).
+  - 관리형 규칙 그룹은 버전을 고정한다. 고정하지 않으면 AWS가 기본 버전을 옮길 때 승인한 정책의 규칙이 바뀐다. 고정한 버전도 만료되고, 만료된 뒤에는 AWS가 기본 버전으로 옮기고 다른 변경을 거절하므로 회차 전에 확인한다.
   - Internal ALB 연결: WAF FAQ에 리전 리소스(ALB 등)에서 "internet-facing resources as well as internal resources"를 보호할 수 있다고 적혀 있다(확인). 실제 연결은 미니 스택 회차(개발계획 3단계)에서 apply로 실측한다. 1단계에서는 연결까지 들어간 `plan`만 만들었다(`infra/terraform/mini-stack`).
 - **비용(확인)**
   - 2027-01-31 사용분까지: Web ACL 5 USD/월 + 룰당 1 USD/월 + 100만 요청당 0.60 USD.
@@ -393,10 +395,10 @@
 
 - **결정**
   - go-ftw cloud mode는 WAF 로그를 보지 않고 HTTP 상태 코드(차단 403 / 통과 2xx)만으로 판정한다(확인). 그래서 판정에는 쓰지 않는다.
-  - 최종 판정은 WAF 로그 기준(확인, AWS WAF 로그 필드 문서): 시험 ID 헤더로 요청과 로그를 묶고, 바꾼 규칙이 막았다는 것은 `action = BLOCK` + `terminatingRuleId`가 기대 규칙일 때만 센다. 상태 코드 403만 보면 애플리케이션 자체의 403과 섞인다. go-ftw는 요청 실행·1차 확인용이다.
+  - 최종 판정은 WAF 로그 기준(확인, AWS WAF 로그 필드 문서): 시험 ID 헤더로 요청과 로그를 묶고, 바꾼 규칙이 막았다는 것은 `action = BLOCK` + `terminatingRuleId`(규칙 그룹이 막았으면 그룹 안의 `ruleGroupList[].terminatingRule.ruleId`)가 기대 규칙일 때만 센다. 상태 코드 403만 보면 애플리케이션 자체의 403과 섞인다. go-ftw는 요청 실행·1차 확인용이다.
   - 승인 뒤의 재검증 요청은 go-ftw가 아니라 control-plane이 직접 보낸다(ADR-003). 판정을 로그로 하므로 go-ftw에서 쓸 것은 전송뿐인데, 자동으로 돌리려면 Job 권한과 이미지가 더 필요하다. 요청 세트의 형식은 go-ftw 것을 그대로 쓴다.
   - **재검토 조건**: 요청을 보내는 실행 환경을 control-plane과 나눠야 하면 go-ftw를 Kubernetes Job으로 띄우는 안을 검토한다.
-  - Count 단계: Count 모드에서는 요청이 모두 통과한다. 매칭은 `nonTerminatingMatchingRules`에 `action: count`로 남으므로 이 목록으로 관측한다.
+  - Count 단계: Count 모드에서는 요청이 모두 통과한다. 매칭은 `nonTerminatingMatchingRules`에 `action: COUNT`로 남으므로 이 목록으로 관측한다. 관리형 규칙 그룹의 규칙은 최상위가 아니라 `ruleGroupList[]` 안의 목록에 남는다.
   - 정상 요청 세트: 라이선스와 대표성을 함께 갖춘 공개 정상 HTTP 코퍼스는 찾지 못했다. Juice Shop의 라우트(`server.ts`)와 화면 흐름으로 업무 요청 세트를 만들고(v20.5.0의 `swagger.yml`에는 B2B 주문 `POST /orders` 하나만 있어 OpenAPI로는 만들 수 없다, 확인), 오탐을 잘 일으키는 정상 입력(특수문자 이름, 긴 본문 등)을 따로 넣는다. 생성 규칙으로 라벨을 정하고 manifest(시드, 해시)를 남긴다.
 - **비교 대안**: GoTestWAF를 버전 고정한 외부 기준선으로 한 번 측정한다. 오탐 세트로 정상 요청 통과율도 낸다.
 - **제외**: OWASP CRS 회귀 테스트를 그대로 쓰는 것. CRS 규칙 ID별 기대값으로 짜여 있어 AWS WAF에는 맞지 않는다.

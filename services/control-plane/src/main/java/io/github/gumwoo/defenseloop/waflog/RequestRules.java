@@ -18,13 +18,13 @@ public class RequestRules {
 
     /**
      * @param action WAF가 요청에 내린 동작({@link WafEvent#action})
-     * @param terminatingRuleId 요청을 끝낸 규칙. 없거나 알 수 없으면 null
+     * @param terminatingRuleId 요청을 끝낸 규칙. AWS의 규칙 그룹이 끝냈으면 그룹이 아니라 그 안의 규칙이다. 없거나 알 수 없으면 null
      * @param matchedRuleIds 요청을 끝내지 않고 걸린 규칙
      */
     public record Request(String action, String terminatingRuleId, Set<String> matchedRuleIds) {}
 
     private static final String SELECT = """
-            SELECT test_id, action, terminating_rule_id,
+            SELECT test_id, action, COALESCE(terminating_group_rule_id, terminating_rule_id) AS stopped_by,
                    ARRAY(SELECT rule ->> 'ruleId' FROM jsonb_array_elements(matched_rules) AS rule) AS matched
             FROM waf_event
             """;
@@ -61,7 +61,7 @@ public class RequestRules {
 
     private static Request request(ResultSet rs) throws SQLException {
         Array matched = rs.getArray("matched");
-        return new Request(rs.getString("action"), rs.getString("terminating_rule_id"), Set.copyOf(List.of((String[])
-                matched.getArray())));
+        return new Request(
+                rs.getString("action"), rs.getString("stopped_by"), Set.copyOf(List.of((String[]) matched.getArray())));
     }
 }

@@ -161,6 +161,22 @@ class WafLogIngestTest {
         assertThat(row("attack-xss-001")).containsEntry("terminating_group_rule_id", "CrossSiteScripting_BODY");
     }
 
+    /** 최상위 terminatingRuleId는 그룹을 가리킨다. 그대로 주면 바꾼 규칙이 막은 요청을 다른 규칙이 막은 것으로 본다. */
+    @Test
+    void ruleThatStoppedAnAwsRequestIsTheOneInsideTheGroup() throws IOException {
+        ingest(WafLogFormat.AWS_WAF, Fixtures.text("aws-waf.log"));
+
+        Map<String, List<RequestRules.Request>> requests =
+                requestRules.byTestId(List.of("attack-xss-001", "rate-burst-001"));
+
+        assertThat(requests.get("attack-xss-001"))
+                .extracting(RequestRules.Request::terminatingRuleId)
+                .containsExactly("CrossSiteScripting_BODY");
+        assertThat(requests.get("rate-burst-001"))
+                .extracting(RequestRules.Request::terminatingRuleId)
+                .containsExactly("lab-rate-limit");
+    }
+
     @Test
     void badLinesAreCountedAndTheRestIsStored(CapturedOutput output) throws IOException {
         String[] good = Fixtures.text("aws-waf.log").split("\n");

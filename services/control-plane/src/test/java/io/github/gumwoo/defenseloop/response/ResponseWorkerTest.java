@@ -860,6 +860,20 @@ class ResponseWorkerTest {
         assertThat(stateOf(incident)).isEqualTo("RESOLVED");
     }
 
+    /** 다른 쪽이 정책을 바꿨다고 적으면 사람이 있지도 않은 변경을 찾게 된다. */
+    @Test
+    void refusedRollbackSaysWhy() {
+        Incident incident = appliedLongAgo();
+        waf.propagation(() -> Propagation.PENDING);
+        waf.nextChange(() -> new ChangeResult.NotApplicable("이유"));
+
+        makeDue();
+        runDue();
+
+        assertThat(waf.writes).containsExactly("apply", "rollback");
+        assertHandedOver(incident, "변경 전 정책으로 되돌리지 못함: 이유");
+    }
+
     @Test
     void rollbackDoesNotOverwriteAnotherChange() {
         Incident incident = appliedLongAgo();

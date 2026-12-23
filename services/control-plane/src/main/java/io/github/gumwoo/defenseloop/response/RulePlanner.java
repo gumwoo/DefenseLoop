@@ -73,7 +73,7 @@ class RulePlanner {
                 requestRules.of(evidence.wafEventIdsOf(incidentId)),
                 blocked.get(),
                 normalRequestRules.of(waf.assetId()),
-                waf::canChange);
+                ruleId -> waf.canChange(policy, ruleId));
         int count = plan instanceof Plan.Change found ? found.change().ruleIds().size() : 0;
         return count <= maxRuleChanges
                 ? plan

@@ -17,10 +17,15 @@ public record PolicySnapshot(String spec, String lockToken) {
             .build();
 
     public PolicySnapshot {
-        spec = JSON.writeValueAsString(JSON.readValue(spec, Object.class));
+        spec = canonical(spec);
         if (lockToken.isBlank()) { // 버전 없이 쓰면 다른 변경을 덮어쓸 수 있다.
             throw new IllegalArgumentException("lockToken이 비어 있다");
         }
+    }
+
+    /** 키 순서와 공백을 맞춘 JSON. 내용이 같으면 글자도 같다. */
+    static String canonical(String json) {
+        return JSON.writeValueAsString(JSON.readValue(json, Object.class));
     }
 
     /** spec의 SHA-256. 두 시점의 정책이 같은지는 lockToken이 아니라 이 값으로 본다. */
