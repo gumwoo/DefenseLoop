@@ -88,7 +88,7 @@ python experiments/probe-pod-log-read/run.py experiments/probe-pod-log-read/resu
 ## 남은 문제
 
 - **저장하는 시간에 상한이 없어졌다.** 전에는 7초에 끊겼지만 이제 끝까지 저장한다. 재검증은 워커 스레드 하나에서 돌기 때문에, 그동안 되돌리기를 포함한 다른 작업이 기다린다.
-- 작업의 lease는 2분이다. 지금은 lease가 지난 작업을 다시 가져가지 않으므로 넘겨도 두 번 실행되지 않는다. [4단계에서 다시 가져가기를 붙일 때](../design/job-queue.md)는 저장하는 동안에도 lease를 연장해야 한다.
+- 작업의 lease는 2분이다. 지금은 lease가 지난 작업을 다시 가져가지 않으므로 넘겨도 두 번 실행되지 않는다. 다시 가져가기를 붙일 때는 저장하는 동안에도 lease를 연장해야 한다. (4단계에서 붙였다. 지금 규칙은 [작업 복구](../design/job-recovery.md)에 있다.)
 
 ## 재발 방지
 

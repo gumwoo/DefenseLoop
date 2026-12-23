@@ -30,6 +30,11 @@ public record PolicySnapshot(String spec, String lockToken) {
 
     /** spec의 SHA-256. 두 시점의 정책이 같은지는 lockToken이 아니라 이 값으로 본다. */
     public String sha256() {
-        return Sha256.hex(spec.getBytes(StandardCharsets.UTF_8));
+        return sha256(spec);
+    }
+
+    /** 아직 쓰지 않아 lockToken이 없는 사양의 해시. 쓴 뒤에 읽은 {@link #sha256()}과 같다. */
+    static String sha256(String spec) {
+        return Sha256.hex(canonical(spec).getBytes(StandardCharsets.UTF_8));
     }
 }

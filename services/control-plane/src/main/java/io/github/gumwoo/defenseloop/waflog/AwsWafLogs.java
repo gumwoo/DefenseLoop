@@ -40,7 +40,7 @@ final class AwsWafLogs implements WafLogSource {
 
     /**
      * @param logGroup 이 Web ACL의 로그만 담는 로그 그룹의 이름
-     * @param timeLimit 한 번 부를 때 이 시간이 지나면 다음 페이지를 읽지 않고 다음에 이어 읽는다. 부르는 쪽의 작업 lease보다 넉넉히 짧아야 한다
+     * @param timeLimit 한 번 부를 때 이 시간이 지나면 다음 페이지를 읽지 않고 다음에 이어 읽는다
      */
     AwsWafLogs(
             String assetId,

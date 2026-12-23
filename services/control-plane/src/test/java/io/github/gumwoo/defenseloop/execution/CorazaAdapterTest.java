@@ -6,6 +6,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import io.github.gumwoo.defenseloop.execution.RuleActionChange.Action;
 import java.net.URI;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
@@ -50,6 +51,27 @@ class CorazaAdapterTest {
 
         applied(adapter.apply(second, new RuleActionChange(Action.COUNT, Set.of("941110", "930100"))));
         assertThat(adapter.read().sha256()).isEqualTo(first.sha256());
+    }
+
+    /** 쓴 결과를 모를 때 지금 정책이 우리가 쓰려던 것인지 이 해시로 가린다. 쓰기 전에 계산한 값과 읽은 값이 다르면 가릴 수 없다. */
+    @Test
+    void previewTellsTheHashOfThePolicyThatIsWritten() {
+        PolicySnapshot base = adapter.read();
+        List<RuleActionChange> changes = List.of(
+                BLOCK_SQLI,
+                new RuleActionChange(Action.BLOCK, Set.of("941110", "930100")),
+                new RuleActionChange(Action.COUNT, Set.of("941110", "930100", "942100")));
+        for (RuleActionChange change : changes) {
+            Preview preview = adapter.preview(base, change);
+            assertThat(adapter.read()).isEqualTo(base); // 쓰지 않는다.
+
+            applied(adapter.apply(base, change));
+
+            assertThat(preview).isEqualTo(new Preview.Target(adapter.read().sha256()));
+            base = adapter.read();
+        }
+        assertThat(adapter.preview(base, new RuleActionChange(Action.BLOCK, Set.of("949110"))))
+                .isEqualTo(new Preview.NotApplicable("동작을 바꿀 수 없는 규칙 번호가 있음"));
     }
 
     /** 모두 관측인 정책은 하나뿐이어야 한다. 빈 파일이 남으면 처음 상태와 해시가 달라진다. */
