@@ -22,6 +22,9 @@ final class AwsWafLogs implements WafLogSource {
      */
     private static final Duration MAX_CLOCK_SKEW = Duration.ofMinutes(5);
 
+    /** AWS가 보통 최대라고 하는 10분에 여유를 더했다. 재검증이 로그를 기다리는 시간(max-log-wait)의 기본값과 같다. */
+    private static final Duration MAX_DELAY = Duration.ofMinutes(15);
+
     /** 읽기 시작하는 시각이 이만큼 안에서 같으면 같은 요청의 로그를 다시 보러 온 것이다. */
     private static final Duration SAME_START = Duration.ofMinutes(1);
 
@@ -57,6 +60,21 @@ final class AwsWafLogs implements WafLogSource {
     @Override
     public String assetId() {
         return assetId;
+    }
+
+    @Override
+    public WafLogFormat format() {
+        return WafLogFormat.AWS_WAF;
+    }
+
+    @Override
+    public Duration maxDelay() {
+        return MAX_DELAY;
+    }
+
+    @Override
+    public WafLogSource newReader() {
+        return new AwsWafLogs(assetId, logs, logGroup, timeLimit, clock, ingest);
     }
 
     @Override
@@ -103,7 +121,7 @@ final class AwsWafLogs implements WafLogSource {
                 .map(event -> event.path("message").asString(""))
                 .collect(Collectors.joining("\n"));
         try {
-            ingest.ingest(WafLogFormat.AWS_WAF, new BufferedReader(new StringReader(lines)));
+            ingest.ingest(format(), new BufferedReader(new StringReader(lines)));
         } catch (IOException e) {
             throw new UncheckedIOException(e);
         }

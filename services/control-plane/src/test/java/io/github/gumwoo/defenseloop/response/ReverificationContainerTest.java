@@ -9,13 +9,9 @@ import io.github.gumwoo.defenseloop.execution.CorazaAdapter;
 import io.github.gumwoo.defenseloop.execution.CorazaContainer;
 import io.github.gumwoo.defenseloop.execution.WafAdapter;
 import io.github.gumwoo.defenseloop.incident.PlanApproved;
-import io.github.gumwoo.defenseloop.waflog.WafLogFormat;
+import io.github.gumwoo.defenseloop.waflog.CorazaLog;
 import io.github.gumwoo.defenseloop.waflog.WafLogIngest;
 import io.github.gumwoo.defenseloop.waflog.WafLogSource;
-import java.io.BufferedReader;
-import java.io.IOException;
-import java.io.StringReader;
-import java.io.UncheckedIOException;
 import java.net.URI;
 import java.time.Duration;
 import java.util.List;
@@ -46,8 +42,8 @@ import org.testcontainers.containers.GenericContainer;
             "defenseloop.detection.enabled=true",
             "defenseloop.detection.interval=500ms",
             "defenseloop.detection.gathering=0s",
-            "defenseloop.detection.coraza.waf-asset-id=asset-real-coraza",
-            "defenseloop.detection.coraza.app-asset-id=asset-behind-coraza"
+            "defenseloop.detection.waf-asset-id=asset-real-coraza",
+            "defenseloop.detection.app-asset-id=asset-behind-coraza"
         })
 class ReverificationContainerTest {
 
@@ -77,22 +73,7 @@ class ReverificationContainerTest {
 
         @Bean
         WafLogSource logs(GenericContainer<?> coraza, WafLogIngest ingest) {
-            return new WafLogSource() {
-                @Override
-                public String assetId() {
-                    return ASSET;
-                }
-
-                @Override
-                public void collect(Duration period) {
-                    try {
-                        ingest.ingest(
-                                WafLogFormat.CORAZA_AUDIT_JSON, new BufferedReader(new StringReader(coraza.getLogs())));
-                    } catch (IOException e) {
-                        throw new UncheckedIOException(e);
-                    }
-                }
-            };
+            return CorazaLog.source(ASSET, coraza::getLogs, ingest);
         }
     }
 

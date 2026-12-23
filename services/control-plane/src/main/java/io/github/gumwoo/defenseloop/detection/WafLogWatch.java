@@ -24,9 +24,6 @@ import org.springframework.scheduling.support.TaskUtils;
  */
 class WafLogWatch implements AutoCloseable {
 
-    /** 앞서 읽은 데와 이만큼 겹쳐 읽는다. 로그는 요청이 끝난 뒤에 남고, 이쪽과 WAF의 시계도 조금 다르다. */
-    private static final Duration OVERLAP = Duration.ofMinutes(1);
-
     private static final Logger log = LoggerFactory.getLogger(WafLogWatch.class);
 
     private final WafLogSource logs;
@@ -36,6 +33,9 @@ class WafLogWatch implements AutoCloseable {
     private final InstantSource clock;
     private final ScheduledExecutorService timer = Executors.newSingleThreadScheduledExecutor(
             Thread.ofPlatform().name("waf-log-watch").daemon().factory());
+
+    /** 마지막으로 다 읽은 뒤 처음 읽으려 한 시각. 다 읽었으면 null이다. */
+    private Instant readingSince;
 
     WafLogWatch(WafLogSource logs, WafIncidents incidents, Duration interval, JdbcClient jdbc, InstantSource clock) {
         this.logs = logs;
@@ -63,12 +63,17 @@ class WafLogWatch implements AutoCloseable {
     void run() {
         // DB는 마이크로초로 반올림한다. 그대로 넣으면 읽어 온 시각이 지금보다 뒤가 되어, 처음 읽을 때 기간이 음수가 될 수 있다.
         Instant now = clock.instant().truncatedTo(ChronoUnit.MICROS);
+        if (readingSince == null) {
+            readingSince = now;
+        }
         try {
             logs.collect(Duration.between(startingPoint(now), now));
-            jdbc.sql("UPDATE waf_log_read SET read_until = :now WHERE asset_id = :assetId")
-                    .param("now", now.atOffset(ZoneOffset.UTC))
+            // 여러 번에 나눠 읽었으면 그사이에, 이미 지나온 시각의 로그가 늦게 왔을 수 있다. 끝난 때가 아니라 시작한 때까지 읽은 것으로 친다.
+            jdbc.sql("UPDATE waf_log_read SET read_until = :readingSince WHERE asset_id = :assetId")
+                    .param("readingSince", readingSince.atOffset(ZoneOffset.UTC))
                     .param("assetId", logs.assetId())
                     .update();
+            readingSince = null;
         } catch (RuntimeException e) {
             if (Thread.currentThread().isInterrupted()) {
                 return; // 앱이 꺼지는 중이다.
@@ -93,7 +98,7 @@ class WafLogWatch implements AutoCloseable {
                         """)
                 .param("assetId", logs.assetId())
                 .param("now", now.atOffset(ZoneOffset.UTC))
-                .param("overlap", OVERLAP.toSeconds())
+                .param("overlap", logs.maxDelay().toSeconds())
                 .query(OffsetDateTime.class)
                 .single()
                 .toInstant();

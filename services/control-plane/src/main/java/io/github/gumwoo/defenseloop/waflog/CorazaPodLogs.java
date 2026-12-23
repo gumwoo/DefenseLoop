@@ -19,6 +19,9 @@ import tools.jackson.databind.json.JsonMapper;
  */
 final class CorazaPodLogs implements WafLogSource {
 
+    /** 요청이 끝나면 바로 남고, 요청을 받은 때가 아니라 로그가 남은 때를 기준으로 읽는다. 늦을 까닭이 거의 없어 여유로만 둔 값이다. */
+    private static final Duration MAX_DELAY = Duration.ofMinutes(1);
+
     private static final JsonMapper JSON = JsonMapper.builder().build();
 
     private final String assetId;
@@ -53,6 +56,16 @@ final class CorazaPodLogs implements WafLogSource {
     }
 
     @Override
+    public WafLogFormat format() {
+        return WafLogFormat.CORAZA_AUDIT_JSON;
+    }
+
+    @Override
+    public Duration maxDelay() {
+        return MAX_DELAY;
+    }
+
+    @Override
     public void collect(Duration period) {
         String pods = kubernetes
                 .get()
@@ -83,7 +96,7 @@ final class CorazaPodLogs implements WafLogSource {
         // 못한다. kubelet이 주는 것은 로그 파일 하나(기본 10Mi)까지다.
         byte[] lines = response.getBody().readAllBytes();
         ingest.ingest(
-                WafLogFormat.CORAZA_AUDIT_JSON,
+                format(),
                 new BufferedReader(new InputStreamReader(new ByteArrayInputStream(lines), StandardCharsets.UTF_8)));
         return null;
     }

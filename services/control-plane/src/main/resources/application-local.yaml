@@ -23,6 +23,5 @@ defenseloop:
     normal-request-rules:
       asset-coraza-crs: classpath:policies/coraza-crs-normal-request-rules.json
   detection: # 켜는 것은 따로다(DEFENSELOOP_DETECTION_ENABLED=true)
-    coraza:
-      waf-asset-id: asset-coraza-crs
-      app-asset-id: asset-juice-shop
+    waf-asset-id: asset-coraza-crs
+    app-asset-id: asset-juice-shop

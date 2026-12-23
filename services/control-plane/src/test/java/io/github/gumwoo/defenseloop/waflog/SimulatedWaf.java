@@ -3,12 +3,8 @@ package io.github.gumwoo.defenseloop.waflog;
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpServer;
 import io.github.gumwoo.defenseloop.LoopbackServer;
-import java.io.BufferedReader;
 import java.io.IOException;
-import java.io.StringReader;
-import java.io.UncheckedIOException;
 import java.net.URI;
-import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -53,23 +49,7 @@ public final class SimulatedWaf implements AutoCloseable {
 
     /** 지금까지 남긴 로그를 모두 넣는다. */
     public WafLogSource logs(String assetId, WafLogIngest ingest) {
-        return new WafLogSource() {
-            @Override
-            public String assetId() {
-                return assetId;
-            }
-
-            @Override
-            public void collect(Duration period) {
-                try {
-                    ingest.ingest(
-                            WafLogFormat.CORAZA_AUDIT_JSON,
-                            new BufferedReader(new StringReader(String.join("\n", log))));
-                } catch (IOException e) {
-                    throw new UncheckedIOException(e);
-                }
-            }
-        };
+        return CorazaLog.source(assetId, () -> String.join("\n", log), ingest);
     }
 
     private void handle(HttpExchange exchange) throws IOException {

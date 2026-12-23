@@ -89,7 +89,8 @@ class Tunnel:
         """ALB를 지나 앱까지 닿는지. 앱이 아직 뜨지 않았으면 ALB가 5xx를 준다."""
         conn = http.client.HTTPConnection("127.0.0.1", self.port, timeout=5)
         try:
-            conn.request("GET", "/", headers={"Host": "juice-shop.lab"})
+            # User-Agent가 없으면 AWS 규칙(NoUserAgent_HEADER)에 걸려 앱이 이 요청으로 사건을 만들 수 있다.
+            conn.request("GET", "/", headers={"Host": "juice-shop.lab", "User-Agent": "defenseloop-mini-stack"})
             return conn.getresponse().status < 500
         except OSError, http.client.HTTPException:
             return False
