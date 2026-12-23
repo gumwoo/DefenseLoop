@@ -110,6 +110,10 @@ public final class PlanValidator {
             violations.add(new Violation(Code.MANUAL_REQUIRED_SELECTED, "/templateId"));
             return violations;
         }
+        if (ResponseTemplate.NO_ACTION.equals(result.getTemplateId())) {
+            violations.add(new Violation(Code.NO_ACTION_SELECTED, "/templateId"));
+            return violations;
+        }
         checkResponse(result, context, violations);
         return violations;
     }

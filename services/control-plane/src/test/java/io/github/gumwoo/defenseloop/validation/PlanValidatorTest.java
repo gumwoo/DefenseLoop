@@ -197,6 +197,17 @@ class PlanValidatorTest {
                                 new Violation(Code.ASSET_NOT_REGISTERED, "/impactScope/1"),
                                 new Violation(Code.MANUAL_REQUIRED_SELECTED, "/templateId"))),
                 arguments(
+                        "no action skips the response rules but not the rules before it",
+                        (Consumer<ObjectNode>) a -> {
+                            a.put("templateId", "NO_ACTION").put("uncertainty", "HIGH");
+                            a.putArray("impactScope").add("asset-x");
+                        },
+                        (UnaryOperator<ValidationContext>) c -> new ValidationContext(
+                                c.incidentId(), c.providedEvidenceIds(), c.registeredAssetIds(), null),
+                        List.of(
+                                new Violation(Code.ASSET_NOT_REGISTERED, "/impactScope/0"),
+                                new Violation(Code.NO_ACTION_SELECTED, "/templateId"))),
+                arguments(
                         "every broken rule in order, target kind skipped without a known template",
                         (Consumer<ObjectNode>) a -> {
                             a.put("incidentId", "inc-0002")
@@ -263,13 +274,19 @@ class PlanValidatorTest {
                         edit(a -> a.withArray("findings").get(0).asObject().put(injected, "x")),
                         List.of("/findings/0")),
                 arguments("unknown risk level", edit(a -> a.put("riskLevel", "NONE")), List.of("/riskLevel")),
+                arguments("no incident type", edit(a -> a.remove("incidentType")), List.of("/incidentType")),
+                arguments(
+                        "unknown incident type",
+                        edit(a -> a.put("incidentType", "VULNERABLE_IMAGE")),
+                        List.of("/incidentType")),
                 arguments("template ID as an array", edit(a -> a.putArray("templateId")), List.of("/templateId")),
                 arguments("no finding", edit(a -> a.putArray("findings")), List.of("/findings")),
                 arguments(
                         "several errors in schema order",
-                        "{\"uncertainty\":1,\"impactScope\":1,\"templateId\":1,\"findings\":1,\"riskLevel\":1,\"incidentId\":1}",
+                        "{\"uncertainty\":1,\"impactScope\":1,\"templateId\":1,\"findings\":1,\"riskLevel\":1,\"incidentType\":1,\"incidentId\":1}",
                         List.of(
                                 "/incidentId",
+                                "/incidentType",
                                 "/riskLevel",
                                 "/findings",
                                 "/templateId",
@@ -288,7 +305,13 @@ class PlanValidatorTest {
 
         assertThat(schema.get("properties").propertyNames())
                 .containsExactlyInAnyOrder(
-                        "incidentId", "riskLevel", "findings", "templateId", "impactScope", "uncertainty");
+                        "incidentId",
+                        "incidentType",
+                        "riskLevel",
+                        "findings",
+                        "templateId",
+                        "impactScope",
+                        "uncertainty");
         assertThat(schema.at("/$defs/Finding/properties").propertyNames())
                 .containsExactlyInAnyOrder("field", "value", "evidenceIds");
     }
@@ -319,6 +342,8 @@ class PlanValidatorTest {
                         new PlanValidator(List.of(BLOCK_RULE, new ResponseTemplate(BLOCK_RULE.id(), Set.of("X")))))
                 .isInstanceOf(IllegalStateException.class);
         assertThatThrownBy(() -> new ResponseTemplate("MANUAL_REQUIRED", Set.of("WAF_WEB_ACL")))
+                .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> new ResponseTemplate("NO_ACTION", Set.of("WAF_WEB_ACL")))
                 .isInstanceOf(IllegalArgumentException.class);
         assertThatThrownBy(() -> new ResponseTemplate("waf-block-ip-v1", Set.of()))
                 .isInstanceOf(IllegalArgumentException.class);

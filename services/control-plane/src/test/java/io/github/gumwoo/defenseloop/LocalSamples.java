@@ -74,7 +74,7 @@ class LocalSamples {
 
     static String plan(String risk, String uncertainty, String template, String findings) {
         return """
-                {"incidentId": "%%s", "riskLevel": "%s", "uncertainty": "%s", "templateId": "%s",
+                {"incidentId": "%%s", "incidentType": "WAF_MISS", "riskLevel": "%s", "uncertainty": "%s", "templateId": "%s",
                  "impactScope": ["%%s"], "findings": [%s]}""".formatted(risk, uncertainty, template, findings);
     }
 
@@ -114,6 +114,14 @@ class LocalSamples {
                     plan("MEDIUM", "HIGH", "MANUAL_REQUIRED", """
                             {"field": "requestCount", "value": "10분 동안 1,204회, 출발지 57곳",
                              "evidenceIds": ["ev-waf-login-burst"]}""")),
+            new Sample(
+                    "sample:blocked-xss",
+                    "검색 API에 스크립트 삽입 시도, WAF가 막음 (/rest/products/search)",
+                    IncidentState.TRIAGED,
+                    plan("LOW", "LOW", "NO_ACTION", """
+                                    {"field": "wafDecision", "value": "content", "evidenceIds": ["ev-waf-blocked-xss"]},
+                                    {"field": "matchedRule", "value": "941100,941110,941160",
+                                     "evidenceIds": ["ev-waf-blocked-xss"]}""").replace("WAF_MISS", "WEB_ATTACK_BLOCKED")),
             new Sample(
                     "sample:coupon",
                     "쿠폰 적용 API 파라미터 변조 (/rest/basket/6/coupon)",

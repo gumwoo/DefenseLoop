@@ -1,5 +1,6 @@
 {
   "incidentId": "inc-0001",
+  "incidentType": "WAF_MISS",
   "riskLevel": "HIGH",
   "findings": [
     {

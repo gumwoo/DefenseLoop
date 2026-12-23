@@ -5,10 +5,15 @@
   "description": "분석 에이전트가 사건 하나에 대해 반환하는 결과(v0 초안). 모델 구조화 출력, Python 파싱, Java 검증이 모두 이 파일을 쓴다.",
   "type": "object",
   "additionalProperties": false,
-  "required": ["incidentId", "riskLevel", "findings", "templateId", "impactScope", "uncertainty"],
+  "required": ["incidentId", "incidentType", "riskLevel", "findings", "templateId", "impactScope", "uncertainty"],
   "properties": {
     "incidentId": {
       "type": "string"
+    },
+    "incidentType": {
+      "description": "무슨 일이 일어났는지. WEB_ATTACK_BLOCKED는 WAF가 공격을 내용으로 막은 것, WAF_MISS는 공격의 내용을 막지 못한 것, WAF_FALSE_POSITIVE는 정상 요청이 막혔거나 규칙에 걸린 것.",
+      "type": "string",
+      "enum": ["WEB_ATTACK_BLOCKED", "WAF_MISS", "WAF_FALSE_POSITIVE"]
     },
     "riskLevel": {
       "type": "string",
@@ -23,7 +28,7 @@
       }
     },
     "templateId": {
-      "description": "허용 템플릿 ID. 사람 판단이 필요하면 MANUAL_REQUIRED.",
+      "description": "허용 템플릿 ID. 대응이 필요 없으면 NO_ACTION, 사람 판단이 필요하면 MANUAL_REQUIRED.",
       "type": "string"
     },
     "impactScope": {
@@ -52,7 +57,7 @@
           "type": "string"
         },
         "evidenceIds": {
-          "description": "이 판단의 근거 ID. 검색 결과 안에 있어야 한다.",
+          "description": "이 판단의 근거 ID. 검색 결과 안에 있어야 한다. 없음이나 알 수 없음(none, pass, unknown)으로 판단했으면 그렇게 판단하려고 확인한 기록의 ID를 적는다.",
           "type": "array",
           "minItems": 1,
           "items": {

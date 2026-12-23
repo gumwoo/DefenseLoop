@@ -20,6 +20,8 @@ public record Violation(Code code, String path) {
         ASSET_NOT_REGISTERED,
         /** 모델이 사람 판단을 골랐다. */
         MANUAL_REQUIRED_SELECTED,
+        /** 대응이 필요 없다고 답했다. 놓친 공격이 조용히 닫히지 않게 사람이 확인하고 닫는다. */
+        NO_ACTION_SELECTED,
         /** 허용 목록에 없는 템플릿이다. */
         TEMPLATE_NOT_ALLOWED,
         /** 영향 자산이 비어 있다. */

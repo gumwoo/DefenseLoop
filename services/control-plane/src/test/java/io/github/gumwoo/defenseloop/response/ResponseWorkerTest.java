@@ -1556,7 +1556,8 @@ class ResponseWorkerTest {
 
     private UUID insertPlan(UUID incident, String target, String templateId) {
         String raw = """
-                {"incidentId": "%s", "riskLevel": "HIGH", "uncertainty": "LOW", "templateId": "%s",
+                {"incidentId": "%s", "incidentType": "WAF_MISS", "riskLevel": "HIGH", "uncertainty": "LOW",
+                 "templateId": "%s",
                  "impactScope": [], "findings": [{"field": "a", "value": "941999", "evidenceIds": ["b"]}]}""".formatted(incident, templateId);
         return jdbc.sql("INSERT INTO analysis_result (incident_id, raw, target_asset_id, received_at)"
                         + " VALUES (?, ?, ?, now() - interval '1 hour') RETURNING id")

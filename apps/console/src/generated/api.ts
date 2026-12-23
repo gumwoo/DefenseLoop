@@ -52,6 +52,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/incidents/{id}/close": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["close"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/response-plans/{id}/approve": {
         parameters: {
             query?: never;
@@ -108,6 +124,8 @@ export interface components {
             findings?: components["schemas"]["Finding"][];
             impactScope?: string[];
             incidentId?: string;
+            /** @enum {string} */
+            incidentType?: "WEB_ATTACK_BLOCKED" | "WAF_MISS" | "WAF_FALSE_POSITIVE";
             /** @enum {string} */
             riskLevel?: "LOW" | "MEDIUM" | "HIGH" | "CRITICAL";
             templateId?: string;
@@ -279,6 +297,30 @@ export interface operations {
                 content: {
                     "*/*": components["schemas"]["IncidentDetail"];
                 };
+            };
+        };
+    };
+    close: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DecisionRequest"];
+            };
+        };
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

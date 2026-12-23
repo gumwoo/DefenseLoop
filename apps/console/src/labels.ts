@@ -52,8 +52,15 @@ export const roleLabel: Record<Role, string> = {
   AUDITOR: "감사자",
 };
 
+type IncidentType = NonNullable<AnalysisResult["incidentType"]>;
 type RiskLevel = NonNullable<AnalysisResult["riskLevel"]>;
 type Uncertainty = NonNullable<AnalysisResult["uncertainty"]>;
+
+export const incidentTypeLabel: Record<IncidentType, string> = {
+  WEB_ATTACK_BLOCKED: "WAF가 막은 공격",
+  WAF_MISS: "WAF가 놓친 공격",
+  WAF_FALSE_POSITIVE: "오탐(정상 요청)",
+};
 
 export const riskLabel: Record<RiskLevel, string> = {
   LOW: "낮음",
@@ -83,6 +90,7 @@ const templates: Record<string, string> = {
   "waf-rule-block-v1": "WAF 규칙을 차단으로 변경",
   "waf-rule-count-v1": "WAF 규칙을 관측으로 변경",
   MANUAL_REQUIRED: "수동 조치",
+  NO_ACTION: "대응 없음",
 };
 
 export function templateLabel(id: string): string {
@@ -120,6 +128,7 @@ export function ruleKindLabel(ruleId: string): string {
 
 const findingFields: Record<string, string> = {
   matchedRule: "걸린 규칙",
+  wafDecision: "WAF 판정",
   requestCount: "요청 수",
   kevListed: "KEV 등재",
   affectedVersion: "영향받는 버전",
@@ -162,6 +171,7 @@ const violations: Record<string, string> = {
   EVIDENCE_NOT_PROVIDED: "이 사건에 제공하지 않은 근거를 인용함",
   ASSET_NOT_REGISTERED: "등록되지 않은 자산을 영향 범위에 넣음",
   MANUAL_REQUIRED_SELECTED: "모델이 수동 조치가 필요하다고 응답함",
+  NO_ACTION_SELECTED: "분석 결과가 대응 없음을 선택함",
   TEMPLATE_NOT_ALLOWED: "허용 목록에 없는 대응 템플릿",
   IMPACT_SCOPE_EMPTY: "영향 자산이 비어 있음",
   UNCERTAINTY_HIGH: "불확실성이 높은데 대응을 선택함",

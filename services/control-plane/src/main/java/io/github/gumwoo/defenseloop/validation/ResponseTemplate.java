@@ -14,9 +14,12 @@ public record ResponseTemplate(String id, Set<String> targetAssetKinds) {
     /** 사람 판단이 필요할 때 모델이 고르는 값. 템플릿 ID로 쓸 수 없다. */
     static final String MANUAL_REQUIRED = "MANUAL_REQUIRED";
 
+    /** 대응이 필요 없을 때 모델이 고르는 값. 템플릿 ID로 쓸 수 없다. */
+    static final String NO_ACTION = "NO_ACTION";
+
     public ResponseTemplate {
         Objects.requireNonNull(id, "id");
-        if (id.isBlank() || id.equals(MANUAL_REQUIRED)) {
+        if (id.isBlank() || id.equals(MANUAL_REQUIRED) || id.equals(NO_ACTION)) {
             throw new IllegalArgumentException("invalid template id: " + id);
         }
         targetAssetKinds = Set.copyOf(targetAssetKinds);

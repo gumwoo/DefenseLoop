@@ -43,7 +43,7 @@ class ResponsePlanController {
         respond(plans.reject(id, actor(user), body.reason()));
     }
 
-    private static String actor(Principal user) {
+    static String actor(Principal user) {
         return "user:" + user.getName();
     }
 
