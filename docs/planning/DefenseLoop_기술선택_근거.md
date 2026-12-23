@@ -57,7 +57,7 @@
 | 결정적 검증기 | Java 코드 + JSON Schema | OPA, Cedar | — |
 | WAF 로그 수집 | control-plane 모듈(Java) | 별도 수집 프로세스(Fluent Bit, Vector) | 분석 에이전트(Python), Coraza OCSF 출력 |
 | 추론 서버 | vLLM | SGLang | TGI, NIM/TensorRT-LLM, Ollama |
-| 서빙 구조 | 단일 Deployment + 사이드카 프록시 | — | KServe, llm-d (MVP 단계) |
+| 서빙 구조 | 단일 Deployment + 사이드카 프록시(nginx) | Envoy | KServe, llm-d (MVP 단계) |
 | 기준 모델 | Qwen3-4B-Instruct-2507 | Qwen3.5-4B, Gemma 4 E4B, Foundation-Sec-8B(튜닝 없는 기준선) | EXAONE, HyperCLOVA X SEED, Llama 3.1 베이스 |
 | 파인튜닝 | HF Transformers + PEFT + TRL, bf16 LoRA 기본 | QLoRA, Unsloth | torchtune |
 | 구조화 출력 | vLLM JSON Schema + Pydantic + 결정적 검증 | — | Instructor 자동 재시도 |
@@ -215,7 +215,7 @@
   - Cilium(VPC CNI chaining): L7 정책과 Hubble 가시성이 매력이지만 chaining 모드에서는 L7 정책과 IPsec이 제한된다(확인, Cilium 문서).
   - Calico: VPC CNI의 정책 기능과 충돌한다고 문서에 적혀 있다. 둘 중 하나만 써야 한다.
 - **주의(확인)**: VPC CNI v1.21.1 이상 사용(문서 간 표기 차이로 높은 쪽 선택). EC2 Linux 노드만 지원, Pod 이름 접두사 공유 문제, 서드파티 정책 엔진과 동시 사용 금지.
-- **한계**: NetworkPolicy는 L4(포트) 단위다. HTTP 경로 제한은 할 수 없으므로 경로 제한은 프록시가 맡는다(4-2 참고).
+- **한계**: NetworkPolicy는 L4(포트) 단위다. HTTP 경로 제한은 할 수 없으므로 경로 제한은 프록시가 맡는다(5-2 참고).
 
 ### 3-3. Kubernetes 가드레일: ValidatingAdmissionPolicy
 
@@ -317,13 +317,14 @@
 
 - **결정**
   - vLLM은 Pod 루프백(127.0.0.1)에만 바인딩한다.
-  - 같은 Pod의 프록시(Envoy 또는 nginx)가 두 포트를 연다.
+  - 같은 Pod의 프록시(nginx)가 두 포트를 연다. 정규화한 경로가 아니라 요청 줄에 적힌 그대로를 허용 목록과 비교한다([ADR-006](../adr/ADR-006-model-gateway-raw-path.md)).
     - 추론 포트: `/v1/chat/completions`, `/v1/models`만 전달하고 인증을 확인한다.
     - 메트릭 포트: `/metrics`만 전달한다.
   - NetworkPolicy는 추론 포트를 분석 에이전트에게만, 메트릭 포트를 Prometheus에게만 연다.
 - **이유(안전)**: vLLM `--api-key`는 `/v1` 등만 보호하고 `/invocations`, `/metrics`, `/tokenize` 등은 인증 없이 열린다(확인). NetworkPolicy는 L4라 경로를 막지 못한다. 그래서 경로 제한은 프록시가, 출처 제한은 NetworkPolicy가 나눠 맡는다. vLLM 포트 자체가 Pod 밖에 노출되지 않으므로 Prometheus도 추론 경로를 호출할 수 없다.
 - **선택하지 않은 대안**
   - 별도 Gateway Deployment: 이 구성도 가능하지만 vLLM 포트를 Pod 밖에 열어야 한다.
+  - Envoy: 경로 제한은 같은 수준으로 된다. API 키 필터(`api_key_auth`)가 v1.40.2에서 아직 안정된 기능이 아니고 키를 설정 파일에 적어야 해서 고르지 않았다(확인, 2026-12-23 v1.40.2의 시작 로그와 proto).
   - LiteLLM proxy: 백엔드가 하나라 라우팅 이점이 없다.
   - KServe, llm-d, vLLM production-stack: GPU 1장에 모델 1개면 라우팅·오토스케일 대상이 없다. llm-d 공개 벤치마크도 다중 GPU 기준이다(llm-stack.md).
 - **재검토 조건**: 모델이 2개 이상 상시 서빙되거나 GPU가 2장 이상이 되면 KServe를 검토한다.
