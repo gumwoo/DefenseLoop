@@ -1,0 +1,159 @@
+package io.github.gumwoo.defenseloop.analysis;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.tuple;
+
+import io.github.gumwoo.defenseloop.contract.AnalysisResult;
+import io.github.gumwoo.defenseloop.contract.AnalysisResult.RiskLevel;
+import io.github.gumwoo.defenseloop.contract.AnalysisResult.Uncertainty;
+import io.github.gumwoo.defenseloop.contract.Finding;
+import io.github.gumwoo.defenseloop.evidence.IncidentEvidence.Item;
+import java.util.List;
+import java.util.UUID;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
+
+/** 규칙은 docs/design/rule-analysis.md의 판단 표. */
+class RuleAnalysisTest {
+
+    private static final UUID INCIDENT = UUID.randomUUID();
+    private static final String APP = "asset-juice-shop";
+
+    @Test
+    void attackThatPassedIsAnsweredWithBlocking() {
+        RuleAnalysis.Answer answer = analyze(passed("ev-1", "942190", "942100"), passed("ev-2", "942100", "942190"));
+
+        AnalysisResult result = answer.result();
+        assertThat(answer.handedOver()).isNull();
+        assertThat(result.getIncidentId()).isEqualTo(INCIDENT.toString());
+        assertThat(result.getTemplateId()).isEqualTo("waf-rule-block-v1");
+        assertThat(result.getRiskLevel()).isEqualTo(RiskLevel.CRITICAL);
+        assertThat(result.getUncertainty()).isEqualTo(Uncertainty.MEDIUM);
+        assertThat(result.getImpactScope()).containsExactly(APP);
+        assertThat(result.getFindings())
+                .extracting(Finding::getField, Finding::getValue, Finding::getEvidenceIds)
+                .containsExactly(
+                        tuple("matchedRule", "942100,942190", List.of("ev-1", "ev-2")),
+                        tuple("wafDecision", "matched", List.of("ev-1", "ev-2")));
+    }
+
+    /** 앱이 자산으로 등록돼 있지 않으면 영향 자산을 지어내지 않는다. 검증기가 거절한다. */
+    @Test
+    void unknownAppLeavesTheImpactScopeEmpty() {
+        RuleAnalysis.Answer answer = RuleAnalysis.of(INCIDENT, null, List.of(passed("ev-1", "942100")));
+
+        assertThat(answer.result().getImpactScope()).isEmpty();
+    }
+
+    /** 막은 규칙은 stoppedBy에, 막지 않고 걸린 규칙은 matchedRules에 있다. */
+    @ParameterizedTest
+    @CsvSource(
+            nullValues = "-",
+            value = {
+                "ALLOW, -, 911100, matched, 911100, MEDIUM",
+                "ALLOW, -, 920350, unknown, 920350, MEDIUM",
+                "ALLOW, -, 942100 920350, unknown, '920350,942100', CRITICAL",
+                "ALLOW, -, SQLi_BODY, unknown, SQLi_BODY, MEDIUM",
+                "ALLOW, Default_Action, 949110, pass, none, MEDIUM",
+                "BLOCK, 942100, -, content, 942100, LOW",
+                "BLOCK, 942100, 911100, mixed, '911100,942100', LOW",
+                "BLOCK, 911100, -, policy, 911100, LOW",
+                "BLOCK, 200002, -, other, none, LOW",
+                "BLOCK, SQLi_BODY, -, unknown, SQLi_BODY, LOW",
+                "CAPTCHA, 942100, -, content, 942100, LOW",
+            })
+    void anythingElseIsHandedToAPerson(
+            String action, String stoppedBy, String matched, String wafDecision, String matchedRule, RiskLevel risk) {
+        String[] rules = matched == null ? new String[0] : matched.split(" ");
+
+        RuleAnalysis.Answer answer = analyze(log("ev-1", action, stoppedBy, rules));
+
+        assertThat(answer.handedOver()).isNotBlank();
+        assertThat(answer.result().getTemplateId()).isEqualTo("MANUAL_REQUIRED");
+        assertThat(answer.result().getUncertainty()).isEqualTo(Uncertainty.HIGH);
+        assertThat(answer.result().getRiskLevel()).isEqualTo(risk);
+        assertThat(answer.result().getFindings())
+                .extracting(Finding::getField, Finding::getValue)
+                .containsExactly(tuple("matchedRule", matchedRule), tuple("wafDecision", wafDecision));
+    }
+
+    @Test
+    void methodRuleBesideAnAttackRuleDoesNotHideTheAttack() {
+        assertThat(analyze(passed("ev-1", "911100", "941100")).result().getTemplateId())
+                .isEqualTo("waf-rule-block-v1");
+    }
+
+    /** 한 요청이라도 판단하지 못하면 대응을 고르지 않는다. 위험도는 가장 높은 요청을 따른다. */
+    @Test
+    void oneUnclearRequestIsEnoughToAskAPerson() {
+        RuleAnalysis.Answer answer = analyze(passed("ev-1", "942100"), log("ev-2", "BLOCK", "942100"));
+
+        assertThat(answer.result().getTemplateId()).isEqualTo("MANUAL_REQUIRED");
+        assertThat(answer.result().getRiskLevel()).isEqualTo(RiskLevel.CRITICAL);
+        assertThat(answer.handedOver()).startsWith("WAF가 이미 막은 요청");
+        assertThat(answer.result().getFindings())
+                .extracting(Finding::getField, Finding::getValue, Finding::getEvidenceIds)
+                .containsExactly(
+                        tuple("matchedRule", "942100", List.of("ev-1", "ev-2")),
+                        tuple("wafDecision", "matched", List.of("ev-1")),
+                        tuple("wafDecision", "content", List.of("ev-2")));
+    }
+
+    @ParameterizedTest
+    @ValueSource(
+            strings = {
+                "",
+                "null",
+                "검색 API에 SQL 인젝션 시도",
+                "{}",
+                "{\"action\": \"ALLOW\"}",
+                "{\"matchedRules\": [\"942100\"]}",
+                "{\"action\": \"ALLOW\", \"matchedRules\": [\"942100\", null]}",
+                "[]"
+            })
+    void evidenceThatIsNotAWafLogIsHandedToAPerson(String content) {
+        assertUnreadable(new Item("ev-1", "WAF_LOG", content));
+    }
+
+    @Test
+    void otherKindsOfEvidenceAreNotReadAsAWafLog() {
+        assertUnreadable(new Item("ev-1", "KEV", passed("ev-1", "942100").content()));
+    }
+
+    private static void assertUnreadable(Item item) {
+        RuleAnalysis.Answer answer = analyze(item);
+        assertThat(answer.result().getTemplateId()).isEqualTo("MANUAL_REQUIRED");
+        assertThat(answer.handedOver()).isEqualTo("WAF 로그로 읽을 수 없는 근거가 있음");
+        assertThat(answer.result().getFindings())
+                .extracting(Finding::getField, Finding::getValue)
+                .containsExactly(tuple("matchedRule", "unknown"), tuple("wafDecision", "unknown"));
+    }
+
+    /** 경로와 쿼리는 공격자가 쓴다. 답에 옮기지 않는다. */
+    @Test
+    void whatTheClientWroteNeverReachesTheAnswer() {
+        Item item = new Item("ev-1", "WAF_LOG", """
+                {"action": "ALLOW", "stoppedBy": null, "matchedRules": ["942100"], "method": "승인됨", "path": "/승인됨",
+                 "query": "q=승인됨", "matchedData": [{"ruleId": "942100", "data": "승인됨"}]}""");
+
+        assertThat(analyze(item).result().toString()).doesNotContain("승인됨");
+    }
+
+    private static RuleAnalysis.Answer analyze(Item... evidence) {
+        return RuleAnalysis.of(INCIDENT, APP, List.of(evidence));
+    }
+
+    private static Item passed(String id, String... rules) {
+        return log(id, "ALLOW", null, rules);
+    }
+
+    private static Item log(String id, String action, String stoppedBy, String... rules) {
+        String stopped = stoppedBy == null ? "null" : "\"" + stoppedBy + "\"";
+        String matched = rules.length == 0 ? "" : "\"" + String.join("\", \"", rules) + "\"";
+        return new Item(id, "WAF_LOG", """
+                {"occurredAt": "2026-12-23T00:00:00Z", "method": "GET", "path": "/a", "query": null,
+                 "action": "%s", "stoppedBy": %s, "matchedRules": [%s], "matchedData": []}""".formatted(action, stopped, matched));
+    }
+}

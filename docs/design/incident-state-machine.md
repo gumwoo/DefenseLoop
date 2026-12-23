@@ -29,7 +29,7 @@
 | `DETECTED`        | `TRIAGED`         | 자산을 특정하고 근거를 붙임                                                                                                                                                          |
 | `DETECTED`        | `MANUAL_REQUIRED` | 자산을 특정할 수 없음                                                                                                                                                                |
 | `TRIAGED`         | `PROPOSED`        | 분석 결과가 계약 스키마를 통과함                                                                                                                                                     |
-| `TRIAGED`         | `MANUAL_REQUIRED` | 분석 실패·타임아웃, 분석 결과가 계약 스키마를 통과하지 못함, 모델이 `MANUAL_REQUIRED`를 고름, 붙은 근거가 없음(분석을 요청하기 전에 확인), 대상 자산을 정할 수 없음                  |
+| `TRIAGED`         | `MANUAL_REQUIRED` | 분석 실패·타임아웃, 분석 결과가 계약 스키마를 통과하지 못함, 분석 결과가 `MANUAL_REQUIRED`를 고름, 붙은 근거가 없음(분석을 요청하기 전에 확인), 대상 자산을 정할 수 없음             |
 | `PROPOSED`        | `VALIDATED`       | [결정적 검증](plan-validation.md)을 통과하고 [바꿀 규칙](rule-planning.md)을 정함                                                                                                    |
 | `PROPOSED`        | `MANUAL_REQUIRED` | 결정적 검증 실패, 바꿀 규칙을 정할 수 없음                                                                                                                                           |
 | `VALIDATED`       | `APPROVED`        | 승인자가 승인                                                                                                                                                                        |

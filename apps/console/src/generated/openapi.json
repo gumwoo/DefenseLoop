@@ -374,6 +374,10 @@
           "analysis" : {
             "$ref" : "#/components/schemas/AnalysisResult"
           },
+          "analyzer" : {
+            "type" : "string",
+            "enum" : [ "MODEL", "RULES" ]
+          },
           "change" : {
             "$ref" : "#/components/schemas/RuleChange"
           },
@@ -392,7 +396,7 @@
             "type" : "string"
           }
         },
-        "required" : [ "id", "raw", "receivedAt" ]
+        "required" : [ "analyzer", "id", "raw", "receivedAt" ]
       },
       "RuleChange" : {
         "type" : "object",

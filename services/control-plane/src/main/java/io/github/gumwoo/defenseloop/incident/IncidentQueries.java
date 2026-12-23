@@ -3,6 +3,7 @@ package io.github.gumwoo.defenseloop.incident;
 import io.github.gumwoo.defenseloop.audit.AuditFeed;
 import io.github.gumwoo.defenseloop.audit.AuditRecord;
 import io.github.gumwoo.defenseloop.contract.AnalysisResult;
+import io.github.gumwoo.defenseloop.incident.IncidentViews.Analyzer;
 import io.github.gumwoo.defenseloop.incident.IncidentViews.AssetRef;
 import io.github.gumwoo.defenseloop.incident.IncidentViews.HistoryEntry;
 import io.github.gumwoo.defenseloop.incident.IncidentViews.IncidentDetail;
@@ -91,7 +92,7 @@ class IncidentQueries {
                         SELECT i.id, i.title, i.state, i.state_changed_at, i.created_at,
                                s.id AS source_id, s.name AS source_name, s.kind AS source_kind,
                                t.id AS target_id, t.name AS target_name, t.kind AS target_kind,
-                               a.id AS plan_id, a.received_at, a.target_asset_id AS plan_target, a.raw,
+                               a.id AS plan_id, a.received_at, a.target_asset_id AS plan_target, a.raw, a.analyzer,
                                c.rule_action, c.rule_ids, c.kept_rule_ids, c.uncovered_requests
                         FROM incident i
                         LEFT JOIN asset s ON s.id = i.source_asset_id
@@ -154,6 +155,7 @@ class IncidentQueries {
         return new ResponsePlan(
                 id,
                 instant(rs, "received_at"),
+                Analyzer.valueOf(rs.getString("analyzer")),
                 rs.getString("plan_target"),
                 raw,
                 analysis(raw).orElse(null),

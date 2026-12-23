@@ -7,8 +7,10 @@ import { formatDateTime, formatTime } from "@/format";
 import {
   actionLabel,
   actorLabel,
+  analyzerLabel,
   assetKindLabel,
   findingLabel,
+  findingValueLabel,
   riskLabel,
   ruleChangeLabel,
   ruleKindLabel,
@@ -199,7 +201,7 @@ function ManualReason({ history }: { history: HistoryEntry[] }) {
   );
 }
 
-/** 승인하면 WAF에서 바뀌는 것. 모델이 쓴 대응안과 섞이지 않게 구역을 나눈다. */
+/** 승인하면 WAF에서 바뀌는 것. 분석이 쓴 대응안과 섞이지 않게 구역을 나눈다. */
 function ChangeSection({ change }: { change: RuleChange }) {
   const rows = [
     ...change.ruleIds.map((id) => ({ id, result: <strong>{ruleChangeLabel[change.action]}</strong> })),
@@ -269,7 +271,7 @@ function PlanSection({ plan }: { plan: ResponsePlan | undefined }) {
     <section className="section" aria-labelledby="plan-title">
       <div className="section-head">
         <h2 id="plan-title">
-          대응안 <span className="heading-note">모델 출력</span>
+          대응안 <span className="heading-note">{analyzerLabel[plan.analyzer]}</span>
         </h2>
         <span className="hint num">받은 시각 {formatDateTime(plan.receivedAt)}</span>
       </div>
@@ -313,7 +315,7 @@ function PlanSection({ plan }: { plan: ResponsePlan | undefined }) {
                   {(analysis.findings ?? []).map((finding, index) => (
                     <tr key={index}>
                       <td>{findingLabel(finding.field ?? "")}</td>
-                      <td>{finding.value}</td>
+                      <td>{findingValueLabel(finding.field ?? "", finding.value ?? "")}</td>
                       <td className="mono">
                         {/* 모델이 같은 근거를 두 번 쓸 수 있다. */}
                         {(finding.evidenceIds ?? []).map((id, index) => (

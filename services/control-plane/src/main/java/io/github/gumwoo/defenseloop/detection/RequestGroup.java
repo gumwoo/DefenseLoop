@@ -1,10 +1,10 @@
 package io.github.gumwoo.defenseloop.detection;
 
+import io.github.gumwoo.defenseloop.evidence.WafRuleKind;
 import io.github.gumwoo.defenseloop.waflog.IncidentRequests.Ungrouped;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
-import java.util.Set;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
@@ -18,18 +18,6 @@ import java.util.stream.Stream;
  * @param ruleIds 걸린 탐지 규칙. 오름차순
  */
 record RequestGroup(String method, String pathPattern, boolean blocked, List<String> ruleIds) {
-
-    /**
-     * 요청 내용을 탐지하지 않는 Coraza 규칙. 949·959·980은 CRS가 걸린 규칙의 점수를 더해 판정하고 알리는 규칙이고, 200은 본문을 읽지 못했거나 인자가 너무 많다는 이미지의
-     * 기본 규칙이다(eval/label-guide.md 2-2절).
-     */
-    private static final Pattern NOT_DETECTING_RULE = Pattern.compile("(?:949|959|980|200)[0-9]{3}");
-
-    /**
-     * 탐지가 아닌 것. 앞의 둘은 어느 정책이 켜져 있는지 묻는 표지 요청에만 걸리는 규칙(Coraza는 deploy/overlays/local/coraza-run.sh, AWS는
-     * AwsWafPolicy)이고, 나머지는 아무 규칙도 요청을 끝내지 않았을 때 AWS가 규칙 ID 자리에 적는 값이다.
-     */
-    private static final Set<String> NOT_DETECTION = Set.of("10000", "defenseloop-policy-probe", "Default_Action");
 
     /** Host가 IP면 걸리는 CRS 규칙. */
     private static final String NUMERIC_HOST = "920350";
@@ -46,8 +34,7 @@ record RequestGroup(String method, String pathPattern, boolean blocked, List<Str
         List<String> ruleIds = Stream.concat(
                         Stream.ofNullable(request.rules().terminatingRuleId()),
                         request.rules().matchedRuleIds().stream())
-                .filter(id -> !NOT_DETECTION.contains(id)
-                        && !NOT_DETECTING_RULE.matcher(id).matches())
+                .filter(id -> WafRuleKind.of(id) != WafRuleKind.NOT_DETECTION)
                 .distinct()
                 .sorted()
                 .toList();

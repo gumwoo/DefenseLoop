@@ -178,6 +178,8 @@ export interface components {
         };
         ResponsePlan: {
             analysis?: components["schemas"]["AnalysisResult"];
+            /** @enum {string} */
+            analyzer: "MODEL" | "RULES";
             change?: components["schemas"]["RuleChange"];
             /** Format: uuid */
             id: string;
