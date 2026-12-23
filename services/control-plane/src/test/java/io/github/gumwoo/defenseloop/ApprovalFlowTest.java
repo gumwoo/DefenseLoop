@@ -8,7 +8,6 @@ import static org.springframework.security.test.web.servlet.request.SecurityMock
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.options;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 
 import io.github.gumwoo.defenseloop.analysis.AnalysisIntake;
 import io.github.gumwoo.defenseloop.analysis.AnalysisIntake.Outcome;
@@ -44,6 +43,7 @@ import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
 import org.springframework.transaction.support.TransactionTemplate;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
@@ -174,6 +174,17 @@ class ApprovalFlowTest {
                 .extracting(AuditRow::fromState, AuditRow::toState, AuditRow::reason)
                 .containsExactly(
                         tuple("TRIAGED", "MANUAL_REQUIRED", "no proposal: MANUAL_REQUIRED_SELECTED /templateId"));
+    }
+
+    /** 대응이 필요 없다는 답으로 사건을 닫지 않는다. 놓친 공격이 조용히 사라지지 않게 사람이 확인하고 닫는다. */
+    @Test
+    void modelSayingNoActionLeavesTheIncidentToAPerson() {
+        Incident incident = handedToAPerson();
+
+        assertThat(auditRows("incident", incident.id()))
+                .extracting(AuditRow::fromState, AuditRow::toState, AuditRow::reason)
+                .containsExactly(tuple("TRIAGED", "MANUAL_REQUIRED", "no proposal: NO_ACTION_SELECTED /templateId"));
+        assertThat(jobs(incident, "PLAN")).isEmpty();
     }
 
     /** 사유는 10개까지만 남는다. 대응안이 아닌 이유는 그 안에 있어야 한다. */
@@ -525,6 +536,77 @@ class ApprovalFlowTest {
                 .isEqualTo(400);
     }
 
+    // ---- 사람이 닫기
+
+    @Test
+    void aPersonClosesAnIncidentThatNeedsNoAction() throws Exception {
+        Incident incident = handedToAPerson();
+        UUID plan = planOf(incident);
+
+        assertThat(close(incident.id(), "로그에서 403을 확인함")).isEqualTo(204);
+
+        assertThat(stateOf(incident)).isEqualTo("RESOLVED");
+        assertThat(planOf(incident)).isEqualTo(plan);
+        assertThat(auditRows("incident", incident.id()).getLast())
+                .isEqualTo(new AuditRow(
+                        "user:operator", "INCIDENT_TRANSITION", "MANUAL_REQUIRED", "RESOLVED", "로그에서 403을 확인함"));
+    }
+
+    /** 분석이나 승인을 기다리는 사건, 재검증 중인 사건은 닫을 수 없다. VERIFYING은 전이표에서 RESOLVED로 갈 수 있는 상태다. */
+    @Test
+    void onlyAnIncidentHandedToAPersonCanBeClosed() throws Exception {
+        Incident analyzing = newIncident();
+        Incident waiting = validated();
+        Incident verifying = handedToAPerson();
+        jdbc.sql("UPDATE incident SET state = 'VERIFYING' WHERE id = ?")
+                .param(verifying.id())
+                .update();
+
+        assertThat(close(analyzing.id(), "ok")).isEqualTo(409);
+        assertThat(close(waiting.id(), "ok")).isEqualTo(409);
+        assertThat(close(verifying.id(), "ok")).isEqualTo(409);
+
+        assertThat(stateOf(analyzing)).isEqualTo("TRIAGED");
+        assertThat(stateOf(waiting)).isEqualTo("VALIDATED");
+        assertThat(stateOf(verifying)).isEqualTo("VERIFYING");
+    }
+
+    @Test
+    void onlyOneOfConcurrentClosesWins() throws Exception {
+        Incident incident = handedToAPerson();
+
+        List<Integer> statuses = concurrently(8, i -> close(incident.id(), "race " + i));
+
+        assertThat(statuses).filteredOn(s -> s == 204).hasSize(1);
+        assertThat(statuses).filteredOn(s -> s == 409).hasSize(7);
+        assertThat(auditRows("incident", incident.id()))
+                .filteredOn(row -> "RESOLVED".equals(row.toState()))
+                .hasSize(1);
+    }
+
+    @ParameterizedTest
+    @MethodSource("unusableBodies")
+    void closingWithoutAUsableReasonIsRefused(String body) throws Exception {
+        Incident incident = handedToAPerson();
+
+        assertThat(post(closePath(incident.id().toString()), MediaType.APPLICATION_JSON, body))
+                .isEqualTo(400);
+
+        assertThat(stateOf(incident)).isEqualTo("MANUAL_REQUIRED");
+    }
+
+    @Test
+    void closingAnUnknownIncidentOrFromABrowserFormIsRefused() throws Exception {
+        Incident incident = handedToAPerson();
+
+        assertThat(close(UUID.randomUUID(), "ok")).isEqualTo(404);
+        assertThat(post(closePath("1"), MediaType.APPLICATION_JSON, OK)).isEqualTo(400);
+        assertThat(post(closePath(incident.id().toString()), MediaType.TEXT_PLAIN, OK))
+                .isEqualTo(415);
+
+        assertThat(stateOf(incident)).isEqualTo("MANUAL_REQUIRED");
+    }
+
     // ---- 콘솔 조회
 
     @Test
@@ -743,6 +825,17 @@ class ApprovalFlowTest {
         return new Incident(id, target, evidence);
     }
 
+    /** 모델이 대응 없음을 골라 사람에게 넘어간 사건. */
+    private Incident handedToAPerson() {
+        Incident incident = newIncident();
+        assertThat(intake.receive(
+                        incident.id(),
+                        incident.analysis(
+                                a -> a.put("incidentType", "WEB_ATTACK_BLOCKED").put("templateId", "NO_ACTION"))))
+                .isEqualTo(Outcome.MANUAL_REQUIRED);
+        return incident;
+    }
+
     private Incident validated() {
         Incident incident = newIncident();
         assertThat(intake.receive(incident.id(), incident.analysis(a -> {}))).isEqualTo(Outcome.PROPOSED);
@@ -806,7 +899,24 @@ class ApprovalFlowTest {
     }
 
     private int send(String host, String decision, String plan, MediaType type, String body) throws Exception {
-        return mvc.perform(post("/api/response-plans/" + plan + "/" + decision)
+        return post(host, "/api/response-plans/" + plan + "/" + decision, type, body);
+    }
+
+    private int close(UUID incident, String reason) throws Exception {
+        String body = JSON.createObjectNode().put("reason", reason).toString();
+        return post(closePath(incident.toString()), MediaType.APPLICATION_JSON, body);
+    }
+
+    private static String closePath(String incident) {
+        return "/api/incidents/" + incident + "/close";
+    }
+
+    private int post(String path, MediaType type, String body) throws Exception {
+        return post(CONSOLE_HOST, path, type, body);
+    }
+
+    private int post(String host, String path, MediaType type, String body) throws Exception {
+        return mvc.perform(MockMvcRequestBuilders.post(path)
                         .header("Host", host)
                         .with(user("operator").roles("SECURITY_OPERATOR"))
                         .with(csrf())

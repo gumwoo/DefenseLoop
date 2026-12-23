@@ -235,13 +235,15 @@ class ConsoleLoginTest {
                 .isEqualTo(403);
     }
 
-    /** 404는 접근 규칙을 지나 대응안을 찾았다는 뜻이다. */
+    /** 404는 접근 규칙을 지나 대응안이나 사건을 찾았다는 뜻이다. */
     @ParameterizedTest
     @CsvSource({
         "operator, approve, 404",
         "operator, reject, 404",
+        "operator, close, 404",
         "auditor, approve, 403",
         "auditor, reject, 403",
+        "auditor, close, 403",
         "operator, rollback, 403"
     })
     void onlyTheOperatorDecides(String account, String decision, int expected) throws Exception {
@@ -370,7 +372,9 @@ class ConsoleLoginTest {
     }
 
     private HttpRequest.Builder decisionRequest(String decision) {
-        return HttpRequest.newBuilder(URI.create(origin + "/api/response-plans/" + UUID.randomUUID() + "/" + decision))
+        // 승인·반려는 대응안에, 닫기는 사건에 한다.
+        String subject = decision.equals("close") ? "incidents" : "response-plans";
+        return HttpRequest.newBuilder(URI.create(origin + "/api/" + subject + "/" + UUID.randomUUID() + "/" + decision))
                 .header("Content-Type", "application/json")
                 .POST(BodyPublishers.ofString("{\"reason\":\"ok\"}"));
     }

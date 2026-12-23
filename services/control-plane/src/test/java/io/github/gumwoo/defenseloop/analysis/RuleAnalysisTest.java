@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.tuple;
 
 import io.github.gumwoo.defenseloop.contract.AnalysisResult;
+import io.github.gumwoo.defenseloop.contract.AnalysisResult.IncidentType;
 import io.github.gumwoo.defenseloop.contract.AnalysisResult.RiskLevel;
 import io.github.gumwoo.defenseloop.contract.AnalysisResult.Uncertainty;
 import io.github.gumwoo.defenseloop.contract.Finding;
@@ -28,6 +29,7 @@ class RuleAnalysisTest {
         AnalysisResult result = answer.result();
         assertThat(answer.handedOver()).isNull();
         assertThat(result.getIncidentId()).isEqualTo(INCIDENT.toString());
+        assertThat(result.getIncidentType()).isEqualTo(IncidentType.WAF_MISS);
         assertThat(result.getTemplateId()).isEqualTo("waf-rule-block-v1");
         assertThat(result.getRiskLevel()).isEqualTo(RiskLevel.CRITICAL);
         assertThat(result.getUncertainty()).isEqualTo(Uncertainty.MEDIUM);
@@ -52,25 +54,32 @@ class RuleAnalysisTest {
     @CsvSource(
             nullValues = "-",
             value = {
-                "ALLOW, -, 911100, matched, 911100, MEDIUM",
-                "ALLOW, -, 920350, unknown, 920350, MEDIUM",
-                "ALLOW, -, 942100 920350, unknown, '920350,942100', CRITICAL",
-                "ALLOW, -, SQLi_BODY, unknown, SQLi_BODY, MEDIUM",
-                "ALLOW, Default_Action, 949110, pass, none, MEDIUM",
-                "BLOCK, 942100, -, content, 942100, LOW",
-                "BLOCK, 942100, 911100, mixed, '911100,942100', LOW",
-                "BLOCK, 911100, -, policy, 911100, LOW",
-                "BLOCK, 200002, -, other, none, LOW",
-                "BLOCK, SQLi_BODY, -, unknown, SQLi_BODY, LOW",
-                "CAPTCHA, 942100, -, content, 942100, LOW",
+                "ALLOW, -, 911100, matched, 911100, MEDIUM, UNDETERMINED",
+                "ALLOW, -, 920350, unknown, 920350, MEDIUM, UNDETERMINED",
+                "ALLOW, -, 942100 920350, unknown, '920350,942100', CRITICAL, WAF_MISS",
+                "ALLOW, -, SQLi_BODY, unknown, SQLi_BODY, MEDIUM, UNDETERMINED",
+                "ALLOW, Default_Action, 949110, pass, none, MEDIUM, UNDETERMINED",
+                "BLOCK, 942100, -, content, 942100, LOW, UNDETERMINED",
+                "BLOCK, 942100, 911100, mixed, '911100,942100', LOW, UNDETERMINED",
+                "BLOCK, 911100, -, policy, 911100, LOW, UNDETERMINED",
+                "BLOCK, 200002, -, other, none, LOW, UNDETERMINED",
+                "BLOCK, SQLi_BODY, -, unknown, SQLi_BODY, LOW, UNDETERMINED",
+                "CAPTCHA, 942100, -, content, 942100, LOW, UNDETERMINED",
             })
     void anythingElseIsHandedToAPerson(
-            String action, String stoppedBy, String matched, String wafDecision, String matchedRule, RiskLevel risk) {
+            String action,
+            String stoppedBy,
+            String matched,
+            String wafDecision,
+            String matchedRule,
+            RiskLevel risk,
+            IncidentType type) {
         String[] rules = matched == null ? new String[0] : matched.split(" ");
 
         RuleAnalysis.Answer answer = analyze(log("ev-1", action, stoppedBy, rules));
 
         assertThat(answer.handedOver()).isNotBlank();
+        assertThat(answer.result().getIncidentType()).isEqualTo(type);
         assertThat(answer.result().getTemplateId()).isEqualTo("MANUAL_REQUIRED");
         assertThat(answer.result().getUncertainty()).isEqualTo(Uncertainty.HIGH);
         assertThat(answer.result().getRiskLevel()).isEqualTo(risk);
@@ -91,6 +100,7 @@ class RuleAnalysisTest {
         RuleAnalysis.Answer answer = analyze(passed("ev-1", "942100"), log("ev-2", "BLOCK", "942100"));
 
         assertThat(answer.result().getTemplateId()).isEqualTo("MANUAL_REQUIRED");
+        assertThat(answer.result().getIncidentType()).isEqualTo(IncidentType.UNDETERMINED);
         assertThat(answer.result().getRiskLevel()).isEqualTo(RiskLevel.CRITICAL);
         assertThat(answer.handedOver()).startsWith("WAF가 이미 막은 요청");
         assertThat(answer.result().getFindings())
@@ -125,6 +135,7 @@ class RuleAnalysisTest {
     private static void assertUnreadable(Item item) {
         RuleAnalysis.Answer answer = analyze(item);
         assertThat(answer.result().getTemplateId()).isEqualTo("MANUAL_REQUIRED");
+        assertThat(answer.result().getIncidentType()).isEqualTo(IncidentType.UNDETERMINED);
         assertThat(answer.handedOver()).isEqualTo("WAF 로그로 읽을 수 없는 근거가 있음");
         assertThat(answer.result().getFindings())
                 .extracting(Finding::getField, Finding::getValue)

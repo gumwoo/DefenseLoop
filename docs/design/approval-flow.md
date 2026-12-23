@@ -1,10 +1,11 @@
 # 분석 결과 수신과 승인
 
-분석 결과를 받아 저장하고, 검증하고, 사람이 승인하거나 반려하기까지의 규칙이다. 사건 상태는 [상태 머신](incident-state-machine.md), 검증 규칙은 [결정적 검증기](plan-validation.md)가 기준이다.
+분석 결과를 받아 저장하고, 검증하고, 사람이 승인하거나 반려하거나 사건을 닫기까지의 규칙이다. 사건 상태는 [상태 머신](incident-state-machine.md), 검증 규칙은 [결정적 검증기](plan-validation.md)가 기준이다.
 
 - 구현
   - 받기: `analysis` 모듈의 [`AnalysisIntake`](../../services/control-plane/src/main/java/io/github/gumwoo/defenseloop/analysis/AnalysisIntake.java)
   - 승인·반려: `incident` 모듈의 [`ResponsePlans`](../../services/control-plane/src/main/java/io/github/gumwoo/defenseloop/incident/ResponsePlans.java)와 [`ResponsePlanController`](../../services/control-plane/src/main/java/io/github/gumwoo/defenseloop/incident/ResponsePlanController.java)
+  - 사람이 닫기: `incident` 모듈의 [`IncidentController`](../../services/control-plane/src/main/java/io/github/gumwoo/defenseloop/incident/IncidentController.java)와 [`IncidentTransitions`](../../services/control-plane/src/main/java/io/github/gumwoo/defenseloop/incident/IncidentTransitions.java)
   - 테이블: [`V4__analysis_result.sql`](../../services/control-plane/src/main/resources/db/migration/V4__analysis_result.sql). 누가 답했는지는 [`V11__analysis_result_analyzer.sql`](../../services/control-plane/src/main/resources/db/migration/V11__analysis_result_analyzer.sql)
 - `AnalysisIntake`를 부르는 것은 [규칙으로 하는 분석](rule-analysis.md)과 테스트, 로컬 샘플([`LocalSamples`](../../services/control-plane/src/test/java/io/github/gumwoo/defenseloop/LocalSamples.java), `just control-plane-run`으로 띄울 때)이다. 규칙으로 만든 답도 모델의 답과 똑같이 검증한다. 에이전트 연결은 4단계 이후다.
 - 승인자가 보는 화면과 조회 API는 [콘솔](console.md)에 있다.
@@ -18,15 +19,16 @@
 3. 원문을 `analysis_result`에 저장하고, 사건의 `analysis_result_id`가 이 결과를 가리키게 한다.
 4. 사건을 옮긴다.
 
-| 검증 결과                                                      | 전이                                                     |
-| -------------------------------------------------------------- | -------------------------------------------------------- |
-| 통과                                                           | `TRIAGED → PROPOSED`. 바꿀 규칙을 정하는 작업을 등록한다 |
-| `SCHEMA_INVALID`, `MANUAL_REQUIRED_SELECTED`, `TARGET_MISSING` | `TRIAGED → MANUAL_REQUIRED` (대응안이 아니다)            |
-| 그 밖의 거절                                                   | `TRIAGED → PROPOSED → MANUAL_REQUIRED`                   |
+| 검증 결과                                                                            | 전이                                                     |
+| ------------------------------------------------------------------------------------ | -------------------------------------------------------- |
+| 통과                                                                                 | `TRIAGED → PROPOSED`. 바꿀 규칙을 정하는 작업을 등록한다 |
+| `SCHEMA_INVALID`, `MANUAL_REQUIRED_SELECTED`, `NO_ACTION_SELECTED`, `TARGET_MISSING` | `TRIAGED → MANUAL_REQUIRED` (대응안이 아니다)            |
+| 그 밖의 거절                                                                         | `TRIAGED → PROPOSED → MANUAL_REQUIRED`                   |
 
 - 저장·검증·전이를 나누지 않는 이유는 `IncidentTransitions`가 사건 ID와 현재 상태만 비교하기 때문이다. 나누면 검증하는 사이 사건이 다시 분석돼 `PROPOSED`가 됐을 때, 검증하지 않은 분석 결과가 다음 단계로 간다. 검증은 외부 호출이 없는 계산이라 행을 잠근 채 해도 된다.
 - 검증을 통과한 사건은 `PROPOSED`에서 바꿀 규칙이 정해지기를 기다린다. 정해지면 `VALIDATED`가 되고, 바꿀 규칙이 없으면 `MANUAL_REQUIRED`로 간다([바꿀 규칙 정하기](rule-planning.md)). WAF 정책을 읽어야 해서 이 트랜잭션에서 함께 하지 않는다. 작업 등록은 이 트랜잭션에 들어 있어, 등록이 실패하면 대응안 저장도 롤백된다.
 - 호출한 쪽에 트랜잭션이 있으면 거기에 참여한다. 분석 워커를 만들 때 `JobQueue.succeed`와 묶을 수 있다([작업 큐](job-queue.md)의 "완료와 펜싱"). 같은 트랜잭션에서 근거를 먼저 붙이고 부르지는 않는다. 그런 호출 둘이 겹치면 교착이 난다(PostgreSQL이 하나를 끊는다).
+- 대응이 필요 없다는 답(`NO_ACTION`)도 사건을 닫지 않고 사람에게 보낸다. 모델이 놓친 공격을 "막은 공격"으로 잘못 읽으면, 바로 닫을 때 아무도 보지 못하기 때문이다. 이유는 [ADR-007](../adr/ADR-007-no-action-closed-by-a-person.md)에 있다.
 - 검증을 통과했다는 기록은 따로 남기지 않는다. `system:validator`의 기록은 거절뿐이다. 바꿀 규칙은 통과한 대응안에만 정하므로, `PROPOSED → VALIDATED` 기록이 있으면 통과한 것이다.
 - 감사 로그의 사유에는 규칙 코드와 위치만 쓴다. 10개까지만 쓰고 나머지는 개수로 적는다. 대응안이 아닌 이유(위 표의 둘째 줄)는 맨 앞에 쓴다. 규칙으로 하는 분석이 사람에게 넘긴 것이면 코드 대신 넘긴 이유를 한국어로 쓴다.
 
@@ -69,6 +71,18 @@
 - CSRF 토큰이 없으면 403이다. JSON 본문만 받고, 다른 출처를 허락하는 CORS 설정은 없다.
 - 대상 자산별 권한(기획서 10절)은 보지 않는다.
 
+## 사람이 닫기
+
+사람이 처리를 끝낸 사건은 `POST /api/incidents/{id}/close`로 닫는다. `MANUAL_REQUIRED → RESOLVED`로 옮기고, 부를 수 있는 역할과 본문(`{"reason": "..."}`)은 승인·반려와 같다.
+
+- 사유는 전이 기록에 남는다. 승인·반려처럼 대응안을 대상으로 한 기록을 더 남기지 않는다. 대응안이 아니라 사건에 대한 결정이고, 대응안이 없는 사건도 닫기 때문이다.
+- `MANUAL_REQUIRED`로 온 이유는 가리지 않는다. 모델이 대응 없음을 고른 사건, 검증에서 거절한 사건, 적용하다 멈춘 사건을 모두 같은 방법으로 닫는다. WAF 정책은 건드리지 않는다.
+- 응답은 승인·반려와 같되 다음이 다르다.
+  - 404: 없는 사건이다.
+  - 409: `MANUAL_REQUIRED`가 아니다. 이미 닫았거나 아직 처리가 진행 중이다. 둘이 함께 닫으면 하나만 204다.
+- WAF 로그로 만든 사건을 닫으면, 그 뒤에 온 같은 묶음의 요청은 새 사건이 된다([WAF 로그로 사건 만들기](waf-incident.md)의 5번). 공격이 이어지고 있으면 닫아도 다시 목록에 나온다. 다만 "여러 경로" 사건이 열려 있으면 새로 나오지 않고 그 사건에 수만 더해질 수 있다(같은 문서의 6번).
+- 닫은 사건을 다시 여는 방법은 없다.
+
 ## 허용 템플릿
 
 - 목록은 [`policies/response-templates.yaml`](../../policies/response-templates.yaml)에 있다. 빌드할 때 클래스패스에 넣고 모든 프로필이 `defenseloop.validation.templates`로 읽는다.
@@ -76,6 +90,7 @@
 
 ## 아직 하지 않은 것
 
-- 재분석 요청(`MANUAL_REQUIRED → TRIAGED`)과 사람이 닫기(`MANUAL_REQUIRED → RESOLVED`) API.
+- 닫기 전에 볼 정보. 콘솔은 근거 ID만 보여 준다. 근거의 내용도, 근거를 붙인 뒤 같은 사건에 더 들어온 요청 수도 볼 수 없다. 사람은 WAF 로그를 따로 확인해야 하고, 더 들어온 요청이 있는지 모른 채 닫을 수 있다.
+- 재분석 요청(`MANUAL_REQUIRED → TRIAGED`) API. 만들 때 닫기 요청도 함께 고친다. 지금은 사건 ID만 받으므로, 화면을 보는 사이 재분석을 거쳐 다시 `MANUAL_REQUIRED`가 된 사건을 옛 화면에서 닫을 수 있게 된다. 지금은 `MANUAL_REQUIRED`에서 나가는 길이 닫기뿐이라 생기지 않는다.
 - 대상 자산을 정하는 방법. 지금은 사건을 넣는 쪽이 `incident.target_asset_id`를 채운다. [WAF 로그로 만든 사건](waf-incident.md)은 설정에 적은 WAF다. 비어 있으면 `MANUAL_REQUIRED`로 간다.
 - `incident.risk_level`을 채우지 않는다. 콘솔은 읽을 때 대응안 원문에서 `riskLevel`을 꺼내 보여 준다([콘솔](console.md)의 "조회 API"). 칼럼을 쓸 곳(정렬, 검색)이 생기면 그때 옮긴다.

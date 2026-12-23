@@ -75,7 +75,10 @@ class AuthConfiguration {
                         .requestMatchers(HttpMethod.GET, "/api/**")
                         .hasAnyRole(SECURITY_OPERATOR.name(), AUDITOR.name())
                         .requestMatchers(
-                                HttpMethod.POST, "/api/response-plans/*/approve", "/api/response-plans/*/reject")
+                                HttpMethod.POST,
+                                "/api/response-plans/*/approve",
+                                "/api/response-plans/*/reject",
+                                "/api/incidents/*/close")
                         .hasRole(SECURITY_OPERATOR.name())
                         .anyRequest()
                         .denyAll())

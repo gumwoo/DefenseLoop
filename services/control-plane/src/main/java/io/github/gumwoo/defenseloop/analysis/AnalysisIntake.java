@@ -55,8 +55,8 @@ public class AnalysisIntake {
     private static final String VALIDATOR = "system:validator";
 
     // 대응안이라고 볼 수 없는 결과. PROPOSED를 거치지 않는다(상태 머신의 TRIAGED -> MANUAL_REQUIRED).
-    private static final Set<Code> NO_PROPOSAL =
-            EnumSet.of(Code.SCHEMA_INVALID, Code.MANUAL_REQUIRED_SELECTED, Code.TARGET_MISSING);
+    private static final Set<Code> NO_PROPOSAL = EnumSet.of(
+            Code.SCHEMA_INVALID, Code.MANUAL_REQUIRED_SELECTED, Code.NO_ACTION_SELECTED, Code.TARGET_MISSING);
 
     private static final int MAX_VIOLATIONS_IN_REASON = 10;
 

@@ -83,6 +83,36 @@
         "tags" : [ "incident-controller" ]
       }
     },
+    "/api/incidents/{id}/close" : {
+      "post" : {
+        "operationId" : "close",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/DecisionRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        },
+        "tags" : [ "incident-controller" ]
+      }
+    },
     "/api/response-plans/{id}/approve" : {
       "post" : {
         "operationId" : "approve",
@@ -181,6 +211,10 @@
           },
           "incidentId" : {
             "type" : "string"
+          },
+          "incidentType" : {
+            "type" : "string",
+            "enum" : [ "WEB_ATTACK_BLOCKED", "WAF_MISS", "WAF_FALSE_POSITIVE", "UNDETERMINED" ]
           },
           "riskLevel" : {
             "type" : "string",

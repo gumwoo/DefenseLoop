@@ -111,6 +111,24 @@ reqset-check: reqset
       exit 1
     fi
 
+# 분석 결과를 정답과 비교해 점수를 낸다. 예: just eval-score eval/examples/golden eval/examples/results.jsonl test
+eval-score golden results split:
+    uv run --project {{agent}} python eval/score.py "{{golden}}" "{{results}}" --split {{split}}
+
+# 두 비교군을 같은 사건끼리 견줘 개선·악화를 판정한다. 기준이 먼저다. 예: just eval-compare <정답 폴더> a4.jsonl a5.jsonl test
+eval-compare golden base new split:
+    uv run --project {{agent}} python eval/compare.py "{{golden}}" "{{base}}" "{{new}}" --split {{split}}
+
+# 채점기 검사. 예시 정답과 예시 결과의 점수가 손으로 센 값과 같은지 본다
+eval-check:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    cfg={{agent}}/pyproject.toml
+    uv run --project {{agent}} ruff format --check --config "$cfg" eval
+    uv run --project {{agent}} ruff check --config "$cfg" eval
+    uv run --project {{agent}} mypy --strict eval/golden.py eval/score.py eval/compare.py eval/test_score.py eval/test_compare.py
+    uv run --project {{agent}} pytest -q -p no:cacheprovider eval
+
 # 지금 바뀐 파일에서 새로 생긴 중복만 실패
 dup:
     npx jscpd --changed --fail-on-new-clones
@@ -222,4 +240,4 @@ aws-leftover-check:
     uv run --project {{agent}} python scripts/aws-leftover-check.py
 
 # CI 필수 검사와 같은 내용
-check: fmt-check lint test gen-check reqset-check tf-check dup
+check: fmt-check lint test gen-check reqset-check eval-check tf-check dup

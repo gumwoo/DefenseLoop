@@ -104,7 +104,7 @@ flowchart TD
 | Response Executor | 승인된 정책 템플릿 적용 | 최소 IAM/RBAC, 자원 범위 제한, 변경 멱등성, 이력 기록 |
 | Verification Agent | 보안 재검사, 정상성 검사 결과 비교 및 리포트 | 테스트 데이터 및 메트릭 읽기; 정량 판정은 코드가 수행 |
 
-워크플로는 `DETECTED → TRIAGED → PROPOSED → VALIDATED → APPROVED → APPLYING → VERIFYING → RESOLVED`로 진행하며 실패 시 `ROLLING_BACK → ROLLED_BACK` 또는 `MANUAL_REQUIRED`로 전환한다. 모델은 JSON Schema에 맞춰 사건 ID, 위험도, 근거별 핵심 판단(구조화 필드 + 근거 ID), 승인된 템플릿 ID, 영향 범위, 불확실성만 반환한다. 임의 명령·정책 생성·실행은 허용하지 않는다. 정책 변경은 승인이 필요하고, 명확히 사전 승인된 저위험 작업만 조건부 자동화 후보로 삼는다. 정보 부족, 잘못된 근거, 타임아웃이면 상태를 보존하고 수동 확인한다. AI가 스스로 공격에 적응하거나 새 공격을 생성하는 기능은 범위에서 제외한다.
+워크플로는 `DETECTED → TRIAGED → PROPOSED → VALIDATED → APPROVED → APPLYING → VERIFYING → RESOLVED`로 진행하며 실패 시 `ROLLING_BACK → ROLLED_BACK` 또는 `MANUAL_REQUIRED`로 전환한다. 모델은 JSON Schema에 맞춰 사건 ID, 사건 유형, 위험도, 근거별 핵심 판단(구조화 필드 + 근거 ID), 승인된 템플릿 ID(대응이 필요 없으면 `NO_ACTION`, 사람 판단이 필요하면 `MANUAL_REQUIRED`), 영향 범위, 불확실성만 반환한다. 임의 명령·정책 생성·실행은 허용하지 않는다. 정책 변경은 승인이 필요하고, 명확히 사전 승인된 저위험 작업만 조건부 자동화 후보로 삼는다. 정보 부족, 잘못된 근거, 타임아웃이면 상태를 보존하고 수동 확인한다. AI가 스스로 공격에 적응하거나 새 공격을 생성하는 기능은 범위에서 제외한다.
 
 ## 6. 실제 보안 검증 시나리오
 
@@ -249,7 +249,7 @@ NVD 수집 및 보강 누락 대응:
   - 실험 C에서 작업 중 워커 강제 종료를 주입해 복구 시간, 중복 적용 0건, 유실 0건을 확인한다.
 - 모델 응답 검증 실패, RAG 없음, 근거 ID 조작, 외부 API 실패는 안전한 상태로 전환하며 불확실한 요청을 실행하지 않는다.
 
-주요 API: `POST /api/test-runs`, `GET /api/incidents`, `GET /api/incidents/{id}`, `POST /api/response-plans/{id}/approve`, `POST /api/response-plans/{id}/rollback`, `GET /api/experiments/{id}/results`, `GET /api/events/stream`, `GET /api/models`, `GET /api/evaluations`, `GET /api/model-deployments`. 모든 조회/변경 API에서 사용자·역할·대상 자산의 권한을 확인하고 승인·현재 상태·중복 요청을 검증한다.
+주요 API: `POST /api/test-runs`, `GET /api/incidents`, `GET /api/incidents/{id}`, `POST /api/incidents/{id}/close`, `POST /api/response-plans/{id}/approve`, `POST /api/response-plans/{id}/rollback`, `GET /api/experiments/{id}/results`, `GET /api/events/stream`, `GET /api/models`, `GET /api/evaluations`, `GET /api/model-deployments`. 모든 조회/변경 API에서 사용자·역할·대상 자산의 권한을 확인하고 승인·현재 상태·중복 요청을 검증한다.
 
 ## 11. 풀스택 화면
 

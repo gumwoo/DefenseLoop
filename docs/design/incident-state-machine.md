@@ -17,36 +17,36 @@
 | `APPROVED`        | 사람이 승인함                                                               |
 | `APPLYING`        | 바꾸기 전 기준을 재고 대상 정책을 바꾸는 중                                 |
 | `VERIFYING`       | 전파를 확인하고 재검증하는 중                                               |
-| `RESOLVED`        | 재검증을 통과함                                                             |
+| `RESOLVED`        | 재검증을 통과했거나, 사람이 처리를 끝내고 닫음                              |
 | `ROLLING_BACK`    | 변경 전 스냅샷으로 되돌리는 중                                              |
 | `ROLLED_BACK`     | 되돌림을 마침(종료 상태)                                                    |
 | `MANUAL_REQUIRED` | 자동 처리를 멈추고 사람이 처리함                                            |
 
 ## 전이표
 
-| 현재              | 다음              | 언제                                                                                                                                                                                 |
-| ----------------- | ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `DETECTED`        | `TRIAGED`         | 자산을 특정하고 근거를 붙임                                                                                                                                                          |
-| `DETECTED`        | `MANUAL_REQUIRED` | 자산을 특정할 수 없음                                                                                                                                                                |
-| `TRIAGED`         | `PROPOSED`        | 분석 결과가 계약 스키마를 통과함                                                                                                                                                     |
-| `TRIAGED`         | `MANUAL_REQUIRED` | 분석 실패·타임아웃, 분석 결과가 계약 스키마를 통과하지 못함, 분석 결과가 `MANUAL_REQUIRED`를 고름, 붙은 근거가 없음(분석을 요청하기 전에 확인), 대상 자산을 정할 수 없음             |
-| `PROPOSED`        | `VALIDATED`       | [결정적 검증](plan-validation.md)을 통과하고 [바꿀 규칙](rule-planning.md)을 정함                                                                                                    |
-| `PROPOSED`        | `MANUAL_REQUIRED` | 결정적 검증 실패, 바꿀 규칙을 정할 수 없음                                                                                                                                           |
-| `VALIDATED`       | `APPROVED`        | 승인자가 승인                                                                                                                                                                        |
-| `VALIDATED`       | `MANUAL_REQUIRED` | 승인자가 반려                                                                                                                                                                        |
-| `APPROVED`        | `APPLYING`        | 대상 자산 잠금을 얻음                                                                                                                                                                |
-| `APPROVED`        | `MANUAL_REQUIRED` | 적용 전에 사람이 중단함, 대상 자산을 바꿀 실행기나 바꿀 내용이 없음                                                                                                                  |
-| `APPLYING`        | `VERIFYING`       | 적용 성공, 또는 재수행 전 대조(reconcile)로 이미 반영된 것을 확인                                                                                                                    |
-| `APPLYING`        | `PROPOSED`        | 바꿀 규칙을 정할 때의 사양 해시와 현재 사양 해시가 다름, 또는 정한 뒤 정상 요청에 걸린 규칙 목록이 바뀜(다시 정하고 다시 승인)                                                       |
-| `APPLYING`        | `MANUAL_REQUIRED` | `LockToken` 충돌 재시도 실패, 현재 정책에 변경분을 적용할 수 없음, 정책을 읽지 못했거나 쓴 결과를 모름, reconcile 결과가 어느 사양과도 다름, 최대 시도 초과, 재검증 기준을 재지 못함 |
-| `VERIFYING`       | `RESOLVED`        | 재검증 통과                                                                                                                                                                          |
-| `VERIFYING`       | `ROLLING_BACK`    | 재검증 실패 기준에 도달, 전파 확인 최대 대기 시간 초과                                                                                                                               |
-| `VERIFYING`       | `MANUAL_REQUIRED` | 확인하는 동안 다른 쪽이 정책을 바꿈, 재검증 결과를 알 수 없거나 사람이 판단해야 함                                                                                                   |
-| `RESOLVED`        | `ROLLING_BACK`    | 승인된 롤백 요청                                                                                                                                                                     |
-| `ROLLING_BACK`    | `ROLLED_BACK`     | 지금 사양이 우리가 적용한 것과 같은지 해시로 보고 스냅샷으로 되돌림                                                                                                                  |
-| `ROLLING_BACK`    | `MANUAL_REQUIRED` | 현재 사양이 우리가 적용한 사양과 달라 자동 롤백하지 않음, WAF가 되돌리기를 거절함, 되돌린 결과를 모름, 전파 대기 시간 초과로 되돌림(켜지지 않은 원인을 사람이 확인)                  |
-| `MANUAL_REQUIRED` | `TRIAGED`         | 사람이 재분석을 요청                                                                                                                                                                 |
-| `MANUAL_REQUIRED` | `RESOLVED`        | 사람이 처리 완료로 닫음                                                                                                                                                              |
+| 현재              | 다음              | 언제                                                                                                                                                                                   |
+| ----------------- | ----------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `DETECTED`        | `TRIAGED`         | 자산을 특정하고 근거를 붙임                                                                                                                                                            |
+| `DETECTED`        | `MANUAL_REQUIRED` | 자산을 특정할 수 없음                                                                                                                                                                  |
+| `TRIAGED`         | `PROPOSED`        | 분석 결과가 계약 스키마를 통과함                                                                                                                                                       |
+| `TRIAGED`         | `MANUAL_REQUIRED` | 분석 실패·타임아웃, 분석 결과가 계약 스키마를 통과하지 못함, 분석 결과가 `MANUAL_REQUIRED`나 `NO_ACTION`을 고름, 붙은 근거가 없음(분석을 요청하기 전에 확인), 대상 자산을 정할 수 없음 |
+| `PROPOSED`        | `VALIDATED`       | [결정적 검증](plan-validation.md)을 통과하고 [바꿀 규칙](rule-planning.md)을 정함                                                                                                      |
+| `PROPOSED`        | `MANUAL_REQUIRED` | 결정적 검증 실패, 바꿀 규칙을 정할 수 없음                                                                                                                                             |
+| `VALIDATED`       | `APPROVED`        | 승인자가 승인                                                                                                                                                                          |
+| `VALIDATED`       | `MANUAL_REQUIRED` | 승인자가 반려                                                                                                                                                                          |
+| `APPROVED`        | `APPLYING`        | 대상 자산 잠금을 얻음                                                                                                                                                                  |
+| `APPROVED`        | `MANUAL_REQUIRED` | 적용 전에 사람이 중단함, 대상 자산을 바꿀 실행기나 바꿀 내용이 없음                                                                                                                    |
+| `APPLYING`        | `VERIFYING`       | 적용 성공, 또는 재수행 전 대조(reconcile)로 이미 반영된 것을 확인                                                                                                                      |
+| `APPLYING`        | `PROPOSED`        | 바꿀 규칙을 정할 때의 사양 해시와 현재 사양 해시가 다름, 또는 정한 뒤 정상 요청에 걸린 규칙 목록이 바뀜(다시 정하고 다시 승인)                                                         |
+| `APPLYING`        | `MANUAL_REQUIRED` | `LockToken` 충돌 재시도 실패, 현재 정책에 변경분을 적용할 수 없음, 정책을 읽지 못했거나 쓴 결과를 모름, reconcile 결과가 어느 사양과도 다름, 최대 시도 초과, 재검증 기준을 재지 못함   |
+| `VERIFYING`       | `RESOLVED`        | 재검증 통과                                                                                                                                                                            |
+| `VERIFYING`       | `ROLLING_BACK`    | 재검증 실패 기준에 도달, 전파 확인 최대 대기 시간 초과                                                                                                                                 |
+| `VERIFYING`       | `MANUAL_REQUIRED` | 확인하는 동안 다른 쪽이 정책을 바꿈, 재검증 결과를 알 수 없거나 사람이 판단해야 함                                                                                                     |
+| `RESOLVED`        | `ROLLING_BACK`    | 승인된 롤백 요청                                                                                                                                                                       |
+| `ROLLING_BACK`    | `ROLLED_BACK`     | 지금 사양이 우리가 적용한 것과 같은지 해시로 보고 스냅샷으로 되돌림                                                                                                                    |
+| `ROLLING_BACK`    | `MANUAL_REQUIRED` | 현재 사양이 우리가 적용한 사양과 달라 자동 롤백하지 않음, WAF가 되돌리기를 거절함, 되돌린 결과를 모름, 전파 대기 시간 초과로 되돌림(켜지지 않은 원인을 사람이 확인)                    |
+| `MANUAL_REQUIRED` | `TRIAGED`         | 사람이 재분석을 요청                                                                                                                                                                   |
+| `MANUAL_REQUIRED` | `RESOLVED`        | 사람이 처리 완료로 닫음                                                                                                                                                                |
 
 ```mermaid
 stateDiagram-v2
@@ -97,5 +97,5 @@ stateDiagram-v2
 - 잠금 구간을 기획서의 "APPLYING 작업 하나"보다 넓혀 `VERIFYING`·`ROLLING_BACK`까지 포함한다. 재검증하는 동안 같은 자산이 바뀌면 재검증 결과를 믿을 수 없기 때문이다.
 - `RESOLVED → ROLLING_BACK`을 둔다. 롤백 API(`POST /api/response-plans/{id}/rollback`)를 해결된 사건에도 쓸 수 있게 하기 위해서다.
 - 전파 확인이 최대 대기 시간을 넘기면 변경 전으로 되돌린 뒤 `MANUAL_REQUIRED`로 보낸다. 그대로 두고 넘기면 WAF가 거절한 정책이 남는다([적용 워커](response-worker.md)).
-- `MANUAL_REQUIRED`에서 나가는 길은 재분석(`TRIAGED`)과 사람이 닫기(`RESOLVED`) 두 가지다.
+- `MANUAL_REQUIRED`에서 나가는 길은 재분석(`TRIAGED`)과 사람이 닫기(`RESOLVED`) 두 가지다. 닫는 API는 [분석 결과 수신과 승인](approval-flow.md)에 있고, 재분석은 아직 없다.
 - `ROLLED_BACK`에서 나가는 길은 두지 않는다. 같은 요청이 다시 오면 새 사건을 만든다([WAF 로그로 사건 만들기](waf-incident.md)).

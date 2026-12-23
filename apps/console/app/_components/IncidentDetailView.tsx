@@ -1,6 +1,15 @@
 "use client";
 
-import type { Csrf, HistoryEntry, IncidentDetail, ResponsePlan, Role, RuleChange } from "@/api";
+import {
+  type Csrf,
+  type HistoryEntry,
+  type IncidentDetail,
+  type ResponsePlan,
+  type Role,
+  type RuleChange,
+  closeIncident,
+  decide,
+} from "@/api";
 import { DecisionForm } from "./DecisionForm";
 import { StateLabel } from "./StateBadge";
 import { formatDateTime, formatTime } from "@/format";
@@ -11,6 +20,7 @@ import {
   assetKindLabel,
   findingLabel,
   findingValueLabel,
+  incidentTypeLabel,
   riskLabel,
   ruleChangeLabel,
   ruleKindLabel,
@@ -88,9 +98,53 @@ export function IncidentDetailView({ detail, role, csrf, onDecided, onSessionEnd
           {role === "SECURITY_OPERATOR" ? (
             <DecisionForm
               key={plan.id}
-              csrf={csrf}
-              planId={plan.id}
-              targetChanged={targetChanged}
+              // 대상 자산이 바뀌었으면 서버가 승인을 거절하므로 반려만 받는다.
+              actions={[
+                {
+                  label: "승인",
+                  busyLabel: "승인 중",
+                  disabled: targetChanged,
+                  send: (reason) => decide(csrf, plan.id, "approve", reason),
+                },
+                { label: "반려", busyLabel: "반려 중", send: (reason) => decide(csrf, plan.id, "reject", reason) },
+              ]}
+              failures={{
+                404: "대응안이 새로 바뀌었습니다. 새 대응안을 확인하세요.",
+                409: "이미 결정됐거나 지금은 결정할 수 없는 대응안입니다. 최신 상태를 다시 불러왔습니다.",
+              }}
+              placeholder="예: 근거 로그와 대상 규칙 세트를 확인함"
+              onDecided={onDecided}
+              onSessionEnded={onSessionEnded}
+            />
+          ) : (
+            <p className="notice">감사자 계정에는 결정 권한이 없습니다.</p>
+          )}
+        </section>
+      )}
+
+      {detail.state === "MANUAL_REQUIRED" && (
+        <section className="section section-decide" aria-labelledby="decide-title">
+          <h2 id="decide-title">결정</h2>
+          {plan?.analysis?.templateId === "NO_ACTION" &&
+            (plan.analysis.incidentType === "WAF_MISS" || plan.analysis.incidentType === "UNDETERMINED") && (
+              <p className="notice notice-error">
+                {plan.analysis.incidentType === "WAF_MISS"
+                  ? "사건 유형은 WAF가 놓친 공격인데 대응 없음을 선택한 분석 결과입니다."
+                  : "사건 유형을 판단하지 못했는데 대응 없음을 선택한 분석 결과입니다."}{" "}
+                요청 로그를 직접 확인하세요.
+              </p>
+            )}
+          {role === "SECURITY_OPERATOR" ? (
+            <DecisionForm
+              key={detail.id}
+              actions={[
+                { label: "해결", busyLabel: "저장 중", send: (reason) => closeIncident(csrf, detail.id, reason) },
+              ]}
+              failures={{
+                404: "사건을 찾을 수 없습니다.",
+                409: "이미 해결됐거나 상태가 바뀐 사건입니다. 최신 상태를 다시 불러왔습니다.",
+              }}
+              placeholder="예: 요청 로그를 확인하고 차단 규칙을 직접 추가함"
               onDecided={onDecided}
               onSessionEnded={onSessionEnded}
             />
@@ -278,6 +332,12 @@ function PlanSection({ plan }: { plan: ResponsePlan | undefined }) {
       {analysis ? (
         <>
           <dl className="facts">
+            {analysis.incidentType && (
+              <div>
+                <dt>사건 유형</dt>
+                <dd>{incidentTypeLabel[analysis.incidentType]}</dd>
+              </div>
+            )}
             <div>
               <dt>대응</dt>
               <dd>

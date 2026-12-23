@@ -10,10 +10,10 @@
 
 WAF 규칙 하나하나의 동작을 관측(Count)과 차단(Block) 사이에서 바꾼다. WAF는 모든 규칙이 관측인 상태로 시작한다.
 
-| 템플릿 ID           | 동작        | 쓰는 사건                  |
-| ------------------- | ----------- | -------------------------- |
-| `waf-rule-block-v1` | 관측 → 차단 | `WAF_MISS`(놓친 공격)      |
-| `waf-rule-count-v1` | 차단 → 관측 | `WAF_FALSE_POSITIVE`(오탐) |
+| 템플릿 ID           | 동작        | 쓰는 사건                                 |
+| ------------------- | ----------- | ----------------------------------------- |
+| `waf-rule-block-v1` | 관측 → 차단 | `WAF_MISS`(놓친 공격)                     |
+| `waf-rule-count-v1` | 차단 → 관측 | `WAF_FALSE_POSITIVE`(오탐) 가운데 막힌 것 |
 
 - 이 단위를 고른 이유
   - AWS WAF(규칙 그룹의 `RuleActionOverrides`)와 Coraza(`SecRuleUpdateActionById`)에 같은 뜻으로 있다.

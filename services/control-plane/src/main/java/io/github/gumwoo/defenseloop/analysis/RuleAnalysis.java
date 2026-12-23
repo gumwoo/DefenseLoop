@@ -1,6 +1,7 @@
 package io.github.gumwoo.defenseloop.analysis;
 
 import io.github.gumwoo.defenseloop.contract.AnalysisResult;
+import io.github.gumwoo.defenseloop.contract.AnalysisResult.IncidentType;
 import io.github.gumwoo.defenseloop.contract.AnalysisResult.RiskLevel;
 import io.github.gumwoo.defenseloop.contract.AnalysisResult.Uncertainty;
 import io.github.gumwoo.defenseloop.contract.Finding;
@@ -34,18 +35,20 @@ final class RuleAnalysis {
 
     /** 요청 하나를 읽은 결과. 사건에 여럿 섞여 있으면 먼저 적은 것이 사건의 판단을 정한다. */
     private enum Reading {
-        UNREADABLE(RiskLevel.MEDIUM, "WAF 로그로 읽을 수 없는 근거가 있음"),
-        BLOCKED(RiskLevel.LOW, "WAF가 이미 막은 요청임. 공격을 막은 것인지 정상 요청을 막은 것인지 로그로 가릴 수 없음"),
+        UNREADABLE(IncidentType.UNDETERMINED, RiskLevel.MEDIUM, "WAF 로그로 읽을 수 없는 근거가 있음"),
+        BLOCKED(IncidentType.UNDETERMINED, RiskLevel.LOW, "WAF가 이미 막은 요청임. 공격을 막은 것인지 정상 요청을 막은 것인지 로그로 가릴 수 없음"),
         /** 분류하지 않은 규칙은 보내는 쪽이 일부러 걸리게 할 수 있다(Host를 IP로 쓰면 920350). 그래도 위험도는 낮추지 않는다. */
-        ATTACK_WITH_UNCLASSIFIED(RiskLevel.CRITICAL, "공격을 찾는 규칙과 함께, 무엇을 찾는지 분류하지 않은 규칙에 걸림"),
-        UNCLASSIFIED(RiskLevel.MEDIUM, "무엇을 찾는지 분류하지 않은 규칙에 걸림"),
-        NO_ATTACK_RULE(RiskLevel.MEDIUM, "공격을 찾는 규칙에 걸리지 않아 공격인지 가릴 수 없음"),
-        ATTACK_PASSED(RiskLevel.CRITICAL, null);
+        ATTACK_WITH_UNCLASSIFIED(IncidentType.WAF_MISS, RiskLevel.CRITICAL, "공격을 찾는 규칙과 함께, 무엇을 찾는지 분류하지 않은 규칙에 걸림"),
+        UNCLASSIFIED(IncidentType.UNDETERMINED, RiskLevel.MEDIUM, "무엇을 찾는지 분류하지 않은 규칙에 걸림"),
+        NO_ATTACK_RULE(IncidentType.UNDETERMINED, RiskLevel.MEDIUM, "공격을 찾는 규칙에 걸리지 않아 공격인지 가릴 수 없음"),
+        ATTACK_PASSED(IncidentType.WAF_MISS, RiskLevel.CRITICAL, null);
 
+        private final IncidentType type;
         private final RiskLevel risk;
         private final String handedOver;
 
-        Reading(RiskLevel risk, String handedOver) {
+        Reading(IncidentType type, RiskLevel risk, String handedOver) {
+            this.type = type;
             this.risk = risk;
             this.handedOver = handedOver;
         }
@@ -75,6 +78,7 @@ final class RuleAnalysis {
 
         AnalysisResult result = new AnalysisResult();
         result.setIncidentId(incidentId.toString());
+        result.setIncidentType(decisive.type);
         result.setRiskLevel(requests.stream()
                 .map(request -> request.reading().risk)
                 .max(Comparator.naturalOrder())

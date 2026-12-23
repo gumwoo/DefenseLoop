@@ -16,7 +16,6 @@ export type ResponsePlan = Schemas["ResponsePlan"];
 export type AnalysisResult = Schemas["AnalysisResult"];
 export type RuleChange = Schemas["RuleChange"];
 export type AssetRef = Schemas["AssetRef"];
-export type Decision = "approve" | "reject";
 
 /** 200·204가 아닌 응답. 401이면 로그인이 끝났다. */
 export class ApiError extends Error {
@@ -80,9 +79,18 @@ export function getIncident(id: string, background = false): Promise<IncidentDet
 }
 
 /** 대응안을 승인하거나 반려한다. 응답 코드를 그대로 돌려준다(204, 404, 409 등). */
-export async function decide(csrf: Csrf, planId: string, decision: Decision, reason: string): Promise<number> {
+export function decide(csrf: Csrf, planId: string, decision: "approve" | "reject", reason: string): Promise<number> {
+  return postReason(csrf, `/api/response-plans/${encodeURIComponent(planId)}/${decision}`, reason);
+}
+
+/** 수동 조치가 필요한 사건을 해결로 닫는다. 응답 코드를 그대로 돌려준다. */
+export function closeIncident(csrf: Csrf, incidentId: string, reason: string): Promise<number> {
+  return postReason(csrf, `/api/incidents/${encodeURIComponent(incidentId)}/close`, reason);
+}
+
+async function postReason(csrf: Csrf, path: string, reason: string): Promise<number> {
   const body: Schemas["DecisionRequest"] = { reason };
-  const response = await fetch(`/api/response-plans/${encodeURIComponent(planId)}/${decision}`, {
+  const response = await fetch(path, {
     method: "POST",
     headers: { [csrf.header]: csrf.token, "Content-Type": "application/json" },
     body: JSON.stringify(body),

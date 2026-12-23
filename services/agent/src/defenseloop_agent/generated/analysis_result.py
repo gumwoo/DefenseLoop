@@ -9,6 +9,13 @@ from typing import Annotated
 from pydantic import BaseModel, ConfigDict, Field
 
 
+class IncidentType(StrEnum):
+    WEB_ATTACK_BLOCKED = "WEB_ATTACK_BLOCKED"
+    WAF_MISS = "WAF_MISS"
+    WAF_FALSE_POSITIVE = "WAF_FALSE_POSITIVE"
+    UNDETERMINED = "UNDETERMINED"
+
+
 class RiskLevel(StrEnum):
     LOW = "LOW"
     MEDIUM = "MEDIUM"
@@ -28,7 +35,13 @@ class Finding(BaseModel):
     )
     field: Annotated[str, Field(description="판단 항목. 예: kevListed, affectedVersion, assetExposed, matchedRule.")]
     value: str
-    evidenceIds: Annotated[list[str], Field(description="이 판단의 근거 ID. 검색 결과 안에 있어야 한다.", min_length=1)]
+    evidenceIds: Annotated[
+        list[str],
+        Field(
+            description="이 판단의 근거 ID. 검색 결과 안에 있어야 한다. 없음이나 알 수 없음(none, pass, unknown)으로 판단했으면 그렇게 판단하려고 확인한 기록의 ID를 적는다.",
+            min_length=1,
+        ),
+    ]
 
 
 class AnalysisResult(BaseModel):
@@ -36,10 +49,18 @@ class AnalysisResult(BaseModel):
         extra="forbid",
     )
     incidentId: str
+    incidentType: Annotated[
+        IncidentType,
+        Field(
+            description="무슨 일이 일어났는지. WEB_ATTACK_BLOCKED는 WAF가 공격을 내용으로 막은 것, WAF_MISS는 공격의 내용을 막지 못한 것, WAF_FALSE_POSITIVE는 정상 요청이 막혔거나 규칙에 걸린 것, UNDETERMINED는 주어진 근거로 셋을 가릴 수 없다는 것."
+        ),
+    ]
     riskLevel: RiskLevel
     findings: Annotated[
         list[Finding], Field(description="근거별 핵심 판단. 해석 정확도는 이 필드를 정답과 비교해 잰다.", min_length=1)
     ]
-    templateId: Annotated[str, Field(description="허용 템플릿 ID. 사람 판단이 필요하면 MANUAL_REQUIRED.")]
+    templateId: Annotated[
+        str, Field(description="허용 템플릿 ID. 대응이 필요 없으면 NO_ACTION, 사람 판단이 필요하면 MANUAL_REQUIRED.")
+    ]
     impactScope: Annotated[list[str], Field(description="영향받는 자산 ID 목록.")]
     uncertainty: Uncertainty
