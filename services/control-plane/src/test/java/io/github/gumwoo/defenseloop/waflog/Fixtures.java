@@ -13,7 +13,7 @@ import java.util.List;
  *   <li>{@code coraza-audit.log}: coraza-crs 이미지(local 오버레이와 같은 태그)를 {@code CORAZA_AUDIT_ENGINE=On},
  *       {@code CORAZA_AUDIT_LOG_PARTS=ABFHZ}로 띄우고 Juice Shop 앞에서 받은 표준 출력. 시작 메시지 2줄, Caddy 로그 1줄, 감사 로그 6줄
  *   <li>{@code aws-waf.log}: 합성. AWS WAF 개발자 안내서의 로그 필드 구조와 예시를 따르고, 이 저장소의 시험 ID와 AWS 예시 계정(111122223333)을 넣었다.
- *       속도 기반 규칙은 문서 예시처럼 {@code terminatingRuleId}가 규칙 이름과 같다(필드 설명은 ID와 같다고 한다). 실제 AWS 로그로는 3단계에서 확인한다
+ *       속도 기반 규칙은 문서 예시처럼 {@code terminatingRuleId}가 규칙 이름과 같다(필드 설명은 ID와 같다고 한다). 미니 스택에는 속도 기반 규칙이 없어 실제 로그로는 보지 못했다
  * </ul>
  */
 final class Fixtures {

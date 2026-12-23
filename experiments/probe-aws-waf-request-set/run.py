@@ -36,7 +36,10 @@ RESULTS_V1 = Path(__file__).parent / "results-v1"
 FORM_RULES = ROOT / "infra" / "terraform" / "mini-stack" / "request-form-rules.json"
 LOG_POLL_SECONDS = 15
 LOG_WAIT_SECONDS = 20 * 60  # control-plane이 기다리는 시간(max-log-wait 15분)보다 길게 본다.
+CUT_WAIT_SECONDS = 3 * 60  # 로그가 없는 것이 ALB가 끊은 요청(400)뿐이면 이만큼만 더 본다.
 CLOCK_MARGIN_MS = 5 * 60 * 1000
+# 로그 전달을 설정할 때 AWS가 같은 로그 그룹에 남기는 확인용 스트림. WAF 로그가 아니라 문장 하나가 들어 있다.
+VALIDATION_STREAM = "log_stream_created_by_aws_to_validate_log_delivery_subscriptions"
 MAX_QUERY_FAILURES = 5  # 이어서 이만큼 실패하면 로그인이 끝났거나 권한이 없는 것으로 본다.
 ACCOUNT_ID = re.compile(r"(?<!\d)(?<!v1-)\d{12}(?!\d)")  # v1의 시험 ID에는 v1- 뒤가 숫자 12자리인 것도 있다.
 EXAMPLE_ACCOUNT = "111122223333"  # AWS 문서의 예시 계정
@@ -240,6 +243,7 @@ def collect(run: str, batches: list[tuple[list[Row], Path]]) -> int:
     most = 0
     failures = 0
     deadline = time.time() + LOG_WAIT_SECONDS
+    only_cut_since: float | None = None
     while True:
         try:
             found = query_logs(sent[0]["sentAtMs"] - CLOCK_MARGIN_MS)
@@ -251,7 +255,7 @@ def collect(run: str, batches: list[tuple[list[Row], Path]]) -> int:
         now = int(time.time() * 1000)
         for event in found:
             records = [line for line in event["message"].splitlines() if line.strip()]
-            if event["eventId"] in seen:
+            if event["eventId"] in seen or event["logStreamName"] == VALIDATION_STREAM:
                 continue
             seen.add(event["eventId"])
             most = max(most, len(records))
@@ -266,10 +270,14 @@ def collect(run: str, batches: list[tuple[list[Row], Path]]) -> int:
                 row.update(matched(record))
                 row["logIngestedAfterMs"] = event["ingestionTime"] - row["sentAtMs"]
                 row["logSeenAfterMs"] = now - row["sentAtMs"]
-        missing = sum("logRecords" not in row for row in sent)
-        print(f"  로그 {len(sent) - missing}/{len(sent)}건")
-        if missing == 0 or failures >= MAX_QUERY_FAILURES or time.time() > deadline:
+        missing = [row for row in sent if "logRecords" not in row]
+        print(f"  로그 {len(sent) - len(missing)}/{len(sent)}건")
+        if not missing or failures >= MAX_QUERY_FAILURES or time.time() > deadline:
             return most
+        if all(row["status"] == 400 for row in missing):
+            only_cut_since = only_cut_since or time.time()
+            if time.time() - only_cut_since >= CUT_WAIT_SECONDS:
+                return most
         time.sleep(LOG_POLL_SECONDS)
 
 

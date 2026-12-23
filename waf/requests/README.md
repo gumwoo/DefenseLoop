@@ -98,7 +98,7 @@ ftw run --config waf/requests/ftw-coraza-local.yaml -d waf/requests/generated
 
 실행할 때
 
-- WAF에는 아직 보내지 않았다. 정상 요청의 기대 상태 코드는 Juice Shop v20.5.0 소스를 읽고 정한 값이다. 2026-12-23에 정상 요청 213건을 로컬 컨테이너의 앱에 직접 한 번 보내니 모두 그 코드로 답했다(원자료 없음).
+- AWS WAF에는 2026-12-23에 관측과 차단으로 한 번씩 보냈다([측정](../../experiments/probe-aws-waf-request-set/README.md)). 로컬 Coraza에는 아직 보내지 않았다. 정상 요청의 기대 상태 코드는 Juice Shop v20.5.0 소스를 읽고 정한 값이다. 2026-12-23에 정상 요청 213건을 로컬 컨테이너의 앱에 직접 한 번 보내니 모두 그 코드로 답했다(원자료 없음).
 - 분할마다 따로 보내고 기록도 따로 남긴다. 예: `ftw run --config waf/requests/ftw-coraza-local.yaml -d waf/requests/eval-v1/test`
   오탐 사건의 정답 근거로 위험 요청 사건을 인용하면 두 그룹이 묶인다(4절 그룹 규칙 3번). 어느 규칙에 함께 걸리는지는 보내 봐야 알아서 생성기가 검사하지 못한다. 근거를 같은 분할의 기록에서만 고르면 분할은 섞이지 않는다.
 - AWS WAF로는 [`just aws-measure-v1`](../../experiments/probe-aws-waf-request-set/README.md)이 네 분할을 `test`, `validation`, `holdout`, `train` 순서로 보내고 따로 기록한다.

@@ -101,7 +101,7 @@ def main() -> None:
     check = "--check" in sys.argv[1:]
     for measurement in MEASUREMENTS:
         out = ROOT / measurement.out
-        # AWS는 미니 스택 회차에서 재기 전까지 기록이 없다.
+        # 아직 재지 않은 WAF는 기록이 없다.
         if not (ROOT / measurement.results / "requests.jsonl").exists():
             if out.exists():
                 raise SystemExit(f"{measurement.out}의 측정 기록이 없다.")

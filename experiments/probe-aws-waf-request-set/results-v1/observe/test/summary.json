@@ -1,0 +1,21 @@
+{
+  "sent": 187,
+  "sendSeconds": 6.8,
+  "withoutResponse": [],
+  "withoutLog": ["v1-07d0932d1f85", "v1-9cfd8172d2e1", "v1-c569cf72d819"],
+  "moreThanOneLog": [],
+  "blocked": [],
+  "maxRecordsPerLogEvent": 1,
+  "logIngestedAfterSeconds": {
+    "min": 0.8,
+    "median": 7.8,
+    "max": 15.6
+  },
+  "logSeenAfterSeconds": {
+    "min": 12.9,
+    "median": 17.5,
+    "max": 33.9
+  },
+  "rateLimited": [],
+  "unexpectedStatus": []
+}

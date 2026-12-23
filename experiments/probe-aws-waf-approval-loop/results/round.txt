@@ -1,0 +1,17 @@
+# 2026-12-23(KST), 미니 스택 회차의 순서와 걸린 시간. 사람이 돌린 terraform의 출력과 도구의 시작·끝 시각을 옮긴 것이다.
+20:26:40쯤  terraform apply 시작
+            aws_lb.main: Creation complete after 2m32s
+            Apply complete! Resources: 32 added, 0 changed, 0 destroyed.
+20:29:22    적용이 끝난 것을 확인. 대상 상태 healthy
+20:29:49    just aws-measure 1차. 로그 그룹의 확인용 줄을 JSON으로 읽다가 20:30:08에 멈춤
+20:33:48    just aws-measure 2차 시작, 20:37:55 끝
+20:37:55    just aws-measure-v1 observe 시작, 20:42:13 끝
+20:57:25    자동 롤백 확인(rollback.txt), 20:58:31 끝
+21:03:33    외부 변경 확인(external-change.txt), 21:05:43 끝
+21:08쯤     차단용 plan 적용
+            aws_wafv2_web_acl_association.main: Creation complete after 29s
+            Apply complete! Resources: 3 added, 2 changed, 3 destroyed.
+21:08:44    just aws-measure-v1 block 시작, 21:12:42 끝
+21:15:29    terraform destroy가 끝난 것을 확인
+            Destroy complete! Resources: 32 destroyed.
+            just aws-leftover-check: ap-northeast-2에 남은 리소스가 없다.
