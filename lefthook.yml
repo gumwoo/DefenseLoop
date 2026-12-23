@@ -1,4 +1,12 @@
 pre-commit:
   commands:
     fmt-check:
-      run: just fmt-check
+      # 검사 중에 새로 뜬 Gradle 데몬은 출력을 물려받아 계속 붙잡는다. lefthook은 그 출력이 닫혀야
+      # 끝나므로 커밋이 멈춘다. 그래서 출력을 파일로 받은 뒤 보여 준다.
+      run: |
+        log=$(mktemp)
+        just fmt-check > "$log" 2>&1
+        code=$?
+        cat "$log"
+        rm -f "$log"
+        exit $code
