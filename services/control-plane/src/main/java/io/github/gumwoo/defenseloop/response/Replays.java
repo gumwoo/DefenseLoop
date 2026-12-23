@@ -27,7 +27,7 @@ import org.springframework.stereotype.Component;
 @Component
 class Replays {
 
-    /** 세트를 보내는 데 쓰는 최대 시간. 작업의 lease(ResponseWorker)보다 짧아야 한다. */
+    /** 세트를 보내는 데 쓰는 최대 시간. 그동안 다른 사건의 작업은 기다린다. */
     private static final Duration SEND_LIMIT = Duration.ofSeconds(45);
 
     private static final Duration REQUEST_TIMEOUT = Duration.ofSeconds(5);
@@ -87,9 +87,10 @@ class Replays {
      * 세트를 차례로 한 번 보낸다. 응답을 받지 못한 요청이 있어도 끝까지 보낸다.
      *
      * @param policyRevisionId 지금 WAF에 켜져 있는 정책
+     * @param requireHeld 요청을 보내기 전마다 부른다. 계속 보내면 안 되면 예외를 던진다
      * @return 이번에 보낸 것의 ID
      */
-    UUID send(UUID policyRevisionId, WafAdapter waf) {
+    UUID send(UUID policyRevisionId, WafAdapter waf, Runnable requireHeld) {
         UUID id = jdbc.sql("""
                         INSERT INTO replay (policy_revision_id, request_set_sha256) VALUES (:revision, :sha256) RETURNING id
                         """)
@@ -122,6 +123,7 @@ class Replays {
             if (before - started >= SEND_LIMIT.toNanos()) {
                 break;
             }
+            requireHeld.run();
             try {
                 statuses[i] = RequestSender.send(waf.entryUrl(), all.get(i), testIds.get(i), REQUEST_TIMEOUT);
             } catch (IOException e) {

@@ -38,7 +38,7 @@
 
 [`RequestSender`](../../services/control-plane/src/main/java/io/github/gumwoo/defenseloop/response/RequestSender.java)가 응답을 `Content-Length`나 청크 길이만큼만 읽고 끝낸다. 길이가 없을 때만 닫힐 때까지 읽는다.
 
-- 45초 제한은 그대로 뒀다. 작업의 lease(2분)보다 짧아야 하는데, 1초씩 기다리면서 242건을 다 보내려면 4분이 넘는다(계산값).
+- 45초 제한은 그대로 뒀다. 작업의 lease(2분)보다 짧아야 하는데, 1초씩 기다리면서 242건을 다 보내려면 4분이 넘는다(계산값). (4단계에서 lease를 30초로 줄이고 처리하는 동안 늘리게 해서 lease보다 짧아야 한다는 조건은 없어졌다. 지금 규칙은 [작업 복구](../design/job-recovery.md)에 있다.)
 - 소켓을 직접 쓰는 것도 그대로다. JDK의 `HttpClient`는 `Host` 헤더를 바꾸지 못하게 막아서, IP로 보내면 CRS 규칙 920350이 모든 요청에 걸린다.
 
 ## 검증

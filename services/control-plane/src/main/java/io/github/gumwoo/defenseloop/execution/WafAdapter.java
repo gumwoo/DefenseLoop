@@ -28,6 +28,11 @@ public interface WafAdapter {
     boolean canChange(PolicySnapshot policy, String ruleId);
 
     /**
+     * {@link #apply}가 쓸 사양의 해시를 미리 낸다. WAF를 부르지 않는다. 쓴 결과를 모르게 되면 이 해시와 지금 정책을 비교해 반영됐는지 가린다.
+     */
+    Preview preview(PolicySnapshot base, RuleActionChange change);
+
+    /**
      * base에 변경분만 더한 정책으로 바꾼다. 바꿀 규칙을 정할 때의 사양과 base가 같은지는 부르는 쪽이 해시로 먼저 확인한다.
      *
      * @param base {@link #read()}로 읽은 현재 정책. 읽은 뒤 다른 변경이 끼어들었으면 바꾸지 않는다

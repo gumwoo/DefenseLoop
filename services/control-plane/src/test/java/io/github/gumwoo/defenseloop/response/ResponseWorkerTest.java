@@ -32,6 +32,11 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
 import java.util.stream.Collectors;
@@ -39,6 +44,8 @@ import java.util.stream.Stream;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.context.properties.bind.Bindable;
@@ -571,15 +578,17 @@ class ResponseWorkerTest {
         assertHandedOver(incident, "WAF 정책을 읽지 못해 적용하지 않음");
     }
 
+    /** 바로 다시 부르면 늦게 반영되는 앞의 쓰기를 놓칠 수 있다. lease가 지날 때까지 작업을 그대로 둔다. */
     @Test
-    void unknownResultIsNotRetriedAndKeepsThePolicyToRestore() {
+    void unknownResultIsLeftToTheNextAttemptAndKeepsThePolicyToRestore() {
         Incident incident = approved();
         waf.nextChange(fail());
 
         runDue();
 
         assertThat(waf.writes).containsExactly("apply");
-        assertHandedOver(incident, "WAF 정책이 바뀌었는지 알 수 없음. 지금 정책 확인 필요");
+        assertThat(stateOf(incident)).isEqualTo("APPLYING");
+        assertThat(jobs()).last().isEqualTo(new Job("CHANGE_POLICY", "RUNNING"));
         assertThat(revisions(incident)).containsExactly(new Revision("BEFORE_CHANGE", "{}"));
     }
 
@@ -655,18 +664,22 @@ class ResponseWorkerTest {
             assertThatThrownBy(() -> intervals(ok, ok, wrong, ok)).hasMessageContaining("max-log-wait");
             assertThatThrownBy(() -> intervals(ok, ok, ok, wrong)).hasMessageContaining("busy-retry-interval");
         }
-        assertThatThrownBy(() -> new ResponseConfiguration.Properties(ok, ok, ok, ok, 0, Map.of(), null))
+        assertThatThrownBy(() -> new ResponseConfiguration.Properties(ok, ok, ok, ok, ok, 0, Map.of(), null))
                 .hasMessageContaining("max-rule-changes");
+        assertThatThrownBy(() ->
+                        new ResponseConfiguration.Properties(ok, ok, ok, ok, Duration.ofMillis(999), 1, Map.of(), null))
+                .hasMessageContaining("lease");
     }
 
     private static ResponseConfiguration.Properties intervals(
             Duration confirm, Duration propagation, Duration log, Duration busy) {
-        return new ResponseConfiguration.Properties(confirm, propagation, log, busy, 1, Map.of(), null);
+        return new ResponseConfiguration.Properties(
+                confirm, propagation, log, busy, Duration.ofSeconds(1), 1, Map.of(), null);
     }
 
     private static ResponseConfiguration.Properties withNormalRules(Map<String, Resource> files) {
         Duration ok = Duration.ofSeconds(1);
-        return new ResponseConfiguration.Properties(ok, ok, ok, ok, 1, files, null);
+        return new ResponseConfiguration.Properties(ok, ok, ok, ok, ok, 1, files, null);
     }
 
     /** 기다리는 사이 사람이 중단하고, 다시 분석한 대응안을 승인했다. 옛 대응안의 작업은 쓰지 않아야 한다. */
@@ -836,11 +849,7 @@ class ResponseWorkerTest {
 
     @Test
     void rollbackOfAnIncidentStoppedByAPersonDoesNothing() {
-        Incident incident = appliedLongAgo();
-        waf.propagation(() -> Propagation.PENDING);
-        makeDue();
-        assertThat(worker.runNext()).isTrue();
-        assertThat(stateOf(incident)).isEqualTo("ROLLING_BACK");
+        Incident incident = rollingBack();
         setState(incident, "MANUAL_REQUIRED");
 
         runDue();
@@ -888,15 +897,653 @@ class ResponseWorkerTest {
     }
 
     @Test
-    void unknownRollbackResultIsHandedOver() {
-        Incident incident = appliedLongAgo();
-        waf.propagation(() -> Propagation.PENDING);
+    void unknownRollbackResultIsLeftToTheNextAttempt() {
+        Incident incident = rollingBack();
         waf.nextChange(fail());
 
-        makeDue();
         runDue();
 
-        assertHandedOver(incident, "WAF 정책을 되돌렸는지 알 수 없음. 지금 정책 확인 필요");
+        assertThat(waf.writes).containsExactly("apply", "rollback");
+        assertThat(stateOf(incident)).isEqualTo("ROLLING_BACK");
+        assertThat(jobs()).last().isEqualTo(new Job("ROLLBACK", "RUNNING"));
+    }
+
+    // ---- 이어받기(docs/design/job-recovery.md)
+
+    /** 처리하던 프로세스가 사라졌다. 워커는 RuntimeException만 받으므로 이것은 뒤처리 없이 그대로 빠져나간다. */
+    private static final class Died extends Error {}
+
+    /** 워커가 죽을 수 있는 시점. 끝까지 갔을 때의 상태가 함께 있다. */
+    enum DeathPoint {
+        PLAN_READING("PROPOSED", "VALIDATED"),
+        APPLY_READING("APPLYING", "RESOLVED"),
+        BASELINE_CHECKING("APPLYING", "RESOLVED"),
+        BASELINE_SENDING("APPLYING", "RESOLVED"),
+        CHANGE_READING("APPLYING", "RESOLVED"),
+        CHANGE_BEFORE_IT_REACHES_THE_WAF("APPLYING", "RESOLVED"),
+        CHANGE_AFTER_THE_POLICY_CHANGED("APPLYING", "RESOLVED"),
+        CONFIRM_CHECKING("VERIFYING", "RESOLVED"),
+        CONFIRM_SENDING("VERIFYING", "RESOLVED"),
+        REVERIFY_CHECKING("VERIFYING", "RESOLVED"),
+        ROLLBACK_BEFORE_IT_REACHES_THE_WAF("ROLLING_BACK", "ROLLED_BACK"),
+        ROLLBACK_AFTER_THE_POLICY_CHANGED("ROLLING_BACK", "ROLLED_BACK");
+
+        final String stateLeft;
+        final String finalState;
+
+        DeathPoint(String stateLeft, String finalState) {
+            this.stateLeft = stateLeft;
+            this.finalState = finalState;
+        }
+
+        /** 이 작업의 차례가 오기 전에 끝내 둘 작업 수. */
+        int jobsBefore() {
+            String kind = name().substring(0, name().indexOf('_'));
+            return switch (kind) {
+                case "PLAN", "APPLY" -> 0;
+                case "BASELINE" -> 1;
+                case "CHANGE" -> 2;
+                case "CONFIRM" -> 3;
+                case "REVERIFY" -> 4;
+                default -> 5;
+            };
+        }
+    }
+
+    @ParameterizedTest
+    @EnumSource
+    void deathAtAnyPointEndsWithOneChangeAndNothingLeftBehind(DeathPoint point) {
+        boolean rollsBack = point.finalState.equals("ROLLED_BACK");
+        if (rollsBack) {
+            waf.rulesOf("benign-0001", List.of("941110"));
+        }
+        Incident incident = point == DeathPoint.PLAN_READING ? proposed("942270") : approved();
+        for (int i = 0; i < point.jobsBefore(); i++) {
+            assertThat(worker.runNext()).isTrue();
+            makeDue();
+        }
+        dieAt(point);
+        assertThatThrownBy(() -> worker.runNext()).isInstanceOf(Died.class);
+
+        // 전에는 여기서 멈춰 있었다. lease가 남은 동안에는 아무도 건드리지 않는다.
+        assertThat(stateOf(incident)).isEqualTo(point.stateLeft);
+        assertThat(jobs()).last().extracting(Job::state).isEqualTo("RUNNING");
+        assertThat(worker.runNext()).isFalse();
+
+        liveAgain();
+        for (int i = 0; i < 5; i++) {
+            runDue();
+            makeDue();
+        }
+
+        assertThat(stateOf(incident)).isEqualTo(point.finalState);
+        assertThat(jobs()).extracting(Job::state).containsOnly("SUCCEEDED");
+        List<String> kinds = new ArrayList<>();
+        if (point != DeathPoint.PLAN_READING) {
+            assertThat(waf.changed).hasSize(rollsBack ? 2 : 1);
+            kinds.addAll(List.of("BEFORE_CHANGE", "APPLIED"));
+        }
+        if (rollsBack) {
+            kinds.add("ROLLED_BACK");
+            assertThat(waf.current().spec()).isEqualTo("{}");
+        }
+        assertThat(revisions(incident)).extracting(Revision::kind).containsExactlyElementsOf(kinds);
+    }
+
+    private void dieAt(DeathPoint point) {
+        Runnable die = () -> {
+            throw new Died();
+        };
+        switch (point) {
+            case PLAN_READING, APPLY_READING, CHANGE_READING -> waf.beforeRead(die);
+            case BASELINE_CHECKING, CONFIRM_CHECKING, REVERIFY_CHECKING ->
+                waf.propagation(() -> {
+                    throw new Died();
+                });
+            case BASELINE_SENDING, CONFIRM_SENDING -> {
+                AtomicInteger sent = new AtomicInteger();
+                waf.beforeSend(() -> {
+                    if (sent.incrementAndGet() == 3) {
+                        die.run();
+                    }
+                });
+            }
+            case CHANGE_BEFORE_IT_REACHES_THE_WAF, ROLLBACK_BEFORE_IT_REACHES_THE_WAF -> waf.beforeWrite(die);
+            case CHANGE_AFTER_THE_POLICY_CHANGED, ROLLBACK_AFTER_THE_POLICY_CHANGED -> waf.afterWrite(die);
+        }
+    }
+
+    /** 프로세스가 다시 떴고, 죽은 시도의 lease가 지났다. */
+    private void liveAgain() {
+        waf.beforeRead(() -> {});
+        waf.propagation(() -> Propagation.ACTIVE);
+        waf.beforeSend(() -> {});
+        expireLeases();
+    }
+
+    @Test
+    void changeThatTookEffectIsNotWrittenAgain() {
+        Incident incident = approved();
+        waf.afterWrite(() -> {
+            throw TIMEOUT;
+        });
+        runDue();
+        assertThat(jobs()).last().isEqualTo(new Job("CHANGE_POLICY", "RUNNING"));
+
+        expireLeases();
+        runDue();
+
+        assertThat(waf.writes).containsExactly("apply");
+        assertThat(revisions(incident))
+                .containsExactly(
+                        new Revision("BEFORE_CHANGE", "{}"),
+                        new Revision("APPLIED", waf.current().spec()));
+        assertThat(history(incident))
+                .last()
+                .isEqualTo("INCIDENT_TRANSITION VERIFYING 앞서 쓴 WAF 정책이 반영된 것을 확인. 켜지기를 기다림");
+    }
+
+    /** 앞서 쓴 뒤 정상 요청 목록이 바뀌었어도 정책은 이미 바뀌었다. 다시 정하러 가면 바뀐 정책이 확인 없이 남는다. */
+    @Test
+    void changeThatTookEffectIsVerifiedEvenIfItIsNoLongerAllowed() {
+        Incident incident = decidedEarlier(proposed("942270"), "BLOCK", "{941100,911100}");
+        jdbc.sql("INSERT INTO policy_write_intent (idempotency_key, incident_id, asset_id, from_sha256, to_sha256)"
+                        + " VALUES (?, ?, ?, ?, ?)")
+                .params(
+                        "apply:" + incident.plan(),
+                        incident.id(),
+                        FakeWaf.ASSET,
+                        EMPTY.sha256(),
+                        new PolicySnapshot("{\"BLOCK\":\"[911100, 941100]\"}", "any").sha256())
+                .update();
+        waf.changeOutside("{\"BLOCK\":\"[911100, 941100]\"}");
+        setState(incident, "APPLYING");
+        enqueueChange(incident);
+
+        runDue();
+
+        assertThat(waf.writes).isEmpty();
+        assertThat(stateOf(incident)).isEqualTo("VERIFYING");
+    }
+
+    @Test
+    void changeIsHandedOverWhenThePolicyIsNeitherTheOldNorTheNewOne() {
+        Incident incident = approved();
+        waf.nextChange(fail());
+        runDue();
+        waf.changeOutside("{\"BLOCK\":\"[941100]\"}");
+
+        expireLeases();
+        runDue();
+
+        assertThat(waf.writes).containsExactly("apply");
+        assertHandedOver(incident, "앞서 쓴 WAF 정책이 반영됐는지 알 수 없는데, 지금 정책이 적용 전과도 적용할 것과도 다름. 지금 정책 확인 필요");
+    }
+
+    /** 읽지 못했다고 적용하지 않은 것으로 적으면, 이미 바뀐 정책을 아무도 확인하지 않는다. */
+    @Test
+    void changeIsNotJudgedWhileThePolicyCannotBeRead() {
+        Incident incident = approved();
+        waf.afterWrite(() -> {
+            throw TIMEOUT;
+        });
+        runDue();
+        waf.beforeRead(() -> {
+            throw TIMEOUT;
+        });
+        expireLeases();
+        runDue();
+        assertThat(stateOf(incident)).isEqualTo("APPLYING");
+        assertThat(jobs()).last().isEqualTo(new Job("CHANGE_POLICY", "RUNNING"));
+
+        waf.beforeRead(() -> {});
+        expireLeases();
+        runDue();
+
+        assertThat(waf.changed).hasSize(1);
+        assertThat(stateOf(incident)).isEqualTo("VERIFYING");
+    }
+
+    /** 의도가 커밋된 뒤에만 WAF를 부른다. 다른 연결에서 보이는지 확인한다. */
+    @Test
+    void intentIsCommittedBeforeEachWrite() {
+        Incident incident = rollingBack();
+        waf.reset();
+        Incident other = approve(withChange(insertIncident(FakeWaf.ASSET)));
+        setState(incident, "MANUAL_REQUIRED");
+        List<String> seen = new ArrayList<>();
+        waf.beforeWrite(() -> seen.addAll(intents(other)));
+
+        runDue();
+
+        assertThat(seen)
+                .containsExactly("apply:%s %s %s"
+                        .formatted(other.plan(), EMPTY.sha256(), waf.current().sha256()));
+        waf.propagation(() -> Propagation.PENDING);
+        backdate(other, "APPLIED", "appliedId", "5 minutes");
+        String applied = waf.current().sha256();
+        seen.clear();
+        waf.beforeWrite(() -> seen.addAll(intents(other)));
+        makeDue();
+        runDue();
+        assertThat(seen).last().isEqualTo("rollback:%s %s %s".formatted(other.plan(), applied, EMPTY.sha256()));
+    }
+
+    @Test
+    void rollbackThatTookEffectIsNotWrittenAgain() {
+        Incident incident = rollingBack();
+        waf.afterWrite(() -> {
+            throw TIMEOUT;
+        });
+        runDue();
+
+        expireLeases();
+        runDue();
+
+        assertThat(waf.changed).hasSize(2).last().isEqualTo("{}");
+        assertThat(revisions(incident)).last().isEqualTo(new Revision("ROLLED_BACK", "{}"));
+        assertHandedOver(incident, "변경 전 정책으로 되돌림. 원인 확인 필요");
+    }
+
+    @Test
+    void rollbackIsHandedOverWhenThePolicyIsNeitherTheOldNorTheNewOne() {
+        Incident incident = rollingBack();
+        waf.nextChange(fail());
+        runDue();
+        waf.changeOutside("{\"BLOCK\":\"[941100]\"}");
+
+        expireLeases();
+        runDue();
+
+        assertThat(waf.changed).hasSize(1);
+        assertHandedOver(incident, "앞서 WAF 정책을 되돌린 결과를 모르는데, 지금 정책이 우리가 적용한 것과 다름. 지금 정책 확인 필요");
+    }
+
+    /** 이미 되돌아갔는데 읽기부터 거절됐다. 되돌리지 못했다고 적으면 사람이 반대로 안다. */
+    @Test
+    void refusedRollbackIsNotReportedWhileAnEarlierResultIsUnknown() {
+        Incident incident = rollingBack();
+        waf.afterWrite(() -> {
+            throw TIMEOUT;
+        });
+        runDue();
+        waf.nextChange(() -> new ChangeResult.NotApplicable("AWS가 요청을 거절함(ThrottlingException)"));
+        expireLeases();
+        runDue();
+        assertThat(stateOf(incident)).isEqualTo("ROLLING_BACK");
+        assertThat(jobs()).last().isEqualTo(new Job("ROLLBACK", "RUNNING"));
+
+        expireLeases();
+        runDue();
+
+        assertThat(waf.changed).hasSize(2);
+        assertThat(revisions(incident)).last().isEqualTo(new Revision("ROLLED_BACK", "{}"));
+        assertHandedOver(incident, "변경 전 정책으로 되돌림. 원인 확인 필요");
+    }
+
+    /**
+     * 앞 시도의 쓰기가 늦게 반영돼 이어받은 쓰기가 충돌했다. 바로 다시 쓴 요청은 또 충돌하거나, AWS가 한도로 거절한다. 적용하지 않았다고 적으면 바뀐 정책이 확인 없이 남는다.
+     */
+    @ParameterizedTest
+    @ValueSource(booleans = {true, false})
+    void failedWriteIsNotReportedWhileAnEarlierResultIsUnknown(boolean refused) {
+        Incident incident = approved();
+        waf.nextChange(fail());
+        runDue();
+        waf.nextChange(ChangeResult.Conflict::new);
+        waf.nextChange(() -> {
+            waf.changeOutside("{\"BLOCK\":\"[941100, 941110]\"}");
+            return refused
+                    ? new ChangeResult.NotApplicable("AWS가 요청을 거절함(ThrottlingException)")
+                    : new ChangeResult.Conflict();
+        });
+        expireLeases();
+        runDue();
+        assertThat(stateOf(incident)).isEqualTo("APPLYING");
+        assertThat(jobs()).last().isEqualTo(new Job("CHANGE_POLICY", "RUNNING"));
+
+        expireLeases();
+        runDue();
+
+        assertThat(waf.writes).containsExactly("apply", "apply", "apply");
+        assertThat(stateOf(incident)).isEqualTo("VERIFYING");
+        assertThat(revisions(incident)).extracting(Revision::kind).containsExactly("BEFORE_CHANGE", "APPLIED");
+    }
+
+    /** 앞 시도가 요청을 보내기 직전에 멈춰 있다가, 다음 시도가 끝낸 뒤에 깨어났다. 늦은 쓰기는 잠금 토큰이 막고, 이미 남은 기록은 다시 남기지 않는다. */
+    @Test
+    void lateWriteOfAnAttemptThatLostItsLeaseChangesNothing() {
+        Incident incident = approved();
+        ResponseWorker next = workerWith(properties);
+        waf.beforeWrite(() -> {
+            expireLeases();
+            assertThat(next.runNext()).isTrue();
+            assertThat(stateOf(incident)).isEqualTo("VERIFYING");
+        });
+
+        runDue();
+
+        assertThat(waf.writes).containsExactly("apply", "apply");
+        assertThat(waf.changed).hasSize(1);
+        assertThat(stateOf(incident)).isEqualTo("VERIFYING");
+        assertThat(revisions(incident)).extracting(Revision::kind).containsExactly("BEFORE_CHANGE", "APPLIED");
+        assertThat(jobs()).last().isEqualTo(new Job("CONFIRM_PROPAGATION", "READY"));
+    }
+
+    @Test
+    void lateRollbackOfAnAttemptThatLostItsLeaseChangesNothing() {
+        Incident incident = rollingBack();
+        ResponseWorker next = workerWith(properties);
+        waf.beforeWrite(() -> {
+            expireLeases();
+            assertThat(next.runNext()).isTrue();
+        });
+
+        runDue();
+
+        assertThat(waf.changed).hasSize(2);
+        assertThat(revisions(incident))
+                .filteredOn(revision -> revision.kind().equals("ROLLED_BACK"))
+                .hasSize(1);
+        assertHandedOver(incident, "변경 전 정책으로 되돌림. 원인 확인 필요");
+    }
+
+    /** 멈춰 있는 사이 다른 워커가 사람에게 넘겼다. 그사이 아무도 정책을 쓰지 않아 토큰이 그대로라 늦은 쓰기가 성공한다. */
+    @ParameterizedTest
+    @CsvSource({"CHANGE_POLICY, APPLIED", "ROLLBACK, ROLLED_BACK"})
+    void lateWriteThatSucceedsAfterTheIncidentWasHandedOverIsRecorded(String kind, String recorded) {
+        Incident incident = beforeJob(kind);
+        ResponseWorker other = workerWith(properties);
+        waf.beforeWrite(() -> {
+            jdbc.sql("UPDATE job SET attempt = max_attempts WHERE state = 'RUNNING'")
+                    .update();
+            expireLeases();
+            assertThat(other.runNext()).isTrue();
+            assertThat(stateOf(incident)).isEqualTo("MANUAL_REQUIRED");
+        });
+
+        runDue();
+
+        assertOnlyTheWriteIsRecorded(incident, kind, recorded);
+    }
+
+    /** 정책을 읽는 사이 lease를 잃었다. 의도도 남기지 않고 WAF도 부르지 않아야 한다. */
+    @Test
+    void policyIsNotWrittenWithoutTheLease() {
+        Incident incident = approved();
+        runJobs(2);
+        waf.beforeRead(() -> jdbc.sql("UPDATE job SET attempt = attempt + 1 WHERE state = 'RUNNING'")
+                .update());
+
+        assertThatThrownBy(() -> worker.runNext())
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("lease is lost");
+
+        assertThat(waf.writes).isEmpty();
+        assertThat(intents(incident)).isEmpty();
+    }
+
+    /** 자산을 잠그는 전이도 lease가 그대로일 때만 한다. 사건 행을 기다리는 사이 다른 시도가 작업을 가져간 경우다. */
+    @Test
+    void targetIsNotLockedWithoutTheLease() throws Exception {
+        Incident incident = approved();
+        try (ExecutorService pool = Executors.newSingleThreadExecutor()) {
+            Future<Boolean> late = transaction.execute(status -> {
+                jdbc.sql("SELECT id FROM incident WHERE id = ? FOR UPDATE")
+                        .param(incident.id())
+                        .query(UUID.class)
+                        .single();
+                Future<Boolean> started = pool.submit(worker::runNext);
+                awaitClaim();
+                jdbc.sql("UPDATE job SET attempt = attempt + 1").update();
+                return started;
+            });
+
+            assertThatThrownBy(() -> late.get(10, TimeUnit.SECONDS)).rootCause().hasMessageContaining("lease is lost");
+        }
+
+        assertThat(stateOf(incident)).isEqualTo("APPROVED");
+    }
+
+    /** 같은 상태에 있어도 대응안이 바뀌었으면 옛 작업이다. */
+    @ParameterizedTest
+    @ValueSource(strings = {"BASELINE", "CHANGE_POLICY", "CONFIRM_PROPAGATION", "REVERIFY", "ROLLBACK"})
+    void jobOfAReplacedPlanDoesNothingInAnyState(String kind) {
+        Incident incident = beforeJob(kind);
+        String state = stateOf(incident);
+        int sent = replaysOf(incident);
+        List<String> writes = List.copyOf(waf.writes);
+        replacePlan(incident);
+
+        runDue();
+
+        assertThat(waf.writes).isEqualTo(writes);
+        assertThat(replaysOf(incident)).isEqualTo(sent);
+        assertThat(stateOf(incident)).isEqualTo(state);
+        assertThat(jobs()).last().isEqualTo(new Job(kind, "FAILED"));
+    }
+
+    /** 사람이 중단해도 이미 바뀐 정책은 남는다. 무엇을 썼는지 모르면 되돌릴 수 없다. */
+    @ParameterizedTest
+    @CsvSource({"CHANGE_POLICY, APPLIED", "ROLLBACK, ROLLED_BACK"})
+    void policyWrittenWhileTheIncidentWasStoppedIsStillRecorded(String kind, String recorded) {
+        Incident incident = beforeJob(kind);
+        waf.afterWrite(() -> setState(incident, "MANUAL_REQUIRED"));
+
+        runDue();
+
+        assertOnlyTheWriteIsRecorded(incident, kind, recorded);
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+        "PLAN, 적용하지 않음",
+        "APPLY, 적용하지 않음",
+        "BASELINE, 적용하지 않음",
+        "CHANGE_POLICY, 적용하지 않음",
+        "CONFIRM_PROPAGATION, 바꾼 정책은 그대로 둠",
+        "REVERIFY, 바꾼 정책은 그대로 둠",
+        "ROLLBACK, 바꾼 정책은 그대로 둠"
+    })
+    void jobThatNeverEndsIsHandedOver(String kind, String policy) {
+        Incident incident = beforeJob(kind);
+        giveUpOn(kind);
+
+        runDue();
+
+        assertThat(stateOf(incident)).isEqualTo("MANUAL_REQUIRED");
+        assertThat(history(incident))
+                .last()
+                .isEqualTo("INCIDENT_TRANSITION MANUAL_REQUIRED 작업(%s)을 3번 시도했지만 끝내지 못함. %s".formatted(kind, policy));
+        assertThat(jobs()).last().isEqualTo(new Job(kind, "FAILED"));
+    }
+
+    /** 자산을 잠근 채 끝나지 않는 적용 작업. */
+    @Test
+    void applyJobThatNeverEndsReleasesTheTarget() {
+        Incident incident = approved();
+        waf.beforeRead(() -> {
+            throw new Died();
+        });
+        for (int attempt = 1; attempt <= 3; attempt++) {
+            assertThatThrownBy(() -> worker.runNext()).isInstanceOf(Died.class);
+            assertThat(stateOf(incident)).isEqualTo("APPLYING");
+            expireLeases();
+        }
+
+        runDue();
+
+        assertThat(stateOf(incident)).isEqualTo("MANUAL_REQUIRED");
+        assertThat(jobs()).containsExactly(new Job("APPLY", "FAILED"));
+    }
+
+    @Test
+    void writeWhoseResultIsNeverKnownSaysSo() {
+        Incident incident = approved();
+        for (int attempt = 1; attempt <= 3; attempt++) {
+            waf.nextChange(fail());
+            runDue();
+            expireLeases();
+        }
+
+        runDue();
+
+        assertThat(waf.writes).containsExactly("apply", "apply", "apply");
+        assertThat(history(incident))
+                .last()
+                .isEqualTo("INCIDENT_TRANSITION MANUAL_REQUIRED 작업(CHANGE_POLICY)을 3번 시도했지만 끝내지 못함."
+                        + " WAF 정책이 바뀌었는지 알 수 없음. 지금 정책 확인 필요");
+    }
+
+    @Test
+    void rollbackWhoseResultIsNeverKnownSaysSo() {
+        Incident incident = rollingBack();
+        for (int attempt = 1; attempt <= 3; attempt++) {
+            waf.nextChange(fail());
+            runDue();
+            expireLeases();
+        }
+
+        runDue();
+
+        assertThat(history(incident))
+                .last()
+                .isEqualTo("INCIDENT_TRANSITION MANUAL_REQUIRED 작업(ROLLBACK)을 3번 시도했지만 끝내지 못함."
+                        + " WAF 정책을 되돌렸는지 알 수 없음. 지금 정책 확인 필요");
+    }
+
+    @Test
+    void jobThatNeverEndsDoesNotMoveAnIncidentThatNoLongerWaitsForIt() {
+        Incident stopped = beforeJob("CHANGE_POLICY");
+        setState(stopped, "RESOLVED");
+        giveUpOn("CHANGE_POLICY");
+        runDue();
+        assertThat(stateOf(stopped)).isEqualTo("RESOLVED");
+        assertThat(jobs()).last().isEqualTo(new Job("CHANGE_POLICY", "FAILED"));
+
+        clean();
+        Incident replaced = beforeJob("CHANGE_POLICY");
+        replacePlan(replaced);
+        giveUpOn("CHANGE_POLICY");
+        runDue();
+        assertThat(stateOf(replaced)).isEqualTo("APPLYING");
+        assertThat(jobs()).last().isEqualTo(new Job("CHANGE_POLICY", "FAILED"));
+    }
+
+    /** 요청 세트를 보내는 데 lease보다 오래 걸려도 다른 워커가 가져가지 않는다. */
+    @Test
+    void longJobKeepsItsLease() throws Exception {
+        Incident incident = beforeJob("BASELINE");
+        ResponseWorker slow = workerWith(withLease(Duration.ofSeconds(1)));
+        waf.beforeSend(() -> sleep(Duration.ofMillis(500)));
+        try (ExecutorService pool = Executors.newSingleThreadExecutor()) {
+            Future<Boolean> running = pool.submit(slow::runNext);
+            awaitClaim();
+            while (!running.isDone() && !worker.runNext()) {
+                sleep(Duration.ofMillis(50));
+            }
+            assertThat(running.get(20, TimeUnit.SECONDS)).isTrue();
+        }
+
+        // 다른 워커가 무엇을 가져갔는지로 보지 않는다. BASELINE이 끝나는 순간 등록된 다음 작업일 수 있다.
+        assertThat(jdbc.sql("SELECT attempt FROM job WHERE kind = 'BASELINE'")
+                        .query(Integer.class)
+                        .single())
+                .isEqualTo(1);
+        assertThat(replaysOf(incident)).isEqualTo(1);
+        assertThat(jdbc.sql("SELECT updated_at - created_at > interval '2 seconds' FROM job WHERE kind = 'BASELINE'")
+                        .query(Boolean.class)
+                        .single())
+                .isTrue();
+    }
+
+    /** 앱을 정상으로 끄면 스케줄러가 워커 스레드를 끊는다. 그래서 실패한 읽기를 사람에게 넘기면 배포할 때마다 대응이 멈춘다. */
+    @Test
+    void stoppingTheAppLeavesTheJobToTheNextAttempt() {
+        Incident incident = approved();
+        waf.beforeRead(() -> {
+            Thread.currentThread().interrupt();
+            throw TIMEOUT;
+        });
+        try {
+            assertThatThrownBy(() -> worker.runNext()).hasMessageContaining("worker is stopping");
+        } finally {
+            assertThat(Thread.interrupted()).isTrue();
+        }
+        assertThat(stateOf(incident)).isEqualTo("APPLYING");
+        assertThat(jobs()).last().isEqualTo(new Job("APPLY", "RUNNING"));
+
+        waf.beforeRead(() -> {});
+        expireLeases();
+        runDue();
+
+        assertThat(stateOf(incident)).isEqualTo("VERIFYING");
+    }
+
+    /** 성공했다는 응답까지 받았으면 정책이 바뀐 것이 분명하다. 끊긴 뒤라도 반영한다. */
+    @Test
+    void writeThatSucceededIsRecordedEvenIfTheAppIsStopping() {
+        Incident incident = beforeJob("CHANGE_POLICY");
+        waf.afterWrite(() -> Thread.currentThread().interrupt());
+        try {
+            assertThat(worker.runNext()).isTrue();
+        } finally {
+            assertThat(Thread.interrupted()).isTrue();
+        }
+
+        assertThat(stateOf(incident)).isEqualTo("VERIFYING");
+        assertThat(revisions(incident)).extracting(Revision::kind).containsExactly("BEFORE_CHANGE", "APPLIED");
+    }
+
+    /** 정책을 쓰다 끊기면 예외 없이 돌아온다. 그 뒤로 작업을 더 가져가면 그 작업의 시도만 하나 준다. */
+    @Test
+    void stoppingWorkerDoesNotTakeAnotherJob() {
+        approved();
+        Thread.currentThread().interrupt();
+        try {
+            worker.poll();
+        } finally {
+            assertThat(Thread.interrupted()).isTrue();
+        }
+
+        assertThat(jobs()).containsExactly(new Job("APPLY", "READY"));
+    }
+
+    /** 예외로 끝난 뒤에도 lease를 늘리면 아무도 이어받지 못한다. */
+    @Test
+    void leaseIsNotKeptAfterTheWorkerFailed() {
+        beforeJob("CHANGE_POLICY");
+        waf.beforeRead(() -> {
+            throw new Died();
+        });
+        ResponseWorker failing = workerWith(withLease(Duration.ofSeconds(1)));
+        assertThatThrownBy(failing::runNext).isInstanceOf(Died.class);
+        waf.beforeRead(() -> {});
+
+        sleep(Duration.ofMillis(1_500));
+
+        assertThat(worker.runNext()).isTrue();
+    }
+
+    @Test
+    void sendingStopsWhenTheLeaseIsLost() {
+        Incident incident = beforeJob("BASELINE");
+        ResponseWorker slow = workerWith(withLease(Duration.ofSeconds(1)));
+        AtomicInteger sent = new AtomicInteger();
+        waf.beforeSend(() -> {
+            if (sent.incrementAndGet() == 2) {
+                jdbc.sql("UPDATE job SET attempt = attempt + 1 WHERE state = 'RUNNING'")
+                        .update();
+                sleep(Duration.ofSeconds(1));
+            }
+        });
+
+        assertThatThrownBy(slow::runNext)
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("lease is lost");
+
+        assertThat(sent).hasValue(2);
+        assertThat(stateOf(incident)).isEqualTo("APPLYING");
     }
 
     // ---- 바꾸기 전 기준과 재검증
@@ -1265,7 +1912,7 @@ class ResponseWorkerTest {
                 .query(UUID.class)
                 .single();
 
-        replaysOf(target, logs).send(revision, target);
+        replaysOf(target, logs).send(revision, target, () -> {});
 
         assertThat(stored).isNotEmpty().containsOnly(1);
         assertThat(jdbc.sql("SELECT status FROM replay_request WHERE replay_id = ? AND duration_ms IS NOT NULL")
@@ -1322,7 +1969,7 @@ class ResponseWorkerTest {
         other.traffic.close();
     }
 
-    /** 다음 확인 때 다시 가져온다. 여기서 예외가 나가면 작업이 RUNNING에 남아 자산이 잠긴 채가 된다. */
+    /** 다음 확인 때 다시 가져온다. 여기서 예외가 나가면 lease가 지날 때까지 멈추고 시도만 하나 쓴다. */
     @Test
     void failureToFetchTheLogIsNotAnError() {
         applied();
@@ -1334,7 +1981,123 @@ class ResponseWorkerTest {
                 .isTrue(); // 이미 저장한 로그로 답한다.
     }
 
+    /** 사람에게 넘어간 사건은 그대로고, 무엇을 썼는지만 남았다. */
+    private void assertOnlyTheWriteIsRecorded(Incident incident, String kind, String recorded) {
+        assertThat(stateOf(incident)).isEqualTo("MANUAL_REQUIRED");
+        assertThat(revisions(incident))
+                .last()
+                .isEqualTo(new Revision(recorded, waf.current().spec()));
+        assertThat(jobs()).last().isEqualTo(new Job(kind, "FAILED"));
+    }
+
     // ---- 준비
+
+    /** 정책을 되돌리는 작업이 기다리는 사건. 정책은 켜지지 않는다. */
+    private Incident rollingBack() {
+        Incident incident = appliedLongAgo();
+        waf.propagation(() -> Propagation.PENDING);
+        makeDue();
+        assertThat(worker.runNext()).isTrue();
+        assertThat(stateOf(incident)).isEqualTo("ROLLING_BACK");
+        return incident;
+    }
+
+    /** 이 종류의 작업이 청구를 기다리는 사건. */
+    private Incident beforeJob(String kind) {
+        Incident incident = switch (kind) {
+            case "PLAN" -> proposed("942270");
+            case "ROLLBACK" -> rollingBack();
+            default -> approved();
+        };
+        runJobs(
+                switch (kind) {
+                    case "BASELINE" -> 1;
+                    case "CHANGE_POLICY" -> 2;
+                    case "CONFIRM_PROPAGATION" -> 3;
+                    case "REVERIFY" -> 4;
+                    default -> 0;
+                });
+        assertThat(jobs()).last().isEqualTo(new Job(kind, "READY"));
+        return incident;
+    }
+
+    private void runJobs(int count) {
+        for (int i = 0; i < count; i++) {
+            assertThat(worker.runNext()).isTrue();
+            makeDue();
+        }
+    }
+
+    /** 마지막 시도까지 죽은 작업으로 만든다. */
+    private void giveUpOn(String kind) {
+        jdbc.sql("UPDATE job SET state = 'RUNNING', attempt = max_attempts, lease_owner = 'dead',"
+                        + " lease_expires_at = now() - interval '1 second' WHERE kind = ? AND state = 'READY'")
+                .param(kind)
+                .update();
+    }
+
+    /** 가져간 채 끝나지 않은 작업의 lease가 지났다. */
+    private void expireLeases() {
+        jdbc.sql("UPDATE job SET lease_expires_at = now() - interval '1 second' WHERE state = 'RUNNING'")
+                .update();
+    }
+
+    private void enqueueChange(Incident incident) {
+        UUID before = policies.add(PolicyRecords.Kind.BEFORE_CHANGE, FakeWaf.ASSET, incident.id(), EMPTY);
+        queue.enqueue(
+                "CHANGE_POLICY",
+                incident.id(),
+                null,
+                "{\"planId\": \"%s\", \"beforeId\": \"%s\"}".formatted(incident.plan(), before));
+    }
+
+    private List<String> intents(Incident incident) {
+        return jdbc.sql("SELECT idempotency_key || ' ' || from_sha256 || ' ' || to_sha256 FROM policy_write_intent"
+                        + " WHERE incident_id = ? ORDER BY created_at")
+                .param(incident.id())
+                .query(String.class)
+                .list();
+    }
+
+    private ResponseWorker workerWith(ResponseConfiguration.Properties settings) {
+        return new ResponseWorker(
+                queue, plans, transitions, audit, policies, planner, replays, List.of(waf), settings, transaction);
+    }
+
+    private ResponseConfiguration.Properties withLease(Duration lease) {
+        return new ResponseConfiguration.Properties(
+                properties.confirmInterval(),
+                properties.maxPropagationWait(),
+                properties.maxLogWait(),
+                properties.busyRetryInterval(),
+                lease,
+                properties.maxRuleChanges(),
+                properties.normalRequestRules(),
+                properties.requestSet());
+    }
+
+    /** 다른 스레드의 워커가 작업을 가져갈 때까지 기다린다. */
+    private void awaitClaim() {
+        for (int i = 0; i < 500; i++) {
+            if (jdbc.sql("SELECT count(*) FROM job WHERE state = 'RUNNING'")
+                            .query(Integer.class)
+                            .single()
+                    > 0) {
+                return;
+            }
+            sleep(Duration.ofMillis(20));
+        }
+        throw new AssertionError("no job was claimed");
+    }
+
+    private static void sleep(Duration time) {
+        try {
+            Thread.sleep(time);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new IllegalStateException(e);
+        }
+    }
 
     private Incident resolved() {
         Incident incident = applied();

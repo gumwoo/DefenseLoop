@@ -89,6 +89,20 @@ class AwsWafAdapterTest {
         assertThat(adapter.blockedRules(back)).isEqualTo(adapter.blockedRules(one));
     }
 
+    /** 표지까지 같아야 한다. 표지는 바꾸기 전 정책에서 정해지므로 같은 정책 위에 쓰면 늘 같다. */
+    @Test
+    void previewTellsTheHashOfThePolicyThatIsWritten() {
+        PolicySnapshot base = adapter.read();
+        Preview preview = adapter.preview(base, BLOCK_SQLI);
+        assertThat(api.updates()).isZero();
+
+        applied(adapter.apply(base, BLOCK_SQLI));
+
+        assertThat(preview).isEqualTo(new Preview.Target(adapter.read().sha256()));
+        assertThat(adapter.preview(base, new RuleActionChange(Action.BLOCK, Set.of("SQLi_BODi"))))
+                .isEqualTo(new Preview.NotApplicable("동작을 바꿀 수 없는 규칙 이름이 있음"));
+    }
+
     @Test
     void onlyRulesListedInThePolicyCanChange() {
         PolicySnapshot policy = adapter.read();

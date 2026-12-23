@@ -90,6 +90,6 @@ class RequestSetTest {
 
     private static RequestSet load(Resource manifest) {
         Duration ok = Duration.ofSeconds(1);
-        return new RequestSet(new ResponseConfiguration.Properties(ok, ok, ok, ok, 1, Map.of(), manifest));
+        return new RequestSet(new ResponseConfiguration.Properties(ok, ok, ok, ok, ok, 1, Map.of(), manifest));
     }
 }
