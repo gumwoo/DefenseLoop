@@ -163,7 +163,7 @@ CVE ID·버전·자산 ID 등 정확 일치가 필요한 데이터는 SQL 등 �
 
 NVD 수집 및 보강 누락 대응:
 - 2026-04-15 NIST 공지로 NVD는 기준을 충족한 CVE만 보강(CVSS·제품 목록 등)하고 나머지는 "Lowest Priority - not scheduled for immediate enrichment"로 둔다. 우선 보강 기준은 (1) CISA KEV 등재 CVE(접수 후 1영업일 내 목표), (2) 미국 연방정부가 쓰는 소프트웨어, (3) EO 14028이 정의한 핵심 소프트웨어다. 2026-03-01 이전 적체분은 "Not Scheduled"로 옮겨졌고, CNA가 이미 점수를 준 CVE에는 NIST 별도 점수를 기본 제공하지 않는다. 실습 앱의 오픈소스 의존성 CVE는 상당수가 보강 대상 밖일 가능성이 높으므로(예측) OSV·GHSA·공급업체 권고문을 함께 쓰고, CVE 원문의 주 소스는 cvelistV5로 둔다. NVD 레코드에 CVSS·CPE가 없는 경우를 정상 상황으로 처리하고, 공급업체 권고문과 CISA-ADP 데이터(SSVC, affected)로 보완하며, 보강 누락 사실을 불확실성으로 모델과 운영자에게 표시한다. 보강 누락을 "위험 낮음"으로 해석하지 않는다.
-- 요청 한도: API 키 없이 30초당 5건, 키 사용 시 30초당 50건. 초기 적재는 `startIndex` 페이지 순회, 이후 증분은 `lastModStartDate`/`lastModEndDate`로 2시간에 1회 이하, 요청 간 약 6초 대기(NVD 권장).
+- 요청 한도: API 키 없이 30초당 5건, 키 사용 시 30초당 50건. KEV 등재 CVE와 자산에 관련된 CVE만 `cveId`로 한 건씩 받고, 요청 간 약 6초 대기(NVD 권장). 전체를 받게 되면 초기 적재는 `startIndex` 페이지 순회, 이후 증분은 `lastModStartDate`/`lastModEndDate`로 2시간에 1회 이하로 한다.
 - 2026-08-26부터 `/cvehistory` 응답의 affected 전체 JSON은 GitHub 링크로 대체되었다. `/cves/` 응답은 최신 affected 전체를 그대로 반환하므로 수집은 `/cves/` 기준으로 한다.
 
 내부망 모드는 인터넷 수집을 강제하지 않는다. 공개 자료는 승인된 연결 구간에서 수집하고 검증된 스냅샷만 내부로 반입하는 구조를 설계한다. 갱신 실패 시 마지막 갱신 시각과 오래된 정보 경고를 표시하며, 불확실성은 보안 담당자에게 전달한다. 최신성 요구를 파인튜닝으로 해결하려고 하지 않는다.
@@ -236,7 +236,7 @@ NVD 수집 및 보강 누락 대응:
 - `knowledge_document`, `knowledge_snapshot`: 출처, 버전, 유효 시간, 접근 권한 및 적재 상태
 - `model_version`, `adapter_version`, `dataset_version`, `eval_run`, `inference_run`: 모델/프롬프트/데이터 계보 및 결과 추적
 - 인시던트 상태 머신 및 변경 이벤트 영속화. 사건 ID·정책 버전·작업 ID 기준 중복 처리 방지, 동일 리소스의 동시 변경 잠금 또는 버전 검사.
-- PostgreSQL 작업 큐/Outbox로 시작하고 Kafka는 처리량 측정 결과 필요할 때 선택한다. 구현: 상태 전이는 `UPDATE … WHERE state = :expected` 조건부 갱신, job 청구는 `SELECT … FOR UPDATE SKIP LOCKED`, 이벤트 발행은 Spring Modulith 이벤트 발행 기록(outbox)으로 상태 변경과 같은 트랜잭션에 묶는다. WAF 전파 대기 같은 지연 실행은 작업 테이블의 실행 시각(`run_after`)으로 하고, KEV/EPSS 주기 수집은 db-scheduler를 타이머 용도로만 쓴다. 같은 대상 리소스(Web ACL, 네임스페이스)에는 APPLYING 상태 작업이 동시에 하나만 있도록 리소스 단위 잠금을 둔다. GitOps 변경 리소스와 API 직접 변경 리소스의 소유권을 명확히 나눈다.
+- PostgreSQL 작업 큐/Outbox로 시작하고 Kafka는 처리량 측정 결과 필요할 때 선택한다. 구현: 상태 전이는 `UPDATE … WHERE state = :expected` 조건부 갱신, job 청구는 `SELECT … FOR UPDATE SKIP LOCKED`, 이벤트 발행은 Spring Modulith 이벤트 발행 기록(outbox)으로 상태 변경과 같은 트랜잭션에 묶는다. WAF 전파 대기 같은 지연 실행은 작업 테이블의 실행 시각(`run_after`)으로 하고, KEV/EPSS 같은 주기 수집은 수집 실행 기록을 보고 받을 때가 된 소스만 받는다. 같은 대상 리소스(Web ACL, 네임스페이스)에는 APPLYING 상태 작업이 동시에 하나만 있도록 리소스 단위 잠금을 둔다. GitOps 변경 리소스와 API 직접 변경 리소스의 소유권을 명확히 나눈다.
 - 작업자 장애 복구: `SKIP LOCKED`는 청구 경합만 줄일 뿐, 청구를 커밋한 뒤 죽은 워커의 작업을 되살리지 않는다. 외부 API 호출과 전파 대기 때문에 작업 전체를 한 트랜잭션으로 잡을 수 없으므로 다음을 둔다.
   - 처리 기한(lease): 청구 시 `lease_owner`, `lease_expires_at`, `attempt`를 기록하고 바로 커밋한다. 청구 대상은 `READY` 작업과 `lease_expires_at`이 지난 `RUNNING` 작업이다.
   - 작업자 장애 감지(heartbeat): 워커는 lease 기간의 1/3 주기로 `WHERE id = ? AND lease_owner = ? AND attempt = ?` 조건으로 기한을 연장한다. 갱신 행이 0이면 lease를 잃은 것이므로 즉시 작업을 멈춘다.
@@ -268,7 +268,7 @@ NVD 수집 및 보강 누락 대응:
 | 영역 | 선택 |
 |---|---|
 | Frontend | Next.js(정적 export, 서버 런타임 없음), TypeScript |
-| Backend | Spring Boot, Spring Security(세션 로그인), SSE, PostgreSQL, Spring Modulith(outbox), db-scheduler(타이머) |
+| Backend | Spring Boot, Spring Security(세션 로그인), SSE, PostgreSQL, Spring Modulith(outbox) |
 | 결정적 검증기 | Java 코드 + JSON Schema + 표 기반 테스트 |
 | Agent / ML | Python, vLLM JSON Schema 구조화 출력 + Pydantic, Transformers, PEFT, TRL(bf16 LoRA 기본, QLoRA 비교) |
 | 기준 모델 | Qwen3-4B-Instruct-2507 (비교: Qwen3.5-4B, Gemma 4 E4B, Foundation-Sec-8B 기준선) |
