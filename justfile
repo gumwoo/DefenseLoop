@@ -87,6 +87,7 @@ _generated-unchanged dir:
 # 정상·위험 요청 세트(go-ftw 시험 파일과 manifest)를 만든다
 reqset:
     uv run --project {{agent}} python waf/requests/generate.py
+    uv run --project {{agent}} python waf/requests/eval_v1.py
 
 # 정상 요청에 걸린 규칙 목록(policies/)을 측정 기록에서 만든다
 normal-request-rules:
@@ -99,12 +100,14 @@ reqset-check: reqset
     cfg={{agent}}/pyproject.toml
     uv run --project {{agent}} ruff format --check --config "$cfg" waf/requests
     uv run --project {{agent}} ruff check --config "$cfg" waf/requests
-    uv run --project {{agent}} mypy --strict waf/requests/generate.py waf/requests/normal_request_rules.py
+    uv run --project {{agent}} mypy --strict waf/requests/generate.py waf/requests/normal_request_rules.py \
+      waf/requests/eval_v1.py waf/requests/eval_v1_values.py waf/requests/test_eval_v1.py
+    uv run --project {{agent}} pytest -q -p no:cacheprovider waf/requests
     uv run --project {{agent}} python waf/requests/normal_request_rules.py --check
-    dir=waf/requests/generated
-    if ! git diff --quiet -- "$dir" || [ -n "$(git ls-files --others --exclude-standard -- "$dir")" ]; then
+    dirs=(waf/requests/generated waf/requests/eval-v1)
+    if ! git diff --quiet -- "${dirs[@]}" || [ -n "$(git ls-files --others --exclude-standard -- "${dirs[@]}")" ]; then
       echo "요청 세트가 생성기 결과와 다르다. just reqset 결과를 커밋한다." >&2
-      git status --short -- "$dir" >&2
+      git status --short -- "${dirs[@]}" >&2
       exit 1
     fi
 

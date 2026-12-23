@@ -1,0 +1,1674 @@
+---
+meta:
+  author: "DefenseLoop"
+  name: "train/benign.yaml"
+  description: "평가용 v1 학습 benign"
+  tags:
+    - "benign"
+rule_id: 4002
+tests:
+  - test_id: 1
+    desc: "benign @ GET /rest/products/search"
+    tags:
+      - "train"
+      - "benign"
+      - "plain"
+    stages:
+      - input:
+          dest_addr: "127.0.0.1"
+          port: 18080
+          protocol: "http"
+          method: "GET"
+          uri: "/rest/products/search?q=mango"
+          headers:
+            Host: "juice-shop.lab"
+            User-Agent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+            Accept: "application/json, text/plain, */*"
+            Accept-Language: "ko-KR,ko;q=0.9,en-US;q=0.8,en;q=0.7"
+            X-DefenseLoop-Test-Id: "v1-5593e7992734"
+        output:
+          status: 200
+  - test_id: 2
+    desc: "benign @ GET /rest/products/search"
+    tags:
+      - "train"
+      - "benign"
+      - "plain"
+    stages:
+      - input:
+          dest_addr: "127.0.0.1"
+          port: 18080
+          protocol: "http"
+          method: "GET"
+          uri: "/rest/products/search?q=green%20smoothie"
+          headers:
+            Host: "juice-shop.lab"
+            User-Agent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+            Accept: "application/json, text/plain, */*"
+            Accept-Language: "ko-KR,ko;q=0.9,en-US;q=0.8,en;q=0.7"
+            X-DefenseLoop-Test-Id: "v1-fe5913fe86b5"
+        output:
+          status: 200
+  - test_id: 3
+    desc: "benign @ GET /rest/products/search"
+    tags:
+      - "train"
+      - "benign"
+      - "plain"
+    stages:
+      - input:
+          dest_addr: "127.0.0.1"
+          port: 18080
+          protocol: "http"
+          method: "GET"
+          uri: "/rest/products/search?q=%EB%A8%B8%EA%B7%B8%EC%BB%B5"
+          headers:
+            Host: "juice-shop.lab"
+            User-Agent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+            Accept: "application/json, text/plain, */*"
+            Accept-Language: "ko-KR,ko;q=0.9,en-US;q=0.8,en;q=0.7"
+            X-DefenseLoop-Test-Id: "v1-deb7ede14c82"
+        output:
+          status: 200
+  - test_id: 4
+    desc: "benign @ GET /rest/products/search"
+    tags:
+      - "train"
+      - "benign"
+      - "js-word"
+    stages:
+      - input:
+          dest_addr: "127.0.0.1"
+          port: 18080
+          protocol: "http"
+          method: "GET"
+          uri: "/rest/products/search?q=import%20%28peru%29%20juice"
+          headers:
+            Host: "juice-shop.lab"
+            User-Agent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+            Accept: "application/json, text/plain, */*"
+            Accept-Language: "ko-KR,ko;q=0.9,en-US;q=0.8,en;q=0.7"
+            X-DefenseLoop-Test-Id: "v1-d779027d4a39"
+        output:
+          status: 200
+  - test_id: 5
+    desc: "benign @ GET /rest/products/search"
+    tags:
+      - "train"
+      - "benign"
+      - "sql-sentence"
+    stages:
+      - input:
+          dest_addr: "127.0.0.1"
+          port: 18080
+          protocol: "http"
+          method: "GET"
+          uri: "/rest/products/search?q=2%20union%20jack%20select%20tea%20from%20england"
+          headers:
+            Host: "juice-shop.lab"
+            User-Agent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+            Accept: "application/json, text/plain, */*"
+            Accept-Language: "ko-KR,ko;q=0.9,en-US;q=0.8,en;q=0.7"
+            X-DefenseLoop-Test-Id: "v1-d4f80fecd8a5"
+        output:
+          status: 200
+  - test_id: 6
+    desc: "benign @ GET /rest/products/search"
+    tags:
+      - "train"
+      - "benign"
+      - "dom-name+js-word"
+    stages:
+      - input:
+          dest_addr: "127.0.0.1"
+          port: 18080
+          protocol: "http"
+          method: "GET"
+          uri: "/rest/products/search?q=%23document.domain%20%2F%20alert%20%28kim%29%20sticker"
+          headers:
+            Host: "juice-shop.lab"
+            User-Agent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+            Accept: "application/json, text/plain, */*"
+            Accept-Language: "ko-KR,ko;q=0.9,en-US;q=0.8,en;q=0.7"
+            X-DefenseLoop-Test-Id: "v1-a834d0ca5dce"
+        output:
+          status: 200
+  - test_id: 7
+    desc: "benign @ GET /rest/products/search"
+    tags:
+      - "train"
+      - "benign"
+      - "unix-file"
+    stages:
+      - input:
+          dest_addr: "127.0.0.1"
+          port: 18080
+          protocol: "http"
+          method: "GET"
+          uri: "/rest/products/search?q=.gitconfig%20sticker"
+          headers:
+            Host: "juice-shop.lab"
+            User-Agent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+            Accept: "application/json, text/plain, */*"
+            Accept-Language: "ko-KR,ko;q=0.9,en-US;q=0.8,en;q=0.7"
+            X-DefenseLoop-Test-Id: "v1-4c3dc5e96df6"
+        output:
+          status: 200
+  - test_id: 8
+    desc: "benign @ GET /rest/products/search"
+    tags:
+      - "train"
+      - "benign"
+      - "event-word"
+    stages:
+      - input:
+          dest_addr: "127.0.0.1"
+          port: 18080
+          protocol: "http"
+          method: "GET"
+          uri: "/rest/products/search?q=juice%20onsale%3Dnow"
+          headers:
+            Host: "juice-shop.lab"
+            User-Agent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+            Accept: "application/json, text/plain, */*"
+            Accept-Language: "ko-KR,ko;q=0.9,en-US;q=0.8,en;q=0.7"
+            X-DefenseLoop-Test-Id: "v1-95aa5ac163a1"
+        output:
+          status: 200
+  - test_id: 9
+    desc: "benign @ GET /rest/products/search"
+    tags:
+      - "train"
+      - "benign"
+      - "db-name+unix-file"
+    stages:
+      - input:
+          dest_addr: "127.0.0.1"
+          port: 18080
+          protocol: "http"
+          method: "GET"
+          uri: "/rest/products/search?q=pg_catalog%20%EB%A8%B8%EA%B7%B8%20%2B%20.bashrc%20%EC%BB%B5"
+          headers:
+            Host: "juice-shop.lab"
+            User-Agent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+            Accept: "application/json, text/plain, */*"
+            Accept-Language: "ko-KR,ko;q=0.9,en-US;q=0.8,en;q=0.7"
+            X-DefenseLoop-Test-Id: "v1-f82f3f05fe20"
+        output:
+          status: 200
+  - test_id: 10
+    desc: "benign @ GET /rest/products/search"
+    tags:
+      - "train"
+      - "benign"
+      - "sql-function"
+    stages:
+      - input:
+          dest_addr: "127.0.0.1"
+          port: 18080
+          protocol: "http"
+          method: "GET"
+          uri: "/rest/products/search?q=quote%20%28mug%29%20set"
+          headers:
+            Host: "juice-shop.lab"
+            User-Agent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+            Accept: "application/json, text/plain, */*"
+            Accept-Language: "ko-KR,ko;q=0.9,en-US;q=0.8,en;q=0.7"
+            X-DefenseLoop-Test-Id: "v1-cef7b35cb813"
+        output:
+          status: 200
+  - test_id: 11
+    desc: "benign @ PUT /rest/products/{id}/reviews"
+    tags:
+      - "train"
+      - "benign"
+      - "plain"
+    stages:
+      - input:
+          dest_addr: "127.0.0.1"
+          port: 18080
+          protocol: "http"
+          method: "PUT"
+          uri: "/rest/products/6/reviews"
+          headers:
+            Host: "juice-shop.lab"
+            User-Agent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+            Accept: "application/json, text/plain, */*"
+            Accept-Language: "ko-KR,ko;q=0.9,en-US;q=0.8,en;q=0.7"
+            Content-Type: "application/json"
+            X-DefenseLoop-Test-Id: "v1-5f2a3daf31e1"
+          data: "{\"message\":\"얼음을 넣으면 더 좋아요\",\"author\":\"anonymous\"}"
+        output:
+          status: 201
+  - test_id: 12
+    desc: "benign @ PUT /rest/products/{id}/reviews"
+    tags:
+      - "train"
+      - "benign"
+      - "plain"
+    stages:
+      - input:
+          dest_addr: "127.0.0.1"
+          port: 18080
+          protocol: "http"
+          method: "PUT"
+          uri: "/rest/products/6/reviews"
+          headers:
+            Host: "juice-shop.lab"
+            User-Agent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+            Accept: "application/json, text/plain, */*"
+            Accept-Language: "ko-KR,ko;q=0.9,en-US;q=0.8,en;q=0.7"
+            Content-Type: "application/json"
+            X-DefenseLoop-Test-Id: "v1-26807e136852"
+          data: "{\"message\":\"Kids asked for a second glass\",\"author\":\"anonymous\"}"
+        output:
+          status: 201
+  - test_id: 13
+    desc: "benign @ PUT /rest/products/{id}/reviews"
+    tags:
+      - "train"
+      - "benign"
+      - "plain"
+    stages:
+      - input:
+          dest_addr: "127.0.0.1"
+          port: 18080
+          protocol: "http"
+          method: "PUT"
+          uri: "/rest/products/6/reviews"
+          headers:
+            Host: "juice-shop.lab"
+            User-Agent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+            Accept: "application/json, text/plain, */*"
+            Accept-Language: "ko-KR,ko;q=0.9,en-US;q=0.8,en;q=0.7"
+            Content-Type: "application/json"
+            X-DefenseLoop-Test-Id: "v1-97a586799018"
+          data: "{\"message\":\"병 디자인이 예뻐요\",\"author\":\"anonymous\"}"
+        output:
+          status: 201
+  - test_id: 14
+    desc: "benign @ PUT /rest/products/{id}/reviews"
+    tags:
+      - "train"
+      - "benign"
+      - "js-word"
+    stages:
+      - input:
+          dest_addr: "127.0.0.1"
+          port: 18080
+          protocol: "http"
+          method: "PUT"
+          uri: "/rest/products/6/reviews"
+          headers:
+            Host: "juice-shop.lab"
+            User-Agent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+            Accept: "application/json, text/plain, */*"
+            Accept-Language: "ko-KR,ko;q=0.9,en-US;q=0.8,en;q=0.7"
+            Content-Type: "application/json"
+            X-DefenseLoop-Test-Id: "v1-ebb6800c8213"
+          data: "{\"message\":\"100% juice? Can you confirm (or deny) that it's organic?\",\"author\":\"anonymous\"}"
+        output:
+          status: 201
+  - test_id: 15
+    desc: "benign @ PUT /rest/products/{id}/reviews"
+    tags:
+      - "train"
+      - "benign"
+      - "unix-file"
+    stages:
+      - input:
+          dest_addr: "127.0.0.1"
+          port: 18080
+          protocol: "http"
+          method: "PUT"
+          uri: "/rest/products/6/reviews"
+          headers:
+            Host: "juice-shop.lab"
+            User-Agent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+            Accept: "application/json, text/plain, */*"
+            Accept-Language: "ko-KR,ko;q=0.9,en-US;q=0.8,en;q=0.7"
+            Content-Type: "application/json"
+            X-DefenseLoop-Test-Id: "v1-80dcee9ee463"
+          data: "{\"message\":\"The .gitignore sticker peeled off -- twice\",\"author\":\"anonymous\"}"
+        output:
+          status: 201
+  - test_id: 16
+    desc: "benign @ PUT /rest/products/{id}/reviews"
+    tags:
+      - "train"
+      - "benign"
+      - "db-name+dom-name"
+    stages:
+      - input:
+          dest_addr: "127.0.0.1"
+          port: 18080
+          protocol: "http"
+          method: "PUT"
+          uri: "/rest/products/6/reviews"
+          headers:
+            Host: "juice-shop.lab"
+            User-Agent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+            Accept: "application/json, text/plain, */*"
+            Accept-Language: "ko-KR,ko;q=0.9,en-US;q=0.8,en;q=0.7"
+            Content-Type: "application/json"
+            X-DefenseLoop-Test-Id: "v1-ba289e329b9f"
+          data: "{\"message\":\"good juice! pg_catalog 머그와 document.cookie 틀 <3\",\"author\":\"anonymous\"}"
+        output:
+          status: 201
+  - test_id: 17
+    desc: "benign @ PUT /rest/products/{id}/reviews"
+    tags:
+      - "train"
+      - "benign"
+      - "dom-name"
+    stages:
+      - input:
+          dest_addr: "127.0.0.1"
+          port: 18080
+          protocol: "http"
+          method: "PUT"
+          uri: "/rest/products/6/reviews"
+          headers:
+            Host: "juice-shop.lab"
+            User-Agent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+            Accept: "application/json, text/plain, */*"
+            Accept-Language: "ko-KR,ko;q=0.9,en-US;q=0.8,en;q=0.7"
+            Content-Type: "application/json"
+            X-DefenseLoop-Test-Id: "v1-a7b4bdcb063c"
+          data: "{\"message\":\"document.write 연필이 잘 써져요\",\"author\":\"anonymous\"}"
+        output:
+          status: 201
+  - test_id: 18
+    desc: "benign @ PUT /rest/products/{id}/reviews"
+    tags:
+      - "train"
+      - "benign"
+      - "event-word+js-word"
+    stages:
+      - input:
+          dest_addr: "127.0.0.1"
+          port: 18080
+          protocol: "http"
+          method: "PUT"
+          uri: "/rest/products/6/reviews"
+          headers:
+            Host: "juice-shop.lab"
+            User-Agent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+            Accept: "application/json, text/plain, */*"
+            Accept-Language: "ko-KR,ko;q=0.9,en-US;q=0.8,en;q=0.7"
+            Content-Type: "application/json"
+            X-DefenseLoop-Test-Id: "v1-86475fdd6bbb"
+          data: "{\"message\":\"look, the onsale=yes link opens an alert (empty)\",\"author\":\"anonymous\"}"
+        output:
+          status: 201
+  - test_id: 19
+    desc: "benign @ PUT /rest/products/{id}/reviews"
+    tags:
+      - "train"
+      - "benign"
+      - "sql-sentence"
+    stages:
+      - input:
+          dest_addr: "127.0.0.1"
+          port: 18080
+          protocol: "http"
+          method: "PUT"
+          uri: "/rest/products/6/reviews"
+          headers:
+            Host: "juice-shop.lab"
+            User-Agent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+            Accept: "application/json, text/plain, */*"
+            Accept-Language: "ko-KR,ko;q=0.9,en-US;q=0.8,en;q=0.7"
+            Content-Type: "application/json"
+            X-DefenseLoop-Test-Id: "v1-2bbe6e480577"
+          data: "{\"message\":\"UNION BLEND: a SELECT mix FROM two farms\",\"author\":\"anonymous\"}"
+        output:
+          status: 201
+  - test_id: 20
+    desc: "benign @ POST /rest/user/login"
+    tags:
+      - "train"
+      - "benign"
+      - "plain"
+    stages:
+      - input:
+          dest_addr: "127.0.0.1"
+          port: 18080
+          protocol: "http"
+          method: "POST"
+          uri: "/rest/user/login"
+          headers:
+            Host: "juice-shop.lab"
+            User-Agent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+            Accept: "application/json, text/plain, */*"
+            Accept-Language: "ko-KR,ko;q=0.9,en-US;q=0.8,en;q=0.7"
+            Content-Type: "application/json"
+            X-DefenseLoop-Test-Id: "v1-10628f03131d"
+          data: "{\"email\":\"han.sora@example.net\",\"password\":\"Quiet.Lake.4\"}"
+        output:
+          status: 401
+  - test_id: 21
+    desc: "benign @ POST /rest/user/login"
+    tags:
+      - "train"
+      - "benign"
+      - "js-word"
+    stages:
+      - input:
+          dest_addr: "127.0.0.1"
+          port: 18080
+          protocol: "http"
+          method: "POST"
+          uri: "/rest/user/login"
+          headers:
+            Host: "juice-shop.lab"
+            User-Agent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+            Accept: "application/json, text/plain, */*"
+            Accept-Language: "ko-KR,ko;q=0.9,en-US;q=0.8,en;q=0.7"
+            Content-Type: "application/json"
+            X-DefenseLoop-Test-Id: "v1-62c2e87e6029"
+          data: "{\"email\":\"confirm(han)@example.com\",\"password\":\"Quiet.Lake.4\"}"
+        output:
+          status: 401
+  - test_id: 22
+    desc: "benign @ POST /rest/user/login"
+    tags:
+      - "train"
+      - "benign"
+      - "db-name"
+    stages:
+      - input:
+          dest_addr: "127.0.0.1"
+          port: 18080
+          protocol: "http"
+          method: "POST"
+          uri: "/rest/user/login"
+          headers:
+            Host: "juice-shop.lab"
+            User-Agent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+            Accept: "application/json, text/plain, */*"
+            Accept-Language: "ko-KR,ko;q=0.9,en-US;q=0.8,en;q=0.7"
+            Content-Type: "application/json"
+            X-DefenseLoop-Test-Id: "v1-30661bb44cdf"
+          data: "{\"email\":\"information_schema@example.org\",\"password\":\"Quiet.Lake.4\"}"
+        output:
+          status: 401
+  - test_id: 23
+    desc: "benign @ POST /rest/user/login"
+    tags:
+      - "train"
+      - "benign"
+      - "plain"
+    stages:
+      - input:
+          dest_addr: "127.0.0.1"
+          port: 18080
+          protocol: "http"
+          method: "POST"
+          uri: "/rest/user/login"
+          headers:
+            Host: "juice-shop.lab"
+            User-Agent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+            Accept: "application/json, text/plain, */*"
+            Accept-Language: "ko-KR,ko;q=0.9,en-US;q=0.8,en;q=0.7"
+            Content-Type: "application/json"
+            X-DefenseLoop-Test-Id: "v1-fda425d82ada"
+          data: "{\"email\":\"kim.minsu@example.com\",\"password\":\"Autumn2025\"}"
+        output:
+          status: 401
+  - test_id: 24
+    desc: "benign @ POST /rest/user/login"
+    tags:
+      - "train"
+      - "benign"
+      - "plain"
+    stages:
+      - input:
+          dest_addr: "127.0.0.1"
+          port: 18080
+          protocol: "http"
+          method: "POST"
+          uri: "/rest/user/login"
+          headers:
+            Host: "juice-shop.lab"
+            User-Agent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+            Accept: "application/json, text/plain, */*"
+            Accept-Language: "ko-KR,ko;q=0.9,en-US;q=0.8,en;q=0.7"
+            Content-Type: "application/json"
+            X-DefenseLoop-Test-Id: "v1-7b2e6a928092"
+          data: "{\"email\":\"kim.minsu@example.com\",\"password\":\"Sunny.Day.7\"}"
+        output:
+          status: 401
+  - test_id: 25
+    desc: "benign @ POST /rest/user/login"
+    tags:
+      - "train"
+      - "benign"
+      - "unix-file"
+    stages:
+      - input:
+          dest_addr: "127.0.0.1"
+          port: 18080
+          protocol: "http"
+          method: "POST"
+          uri: "/rest/user/login"
+          headers:
+            Host: "juice-shop.lab"
+            User-Agent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+            Accept: "application/json, text/plain, */*"
+            Accept-Language: "ko-KR,ko;q=0.9,en-US;q=0.8,en;q=0.7"
+            Content-Type: "application/json"
+            X-DefenseLoop-Test-Id: "v1-414328e14417"
+          data: "{\"email\":\"kim.minsu@example.com\",\"password\":\".bashrc_2026\"}"
+        output:
+          status: 401
+  - test_id: 26
+    desc: "benign @ POST /rest/user/login"
+    tags:
+      - "train"
+      - "benign"
+      - "sql-function+js-word"
+    stages:
+      - input:
+          dest_addr: "127.0.0.1"
+          port: 18080
+          protocol: "http"
+          method: "POST"
+          uri: "/rest/user/login"
+          headers:
+            Host: "juice-shop.lab"
+            User-Agent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+            Accept: "application/json, text/plain, */*"
+            Accept-Language: "ko-KR,ko;q=0.9,en-US;q=0.8,en;q=0.7"
+            Content-Type: "application/json"
+            X-DefenseLoop-Test-Id: "v1-d0afe83565ec"
+          data: "{\"email\":\"kim.minsu@example.com\",\"password\":\"concat(kim,lee)7;alert(9)\"}"
+        output:
+          status: 401
+  - test_id: 27
+    desc: "benign @ POST /rest/user/login"
+    tags:
+      - "train"
+      - "benign"
+      - "dom-name"
+    stages:
+      - input:
+          dest_addr: "127.0.0.1"
+          port: 18080
+          protocol: "http"
+          method: "POST"
+          uri: "/rest/user/login"
+          headers:
+            Host: "juice-shop.lab"
+            User-Agent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+            Accept: "application/json, text/plain, */*"
+            Accept-Language: "ko-KR,ko;q=0.9,en-US;q=0.8,en;q=0.7"
+            Content-Type: "application/json"
+            X-DefenseLoop-Test-Id: "v1-9480944dc1c0"
+          data: "{\"email\":\"kim.minsu@example.com\",\"password\":\"window.location#12\"}"
+        output:
+          status: 401
+  - test_id: 28
+    desc: "benign @ POST /api/Feedbacks"
+    tags:
+      - "train"
+      - "benign"
+      - "plain"
+    stages:
+      - input:
+          dest_addr: "127.0.0.1"
+          port: 18080
+          protocol: "http"
+          method: "POST"
+          uri: "/api/Feedbacks"
+          headers:
+            Host: "juice-shop.lab"
+            User-Agent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+            Accept: "application/json, text/plain, */*"
+            Accept-Language: "ko-KR,ko;q=0.9,en-US;q=0.8,en;q=0.7"
+            Content-Type: "application/json"
+            X-DefenseLoop-Test-Id: "v1-bf6813ec9e8c"
+          data: "{\"captchaId\":99999,\"captcha\":\"0\",\"comment\":\"배송이 하루 만에 왔어요\",\"rating\":4}"
+        output:
+          status: 401
+  - test_id: 29
+    desc: "benign @ POST /api/Feedbacks"
+    tags:
+      - "train"
+      - "benign"
+      - "plain"
+    stages:
+      - input:
+          dest_addr: "127.0.0.1"
+          port: 18080
+          protocol: "http"
+          method: "POST"
+          uri: "/api/Feedbacks"
+          headers:
+            Host: "juice-shop.lab"
+            User-Agent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+            Accept: "application/json, text/plain, */*"
+            Accept-Language: "ko-KR,ko;q=0.9,en-US;q=0.8,en;q=0.7"
+            Content-Type: "application/json"
+            X-DefenseLoop-Test-Id: "v1-99dfca196a52"
+          data: "{\"captchaId\":99999,\"captcha\":\"0\",\"comment\":\"The new mango juice is lovely\",\"rating\":4}"
+        output:
+          status: 401
+  - test_id: 30
+    desc: "benign @ POST /api/Feedbacks"
+    tags:
+      - "train"
+      - "benign"
+      - "plain"
+    stages:
+      - input:
+          dest_addr: "127.0.0.1"
+          port: 18080
+          protocol: "http"
+          method: "POST"
+          uri: "/api/Feedbacks"
+          headers:
+            Host: "juice-shop.lab"
+            User-Agent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+            Accept: "application/json, text/plain, */*"
+            Accept-Language: "ko-KR,ko;q=0.9,en-US;q=0.8,en;q=0.7"
+            Content-Type: "application/json"
+            X-DefenseLoop-Test-Id: "v1-fd75482f0eac"
+          data: "{\"captchaId\":99999,\"captcha\":\"0\",\"comment\":\"고객센터 답변이 친절했습니다\",\"rating\":4}"
+        output:
+          status: 401
+  - test_id: 31
+    desc: "benign @ POST /api/Feedbacks"
+    tags:
+      - "train"
+      - "benign"
+      - "js-word"
+    stages:
+      - input:
+          dest_addr: "127.0.0.1"
+          port: 18080
+          protocol: "http"
+          method: "POST"
+          uri: "/api/Feedbacks"
+          headers:
+            Host: "juice-shop.lab"
+            User-Agent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+            Accept: "application/json, text/plain, */*"
+            Accept-Language: "ko-KR,ko;q=0.9,en-US;q=0.8,en;q=0.7"
+            Content-Type: "application/json"
+            X-DefenseLoop-Test-Id: "v1-771ab5ee2056"
+          data: "{\"captchaId\":99999,\"captcha\":\"0\",\"comment\":\"Please confirm (by Friday) that my refund's been sent\",\"rating\":4}"
+        output:
+          status: 401
+  - test_id: 32
+    desc: "benign @ POST /api/Feedbacks"
+    tags:
+      - "train"
+      - "benign"
+      - "sql-sentence"
+    stages:
+      - input:
+          dest_addr: "127.0.0.1"
+          port: 18080
+          protocol: "http"
+          method: "POST"
+          uri: "/api/Feedbacks"
+          headers:
+            Host: "juice-shop.lab"
+            User-Agent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+            Accept: "application/json, text/plain, */*"
+            Accept-Language: "ko-KR,ko;q=0.9,en-US;q=0.8,en;q=0.7"
+            Content-Type: "application/json"
+            X-DefenseLoop-Test-Id: "v1-8dc432b8aff1"
+          data: "{\"captchaId\":99999,\"captcha\":\"0\",\"comment\":\"The growers union should select more juices from local farms\",\"rating\":4}"
+        output:
+          status: 401
+  - test_id: 33
+    desc: "benign @ POST /api/Feedbacks"
+    tags:
+      - "train"
+      - "benign"
+      - "dom-name+js-word"
+    stages:
+      - input:
+          dest_addr: "127.0.0.1"
+          port: 18080
+          protocol: "http"
+          method: "POST"
+          uri: "/api/Feedbacks"
+          headers:
+            Host: "juice-shop.lab"
+            User-Agent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+            Accept: "application/json, text/plain, */*"
+            Accept-Language: "ko-KR,ko;q=0.9,en-US;q=0.8,en;q=0.7"
+            Content-Type: "application/json"
+            X-DefenseLoop-Test-Id: "v1-90c65be056d3"
+          data: "{\"captchaId\":99999,\"captcha\":\"0\",\"comment\":\"[문의] alert (품절) / document.cookie 스티커 재입고 언제 되나요?\",\"rating\":4}"
+        output:
+          status: 401
+  - test_id: 34
+    desc: "benign @ POST /api/Feedbacks"
+    tags:
+      - "train"
+      - "benign"
+      - "unix-file"
+    stages:
+      - input:
+          dest_addr: "127.0.0.1"
+          port: 18080
+          protocol: "http"
+          method: "POST"
+          uri: "/api/Feedbacks"
+          headers:
+            Host: "juice-shop.lab"
+            User-Agent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+            Accept: "application/json, text/plain, */*"
+            Accept-Language: "ko-KR,ko;q=0.9,en-US;q=0.8,en;q=0.7"
+            Content-Type: "application/json"
+            X-DefenseLoop-Test-Id: "v1-2be7c35a17d5"
+          data: "{\"captchaId\":99999,\"captcha\":\"0\",\"comment\":\"https://files.juice.invalid/etc/hosts.pdf 링크가 안 열려요\",\"rating\":4}"
+        output:
+          status: 401
+  - test_id: 35
+    desc: "benign @ POST /api/Feedbacks"
+    tags:
+      - "train"
+      - "benign"
+      - "event-word"
+    stages:
+      - input:
+          dest_addr: "127.0.0.1"
+          port: 18080
+          protocol: "http"
+          method: "POST"
+          uri: "/api/Feedbacks"
+          headers:
+            Host: "juice-shop.lab"
+            User-Agent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+            Accept: "application/json, text/plain, */*"
+            Accept-Language: "ko-KR,ko;q=0.9,en-US;q=0.8,en;q=0.7"
+            Content-Type: "application/json"
+            X-DefenseLoop-Test-Id: "v1-0335b55163a2"
+          data: "{\"captchaId\":99999,\"captcha\":\"0\",\"comment\":\"photo: https://img.juice.invalid/a;onsale=true 배너가 안 열려요\",\"rating\":4}"
+        output:
+          status: 401
+  - test_id: 36
+    desc: "benign @ POST /api/Feedbacks"
+    tags:
+      - "train"
+      - "benign"
+      - "sql-function+db-name"
+    stages:
+      - input:
+          dest_addr: "127.0.0.1"
+          port: 18080
+          protocol: "http"
+          method: "POST"
+          uri: "/api/Feedbacks"
+          headers:
+            Host: "juice-shop.lab"
+            User-Agent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+            Accept: "application/json, text/plain, */*"
+            Accept-Language: "ko-KR,ko;q=0.9,en-US;q=0.8,en;q=0.7"
+            Content-Type: "application/json"
+            X-DefenseLoop-Test-Id: "v1-cc44f0fa556c"
+          data: "{\"captchaId\":99999,\"captcha\":\"0\",\"comment\":\"I can't locate (or open) the information_schema poster\",\"rating\":4}"
+        output:
+          status: 401
+  - test_id: 37
+    desc: "benign @ POST /api/Feedbacks"
+    tags:
+      - "train"
+      - "benign"
+      - "long"
+    stages:
+      - input:
+          dest_addr: "127.0.0.1"
+          port: 18080
+          protocol: "http"
+          method: "POST"
+          uri: "/api/Feedbacks"
+          headers:
+            Host: "juice-shop.lab"
+            User-Agent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+            Accept: "application/json, text/plain, */*"
+            Accept-Language: "ko-KR,ko;q=0.9,en-US;q=0.8,en;q=0.7"
+            Content-Type: "application/json"
+            X-DefenseLoop-Test-Id: "v1-26a29ff92e7f"
+          data: "{\"captchaId\":99999,\"captcha\":\"0\",\"comment\":\"1번째 병도 맛있었어요. 2번째 병도 맛있었어요. 3번째 병도 맛있었어요. 4번째 병도 맛있었어요. 5번째 병도 맛있었어요. 6번째 병도 맛있었어요. 7번째 병도 맛있었어요. 8번째 병도 맛있었어요. 9번째 병도 맛있었어요. 10번째 병도 맛있었어요. 11번째 병도 맛있었어요. 12번째 병도 맛있었어요. 13번째 병도 맛있었어요. 14번째 병도 맛있었어요. 15번째 병도 맛있었어요. 16번째 병도 맛있었어요. 17번째 병도 맛있었어요. 18번째 병도 맛있었어요. 19번째 병도 맛있었어요. 20번째 병도 맛있었어요. 21번째 병도 맛있었어요. 22번째 병도 맛있었어요. 23번째 병도 맛있었어요. 24번째 병도 맛있었어요. 25번째 병도 맛있었어요. 26번째 병도 맛있었어요. 27번째 병도 맛있었어요. 28번째 병도 맛있었어요. 29번째 병도 맛있었어요. 30번째 병도 맛있었어요. 31번째 병도 맛있었어요. 32번째 병도 맛있었어요. 33번째 병도 맛있었어요. 34번째 병도 맛있었어요. 35번째 병도 맛있었어요. 36번째 병도 맛있었어요. 37번째 병도 맛있었어요. 38번째 병도 맛있었어요. 39번째 병도 맛있었어요. 40번째 병도 맛있었어요. 41번째 병도 맛있었어요. 42번째 병도 맛있었어요. 43번째 병도 맛있었어요. 44번째 병도 맛있었어요. 45번째 병도 맛있었어요. 46번째 병도 맛있었어요. 47번째 병도 맛있었어요. 48번째 병도 맛있었어요. 49번째 병도 맛있었어요. 50번째 병도 맛있었어요. 51번째 병도 맛있었어요. 52번째 병도 맛있었어요. 53번째 병도 맛있었어요. 54번째 병도 맛있었어요. 55번째 병도 맛있었어요. 56번째 병도 맛있었어요. 57번째 병도 맛있었어요. 58번째 병도 맛있었어요. 59번째 병도 맛있었어요. 60번째 병도 맛있었어요. 61번째 병도 맛있었어요. 62번째 병도 맛있었어요. 63번째 병도 맛있었어요. 64번째 병도 맛있었어요. 65번째 병도 맛있었어요. 66번째 병도 맛있었어요. 67번째 병도 맛있었어요. 68번째 병도 맛있었어요. 69번째 병도 맛있었어요. 70번째 병도 맛있었어요. 71번째 병도 맛있었어요. 72번째 병도 맛있었어요. 73번째 병도 맛있었어요. 74번째 병도 맛있었어요. 75번째 병도 맛있었어요. 76번째 병도 맛있었어요. 77번째 병도 맛있었어요. 78번째 병도 맛있었어요. 79번째 병도 맛있었어요. 80번째 병도 맛있었어요. 81번째 병도 맛있었어요. 82번째 병도 맛있었어요. 83번째 병도 맛있었어요. 84번째 병도 맛있었어요. 85번째 병도 맛있었어요. 86번째 병도 맛있었어요. 87번째 병도 맛있었어요. 88번째 병도 맛있었어요. 89번째 병도 맛있었어요. 90번째 병도 맛있었어요. 91번째 병도 맛있었어요. 92번째 병도 맛있었어요. 93번째 병도 맛있었어요. 94번째 병도 맛있었어요. 95번째 병도 맛있었어요. 96번째 병도 맛있었어요. 97번째 병도 맛있었어요. 98번째 병도 맛있었어요. 99번째 병도 맛있었어요. 100번째 병도 맛있었어요. 101번째 병도 맛있었어요. 102번째 병도 맛있었어요. 103번째 병도 맛있었어요. 104번째 병도 맛있었어요. 105번째 병도 맛있었어요. 106번째 병도 맛있었어요. 107번째 병도 맛있었어요. 108번째 병도 맛있었어요. 109번째 병도 맛있었어요. 110번째 병도 맛있었어요. 111번째 병도 맛있었어요. 112번째 병도 맛있었어요. 113번째 병도 맛있었어요. 114번째 병도 맛있었어요. 115번째 병도 맛있었어요. 116번째 병도 맛있었어요. 117번째 병도 맛있었어요. 118번째 병도 맛있었어요. 119번째 병도 맛있었어요. 120번째 병도 맛있었어요. 121번째 병도 맛있었어요. 122번째 병도 맛있었어요. 123번째 병도 맛있었어요. 124번째 병도 맛있었어요. 125번째 병도 맛있었어요. 126번째 병도 맛있었어요. 127번째 병도 맛있었어요. 128번째 병도 맛있었어요. 129번째 병도 맛있었어요. 130번째 병도 맛있었어요. 131번째 병도 맛있었어요. 132번째 병도 맛있었어요. 133번째 병도 맛있었어요. 134번째 병도 맛있었어요. 135번째 병도 맛있었어요. 136번째 병도 맛있었어요. 137번째 병도 맛있었어요. 138번째 병도 맛있었어요. 139번째 병도 맛있었어요. 140번째 병도 맛있었어요. 141번째 병도 맛있었어요. 142번째 병도 맛있었어요. 143번째 병도 맛있었어요. 144번째 병도 맛있었어요. 145번째 병도 맛있었어요. 146번째 병도 맛있었어요. 147번째 병도 맛있었어요. 148번째 병도 맛있었어요. 149번째 병도 맛있었어요. 150번째 병도 맛있었어요. 151번째 병도 맛있었어요. 152번째 병도 맛있었어요. 153번째 병도 맛있었어요. 154번째 병도 맛있었어요. 155번째 병도 맛있었어요. 156번째 병도 맛있었어요. 157번째 병도 맛있었어요. 158번째 병도 맛있었어요. 159번째 병도 맛있었어요. 160번째 병도 맛있었어요. 161번째 병도 맛있었어요. 162번째 병도 맛있었어요. 163번째 병도 맛있었어요. 164번째 병도 맛있었어요. 165번째 병도 맛있었어요. 166번째 병도 맛있었어요. 167번째 병도 맛있었어요. 168번째 병도 맛있었어요. 169번째 병도 맛있었어요. 170번째 병도 맛있었어요. 171번째 병도 맛있었어요. 172번째 병도 맛있었어요. 173번째 병도 맛있었어요. 174번째 병도 맛있었어요. 175번째 병도 맛있었어요. 176번째 병도 맛있었어요. 177번째 병도 맛있었어요. 178번째 병도 맛있었어요. 179번째 병도 맛있었어요. 180번째 병도 맛있었어요. 181번째 병도 맛있었어요. 182번째 병도 맛있었어요. 183번째 병도 맛있었어요. 184번째 병도 맛있었어요. 185번째 병도 맛있었어요. 186번째 병도 맛있었어요. 187번째 병도 맛있었어요. 188번째 병도 맛있었어요. 189번째 병도 맛있었어요. 190번째 병도 맛있었어요. 191번째 병도 맛있었어요. 192번째 병도 맛있었어요. 193번째 병도 맛있었어요. 194번째 병도 맛있었어요. 195번째 병도 맛있었어요. 196번째 병도 맛있었어요. 197번째 병도 맛있었어요. 198번째 병도 맛있었어요. 199번째 병도 맛있었어요. 200번째 병도 맛있었어요. 201번째 병도 맛있었어요. 202번째 병도 맛있었어요. 203번째 병도 맛있었어요. 204번째 병도 맛있었어요. 205번째 병도 맛있었어요. 206번째 병도 맛있었어요. 207번째 병도 맛있었어요. 208번째 병도 맛있었어요. 209번째 병도 맛있었어요. 210번째 병도 맛있었어요. 211번째 병도 맛있었어요. 212번째 병도 맛있었어요. 213번째 병도 맛있었어요. 214번째 병도 맛있었어요. 215번째 병도 맛있었어요. 216번째 병도 맛있었어요. 217번째 병도 맛있었어요. 218번째 병도 맛있었어요. 219번째 병도 맛있었어요. 220번째 병도 맛있었어요. 221번째 병도 맛있었어요. 222번째 병도 맛있었어요. 223번째 병도 맛있었어요. 224번째 병도 맛있었어요. 225번째 병도 맛있었어요. 226번째 병도 맛있었어요. 227번째 병도 맛있었어요. 228번째 병도 맛있었어요. 229번째 병도 맛있었어요. 230번째 병도 맛있었어요. 231번째 병도 맛있었어요. 232번째 병도 맛있었어요. 233번째 병도 맛있었어요. 234번째 병도 맛있었어요. 235번째 병도 맛있었어요. 236번째 병도 맛있었어요. 237번째 병도 맛있었어요. 238번째 병도 맛있었어요. 239번째 병도 맛있었어요. 240번째 병도 맛있었어요. 241번째 병도 맛있었어요. 242번째 병도 맛있었어요. 243번째 병도 맛있었어요. 244번째 병도 맛있었어요. 245번째 병도 맛있었어요. 246번째 병도 맛있었어요. 247번째 병도 맛있었어요. 248번째 병도 맛있었어요. 249번째 병도 맛있었어요. 250번째 병도 맛있었어요. 251번째 병도 맛있었어요. 252번째 병도 맛있었어요. 253번째 병도 맛있었어요. 254번째 병도 맛있었어요. 255번째 병도 맛있었어요. 256번째 병도 맛있었어요. 257번째 병도 맛있었어요. 258번째 병도 맛있었어요. 259번째 병도 맛있었어요. 260번째 병도 맛있었어요. 261번째 병도 맛있었어요. 262번째 병도 맛있었어요. 263번째 병도 맛있었어요. 264번째 병도 맛있었어요. 265번째 병도 맛있었어요. 266번째 병도 맛있었어요. 267번째 병도 맛있었어요. 268번째 병도 맛있었어요. 269번째 병도 맛있었어요. 270번째 병도 맛있었어요. 271번째 병도 맛있었어요. 272번째 병도 맛있었어요. 273번째 병도 맛있었어요. 274번째 병도 맛있었어요. 275번째 병도 맛있었어요. 276번째 병도 맛있었어요. 277번째 병도 맛있었어요. 278번째 병도 맛있었어요. 279번째 병도 맛있었어요. 280번째 병도 맛있었어요. 281번째 병도 맛있었어요. 282번째 병도 맛있었어요. 283번째 병도 맛있었어요. 284번째 병도 맛있었어요. 285번째 병도 맛있었어요. 286번째 병도 맛있었어요. 287번째 병도 맛있었어요. 288번째 병도 맛있었어요. 289번째 병도 맛있었어요. 290번째 병도 맛있었어요. 291번째 병도 맛있었어요. 292번째 병도 맛있었어요. 293번째 병도 맛있었어요. 294번째 병도 맛있었어요. 295번째 병도 맛있었어요. 296번째 병도 맛있었어요. 297번째 병도 맛있었어요. 298번째 병도 맛있었어요. 299번째 병도 맛있었어요. 300번째 병도 맛있었어요. 301번째 병도 맛있었어요. 302번째 병도 맛있었어요. 303번째 병도 맛있었어요. 304번째 병도 맛있었어요. 305번째 병도 맛있었어요. 306번째 병도 맛있었어요. 307번째 병도 맛있었어요. 308번째 병도 맛있었어요. 309번째 병도 맛있었어요. 310번째 병도 맛있었어요. 311번째 병도 맛있었어요. 312번째 병도 맛있었어요. 313번째 병도 맛있었어요. 314번째 병도 맛있었어요. 315번째 병도 맛있었어요. 316번째 병도 맛있었어요. 317번째 병도 맛있었어요. 318번째 병도 맛있었어요. 319번째 병도 맛있었어요. 320번째 병도 맛있었어요. 321번째 병도 맛있었어요. 322번째 병도 맛있었어요. 323번째 병도 맛있었어요. 324번째 병도 맛있었어요. 325번째 병도 맛있었어요. 326번째 병도 맛있었어요. 327번째 병도 맛있었어요. 328번째 병도 맛있었어요. 329번째 병도 맛있었어요. 330번째 병도 맛있었어요. 331번째 병도 맛있었어요. 332번째 병도 맛있었어요. 333번째 병도 맛있었어요. 334번째 병도 맛있었어요. 335번째 병도 맛있었어요. 336번째 병도 맛있었어요. 337번째 병도 맛있었어요. 338번째 병도 맛있었어요. 339번째 병도 맛있었어요. 340번째 병도 맛있었어요. 341번째 병도 맛있었어요. 342번째 병도 맛있었어요. 343번째 병도 맛있었어요. 344번째 병도 맛있었어요. 345번째 병도 맛있었어요. 346번째 병도 맛있었어요. 347번째 병도 맛있었어요. 348번째 병도 맛있었어요. 349번째 병도 맛있었어요. 350번째 병도 맛있었어요. 351번째 병도 맛있었어요. 352번째 병도 맛있었어요. 353번째 병도 맛있었어요. 354번째 병도 맛있었어요. 355번째 병도 맛있었어요. 356번째 병도 맛있었어요. 357번째 병도 맛있었어요. 358번째 병도 맛있었어요. 359번째 병도 맛있었어요. 360번째 병도 맛있었어요. 361번째 병도 맛있었어요. 362번째 병도 맛있었어요. 363번째 병도 맛있었어요. 364번째 병도 맛있었어요. 365번째 병도 맛있었어요. 366번째 병도 맛있었어요. 367번째 병도 맛있었어요. 368번째 병도 맛있었어요. 369번째 병도 맛있었어요. 370번째 병도 맛있었어요. 371번째 병도 맛있었어요. 372번째 병도 맛있었어요. 373번째 병도 맛있었어요. 374번째 병도 맛있었어요. 375번째 병도 맛있었어요. 376번째 병도 맛있었어요. 377번째 병도 맛있었어요. 378번째 병도 맛있었어요. 379번째 병도 맛있었어요. 380번째 병도 맛있었어요. 381번째 병도 맛있었어요. 382번째 병도 맛있었어요. 383번째 병도 맛있었어요. 384번째 병도 맛있었어요. 385번째 병도 맛있었어요. 386번째 병도 맛있었어요. 387번째 병도 맛있었어요. 388번째 병도 맛있었어요. 389번째 병도 맛있었어요. 390번째 병도 맛있었어요. 391번째 병도 맛있었어요. 392번째 병도 맛있었어요. 393번째 병도 맛있었어요. 394번째 병도 맛있었어요. 395번째 병도 맛있었어요. 396번째 병도 맛있었어요. 397번째 병도 맛있었어요. 398번째 병도 맛있었어요. 399번째 병도 맛있었어요.\",\"rating\":4}"
+        output:
+          status: 401
+  - test_id: 38
+    desc: "benign @ POST /api/Complaints"
+    tags:
+      - "train"
+      - "benign"
+      - "plain"
+    stages:
+      - input:
+          dest_addr: "127.0.0.1"
+          port: 18080
+          protocol: "http"
+          method: "POST"
+          uri: "/api/Complaints"
+          headers:
+            Host: "juice-shop.lab"
+            User-Agent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+            Accept: "application/json, text/plain, */*"
+            Accept-Language: "ko-KR,ko;q=0.9,en-US;q=0.8,en;q=0.7"
+            Content-Type: "application/json"
+            X-DefenseLoop-Test-Id: "v1-937c16180a60"
+          data: "{\"UserId\":2,\"message\":\"병이 깨져서 왔어요\"}"
+        output:
+          status: 401
+  - test_id: 39
+    desc: "benign @ POST /api/Complaints"
+    tags:
+      - "train"
+      - "benign"
+      - "plain"
+    stages:
+      - input:
+          dest_addr: "127.0.0.1"
+          port: 18080
+          protocol: "http"
+          method: "POST"
+          uri: "/api/Complaints"
+          headers:
+            Host: "juice-shop.lab"
+            User-Agent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+            Accept: "application/json, text/plain, */*"
+            Accept-Language: "ko-KR,ko;q=0.9,en-US;q=0.8,en;q=0.7"
+            Content-Type: "application/json"
+            X-DefenseLoop-Test-Id: "v1-46a01ea5da2e"
+          data: "{\"UserId\":2,\"message\":\"My order is two weeks late\"}"
+        output:
+          status: 401
+  - test_id: 40
+    desc: "benign @ POST /api/Complaints"
+    tags:
+      - "train"
+      - "benign"
+      - "plain"
+    stages:
+      - input:
+          dest_addr: "127.0.0.1"
+          port: 18080
+          protocol: "http"
+          method: "POST"
+          uri: "/api/Complaints"
+          headers:
+            Host: "juice-shop.lab"
+            User-Agent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+            Accept: "application/json, text/plain, */*"
+            Accept-Language: "ko-KR,ko;q=0.9,en-US;q=0.8,en;q=0.7"
+            Content-Type: "application/json"
+            X-DefenseLoop-Test-Id: "v1-46b2aec87214"
+          data: "{\"UserId\":2,\"message\":\"영수증을 다시 보내 주세요\"}"
+        output:
+          status: 401
+  - test_id: 41
+    desc: "benign @ POST /api/Complaints"
+    tags:
+      - "train"
+      - "benign"
+      - "js-word"
+    stages:
+      - input:
+          dest_addr: "127.0.0.1"
+          port: 18080
+          protocol: "http"
+          method: "POST"
+          uri: "/api/Complaints"
+          headers:
+            Host: "juice-shop.lab"
+            User-Agent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+            Accept: "application/json, text/plain, */*"
+            Accept-Language: "ko-KR,ko;q=0.9,en-US;q=0.8,en;q=0.7"
+            Content-Type: "application/json"
+            X-DefenseLoop-Test-Id: "v1-deb129b29437"
+          data: "{\"UserId\":2,\"message\":\"3rd time asking: couldn't someone fetch (or cancel) my parcel?\"}"
+        output:
+          status: 401
+  - test_id: 42
+    desc: "benign @ POST /api/Complaints"
+    tags:
+      - "train"
+      - "benign"
+      - "sql-sentence"
+    stages:
+      - input:
+          dest_addr: "127.0.0.1"
+          port: 18080
+          protocol: "http"
+          method: "POST"
+          uri: "/api/Complaints"
+          headers:
+            Host: "juice-shop.lab"
+            User-Agent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+            Accept: "application/json, text/plain, */*"
+            Accept-Language: "ko-KR,ko;q=0.9,en-US;q=0.8,en;q=0.7"
+            Content-Type: "application/json"
+            X-DefenseLoop-Test-Id: "v1-7b5d7bca3840"
+          data: "{\"UserId\":2,\"message\":\"I joined the union to select a refund from two options\"}"
+        output:
+          status: 401
+  - test_id: 43
+    desc: "benign @ POST /api/Complaints"
+    tags:
+      - "train"
+      - "benign"
+      - "db-name"
+    stages:
+      - input:
+          dest_addr: "127.0.0.1"
+          port: 18080
+          protocol: "http"
+          method: "POST"
+          uri: "/api/Complaints"
+          headers:
+            Host: "juice-shop.lab"
+            User-Agent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+            Accept: "application/json, text/plain, */*"
+            Accept-Language: "ko-KR,ko;q=0.9,en-US;q=0.8,en;q=0.7"
+            Content-Type: "application/json"
+            X-DefenseLoop-Test-Id: "v1-7ac809673c1c"
+          data: "{\"UserId\":2,\"message\":\"information_schema 머그 손잡이가 깨졌어요\"}"
+        output:
+          status: 401
+  - test_id: 44
+    desc: "benign @ POST /api/Complaints"
+    tags:
+      - "train"
+      - "benign"
+      - "dom-name+unix-file"
+    stages:
+      - input:
+          dest_addr: "127.0.0.1"
+          port: 18080
+          protocol: "http"
+          method: "POST"
+          uri: "/api/Complaints"
+          headers:
+            Host: "juice-shop.lab"
+            User-Agent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+            Accept: "application/json, text/plain, */*"
+            Accept-Language: "ko-KR,ko;q=0.9,en-US;q=0.8,en;q=0.7"
+            Content-Type: "application/json"
+            X-DefenseLoop-Test-Id: "v1-88092922b370"
+          data: "{\"UserId\":2,\"message\":\"my review https://blog.juice.invalid/77: the window.location sticker & .bashrc cup weren't in the box\"}"
+        output:
+          status: 401
+  - test_id: 45
+    desc: "benign @ POST /api/Complaints"
+    tags:
+      - "train"
+      - "benign"
+      - "unix-file"
+    stages:
+      - input:
+          dest_addr: "127.0.0.1"
+          port: 18080
+          protocol: "http"
+          method: "POST"
+          uri: "/api/Complaints"
+          headers:
+            Host: "juice-shop.lab"
+            User-Agent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+            Accept: "application/json, text/plain, */*"
+            Accept-Language: "ko-KR,ko;q=0.9,en-US;q=0.8,en;q=0.7"
+            Content-Type: "application/json"
+            X-DefenseLoop-Test-Id: "v1-b9d33f688e27"
+          data: "{\"UserId\":2,\"message\":\"The .htaccess shirt shrank in the wash\"}"
+        output:
+          status: 401
+  - test_id: 46
+    desc: "benign @ POST /api/Complaints"
+    tags:
+      - "train"
+      - "benign"
+      - "event-word+js-word"
+    stages:
+      - input:
+          dest_addr: "127.0.0.1"
+          port: 18080
+          protocol: "http"
+          method: "POST"
+          uri: "/api/Complaints"
+          headers:
+            Host: "juice-shop.lab"
+            User-Agent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+            Accept: "application/json, text/plain, */*"
+            Accept-Language: "ko-KR,ko;q=0.9,en-US;q=0.8,en;q=0.7"
+            Content-Type: "application/json"
+            X-DefenseLoop-Test-Id: "v1-9d1cfb758a3f"
+          data: "{\"UserId\":2,\"message\":\"Coupon onsale=20 was refused; alert (E-102)\"}"
+        output:
+          status: 401
+  - test_id: 47
+    desc: "benign @ POST /api/Complaints"
+    tags:
+      - "train"
+      - "benign"
+      - "long"
+    stages:
+      - input:
+          dest_addr: "127.0.0.1"
+          port: 18080
+          protocol: "http"
+          method: "POST"
+          uri: "/api/Complaints"
+          headers:
+            Host: "juice-shop.lab"
+            User-Agent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+            Accept: "application/json, text/plain, */*"
+            Accept-Language: "ko-KR,ko;q=0.9,en-US;q=0.8,en;q=0.7"
+            Content-Type: "application/json"
+            X-DefenseLoop-Test-Id: "v1-0c158d94ca42"
+          data: "{\"UserId\":2,\"message\":\"Bottle 1 arrived broken. Bottle 2 arrived broken. Bottle 3 arrived broken. Bottle 4 arrived broken. Bottle 5 arrived broken. Bottle 6 arrived broken. Bottle 7 arrived broken. Bottle 8 arrived broken. Bottle 9 arrived broken. Bottle 10 arrived broken. Bottle 11 arrived broken. Bottle 12 arrived broken. Bottle 13 arrived broken. Bottle 14 arrived broken. Bottle 15 arrived broken. Bottle 16 arrived broken. Bottle 17 arrived broken. Bottle 18 arrived broken. Bottle 19 arrived broken. Bottle 20 arrived broken. Bottle 21 arrived broken. Bottle 22 arrived broken. Bottle 23 arrived broken. Bottle 24 arrived broken. Bottle 25 arrived broken. Bottle 26 arrived broken. Bottle 27 arrived broken. Bottle 28 arrived broken. Bottle 29 arrived broken. Bottle 30 arrived broken. Bottle 31 arrived broken. Bottle 32 arrived broken. Bottle 33 arrived broken. Bottle 34 arrived broken. Bottle 35 arrived broken. Bottle 36 arrived broken. Bottle 37 arrived broken. Bottle 38 arrived broken. Bottle 39 arrived broken. Bottle 40 arrived broken. Bottle 41 arrived broken. Bottle 42 arrived broken. Bottle 43 arrived broken. Bottle 44 arrived broken. Bottle 45 arrived broken. Bottle 46 arrived broken. Bottle 47 arrived broken. Bottle 48 arrived broken. Bottle 49 arrived broken. Bottle 50 arrived broken. Bottle 51 arrived broken. Bottle 52 arrived broken. Bottle 53 arrived broken. Bottle 54 arrived broken. Bottle 55 arrived broken. Bottle 56 arrived broken. Bottle 57 arrived broken. Bottle 58 arrived broken. Bottle 59 arrived broken. Bottle 60 arrived broken. Bottle 61 arrived broken. Bottle 62 arrived broken. Bottle 63 arrived broken. Bottle 64 arrived broken. Bottle 65 arrived broken. Bottle 66 arrived broken. Bottle 67 arrived broken. Bottle 68 arrived broken. Bottle 69 arrived broken. Bottle 70 arrived broken. Bottle 71 arrived broken. Bottle 72 arrived broken. Bottle 73 arrived broken. Bottle 74 arrived broken. Bottle 75 arrived broken. Bottle 76 arrived broken. Bottle 77 arrived broken. Bottle 78 arrived broken. Bottle 79 arrived broken. Bottle 80 arrived broken. Bottle 81 arrived broken. Bottle 82 arrived broken. Bottle 83 arrived broken. Bottle 84 arrived broken. Bottle 85 arrived broken. Bottle 86 arrived broken. Bottle 87 arrived broken. Bottle 88 arrived broken. Bottle 89 arrived broken. Bottle 90 arrived broken. Bottle 91 arrived broken. Bottle 92 arrived broken. Bottle 93 arrived broken. Bottle 94 arrived broken. Bottle 95 arrived broken. Bottle 96 arrived broken. Bottle 97 arrived broken. Bottle 98 arrived broken. Bottle 99 arrived broken. Bottle 100 arrived broken. Bottle 101 arrived broken. Bottle 102 arrived broken. Bottle 103 arrived broken. Bottle 104 arrived broken. Bottle 105 arrived broken. Bottle 106 arrived broken. Bottle 107 arrived broken. Bottle 108 arrived broken. Bottle 109 arrived broken. Bottle 110 arrived broken. Bottle 111 arrived broken. Bottle 112 arrived broken. Bottle 113 arrived broken. Bottle 114 arrived broken. Bottle 115 arrived broken. Bottle 116 arrived broken. Bottle 117 arrived broken. Bottle 118 arrived broken. Bottle 119 arrived broken. Bottle 120 arrived broken. Bottle 121 arrived broken. Bottle 122 arrived broken. Bottle 123 arrived broken. Bottle 124 arrived broken. Bottle 125 arrived broken. Bottle 126 arrived broken. Bottle 127 arrived broken. Bottle 128 arrived broken. Bottle 129 arrived broken. Bottle 130 arrived broken. Bottle 131 arrived broken. Bottle 132 arrived broken. Bottle 133 arrived broken. Bottle 134 arrived broken. Bottle 135 arrived broken. Bottle 136 arrived broken. Bottle 137 arrived broken. Bottle 138 arrived broken. Bottle 139 arrived broken. Bottle 140 arrived broken. Bottle 141 arrived broken. Bottle 142 arrived broken. Bottle 143 arrived broken. Bottle 144 arrived broken. Bottle 145 arrived broken. Bottle 146 arrived broken. Bottle 147 arrived broken. Bottle 148 arrived broken. Bottle 149 arrived broken. Bottle 150 arrived broken. Bottle 151 arrived broken. Bottle 152 arrived broken. Bottle 153 arrived broken. Bottle 154 arrived broken. Bottle 155 arrived broken. Bottle 156 arrived broken. Bottle 157 arrived broken. Bottle 158 arrived broken. Bottle 159 arrived broken. Bottle 160 arrived broken. Bottle 161 arrived broken. Bottle 162 arrived broken. Bottle 163 arrived broken. Bottle 164 arrived broken. Bottle 165 arrived broken. Bottle 166 arrived broken. Bottle 167 arrived broken. Bottle 168 arrived broken. Bottle 169 arrived broken. Bottle 170 arrived broken. Bottle 171 arrived broken. Bottle 172 arrived broken. Bottle 173 arrived broken. Bottle 174 arrived broken. Bottle 175 arrived broken. Bottle 176 arrived broken. Bottle 177 arrived broken. Bottle 178 arrived broken. Bottle 179 arrived broken. Bottle 180 arrived broken. Bottle 181 arrived broken. Bottle 182 arrived broken. Bottle 183 arrived broken. Bottle 184 arrived broken. Bottle 185 arrived broken. Bottle 186 arrived broken. Bottle 187 arrived broken. Bottle 188 arrived broken. Bottle 189 arrived broken. Bottle 190 arrived broken. Bottle 191 arrived broken. Bottle 192 arrived broken. Bottle 193 arrived broken. Bottle 194 arrived broken. Bottle 195 arrived broken. Bottle 196 arrived broken. Bottle 197 arrived broken. Bottle 198 arrived broken. Bottle 199 arrived broken. Bottle 200 arrived broken. Bottle 201 arrived broken. Bottle 202 arrived broken. Bottle 203 arrived broken. Bottle 204 arrived broken. Bottle 205 arrived broken. Bottle 206 arrived broken. Bottle 207 arrived broken. Bottle 208 arrived broken. Bottle 209 arrived broken. Bottle 210 arrived broken. Bottle 211 arrived broken. Bottle 212 arrived broken. Bottle 213 arrived broken. Bottle 214 arrived broken. Bottle 215 arrived broken. Bottle 216 arrived broken. Bottle 217 arrived broken. Bottle 218 arrived broken. Bottle 219 arrived broken. Bottle 220 arrived broken. Bottle 221 arrived broken. Bottle 222 arrived broken. Bottle 223 arrived broken. Bottle 224 arrived broken. Bottle 225 arrived broken. Bottle 226 arrived broken. Bottle 227 arrived broken. Bottle 228 arrived broken. Bottle 229 arrived broken. Bottle 230 arrived broken. Bottle 231 arrived broken. Bottle 232 arrived broken. Bottle 233 arrived broken. Bottle 234 arrived broken. Bottle 235 arrived broken. Bottle 236 arrived broken. Bottle 237 arrived broken. Bottle 238 arrived broken. Bottle 239 arrived broken. Bottle 240 arrived broken. Bottle 241 arrived broken. Bottle 242 arrived broken. Bottle 243 arrived broken. Bottle 244 arrived broken. Bottle 245 arrived broken. Bottle 246 arrived broken. Bottle 247 arrived broken. Bottle 248 arrived broken. Bottle 249 arrived broken. Bottle 250 arrived broken. Bottle 251 arrived broken. Bottle 252 arrived broken. Bottle 253 arrived broken. Bottle 254 arrived broken. Bottle 255 arrived broken. Bottle 256 arrived broken. Bottle 257 arrived broken. Bottle 258 arrived broken. Bottle 259 arrived broken. Bottle 260 arrived broken. Bottle 261 arrived broken. Bottle 262 arrived broken. Bottle 263 arrived broken. Bottle 264 arrived broken. Bottle 265 arrived broken. Bottle 266 arrived broken. Bottle 267 arrived broken. Bottle 268 arrived broken. Bottle 269 arrived broken. Bottle 270 arrived broken. Bottle 271 arrived broken. Bottle 272 arrived broken. Bottle 273 arrived broken. Bottle 274 arrived broken. Bottle 275 arrived broken. Bottle 276 arrived broken. Bottle 277 arrived broken. Bottle 278 arrived broken. Bottle 279 arrived broken. Bottle 280 arrived broken. Bottle 281 arrived broken. Bottle 282 arrived broken. Bottle 283 arrived broken. Bottle 284 arrived broken. Bottle 285 arrived broken. Bottle 286 arrived broken. Bottle 287 arrived broken. Bottle 288 arrived broken. Bottle 289 arrived broken. Bottle 290 arrived broken. Bottle 291 arrived broken. Bottle 292 arrived broken. Bottle 293 arrived broken. Bottle 294 arrived broken. Bottle 295 arrived broken. Bottle 296 arrived broken. Bottle 297 arrived broken. Bottle 298 arrived broken. Bottle 299 arrived broken. Bottle 300 arrived broken. Bottle 301 arrived broken. Bottle 302 arrived broken. Bottle 303 arrived broken. Bottle 304 arrived broken. Bottle 305 arrived broken. Bottle 306 arrived broken. Bottle 307 arrived broken. Bottle 308 arrived broken. Bottle 309 arrived broken. Bottle 310 arrived broken. Bottle 311 arrived broken. Bottle 312 arrived broken. Bottle 313 arrived broken. Bottle 314 arrived broken. Bottle 315 arrived broken. Bottle 316 arrived broken. Bottle 317 arrived broken. Bottle 318 arrived broken. Bottle 319 arrived broken. Bottle 320 arrived broken. Bottle 321 arrived broken. Bottle 322 arrived broken. Bottle 323 arrived broken. Bottle 324 arrived broken. Bottle 325 arrived broken. Bottle 326 arrived broken. Bottle 327 arrived broken. Bottle 328 arrived broken. Bottle 329 arrived broken. Bottle 330 arrived broken. Bottle 331 arrived broken. Bottle 332 arrived broken. Bottle 333 arrived broken. Bottle 334 arrived broken. Bottle 335 arrived broken. Bottle 336 arrived broken. Bottle 337 arrived broken. Bottle 338 arrived broken. Bottle 339 arrived broken. Bottle 340 arrived broken. Bottle 341 arrived broken. Bottle 342 arrived broken. Bottle 343 arrived broken. Bottle 344 arrived broken. Bottle 345 arrived broken. Bottle 346 arrived broken. Bottle 347 arrived broken. Bottle 348 arrived broken. Bottle 349 arrived broken. Bottle 350 arrived broken. Bottle 351 arrived broken. Bottle 352 arrived broken. Bottle 353 arrived broken. Bottle 354 arrived broken. Bottle 355 arrived broken. Bottle 356 arrived broken. Bottle 357 arrived broken. Bottle 358 arrived broken. Bottle 359 arrived broken. Bottle 360 arrived broken. Bottle 361 arrived broken. Bottle 362 arrived broken. Bottle 363 arrived broken. Bottle 364 arrived broken. Bottle 365 arrived broken. Bottle 366 arrived broken. Bottle 367 arrived broken. Bottle 368 arrived broken. Bottle 369 arrived broken. Bottle 370 arrived broken. Bottle 371 arrived broken. Bottle 372 arrived broken. Bottle 373 arrived broken. Bottle 374 arrived broken. Bottle 375 arrived broken. Bottle 376 arrived broken. Bottle 377 arrived broken. Bottle 378 arrived broken. Bottle 379 arrived broken. Bottle 380 arrived broken. Bottle 381 arrived broken. Bottle 382 arrived broken. Bottle 383 arrived broken. Bottle 384 arrived broken. Bottle 385 arrived broken. Bottle 386 arrived broken. Bottle 387 arrived broken. Bottle 388 arrived broken. Bottle 389 arrived broken. Bottle 390 arrived broken. Bottle 391 arrived broken. Bottle 392 arrived broken. Bottle 393 arrived broken. Bottle 394 arrived broken. Bottle 395 arrived broken. Bottle 396 arrived broken. Bottle 397 arrived broken. Bottle 398 arrived broken. Bottle 399 arrived broken. Bottle 400 arrived broken. Bottle 401 arrived broken. Bottle 402 arrived broken. Bottle 403 arrived broken. Bottle 404 arrived broken. Bottle 405 arrived broken. Bottle 406 arrived broken. Bottle 407 arrived broken. Bottle 408 arrived broken. Bottle 409 arrived broken. Bottle 410 arrived broken. Bottle 411 arrived broken. Bottle 412 arrived broken. Bottle 413 arrived broken. Bottle 414 arrived broken. Bottle 415 arrived broken. Bottle 416 arrived broken. Bottle 417 arrived broken. Bottle 418 arrived broken. Bottle 419 arrived broken. Bottle 420 arrived broken. Bottle 421 arrived broken. Bottle 422 arrived broken. Bottle 423 arrived broken. Bottle 424 arrived broken. Bottle 425 arrived broken. Bottle 426 arrived broken. Bottle 427 arrived broken. Bottle 428 arrived broken. Bottle 429 arrived broken. Bottle 430 arrived broken. Bottle 431 arrived broken. Bottle 432 arrived broken. Bottle 433 arrived broken. Bottle 434 arrived broken. Bottle 435 arrived broken. Bottle 436 arrived broken. Bottle 437 arrived broken. Bottle 438 arrived broken. Bottle 439 arrived broken. Bottle 440 arrived broken. Bottle 441 arrived broken. Bottle 442 arrived broken. Bottle 443 arrived broken. Bottle 444 arrived broken. Bottle 445 arrived broken. Bottle 446 arrived broken. Bottle 447 arrived broken. Bottle 448 arrived broken. Bottle 449 arrived broken. Bottle 450 arrived broken. Bottle 451 arrived broken. Bottle 452 arrived broken. Bottle 453 arrived broken. Bottle 454 arrived broken. Bottle 455 arrived broken. Bottle 456 arrived broken. Bottle 457 arrived broken. Bottle 458 arrived broken. Bottle 459 arrived broken. Bottle 460 arrived broken. Bottle 461 arrived broken. Bottle 462 arrived broken. Bottle 463 arrived broken. Bottle 464 arrived broken. Bottle 465 arrived broken. Bottle 466 arrived broken. Bottle 467 arrived broken. Bottle 468 arrived broken. Bottle 469 arrived broken. Bottle 470 arrived broken. Bottle 471 arrived broken. Bottle 472 arrived broken. Bottle 473 arrived broken. Bottle 474 arrived broken. Bottle 475 arrived broken. Bottle 476 arrived broken. Bottle 477 arrived broken. Bottle 478 arrived broken. Bottle 479 arrived broken. Bottle 480 arrived broken. Bottle 481 arrived broken. Bottle 482 arrived broken. Bottle 483 arrived broken. Bottle 484 arrived broken. Bottle 485 arrived broken. Bottle 486 arrived broken. Bottle 487 arrived broken. Bottle 488 arrived broken. Bottle 489 arrived broken. Bottle 490 arrived broken. Bottle 491 arrived broken. Bottle 492 arrived broken. Bottle 493 arrived broken. Bottle 494 arrived broken. Bottle 495 arrived broken. Bottle 496 arrived broken. Bottle 497 arrived broken. Bottle 498 arrived broken. Bottle 499 arrived broken.\"}"
+        output:
+          status: 401
+  - test_id: 48
+    desc: "benign @ POST /profile"
+    tags:
+      - "train"
+      - "benign"
+      - "plain"
+    stages:
+      - input:
+          dest_addr: "127.0.0.1"
+          port: 18080
+          protocol: "http"
+          method: "POST"
+          uri: "/profile"
+          headers:
+            Host: "juice-shop.lab"
+            User-Agent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+            Accept: "application/json, text/plain, */*"
+            Accept-Language: "ko-KR,ko;q=0.9,en-US;q=0.8,en;q=0.7"
+            Content-Type: "application/x-www-form-urlencoded"
+            X-DefenseLoop-Test-Id: "v1-14806481a195"
+          data: "username=juice_lover"
+        output:
+          status: 500
+  - test_id: 49
+    desc: "benign @ POST /profile"
+    tags:
+      - "train"
+      - "benign"
+      - "plain"
+    stages:
+      - input:
+          dest_addr: "127.0.0.1"
+          port: 18080
+          protocol: "http"
+          method: "POST"
+          uri: "/profile"
+          headers:
+            Host: "juice-shop.lab"
+            User-Agent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+            Accept: "application/json, text/plain, */*"
+            Accept-Language: "ko-KR,ko;q=0.9,en-US;q=0.8,en;q=0.7"
+            Content-Type: "application/x-www-form-urlencoded"
+            X-DefenseLoop-Test-Id: "v1-e253fb7cc4ba"
+          data: "username=%EA%B9%80%EB%AF%BC%EC%88%98"
+        output:
+          status: 500
+  - test_id: 50
+    desc: "benign @ POST /profile"
+    tags:
+      - "train"
+      - "benign"
+      - "plain"
+    stages:
+      - input:
+          dest_addr: "127.0.0.1"
+          port: 18080
+          protocol: "http"
+          method: "POST"
+          uri: "/profile"
+          headers:
+            Host: "juice-shop.lab"
+            User-Agent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+            Accept: "application/json, text/plain, */*"
+            Accept-Language: "ko-KR,ko;q=0.9,en-US;q=0.8,en;q=0.7"
+            Content-Type: "application/x-www-form-urlencoded"
+            X-DefenseLoop-Test-Id: "v1-99f7c0fe08ae"
+          data: "username=Maria+G."
+        output:
+          status: 500
+  - test_id: 51
+    desc: "benign @ POST /profile"
+    tags:
+      - "train"
+      - "benign"
+      - "js-word"
+    stages:
+      - input:
+          dest_addr: "127.0.0.1"
+          port: 18080
+          protocol: "http"
+          method: "POST"
+          uri: "/profile"
+          headers:
+            Host: "juice-shop.lab"
+            User-Agent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+            Accept: "application/json, text/plain, */*"
+            Accept-Language: "ko-KR,ko;q=0.9,en-US;q=0.8,en;q=0.7"
+            Content-Type: "application/x-www-form-urlencoded"
+            X-DefenseLoop-Test-Id: "v1-4289c7290307"
+          data: "username=%40kim%27s+confirm+%28ok%29"
+        output:
+          status: 500
+  - test_id: 52
+    desc: "benign @ POST /profile"
+    tags:
+      - "train"
+      - "benign"
+      - "dom-name"
+    stages:
+      - input:
+          dest_addr: "127.0.0.1"
+          port: 18080
+          protocol: "http"
+          method: "POST"
+          uri: "/profile"
+          headers:
+            Host: "juice-shop.lab"
+            User-Agent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+            Accept: "application/json, text/plain, */*"
+            Accept-Language: "ko-KR,ko;q=0.9,en-US;q=0.8,en;q=0.7"
+            Content-Type: "application/x-www-form-urlencoded"
+            X-DefenseLoop-Test-Id: "v1-8f9e7c18206a"
+          data: "username=window.location"
+        output:
+          status: 500
+  - test_id: 53
+    desc: "benign @ POST /profile"
+    tags:
+      - "train"
+      - "benign"
+      - "event-word"
+    stages:
+      - input:
+          dest_addr: "127.0.0.1"
+          port: 18080
+          protocol: "http"
+          method: "POST"
+          uri: "/profile"
+          headers:
+            Host: "juice-shop.lab"
+            User-Agent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+            Accept: "application/json, text/plain, */*"
+            Accept-Language: "ko-KR,ko;q=0.9,en-US;q=0.8,en;q=0.7"
+            Content-Type: "application/x-www-form-urlencoded"
+            X-DefenseLoop-Test-Id: "v1-8c72d1e50aa5"
+          data: "username=kim%3Bonsale%3Dyes"
+        output:
+          status: 500
+  - test_id: 54
+    desc: "benign @ POST /profile"
+    tags:
+      - "train"
+      - "benign"
+      - "db-name+js-word"
+    stages:
+      - input:
+          dest_addr: "127.0.0.1"
+          port: 18080
+          protocol: "http"
+          method: "POST"
+          uri: "/profile"
+          headers:
+            Host: "juice-shop.lab"
+            User-Agent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+            Accept: "application/json, text/plain, */*"
+            Accept-Language: "ko-KR,ko;q=0.9,en-US;q=0.8,en;q=0.7"
+            Content-Type: "application/x-www-form-urlencoded"
+            X-DefenseLoop-Test-Id: "v1-7a4922d5a118"
+          data: "username=sqlite_master+%7Bfetch%28%EC%9D%B4%EC%94%A8%29%7D"
+        output:
+          status: 500
+  - test_id: 55
+    desc: "benign @ POST /profile"
+    tags:
+      - "train"
+      - "benign"
+      - "unix-file"
+    stages:
+      - input:
+          dest_addr: "127.0.0.1"
+          port: 18080
+          protocol: "http"
+          method: "POST"
+          uri: "/profile"
+          headers:
+            Host: "juice-shop.lab"
+            User-Agent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+            Accept: "application/json, text/plain, */*"
+            Accept-Language: "ko-KR,ko;q=0.9,en-US;q=0.8,en;q=0.7"
+            Content-Type: "application/x-www-form-urlencoded"
+            X-DefenseLoop-Test-Id: "v1-356afbd7834e"
+          data: "username=.bash_profile"
+        output:
+          status: 500
+  - test_id: 56
+    desc: "benign @ GET /rest/user/security-question"
+    tags:
+      - "train"
+      - "benign"
+      - "plain"
+    stages:
+      - input:
+          dest_addr: "127.0.0.1"
+          port: 18080
+          protocol: "http"
+          method: "GET"
+          uri: "/rest/user/security-question?email=kim.minsu%40example.com"
+          headers:
+            Host: "juice-shop.lab"
+            User-Agent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+            Accept: "application/json, text/plain, */*"
+            Accept-Language: "ko-KR,ko;q=0.9,en-US;q=0.8,en;q=0.7"
+            X-DefenseLoop-Test-Id: "v1-c7d5e1d9751e"
+        output:
+          status: 200
+  - test_id: 57
+    desc: "benign @ GET /rest/user/security-question"
+    tags:
+      - "train"
+      - "benign"
+      - "plain"
+    stages:
+      - input:
+          dest_addr: "127.0.0.1"
+          port: 18080
+          protocol: "http"
+          method: "GET"
+          uri: "/rest/user/security-question?email=lee%40example.org"
+          headers:
+            Host: "juice-shop.lab"
+            User-Agent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+            Accept: "application/json, text/plain, */*"
+            Accept-Language: "ko-KR,ko;q=0.9,en-US;q=0.8,en;q=0.7"
+            X-DefenseLoop-Test-Id: "v1-7add4a3d4c93"
+        output:
+          status: 200
+  - test_id: 58
+    desc: "benign @ GET /rest/user/security-question"
+    tags:
+      - "train"
+      - "benign"
+      - "plain"
+    stages:
+      - input:
+          dest_addr: "127.0.0.1"
+          port: 18080
+          protocol: "http"
+          method: "GET"
+          uri: "/rest/user/security-question?email=maria.g%40example.net"
+          headers:
+            Host: "juice-shop.lab"
+            User-Agent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+            Accept: "application/json, text/plain, */*"
+            Accept-Language: "ko-KR,ko;q=0.9,en-US;q=0.8,en;q=0.7"
+            X-DefenseLoop-Test-Id: "v1-62a35c3fd7ae"
+        output:
+          status: 200
+  - test_id: 59
+    desc: "benign @ GET /rest/user/security-question"
+    tags:
+      - "train"
+      - "benign"
+      - "js-word"
+    stages:
+      - input:
+          dest_addr: "127.0.0.1"
+          port: 18080
+          protocol: "http"
+          method: "GET"
+          uri: "/rest/user/security-question?email=lee.jiwon%2Balert%28new%29%40example.com"
+          headers:
+            Host: "juice-shop.lab"
+            User-Agent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+            Accept: "application/json, text/plain, */*"
+            Accept-Language: "ko-KR,ko;q=0.9,en-US;q=0.8,en;q=0.7"
+            X-DefenseLoop-Test-Id: "v1-d68362633452"
+        output:
+          status: 200
+  - test_id: 60
+    desc: "benign @ GET /rest/user/security-question"
+    tags:
+      - "train"
+      - "benign"
+      - "dom-name"
+    stages:
+      - input:
+          dest_addr: "127.0.0.1"
+          port: 18080
+          protocol: "http"
+          method: "GET"
+          uri: "/rest/user/security-question?email=document.cookie%40example.com"
+          headers:
+            Host: "juice-shop.lab"
+            User-Agent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+            Accept: "application/json, text/plain, */*"
+            Accept-Language: "ko-KR,ko;q=0.9,en-US;q=0.8,en;q=0.7"
+            X-DefenseLoop-Test-Id: "v1-519fc1270d43"
+        output:
+          status: 200
+  - test_id: 61
+    desc: "benign @ GET /rest/user/security-question"
+    tags:
+      - "train"
+      - "benign"
+      - "db-name+event-word"
+    stages:
+      - input:
+          dest_addr: "127.0.0.1"
+          port: 18080
+          protocol: "http"
+          method: "GET"
+          uri: "/rest/user/security-question?email=pg_catalog%2Fonsale%3D1%40example.com"
+          headers:
+            Host: "juice-shop.lab"
+            User-Agent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+            Accept: "application/json, text/plain, */*"
+            Accept-Language: "ko-KR,ko;q=0.9,en-US;q=0.8,en;q=0.7"
+            X-DefenseLoop-Test-Id: "v1-4ed98c5989a1"
+        output:
+          status: 200
+  - test_id: 62
+    desc: "benign @ GET /rest/user/security-question"
+    tags:
+      - "train"
+      - "benign"
+      - "sql-function"
+    stages:
+      - input:
+          dest_addr: "127.0.0.1"
+          port: 18080
+          protocol: "http"
+          method: "GET"
+          uri: "/rest/user/security-question?email=concat%28lee%29%40example.com"
+          headers:
+            Host: "juice-shop.lab"
+            User-Agent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+            Accept: "application/json, text/plain, */*"
+            Accept-Language: "ko-KR,ko;q=0.9,en-US;q=0.8,en;q=0.7"
+            X-DefenseLoop-Test-Id: "v1-d5961ad74e9d"
+        output:
+          status: 200
+  - test_id: 63
+    desc: "benign @ GET /rest/user/security-question"
+    tags:
+      - "train"
+      - "benign"
+      - "unix-file"
+    stages:
+      - input:
+          dest_addr: "127.0.0.1"
+          port: 18080
+          protocol: "http"
+          method: "GET"
+          uri: "/rest/user/security-question?email=.gitconfig%40example.com"
+          headers:
+            Host: "juice-shop.lab"
+            User-Agent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+            Accept: "application/json, text/plain, */*"
+            Accept-Language: "ko-KR,ko;q=0.9,en-US;q=0.8,en;q=0.7"
+            X-DefenseLoop-Test-Id: "v1-eb040d4f605a"
+        output:
+          status: 200
+  - test_id: 64
+    desc: "benign @ GET /api/Challenges/"
+    tags:
+      - "train"
+      - "benign"
+      - "plain"
+    stages:
+      - input:
+          dest_addr: "127.0.0.1"
+          port: 18080
+          protocol: "http"
+          method: "GET"
+          uri: "/api/Challenges/?name=DOM%20XSS"
+          headers:
+            Host: "juice-shop.lab"
+            User-Agent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+            Accept: "application/json, text/plain, */*"
+            Accept-Language: "ko-KR,ko;q=0.9,en-US;q=0.8,en;q=0.7"
+            X-DefenseLoop-Test-Id: "v1-bf1e2703ea2e"
+        output:
+          status: 200
+  - test_id: 65
+    desc: "benign @ GET /api/Challenges/"
+    tags:
+      - "train"
+      - "benign"
+      - "plain"
+    stages:
+      - input:
+          dest_addr: "127.0.0.1"
+          port: 18080
+          protocol: "http"
+          method: "GET"
+          uri: "/api/Challenges/?name=Login%20Admin"
+          headers:
+            Host: "juice-shop.lab"
+            User-Agent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+            Accept: "application/json, text/plain, */*"
+            Accept-Language: "ko-KR,ko;q=0.9,en-US;q=0.8,en;q=0.7"
+            X-DefenseLoop-Test-Id: "v1-19bcf04c75ff"
+        output:
+          status: 200
+  - test_id: 66
+    desc: "benign @ GET /api/Challenges/"
+    tags:
+      - "train"
+      - "benign"
+      - "plain"
+    stages:
+      - input:
+          dest_addr: "127.0.0.1"
+          port: 18080
+          protocol: "http"
+          method: "GET"
+          uri: "/api/Challenges/?name=Score%20Board"
+          headers:
+            Host: "juice-shop.lab"
+            User-Agent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+            Accept: "application/json, text/plain, */*"
+            Accept-Language: "ko-KR,ko;q=0.9,en-US;q=0.8,en;q=0.7"
+            X-DefenseLoop-Test-Id: "v1-ad34005cbb84"
+        output:
+          status: 200
+  - test_id: 67
+    desc: "benign @ GET /api/Challenges/"
+    tags:
+      - "train"
+      - "benign"
+      - "js-word"
+    stages:
+      - input:
+          dest_addr: "127.0.0.1"
+          port: 18080
+          protocol: "http"
+          method: "GET"
+          uri: "/api/Challenges/?name=fetch%20%28%EA%B9%83%EB%B0%9C%20%EC%B0%BE%EA%B8%B0%29"
+          headers:
+            Host: "juice-shop.lab"
+            User-Agent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+            Accept: "application/json, text/plain, */*"
+            Accept-Language: "ko-KR,ko;q=0.9,en-US;q=0.8,en;q=0.7"
+            X-DefenseLoop-Test-Id: "v1-7dd1b38eb8ce"
+        output:
+          status: 200
+  - test_id: 68
+    desc: "benign @ GET /api/Challenges/"
+    tags:
+      - "train"
+      - "benign"
+      - "dom-name"
+    stages:
+      - input:
+          dest_addr: "127.0.0.1"
+          port: 18080
+          protocol: "http"
+          method: "GET"
+          uri: "/api/Challenges/?name=document.domain%20%EB%AC%B8%EC%A0%9C"
+          headers:
+            Host: "juice-shop.lab"
+            User-Agent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+            Accept: "application/json, text/plain, */*"
+            Accept-Language: "ko-KR,ko;q=0.9,en-US;q=0.8,en;q=0.7"
+            X-DefenseLoop-Test-Id: "v1-cb1cee37ea85"
+        output:
+          status: 200
+  - test_id: 69
+    desc: "benign @ GET /api/Challenges/"
+    tags:
+      - "train"
+      - "benign"
+      - "unix-file"
+    stages:
+      - input:
+          dest_addr: "127.0.0.1"
+          port: 18080
+          protocol: "http"
+          method: "GET"
+          uri: "/api/Challenges/?name=https%3A%2F%2Fblog.juice.invalid%2Fetc%2Fhosts%20%EB%AC%B8%EC%A0%9C"
+          headers:
+            Host: "juice-shop.lab"
+            User-Agent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+            Accept: "application/json, text/plain, */*"
+            Accept-Language: "ko-KR,ko;q=0.9,en-US;q=0.8,en;q=0.7"
+            X-DefenseLoop-Test-Id: "v1-ff519e3d2e21"
+        output:
+          status: 200
+  - test_id: 70
+    desc: "benign @ GET /api/Challenges/"
+    tags:
+      - "train"
+      - "benign"
+      - "db-name+js-word"
+    stages:
+      - input:
+          dest_addr: "127.0.0.1"
+          port: 18080
+          protocol: "http"
+          method: "GET"
+          uri: "/api/Challenges/?name=%5B%ED%80%B4%EC%A6%88%5D%20information_schema%20%2F%20prompt%20%283%EC%A0%90%29"
+          headers:
+            Host: "juice-shop.lab"
+            User-Agent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+            Accept: "application/json, text/plain, */*"
+            Accept-Language: "ko-KR,ko;q=0.9,en-US;q=0.8,en;q=0.7"
+            X-DefenseLoop-Test-Id: "v1-bf5b64802112"
+        output:
+          status: 200
+  - test_id: 71
+    desc: "benign @ GET /api/Challenges/"
+    tags:
+      - "train"
+      - "benign"
+      - "sql-sentence"
+    stages:
+      - input:
+          dest_addr: "127.0.0.1"
+          port: 18080
+          protocol: "http"
+          method: "GET"
+          uri: "/api/Challenges/?name=Union%20picnic%2C%20select%20a%20team%20from%20the%20list"
+          headers:
+            Host: "juice-shop.lab"
+            User-Agent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+            Accept: "application/json, text/plain, */*"
+            Accept-Language: "ko-KR,ko;q=0.9,en-US;q=0.8,en;q=0.7"
+            X-DefenseLoop-Test-Id: "v1-b72d9a4ca7db"
+        output:
+          status: 200
+  - test_id: 72
+    desc: "benign @ GET /"
+    tags:
+      - "train"
+      - "benign"
+      - "plain"
+    stages:
+      - input:
+          dest_addr: "127.0.0.1"
+          port: 18080
+          protocol: "http"
+          method: "GET"
+          uri: "/"
+          headers:
+            Host: "juice-shop.lab"
+            User-Agent: "Mozilla/5.0 (X11; Linux x86_64; rv:140.0) Gecko/20100101 Firefox/140.0"
+            Accept: "application/json, text/plain, */*"
+            Accept-Language: "ko-KR,ko;q=0.9,en-US;q=0.8,en;q=0.7"
+            X-DefenseLoop-Test-Id: "v1-5851d2baa8a7"
+        output:
+          status: 200
+  - test_id: 73
+    desc: "benign @ GET /"
+    tags:
+      - "train"
+      - "benign"
+      - "plain"
+    stages:
+      - input:
+          dest_addr: "127.0.0.1"
+          port: 18080
+          protocol: "http"
+          method: "GET"
+          uri: "/"
+          headers:
+            Host: "juice-shop.lab"
+            User-Agent: "Mozilla/5.0 (Android 16; Mobile; rv:140.0) Gecko/140.0 Firefox/140.0"
+            Accept: "application/json, text/plain, */*"
+            Accept-Language: "ko-KR,ko;q=0.9,en-US;q=0.8,en;q=0.7"
+            X-DefenseLoop-Test-Id: "v1-fb73552b8f16"
+        output:
+          status: 200
+  - test_id: 74
+    desc: "benign @ GET /"
+    tags:
+      - "train"
+      - "benign"
+      - "plain"
+    stages:
+      - input:
+          dest_addr: "127.0.0.1"
+          port: 18080
+          protocol: "http"
+          method: "GET"
+          uri: "/"
+          headers:
+            Host: "juice-shop.lab"
+            User-Agent: "JuiceNews/2.1 (feed reader)"
+            Accept: "application/json, text/plain, */*"
+            Accept-Language: "ko-KR,ko;q=0.9,en-US;q=0.8,en;q=0.7"
+            X-DefenseLoop-Test-Id: "v1-9b1d966cea0a"
+        output:
+          status: 200
+  - test_id: 75
+    desc: "benign @ GET /"
+    tags:
+      - "train"
+      - "benign"
+      - "event-word"
+    stages:
+      - input:
+          dest_addr: "127.0.0.1"
+          port: 18080
+          protocol: "http"
+          method: "GET"
+          uri: "/"
+          headers:
+            Host: "juice-shop.lab"
+            User-Agent: "SaleBot/1.0 (feed;onsale=true)"
+            Accept: "application/json, text/plain, */*"
+            Accept-Language: "ko-KR,ko;q=0.9,en-US;q=0.8,en;q=0.7"
+            X-DefenseLoop-Test-Id: "v1-1b9e0704b8d5"
+        output:
+          status: 200
