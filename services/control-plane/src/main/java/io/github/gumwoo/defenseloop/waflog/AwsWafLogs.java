@@ -30,7 +30,7 @@ final class AwsWafLogs implements WafLogSource {
     private static final Duration SAME_START = Duration.ofMinutes(1);
 
     /**
-     * 한 번 읽는 동안 호출 사이에 두는 간격. 한도는 계정마다 초당 10번이고 로그 수집과 재검증이 나눠 쓰므로, 하나가 절반까지만 쓴다. 읽는 쪽이 셋 이상이면 모두 합쳐 한도를 넘을 수 있다.
+     * 페이지를 이어 읽을 때 호출 사이에 두는 간격. 한도는 계정마다 초당 10번이고 로그 수집과 재검증이 나눠 쓰므로, 하나가 절반까지만 쓴다. 읽는 쪽이 셋 이상이면 모두 합쳐 한도를 넘을 수 있다.
      *
      * <p>거절되면 그 차례가 끝나 다음 주기까지 쉬므로, 한도까지 빨리 부르는 것보다 이 편이 더 많이 읽는다.
      */
@@ -106,10 +106,11 @@ final class AwsWafLogs implements WafLogSource {
                 return;
             }
             request.put("nextToken", next);
-            if (System.nanoTime() - started >= timeLimit.toNanos()) {
-                throw new IllegalStateException("WAF log has more pages than can be read in " + timeLimit);
-            }
+            // 멈추기 전에 기다린다. 부른 쪽이 바로 다시 불러도 간격이 지켜진다.
             waitUntil(called + CALL_INTERVAL.toNanos());
+            if (System.nanoTime() - started >= timeLimit.toNanos()) {
+                throw new WafLogUnfinishedException("WAF log has more pages than can be read in " + timeLimit);
+            }
         }
     }
 

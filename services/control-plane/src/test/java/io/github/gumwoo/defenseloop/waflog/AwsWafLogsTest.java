@@ -120,6 +120,23 @@ class AwsWafLogsTest {
         assertThat(Duration.ofNanos(calledAt.getLast() - calledAt.get(1))).isGreaterThan(Duration.ofMillis(750));
     }
 
+    /** 다 읽지 못한 쪽은 쉬지 않고 바로 다시 부른다. 그때도 간격을 지켜야 한도의 절반을 넘지 않는다. */
+    @Test
+    void keepsTheIntervalWhenCalledAgainRightAway() {
+        for (int page = 0; page < 5; page++) {
+            pages.add(List.of());
+        }
+        WafLogSource source = source(Duration.ZERO);
+
+        for (int page = 0; page < 4; page++) {
+            readOnePage(source, 60);
+        }
+        source.collect(Duration.ofSeconds(60));
+
+        assertThat(calledAt).hasSize(5);
+        assertThat(Duration.ofNanos(calledAt.getLast() - calledAt.get(1))).isGreaterThan(Duration.ofMillis(400));
+    }
+
     /** 이 PC의 시계가 AWS보다 앞서면, 지난 시간만큼만 앞부터 읽어서는 방금 남은 로그를 놓친다. */
     @Test
     void asksForLogsFromBeforeThePeriodInCaseTheClocksDiffer() {
@@ -231,7 +248,8 @@ class AwsWafLogsTest {
 
     /** 시간 제한이 0인 소스는 한 페이지만 읽고 다 읽지 못했다고 알린다. */
     private static void readOnePage(WafLogSource source, int seconds) {
-        assertThatThrownBy(() -> source.collect(Duration.ofSeconds(seconds))).hasMessageContaining("more pages");
+        assertThatThrownBy(() -> source.collect(Duration.ofSeconds(seconds)))
+                .isInstanceOf(WafLogUnfinishedException.class);
     }
 
     private WafLogSource source(Duration timeLimit) {

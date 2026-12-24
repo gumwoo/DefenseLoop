@@ -613,7 +613,7 @@ v0.3 미확인 4건 결과:
 - 서울 g6.xlarge Spot 가용성
 - 로컬 kind에 따로 설치한 ClusterNetworkPolicy(Admin tier)의 동작. EKS와 API 그룹이 달라 EKS에서 다시 확인해야 한다(근거 문서 3-2)
 - 역할별 Pod와 임베딩 서버의 메모리 사용량, 노드 한 대가 죽어도 버티는 CPU 노드 크기
-- 로그가 초당 200건씩 들어올 때 주기 조회로 유실 없이 따라가는지(13절 인프라 검증). 로컬 PC에서 앱 하나로는 한 번 확인했다([결과](../../experiments/run-log-flood-local/README.md#결과)). 역할별 이미지로 하는 kind 시험과 EKS 시험이 남았다
+- 로그가 초당 200건씩 들어올 때 주기 조회로 유실 없이 따라가는지(13절 인프라 검증). 로컬 PC에서 앱 하나로는 확인했다([결과](../../experiments/run-log-flood-local/README.md#결과)). 역할별 이미지로 하는 kind 시험과 EKS 시험이 남았다
 - Ollama와 vLLM이 같은 `response_format`(`type: json_schema`) 요청을 같은 방식으로 처리하는지
 - 로컬 장비에서 Qwen3-4B QLoRA 학습 시 실제 VRAM·RAM 사용량
 
