@@ -150,6 +150,25 @@ eval-check:
     uv run --project {{agent}} pytest -q -p no:cacheprovider eval
     uv run --project {{agent}} python eval/build_golden.py --check
 
+# 로그 폭주 시험에 쓸 가짜 CloudWatch Logs 서버를 띄운다. 예: just flood-server <새 폴더> --start-in 120
+flood-server folder *options:
+    uv run --project {{agent}} python experiments/run-log-flood-local/log_server.py "{{folder}}" {{options}}
+
+# 로그 폭주 시험의 유실, 중복, 지연을 잰다. DATABASE_URL에 앱의 DB를 넣는다. folder는 flood-server가 남긴 폴더다
+flood-measure folder:
+    uv run --project {{agent}} python experiments/run-log-flood-local/measure.py "{{folder}}"
+
+# 로그 폭주 시험 도구 검사. Docker가 떠 있어야 한다
+flood-check:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    cfg={{agent}}/pyproject.toml
+    dir=experiments/run-log-flood-local
+    uv run --project {{agent}} ruff format --check --config "$cfg" "$dir"
+    uv run --project {{agent}} ruff check --config "$cfg" "$dir"
+    MYPYPATH={{agent}}/tests uv run --project {{agent}} mypy --strict "$dir"
+    uv run --project {{agent}} pytest -q -p no:cacheprovider "$dir"
+
 # CRS 규칙 설명(services/agent/knowledge/crs-rules.jsonl)을 로컬 Coraza 이미지의 규칙 파일에서 만든다
 knowledge-crs:
     #!/usr/bin/env bash
@@ -291,4 +310,4 @@ aws-leftover-check:
     uv run --project {{agent}} python scripts/aws-leftover-check.py
 
 # CI 필수 검사와 같은 내용
-check: fmt-check lint test gen-check reqset-check eval-check tf-check dup
+check: fmt-check lint test gen-check reqset-check eval-check flood-check tf-check dup
