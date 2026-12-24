@@ -20,7 +20,7 @@
 - 판정은 WAF 로그(`waf_event`)로만 한다. 상태 코드로 보면 앱이 돌려준 403과 WAF가 막은 403을 가릴 수 없다.
 - 동작이 `ALLOW`면 통과, 그 밖은 막힘이다. 시험 ID에 맞는 로그가 정확히 하나일 때만 결과로 쓴다.
 - 결과를 볼 때마다 그 WAF의 로그를 보내기 시작한 때부터(AWS는 5분 더 앞부터) 다시 가져와 저장한다. 이미 저장한 것은 건너뛴다. 로그를 가져오지 못하면 다음 확인 때 다시 가져온다.
-- 로컬 Coraza의 로그는 Kubernetes API의 Pod 로그로 읽는다. 정책을 바꾸는 계정이 아니라 로그만 읽는 계정(`waf-log-reader`)을 쓴다. AWS WAF의 로그는 CloudWatch Logs에서 읽고, 이 PC에서는 이때도 읽기만 하는 역할을 쓴다([WAF 로그 수집](waf-log-ingest.md)). 새 WAF를 붙일 때는 [`WafLogSource`](../../services/control-plane/src/main/java/io/github/gumwoo/defenseloop/waflog/WafLogSource.java)를 구현한다. 어댑터가 있는데 로그 소스가 없으면 앱이 뜨지 않는다.
+- 로컬 Coraza의 로그는 Kubernetes API의 Pod 로그로 읽는다. 이 PC에서 띄울 때는 정책을 바꾸는 계정이 아니라 로그만 읽는 계정(`waf-log-reader`)을 쓴다. [역할별로 kind에 띄우면](process-roles.md#kind에-띄우기) Pod마다 계정이 하나라 실행기 계정으로 읽는다. AWS WAF의 로그는 CloudWatch Logs에서 읽고, 이 PC에서는 이때도 읽기만 하는 역할을 쓴다([WAF 로그 수집](waf-log-ingest.md)). 새 WAF를 붙일 때는 [`WafLogSource`](../../services/control-plane/src/main/java/io/github/gumwoo/defenseloop/waflog/WafLogSource.java)를 구현한다. 어댑터가 있는데 로그 소스가 없으면 앱이 뜨지 않는다.
 
 ## 판정
 

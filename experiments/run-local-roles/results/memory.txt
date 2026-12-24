@@ -1,0 +1,12 @@
+잰 때: 2026-12-25 01:23:51 +0900
+POD                              STARTED                RESTARTS
+agent-765cb4c7bd-kdmdz           2026-12-24T15:24:36Z   0
+control-plane-7b9d6d468d-rpkdn   2026-12-24T15:24:37Z   0
+log-collector-7b8df77694-r79k5   2026-12-24T15:24:36Z   0
+waf-executor-cfcb6599d-sqv54     2026-12-24T15:24:36Z   0
+
+Pod마다 /sys/fs/cgroup/memory.peak (바이트)
+control-plane 289021952
+log-collector 289812480
+waf-executor 291508224
+agent 90783744

@@ -1,0 +1,77 @@
+SELECT left(id::text, 8) AS incident, title, state, created_at FROM incident ORDER BY created_at;
+ incident |                                      title                                      |      state      |          created_at           
+----------+---------------------------------------------------------------------------------+-----------------+-------------------------------
+ 0a742daa | WAF를 통과한 요청: GET /rest/products/search 규칙 942100, 942190, 942270 외 1개 | RESOLVED        | 2026-12-24 13:02:52.557715+00
+ 7e6c8b28 | WAF를 통과한 요청: GET /rest/products/search 규칙 941100, 941110, 941160 외 2개 | VALIDATED       | 2026-12-24 15:27:45.969882+00
+ 8b1fb1d5 | WAF가 막은 요청: GET /rest/products/search 규칙 942100, 942190                  | MANUAL_REQUIRED | 2026-12-24 15:59:47.270427+00
+(3 rows)
+
+SELECT occurred_at, left(subject_id, 8) AS incident, actor, db_account, from_state, to_state FROM audit_log WHERE action = 'INCIDENT_TRANSITION' ORDER BY id;
+          occurred_at          | incident |        actor         |        db_account         | from_state |    to_state     
+-------------------------------+----------+----------------------+---------------------------+------------+-----------------
+ 2026-12-24 13:03:52.619039+00 | 0a742daa | system:detection     | defenseloop_log_collector | DETECTED   | TRIAGED
+ 2026-12-24 13:03:56.531781+00 | 0a742daa | system:rule-analysis | defenseloop_control_plane | TRIAGED    | PROPOSED
+ 2026-12-24 13:03:56.944414+00 | 0a742daa | system:response      | defenseloop_waf_executor  | PROPOSED   | VALIDATED
+ 2026-12-24 15:28:46.063529+00 | 7e6c8b28 | system:detection     | defenseloop_log_collector | DETECTED   | TRIAGED
+ 2026-12-24 15:29:35.353975+00 | 7e6c8b28 | system:analysis      | defenseloop_control_plane | TRIAGED    | PROPOSED
+ 2026-12-24 15:29:36.528663+00 | 7e6c8b28 | system:response      | defenseloop_waf_executor  | PROPOSED   | VALIDATED
+ 2026-12-24 15:57:49.243705+00 | 0a742daa | user:temp-approver   | defenseloop_control_plane | VALIDATED  | APPROVED
+ 2026-12-24 15:57:50.254842+00 | 0a742daa | system:response      | defenseloop_waf_executor  | APPROVED   | APPLYING
+ 2026-12-24 15:57:55.006853+00 | 0a742daa | system:response      | defenseloop_waf_executor  | APPLYING   | VERIFYING
+ 2026-12-24 15:58:43.710794+00 | 0a742daa | system:response      | defenseloop_waf_executor  | VERIFYING  | RESOLVED
+ 2026-12-24 16:00:47.313577+00 | 8b1fb1d5 | system:detection     | defenseloop_log_collector | DETECTED   | TRIAGED
+ 2026-12-24 16:02:25.665927+00 | 8b1fb1d5 | system:rule-analysis | defenseloop_control_plane | TRIAGED    | MANUAL_REQUIRED
+(12 rows)
+
+SELECT left(incident_id::text, 8) AS incident, attempt, outcome, reason, model, prompt_tokens, completion_tokens, seconds, recorded_at FROM model_call ORDER BY recorded_at;
+ incident | attempt |  outcome  |      reason       |        model         | prompt_tokens | completion_tokens | seconds |          recorded_at          
+----------+---------+-----------+-------------------+----------------------+---------------+-------------------+---------+-------------------------------
+ 7e6c8b28 |       1 | ANSWERED  |                   | defenseloop-qwen3-4b |          5296 |               360 |  46.419 | 2026-12-24 15:29:35.353975+00
+ 8b1fb1d5 |       1 | NO_ANSWER | MODEL_UNAVAILABLE |                      |               |                   |         | 2026-12-24 16:00:59.458168+00
+ 8b1fb1d5 |       2 | NO_ANSWER | MODEL_UNAVAILABLE |                      |               |                   |         | 2026-12-24 16:01:25.038968+00
+ 8b1fb1d5 |       3 | NO_ANSWER | MODEL_UNAVAILABLE |                      |               |                   |         | 2026-12-24 16:01:55.629007+00
+(4 rows)
+
+SELECT r.started_at, q.attack, q.status, count(*) FROM replay r JOIN replay_request q ON q.replay_id = r.id GROUP BY 1, 2, 3 ORDER BY 1, 2, 3;
+          started_at           | attack | status | count 
+-------------------------------+--------+--------+-------
+ 2026-12-24 15:57:50.996121+00 | f      |    200 |   112
+ 2026-12-24 15:57:50.996121+00 | f      |    201 |    59
+ 2026-12-24 15:57:50.996121+00 | f      |    401 |    17
+ 2026-12-24 15:57:50.996121+00 | f      |    500 |     6
+ 2026-12-24 15:57:50.996121+00 | t      |    200 |    24
+ 2026-12-24 15:57:50.996121+00 | t      |    201 |    11
+ 2026-12-24 15:57:50.996121+00 | t      |    401 |     4
+ 2026-12-24 15:57:50.996121+00 | t      |    403 |     1
+ 2026-12-24 15:57:50.996121+00 | t      |    500 |     8
+ 2026-12-24 15:58:40.420689+00 | f      |    200 |   112
+ 2026-12-24 15:58:40.420689+00 | f      |    201 |    59
+ 2026-12-24 15:58:40.420689+00 | f      |    401 |    17
+ 2026-12-24 15:58:40.420689+00 | f      |    500 |     6
+ 2026-12-24 15:58:40.420689+00 | t      |    200 |    24
+ 2026-12-24 15:58:40.420689+00 | t      |    201 |    11
+ 2026-12-24 15:58:40.420689+00 | t      |    401 |     3
+ 2026-12-24 15:58:40.420689+00 | t      |    403 |     7
+ 2026-12-24 15:58:40.420689+00 | t      |    500 |     3
+(18 rows)
+
+SELECT rule_action, rule_ids, kept_rule_ids FROM policy_change ORDER BY created_at;
+ rule_action |               rule_ids               | kept_rule_ids 
+-------------+--------------------------------------+---------------
+ BLOCK       | {942190,942270,942360}               | {942100}
+ BLOCK       | {941100,941110,941160,941180,941390} | {}
+(2 rows)
+
+SELECT count(*) AS knowledge_chunks FROM knowledge_chunk;
+ knowledge_chunks 
+------------------
+              360
+(1 row)
+
+SELECT left(subject_id, 8) AS incident, to_state, reason FROM audit_log WHERE action = 'INCIDENT_TRANSITION' AND to_state IN ('RESOLVED', 'MANUAL_REQUIRED') ORDER BY id;
+ incident |    to_state     |                                                                reason                                                                
+----------+-----------------+--------------------------------------------------------------------------------------------------------------------------------------
+ 0a742daa | RESOLVED        | 재검증 통과: 정상 요청 194건 모두 통과, 공격 요청 48건 가운데 차단 0 → 6건
+ 8b1fb1d5 | MANUAL_REQUIRED | WAF가 이미 막은 요청임. 공격을 막은 것인지 정상 요청을 막은 것인지 로그로 가릴 수 없음. 3번 시도했지만 에이전트의 분석을 마치지 못함
+(2 rows)
+

@@ -105,7 +105,7 @@ flowchart TD
 
 ### 인프라 구성
 
-미니 스택은 AWS에서 한 번 띄워 확인했고, 실행기 가운데 지금 코드에 있는 것은 WAF 실행기뿐이다. control-plane 앱은 설정으로 역할을 나눌 수 있지만([역할별로 나눠 띄우기](../design/process-roles.md)) 아직 나눠 띄운 환경은 없다. EKS·RDS·VPC 연결은 아직 만들지 않았다. vLLM과 Model Gateway의 매니페스트는 있지만 EKS에 띄워 보지 않았다. 그렇게 나눈 이유는 [기술 선택 근거](DefenseLoop_기술선택_근거.md) 2-9절에, 넣지 않은 것은 2-10절에 있다.
+미니 스택은 AWS에서 한 번 띄워 확인했고, 실행기 가운데 지금 코드에 있는 것은 WAF 실행기뿐이다. control-plane 앱은 설정으로 역할을 나눌 수 있지만([역할별로 나눠 띄우기](../design/process-roles.md)) 나눠 띄운 환경은 로컬 kind뿐이다. EKS·RDS·VPC 연결은 아직 만들지 않았다. vLLM과 Model Gateway의 매니페스트는 있지만 EKS에 띄워 보지 않았다. 그렇게 나눈 이유는 [기술 선택 근거](DefenseLoop_기술선택_근거.md) 2-9절에, 넣지 않은 것은 2-10절에 있다.
 
 - **미니 스택 VPC(공격받는 쪽)**: 내부 ALB + AWS WAF → Juice Shop. WAF 로그는 CloudWatch Logs로 간다. EKS 안에 두지 않는다.
 - **VPC 연결**: WAF 실행기가 보내는 재검증 요청과 표지 요청(정책이 켜졌는지 묻는 요청)만 내부 ALB로 지나간다.

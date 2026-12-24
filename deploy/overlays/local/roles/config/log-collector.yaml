@@ -1,0 +1,21 @@
+# kind에서 로그 수집기 Pod가 읽는 설정. 토큰은 이 Pod의 서비스 계정(waf-log-reader) 것이다.
+spring:
+  ssl:
+    bundle:
+      pem:
+        kubernetes:
+          truststore:
+            certificate: file:/var/run/secrets/kubernetes.io/serviceaccount/ca.crt
+defenseloop:
+  detection:
+    waf-asset-id: asset-coraza-crs
+    app-asset-id: asset-juice-shop
+  waflog:
+    coraza:
+      asset-id: asset-coraza-crs
+      kubernetes-url: https://kubernetes.default.svc
+      ssl-bundle: kubernetes
+      token-file: /var/run/secrets/kubernetes.io/serviceaccount/token
+      namespace: lab
+      pod-label: app=coraza
+      container: coraza

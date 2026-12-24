@@ -1,0 +1,22 @@
+# 역할별 Pod. just local-up으로 lab과 PostgreSQL을 띄운 뒤 just local-roles로 적용한다.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - control-plane.yaml
+  - log-collector.yaml
+  - waf-executor.yaml
+  - agent.yaml
+  - network-policies.yaml
+configMapGenerator:
+  - name: control-plane
+    namespace: defenseloop
+    files:
+      - application.yaml=config/control-plane.yaml
+  - name: log-collector
+    namespace: defenseloop
+    files:
+      - application.yaml=config/log-collector.yaml
+  - name: waf-executor
+    namespace: defenseloop
+    files:
+      - application.yaml=config/waf-executor.yaml

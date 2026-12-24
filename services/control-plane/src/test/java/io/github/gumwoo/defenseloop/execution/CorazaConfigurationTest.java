@@ -11,6 +11,7 @@ import java.io.PrintWriter;
 import java.io.StringWriter;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.security.KeyStore;
 import java.util.HashMap;
@@ -133,6 +134,37 @@ class CorazaConfigurationTest {
                             .contains("is not a bearer token")
                             .doesNotContain("test-token");
                 });
+    }
+
+    /** Pod의 토큰 파일은 만료 전에 새 토큰으로 바뀐다. */
+    @Test
+    void sendsTheTokenThatIsInTheFileNow() throws Exception {
+        Path file = Files.writeString(dir.resolve("token"), "first-token\n");
+
+        contextWithCa("server")
+                .withPropertyValues(
+                        "defenseloop.execution.coraza.token=", "defenseloop.execution.coraza.token-file=" + file)
+                .run(context -> {
+                    WafAdapter adapter = context.getBean(WafAdapter.class);
+                    adapter.read();
+                    Files.writeString(file, "second-token\n");
+                    adapter.read();
+
+                    assertThat(authorizations).containsExactly("Bearer first-token", "Bearer second-token");
+                });
+    }
+
+    /** 둘 다 있으면 어느 계정으로 붙는지 헷갈리고, 없으면 붙을 수 없다. */
+    @Test
+    void needsExactlyOneTokenSource() {
+        contextWithCa("server")
+                .withPropertyValues("defenseloop.execution.coraza.token-file=" + dir.resolve("token"))
+                .run(context -> assertThat(context.getStartupFailure())
+                        .hasStackTraceContaining("exactly one of token and token-file is required"));
+        contextWithCa("server")
+                .withPropertyValues("defenseloop.execution.coraza.token=")
+                .run(context -> assertThat(context.getStartupFailure())
+                        .hasStackTraceContaining("exactly one of token and token-file is required"));
     }
 
     @Test

@@ -1,0 +1,103 @@
+# WAF 정책을 바꾸고 재검증한다. 두 개까지 띄워도 된다. 작업은 lease로 한쪽만 가져간다(docs/design/job-recovery.md).
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: waf-executor
+  namespace: defenseloop
+  labels:
+    app: waf-executor
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: waf-executor
+  template:
+    metadata:
+      labels:
+        app: waf-executor
+        database: client
+    spec:
+      serviceAccountName: waf-executor
+      automountServiceAccountToken: true
+      enableServiceLinks: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: app
+          image: defenseloop/control-plane:local
+          imagePullPolicy: Never
+          env:
+            - name: SPRING_PROFILES_ACTIVE
+              value: waf-executor
+            - name: DB_URL
+              value: jdbc:postgresql://postgres:5432/defenseloop
+            - name: DB_USERNAME
+              value: defenseloop_waf_executor
+            - name: DB_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: db-waf-executor
+                  key: password
+          ports:
+            - name: http
+              containerPort: 8080
+          # 처음 띄울 때는 스키마가 올라올 때까지 2분을 기다린다(docs/design/process-roles.md).
+          startupProbe:
+            httpGet:
+              path: /actuator/health
+              port: http
+            periodSeconds: 5
+            failureThreshold: 48
+          readinessProbe:
+            httpGet:
+              path: /actuator/health/readiness
+              port: http
+            periodSeconds: 5
+          livenessProbe:
+            httpGet:
+              path: /actuator/health/liveness
+              port: http
+            periodSeconds: 10
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          # kind에서 사건 셋을 처리하는 동안 잰 최대는 278MiB다(experiments/run-local-roles). 로그가 몰릴 때는 재지 않았다.
+          resources:
+            requests:
+              cpu: 100m
+              memory: 320Mi
+            limits:
+              memory: 512Mi
+          volumeMounts:
+            - name: config
+              mountPath: /app/config
+              readOnly: true
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: config
+          configMap:
+            name: waf-executor
+        - name: tmp
+          emptyDir: {}
+---
+# 재검증은 WAF 로그로 판정한다. Pod 하나에는 서비스 계정을 하나만 붙일 수 있어, 로그를 읽는 권한도 이 계정에 준다.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: waf-executor-pod-logs
+  namespace: lab
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: pod-log-reader
+subjects:
+  - kind: ServiceAccount
+    name: waf-executor
+    namespace: defenseloop

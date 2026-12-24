@@ -67,11 +67,17 @@ spec:
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
-  name: same-namespace
+  name: postgres-from-clients
   namespace: defenseloop
 spec:
-  podSelector: {}
+  podSelector:
+    matchLabels:
+      app: postgres
   policyTypes: [Ingress]
   ingress:
     - from:
-        - podSelector: {}
+        - podSelector:
+            matchLabels:
+              database: client
+      ports:
+        - port: 5432

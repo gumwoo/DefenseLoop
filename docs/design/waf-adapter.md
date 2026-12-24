@@ -69,7 +69,7 @@ SecRuleUpdateActionById 942100 "deny,status:403"
 - 파일이 어댑터가 쓰는 모양과 한 글자라도 다르거나 다른 키가 있으면 `NotApplicable`을 돌려준다. 사람이 고친 내용을 덮어쓰지 않는다.
 - 바꿀 수 있는 규칙은 요청을 탐지하는 CRS 규칙(911~944번대 파일)뿐이다. 단계를 건너뛰거나 변수를 세는 제어 규칙은 정상 요청에도 걸리므로, 차단으로 바꾸면 정상 요청이 막힌다. 테스트가 이미지 안의 CRS 파일을 읽어 `block` 동작이 아닌 규칙이 허용되지 않는지 본다. CRS를 올리면 이 테스트가 다시 확인한다.
 - 매니페스트의 ConfigMap에는 `data`를 적지 않는다. 적으면 `just local-up`을 다시 돌릴 때 실행기가 바꾼 정책이 되돌아간다.
-- 실행기 서비스 계정(`defenseloop/waf-executor`)은 이 ConfigMap 하나의 `get`과 `patch`만 할 수 있다.
+- 실행기 서비스 계정(`defenseloop/waf-executor`)은 이 ConfigMap 하나의 `get`과 `patch`만 할 수 있다. [역할별로 kind에 띄우면](process-roles.md#kind에-띄우기) 재검증에 쓸 WAF 로그를 읽는 권한이 더해진다.
 
 ### 재로드
 

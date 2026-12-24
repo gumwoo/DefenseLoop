@@ -1,0 +1,89 @@
+# 분석 에이전트. 모델과 임베딩 서버는 이 PC의 Ollama다. 두 서버의 포트가 다른 까닭은 experiments/run-agent-v1-local/README.md.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: agent
+  namespace: defenseloop
+automountServiceAccountToken: false
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: agent
+  namespace: defenseloop
+  labels:
+    app: agent
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: agent
+  template:
+    metadata:
+      labels:
+        app: agent
+        database: client
+    spec:
+      serviceAccountName: agent
+      automountServiceAccountToken: false
+      enableServiceLinks: false # 켜 두면 Service agent 때문에 AGENT_PORT에 tcp://...가 들어가 에이전트가 뜨지 않는다.
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: agent
+          image: defenseloop/agent:local
+          imagePullPolicy: Never
+          env:
+            - name: DB_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: db-agent
+                  key: password
+            - name: DATABASE_URL
+              value: postgresql://defenseloop_agent:$(DB_PASSWORD)@postgres:5432/defenseloop
+            - name: EMBEDDING_URL
+              value: http://host.docker.internal:11434/v1
+            - name: MODEL_URL
+              value: http://host.docker.internal:11435/v1
+            - name: MODEL_NAME
+              value: defenseloop-qwen3-4b
+            - name: MODEL_MAX_INPUT_CHARS
+              value: "13000" # 문맥 8192에 맞춘 값(docs/design/analysis-agent.md)
+            - name: AGENT_HOST
+              value: 0.0.0.0
+          ports:
+            - name: http
+              containerPort: 8091
+          readinessProbe:
+            tcpSocket:
+              port: http
+            periodSeconds: 5
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          # kind에서 사건 둘을 분석하는 동안 잰 최대는 87MiB다(experiments/run-local-roles).
+          resources:
+            requests:
+              cpu: 50m
+              memory: 96Mi
+            limits:
+              memory: 256Mi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: agent
+  namespace: defenseloop
+spec:
+  selector:
+    app: agent
+  ports:
+    - name: http
+      port: 8091
+      targetPort: http

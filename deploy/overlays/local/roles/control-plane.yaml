@@ -1,0 +1,155 @@
+# 콘솔 API, 승인, 분석. Kubernetes 권한이 없는 계정을 쓰고 토큰도 붙이지 않는다.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: control-plane
+  namespace: defenseloop
+automountServiceAccountToken: false
+---
+# 로그인 세션이 메모리에 있어 하나만 띄운다.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: control-plane
+  namespace: defenseloop
+  labels:
+    app: control-plane
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: control-plane
+  template:
+    metadata:
+      labels:
+        app: control-plane
+        database: client
+    spec:
+      serviceAccountName: control-plane
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      # 테이블 소유 계정의 비밀번호는 이 컨테이너에만 준다. 앱은 스키마 버전만 확인한다.
+      initContainers:
+        - name: migrate
+          image: defenseloop/control-plane:local
+          imagePullPolicy: Never
+          command: ["java", "-cp", "control-plane.jar", "io.github.gumwoo.defenseloop.MigrateDatabase"]
+          env:
+            - name: DB_URL
+              value: jdbc:postgresql://postgres:5432/defenseloop
+            - name: DB_USERNAME
+              value: defenseloop
+            - name: DB_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: postgres-credentials
+                  key: password
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          resources:
+            requests:
+              cpu: 100m
+              memory: 320Mi
+            limits:
+              memory: 512Mi
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+      containers:
+        - name: app
+          image: defenseloop/control-plane:local
+          imagePullPolicy: Never
+          env:
+            - name: SPRING_PROFILES_ACTIVE
+              value: control-plane
+            - name: DB_URL
+              value: jdbc:postgresql://postgres:5432/defenseloop
+            - name: DB_USERNAME
+              value: defenseloop_control_plane
+            - name: DB_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: db-control-plane
+                  key: password
+            - name: CONSOLE_OPERATOR_PASSWORD_HASH
+              valueFrom:
+                secretKeyRef:
+                  name: console-accounts
+                  key: operator
+            - name: CONSOLE_AUDITOR_PASSWORD_HASH
+              valueFrom:
+                secretKeyRef:
+                  name: console-accounts
+                  key: auditor
+          # 규칙으로 분석할지 에이전트에게 물을지. just local-roles가 만든다.
+          envFrom:
+            - configMapRef:
+                name: analysis
+          ports:
+            - name: http
+              containerPort: 8080
+          # 처음 띄울 때는 스키마가 올라올 때까지 2분을 기다린다(docs/design/process-roles.md).
+          startupProbe:
+            httpGet:
+              path: /actuator/health
+              port: http
+            periodSeconds: 5
+            failureThreshold: 48
+          readinessProbe:
+            httpGet:
+              path: /actuator/health/readiness
+              port: http
+            periodSeconds: 5
+          livenessProbe:
+            httpGet:
+              path: /actuator/health/liveness
+              port: http
+            periodSeconds: 10
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          # kind에서 사건 셋을 처리하는 동안 잰 최대는 276MiB다(experiments/run-local-roles). 로그가 몰릴 때는 재지 않았다.
+          resources:
+            requests:
+              cpu: 100m
+              memory: 320Mi
+            limits:
+              memory: 512Mi
+          volumeMounts:
+            - name: config
+              mountPath: /app/config
+              readOnly: true
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: config
+          configMap:
+            name: control-plane
+        - name: tmp
+          emptyDir: {}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: control-plane
+  namespace: defenseloop
+spec:
+  selector:
+    app: control-plane
+  ports:
+    - name: http
+      port: 8080
+      targetPort: http

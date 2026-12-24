@@ -1,0 +1,97 @@
+# 들어오는 통신의 기본 차단과 PostgreSQL로 가는 통신은 ../network-policies.yaml에 있다. 여기서는 역할마다 나갈 수 있는 곳을 정한다.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: default-deny-egress
+  namespace: defenseloop
+spec:
+  podSelector: {}
+  policyTypes: [Egress]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: database-clients
+  namespace: defenseloop
+spec:
+  podSelector:
+    matchLabels:
+      database: client
+  policyTypes: [Egress]
+  egress:
+    - to:
+        - podSelector:
+            matchLabels:
+              app: postgres
+      ports:
+        - port: 5432
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+          podSelector:
+            matchLabels:
+              k8s-app: kube-dns
+      ports:
+        - port: 53
+          protocol: UDP
+        - port: 53
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: control-plane-to-agent
+  namespace: defenseloop
+spec:
+  podSelector:
+    matchLabels:
+      app: control-plane
+  policyTypes: [Egress]
+  egress:
+    - to:
+        - podSelector:
+            matchLabels:
+              app: agent
+      ports:
+        - port: 8091
+---
+# 에이전트에는 인증이 없다. control-plane에서 온 것만 받는다.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: agent-from-control-plane
+  namespace: defenseloop
+spec:
+  podSelector:
+    matchLabels:
+      app: agent
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app: control-plane
+      ports:
+        - port: 8091
+---
+# 재검증 요청과 표지 요청.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: waf-executor-to-waf
+  namespace: defenseloop
+spec:
+  podSelector:
+    matchLabels:
+      app: waf-executor
+  policyTypes: [Egress]
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: lab
+          podSelector:
+            matchLabels:
+              app: coraza
+      ports:
+        - port: 8080
