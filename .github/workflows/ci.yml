@@ -67,6 +67,7 @@ jobs:
       - run: just gen-agent-check
       - run: just reqset-check
       - run: just eval-check
+      - run: just flood-check
 
   # prettier는 저장소 전체(문서, 매니페스트 포함)를 보므로 항상 돌리고, 콘솔 빌드만 경로로 거른다.
   console:
