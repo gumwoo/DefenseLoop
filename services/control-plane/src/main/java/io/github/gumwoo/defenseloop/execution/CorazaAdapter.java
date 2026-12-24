@@ -79,16 +79,28 @@ public final class CorazaAdapter implements WafAdapter {
     }
 
     @Override
+    public Preview preview(PolicySnapshot base, RuleActionChange change) {
+        return Preview.of(obstacle(base, change), () -> JSON.writeValueAsString(changed(base, change)));
+    }
+
+    @Override
     public ChangeResult apply(PolicySnapshot base, RuleActionChange change) {
+        return obstacle(base, change)
+                .<ChangeResult>map(ChangeResult.NotApplicable::new)
+                .orElseGet(() -> write(changed(base, change).get(FILE), base.lockToken()));
+    }
+
+    private static Optional<String> obstacle(PolicySnapshot base, RuleActionChange change) {
         if (!CorazaPolicy.canChange(change.ruleIds())) {
-            return new ChangeResult.NotApplicable("동작을 바꿀 수 없는 규칙 번호가 있음");
+            return Optional.of("동작을 바꿀 수 없는 규칙 번호가 있음");
         }
-        Optional<CorazaPolicy> current = parse(base);
-        if (current.isEmpty()) {
-            return new ChangeResult.NotApplicable("실행기가 쓰지 않은 내용이 정책에 있음");
-        }
-        String file = current.get().with(change).render();
-        return write(file.isEmpty() ? null : file, base.lockToken()); // 모두 관측이면 파일을 지운다. 처음 상태와 같은 정책이 된다.
+        return parse(base).isEmpty() ? Optional.of("실행기가 쓰지 않은 내용이 정책에 있음") : Optional.empty();
+    }
+
+    /** 바꾼 뒤의 파일. 모두 관측이면 파일이 없다. 처음 상태와 같은 정책이 된다. */
+    private static Map<String, String> changed(PolicySnapshot base, RuleActionChange change) {
+        String file = parse(base).orElseThrow().with(change).render();
+        return file.isEmpty() ? Map.of() : Map.of(FILE, file);
     }
 
     @Override

@@ -11,7 +11,7 @@ import org.springframework.web.client.RestClient;
 /** API 서버 주소와 서비스 계정 토큰을 넣은 클라이언트를 만든다. */
 public final class KubernetesClient {
 
-    /** 호출 하나의 최대 시간. 한 작업이 여러 번 부르므로 작업의 lease(ResponseWorker)보다 충분히 짧아야 한다. */
+    /** 호출 하나의 최대 시간. 정책을 쓰는 호출은 작업의 lease(defenseloop.response.lease)보다 짧게 끝나야 한다. */
     private static final Duration CONNECT_TIMEOUT = Duration.ofSeconds(3);
 
     private static final Duration READ_TIMEOUT = Duration.ofSeconds(7);

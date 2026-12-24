@@ -31,6 +31,7 @@ public final class SimulatedWaf implements AutoCloseable {
     private final HttpServer server;
     private final Function<String, List<String>> rulesOf;
     private final Supplier<Set<String>> blockedRules;
+    private final Supplier<String> policyMarker;
     private final List<String> log = new CopyOnWriteArrayList<>();
 
     /**
@@ -38,8 +39,15 @@ public final class SimulatedWaf implements AutoCloseable {
      * @param blockedRules 지금 차단인 규칙
      */
     public SimulatedWaf(Function<String, List<String>> rulesOf, Supplier<Set<String>> blockedRules) {
+        this(rulesOf, blockedRules, () -> null);
+    }
+
+    /** @param policyMarker 지금 켜진 정책의 표지. 같은 표지를 묻는 요청에 418로 답한다 */
+    public SimulatedWaf(
+            Function<String, List<String>> rulesOf, Supplier<Set<String>> blockedRules, Supplier<String> policyMarker) {
         this.rulesOf = rulesOf;
         this.blockedRules = blockedRules;
+        this.policyMarker = policyMarker;
         server = LoopbackServer.start(this::handle);
     }
 
@@ -49,12 +57,22 @@ public final class SimulatedWaf implements AutoCloseable {
 
     /** 지금까지 남긴 로그를 모두 넣는다. */
     public WafLogSource logs(String assetId, WafLogIngest ingest) {
-        return CorazaLog.source(assetId, () -> String.join("\n", log), ingest);
+        return CorazaLog.source(assetId, this::log, ingest);
+    }
+
+    /** 지금까지 남긴 로그. */
+    public String log() {
+        return String.join("\n", log);
     }
 
     private void handle(HttpExchange exchange) throws IOException {
         try (exchange) {
             exchange.getRequestBody().readAllBytes();
+            String asked = exchange.getRequestHeaders().getFirst("X-DefenseLoop-Policy-Sha256");
+            if (asked != null) {
+                exchange.sendResponseHeaders(asked.equals(policyMarker.get()) ? 418 : 200, -1);
+                return;
+            }
             String testId = exchange.getRequestHeaders().getFirst("X-DefenseLoop-Test-Id");
             List<String> rules = rulesOf.apply(testId.substring(PREFIX));
             if (rules == null) {

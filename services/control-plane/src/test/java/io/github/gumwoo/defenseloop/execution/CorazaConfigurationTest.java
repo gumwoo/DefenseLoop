@@ -5,24 +5,18 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.sun.net.httpserver.Headers;
 import com.sun.net.httpserver.HttpServer;
-import com.sun.net.httpserver.HttpsConfigurator;
 import com.sun.net.httpserver.HttpsServer;
-import java.io.InputStream;
+import io.github.gumwoo.defenseloop.SelfSignedServer;
 import java.io.PrintWriter;
 import java.io.StringWriter;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
-import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
 import java.nio.file.Path;
 import java.security.KeyStore;
-import java.util.Base64;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CopyOnWriteArrayList;
-import java.util.concurrent.TimeUnit;
-import javax.net.ssl.KeyManagerFactory;
-import javax.net.ssl.SSLContext;
 import javax.net.ssl.SSLHandshakeException;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -38,24 +32,17 @@ import org.springframework.core.env.MapPropertySource;
 /** 설정으로 만든 어댑터가 실행기 토큰을 API 서버에만, 그것도 CA가 맞는 서버에만 보내는지 본다. */
 class CorazaConfigurationTest {
 
-    private static final char[] PASSWORD = "changeit".toCharArray();
-
     @TempDir
     Path dir;
 
     private final List<String> authorizations = new CopyOnWriteArrayList<>();
+    private final Map<String, KeyStore> certificates = new HashMap<>();
     private HttpsServer server;
 
     @BeforeEach
     void startServer() throws Exception {
-        KeyStore keys = selfSigned("server");
-        KeyManagerFactory managers = KeyManagerFactory.getInstance(KeyManagerFactory.getDefaultAlgorithm());
-        managers.init(keys, PASSWORD);
-        SSLContext tls = SSLContext.getInstance("TLS");
-        tls.init(managers.getKeyManagers(), null, null);
-        server = HttpsServer.create(new InetSocketAddress(InetAddress.getByName("127.0.0.1"), 0), 0);
-        server.setHttpsConfigurator(new HttpsConfigurator(tls));
-        server.createContext("/api/v1/namespaces/lab/configmaps/coraza-policy", exchange -> {
+        selfSigned("server");
+        server = SelfSignedServer.create(certificates.get("server"), exchange -> {
             authorizations.add(exchange.getRequestHeaders().getFirst("Authorization"));
             byte[] body = "{\"metadata\":{\"resourceVersion\":\"7\"}}".getBytes();
             exchange.sendResponseHeaders(200, body.length);
@@ -156,7 +143,7 @@ class CorazaConfigurationTest {
                 .run(context -> assertThat(context).hasNotFailed().doesNotHaveBean(WafAdapter.class));
     }
 
-    /** CA는 kubeconfig에 든 모양(PEM을 base64로 감싼 값) 그대로 넣는다. */
+    /** CA는 kubeconfig에 든 모양 그대로 넣는다. */
     private ApplicationContextRunner contextWithCa(String name) {
         return new ApplicationContextRunner()
                 .withConfiguration(AutoConfigurations.of(SslAutoConfiguration.class))
@@ -175,50 +162,13 @@ class CorazaConfigurationTest {
 
     private String certificate(String name) {
         try {
-            byte[] der = load(name).getCertificate(name).getEncoded();
-            String pem = "-----BEGIN CERTIFICATE-----\n"
-                    + Base64.getMimeEncoder().encodeToString(der)
-                    + "\n-----END CERTIFICATE-----\n";
-            return Base64.getEncoder().encodeToString(pem.getBytes(StandardCharsets.US_ASCII));
+            return SelfSignedServer.kubeconfigCa(certificates.get(name), name);
         } catch (Exception e) {
             throw new IllegalStateException(e);
         }
     }
 
-    private KeyStore load(String name) throws Exception {
-        KeyStore store = KeyStore.getInstance("PKCS12");
-        try (InputStream file = Files.newInputStream(dir.resolve(name))) {
-            store.load(file, PASSWORD);
-        }
-        return store;
-    }
-
-    /** 127.0.0.1용 자체 서명 인증서. JDK에는 인증서를 만드는 공개 API가 없어 keytool을 부른다. */
-    private KeyStore selfSigned(String name) throws Exception {
-        Path file = dir.resolve(name);
-        Process keytool = new ProcessBuilder(
-                        Path.of(System.getProperty("java.home"), "bin", "keytool")
-                                .toString(),
-                        "-genkeypair",
-                        "-alias",
-                        name,
-                        "-keyalg",
-                        "EC",
-                        "-dname",
-                        "CN=" + name,
-                        "-ext",
-                        "san=ip:127.0.0.1",
-                        "-storetype",
-                        "PKCS12",
-                        "-keystore",
-                        file.toString(),
-                        "-storepass",
-                        new String(PASSWORD))
-                .redirectErrorStream(true)
-                .start();
-        String output = new String(keytool.getInputStream().readAllBytes());
-        assertThat(keytool.waitFor(30, TimeUnit.SECONDS)).isTrue();
-        assertThat(keytool.exitValue()).as(output).isZero();
-        return load(name);
+    private void selfSigned(String name) throws Exception {
+        certificates.put(name, SelfSignedServer.certificate(dir, name));
     }
 }

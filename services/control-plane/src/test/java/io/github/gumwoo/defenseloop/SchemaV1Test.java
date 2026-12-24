@@ -15,6 +15,7 @@ import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.context.annotation.Import;
 import org.springframework.dao.DataAccessException;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.transaction.event.TransactionalEventListener;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -169,6 +170,36 @@ class SchemaV1Test {
         }) {
             assertThatThrownBy(() -> jdbc.sql(sql).update()).hasMessageContaining("policy_change is append-only");
         }
+    }
+
+    /** 정책을 썼는지 가리는 근거다. 대응안마다 하나씩만 있고, 남긴 뒤에는 달라지지 않는다. */
+    @Test
+    void policyWriteIntentIsKeptOnceAndNeverChanges() {
+        UUID incident = insertIncident("APPLYING", newAsset());
+        String key = "apply:" + UUID.randomUUID();
+        String sha256 = "a".repeat(64);
+        assertThat(insertIntent(key, incident, sha256, sha256)).isEqualTo(1);
+
+        assertThatThrownBy(() -> insertIntent(key, incident, sha256, sha256)).isInstanceOf(DuplicateKeyException.class);
+        assertThatThrownBy(() -> insertIntent("apply:other", incident, "short", sha256))
+                .hasMessageContaining("policy_write_intent_from_sha256_check");
+        assertThatThrownBy(() -> insertIntent("apply:other", incident, sha256, "short"))
+                .hasMessageContaining("policy_write_intent_to_sha256_check");
+        for (String sql : new String[] {
+            "UPDATE policy_write_intent SET to_sha256 = from_sha256",
+            "DELETE FROM policy_write_intent",
+            "TRUNCATE policy_write_intent"
+        }) {
+            assertThatThrownBy(() -> jdbc.sql(sql).update()).hasMessageContaining("policy_write_intent is append-only");
+        }
+    }
+
+    private int insertIntent(String key, UUID incident, String from, String to) {
+        return jdbc.sql(
+                        "INSERT INTO policy_write_intent (idempotency_key, incident_id, asset_id, from_sha256, to_sha256)"
+                                + " SELECT ?, id, target_asset_id, ?, ? FROM incident WHERE id = ?")
+                .params(key, from, to, incident)
+                .update();
     }
 
     /** 바꿀 규칙은 이 연결을 따라가 정한다. 없는 이벤트나 WAF 로그가 아닌 근거에는 붙일 수 없다. */

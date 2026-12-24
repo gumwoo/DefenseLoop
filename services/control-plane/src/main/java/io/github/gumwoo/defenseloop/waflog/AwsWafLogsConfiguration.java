@@ -17,7 +17,7 @@ import org.springframework.util.StringUtils;
 @EnableConfigurationProperties(AwsWafLogsConfiguration.Properties.class)
 class AwsWafLogsConfiguration {
 
-    /** 재검증 작업의 lease(2분) 안에 마지막 페이지를 받아 저장하고 정책까지 확인할 수 있어야 한다. */
+    /** 읽는 동안 다른 사건의 작업이 기다린다. 다 읽지 못하면 다음에 이어 읽는다. */
     private static final Duration TIME_LIMIT = Duration.ofSeconds(30);
 
     /**

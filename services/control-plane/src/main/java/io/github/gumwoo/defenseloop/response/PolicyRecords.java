@@ -5,13 +5,14 @@ import io.github.gumwoo.defenseloop.execution.RuleActionChange;
 import java.sql.Array;
 import java.time.Duration;
 import java.util.List;
+import java.util.Locale;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 
-/** 대응안이 바꿀 것(policy_change)과, 바꾸기 전후의 정책 사양(policy_revision)을 남기고 읽는다. */
+/** 대응안이 바꿀 것(policy_change), 쓰기 직전의 의도(policy_write_intent), 바꾸기 전후의 정책 사양(policy_revision)을 남기고 읽는다. */
 @Repository
 class PolicyRecords {
 
@@ -19,6 +20,23 @@ class PolicyRecords {
         BEFORE_CHANGE,
         APPLIED,
         ROLLED_BACK
+    }
+
+    /** WAF 정책을 쓰는 일. 대응안마다 하나씩만 한다. */
+    enum Write {
+        APPLY(Kind.APPLIED),
+        ROLLBACK(Kind.ROLLED_BACK);
+
+        /** 쓴 뒤에 남기는 기록. */
+        final Kind done;
+
+        Write(Kind done) {
+            this.done = done;
+        }
+
+        private String keyOf(UUID planId) {
+            return name().toLowerCase(Locale.ROOT) + ":" + planId;
+        }
     }
 
     /**
@@ -74,6 +92,50 @@ class PolicyRecords {
 
     private static String[] sorted(Set<String> ruleIds) {
         return ruleIds.stream().sorted().toArray(String[]::new);
+    }
+
+    /**
+     * 정책을 쓰기 직전에 무엇을 쓰려는지 남긴다. 다시 시도하는 것이면 처음 남긴 것을 그대로 둔다. 쓰기 전에 커밋해야 한다.
+     *
+     * @param fromSha256 쓰기 전 정책
+     * @param toSha256 쓰려는 정책
+     */
+    void intend(Write write, UUID planId, UUID incidentId, String assetId, String fromSha256, String toSha256) {
+        jdbc.sql("""
+                        INSERT INTO policy_write_intent (idempotency_key, incident_id, asset_id, from_sha256, to_sha256)
+                        VALUES (:key, :incidentId, :assetId, :from, :to)
+                        ON CONFLICT (idempotency_key) DO NOTHING
+                        """)
+                .param("key", write.keyOf(planId))
+                .param("incidentId", incidentId)
+                .param("assetId", assetId)
+                .param("from", fromSha256)
+                .param("to", toSha256)
+                .update();
+    }
+
+    /** 쓰려던 정책의 해시. 값이 있으면 이미 썼을 수도 있다. */
+    Optional<String> intendedSha256(Write write, UUID planId) {
+        return jdbc.sql("SELECT to_sha256 FROM policy_write_intent WHERE idempotency_key = :key")
+                .param("key", write.keyOf(planId))
+                .query(String.class)
+                .optional();
+    }
+
+    /** 이 의도로 쓴 정책이 이미 기록됐는지. */
+    boolean recorded(Write write, UUID planId, String sha256) {
+        return jdbc.sql("""
+                        SELECT EXISTS (
+                            SELECT 1
+                            FROM policy_write_intent i
+                            JOIN policy_revision r ON r.incident_id = i.incident_id AND r.created_at >= i.created_at
+                            WHERE i.idempotency_key = :key AND r.kind = :kind AND r.spec_sha256 = :sha256)
+                        """)
+                .param("key", write.keyOf(planId))
+                .param("kind", write.done.name())
+                .param("sha256", sha256)
+                .query(Boolean.class)
+                .single();
     }
 
     UUID add(Kind kind, String assetId, UUID incidentId, PolicySnapshot policy) {

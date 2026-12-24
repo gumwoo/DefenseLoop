@@ -2,6 +2,7 @@ package io.github.gumwoo.defenseloop.response;
 
 import io.github.gumwoo.defenseloop.execution.ChangeResult;
 import io.github.gumwoo.defenseloop.execution.PolicySnapshot;
+import io.github.gumwoo.defenseloop.execution.Preview;
 import io.github.gumwoo.defenseloop.execution.Propagation;
 import io.github.gumwoo.defenseloop.execution.RuleActionChange;
 import io.github.gumwoo.defenseloop.execution.WafAdapter;
@@ -40,12 +41,18 @@ class FakeWaf implements WafAdapter {
     /** 재검증 요청을 받는 서버. 정책은 이 클래스의 것을 따른다. */
     final SimulatedWaf traffic = new SimulatedWaf(this::rulesOf, this::blockedNow);
 
-    /** 쓴 호출만 남긴다. */
+    /** 쓴 호출만 남긴다. 정책이 바뀌지 않은 호출도 들어간다. */
     final List<String> writes = new ArrayList<>();
+
+    /** 호출이 실제로 바꾼 정책의 사양. */
+    final List<String> changed = new ArrayList<>();
 
     private final Deque<Supplier<ChangeResult>> changes = new ArrayDeque<>();
     private Supplier<Propagation> propagation;
     private Runnable beforeRead;
+    private Runnable beforeWrite;
+    private Runnable afterWrite;
+    private Runnable beforeSend;
     // 요청을 받는 서버의 스레드도 읽는다.
     private volatile Function<String, List<String>> rules;
     private volatile Supplier<Set<String>> blocked;
@@ -58,9 +65,13 @@ class FakeWaf implements WafAdapter {
 
     final void reset() {
         writes.clear();
+        changed.clear();
         changes.clear();
         propagation = () -> Propagation.ACTIVE;
         beforeRead = () -> {};
+        beforeWrite = () -> {};
+        afterWrite = () -> {};
+        beforeSend = () -> {};
         spec = "{}";
         version = 1;
         rules = RULES::get;
@@ -79,6 +90,29 @@ class FakeWaf implements WafAdapter {
     /** 정책을 읽을 때마다 먼저 부른다. 예외를 던지면 읽기가 실패한다. */
     void beforeRead(Runnable action) {
         beforeRead = action;
+    }
+
+    /** 다음 apply나 rollback이 WAF에 닿기 직전에 한 번 부른다. */
+    void beforeWrite(Runnable action) {
+        beforeWrite = once(action, () -> beforeWrite = () -> {});
+    }
+
+    /** 다음 apply나 rollback이 정책을 바꾼 뒤 응답을 돌려주기 전에 한 번 부른다. */
+    void afterWrite(Runnable action) {
+        afterWrite = once(action, () -> afterWrite = () -> {});
+    }
+
+    /** 재검증 요청을 하나 보내기 전마다 부른다. */
+    void beforeSend(Runnable action) {
+        beforeSend = action;
+    }
+
+    /** 부르는 동안 다시 불러도 한 번만 돈다. */
+    private static Runnable once(Runnable action, Runnable clear) {
+        return () -> {
+            clear.run();
+            action.run();
+        };
     }
 
     /** 이 요청에 걸리는 규칙을 바꾼다. null이면 로그도 응답도 없이 끊는다. */
@@ -117,6 +151,7 @@ class FakeWaf implements WafAdapter {
 
     @Override
     public URI entryUrl() {
+        beforeSend.run();
         return traffic.url();
     }
 
@@ -144,9 +179,23 @@ class FakeWaf implements WafAdapter {
     }
 
     @Override
-    public ChangeResult apply(PolicySnapshot base, RuleActionChange change) {
+    public Preview preview(PolicySnapshot base, RuleActionChange change) {
         requireCurrent(base);
-        return write("apply", "{\"" + change.action() + "\":\"" + new TreeSet<>(change.ruleIds()) + "\"}");
+        return new Preview.Target(new PolicySnapshot(changedBy(change), "not written yet").sha256());
+    }
+
+    private static String changedBy(RuleActionChange change) {
+        return "{\"" + change.action() + "\":\"" + new TreeSet<>(change.ruleIds()) + "\"}";
+    }
+
+    /** 읽은 뒤 버전이 바뀌었으면 거절한다. */
+    @Override
+    public ChangeResult apply(PolicySnapshot base, RuleActionChange change) {
+        startWrite("apply");
+        if (!changes.isEmpty()) {
+            return changes.poll().get();
+        }
+        return base.lockToken().equals(current().lockToken()) ? write(changedBy(change)) : new ChangeResult.Conflict();
     }
 
     @Override
@@ -156,20 +205,31 @@ class FakeWaf implements WafAdapter {
         return propagation.get();
     }
 
+    /** 실제 어댑터처럼 지금 정책이 이미 before면 쓰지 않고, applied도 아니면 거절한다. */
     @Override
     public ChangeResult rollback(PolicySnapshot applied, PolicySnapshot before) {
-        requireCurrent(applied);
-        return write("rollback", before.spec());
-    }
-
-    private ChangeResult write(String call, String newSpec) {
-        requireNoTransaction();
-        writes.add(call);
+        startWrite("rollback");
         if (!changes.isEmpty()) {
             return changes.poll().get();
         }
+        if (current().sha256().equals(before.sha256())) {
+            return new ChangeResult.Applied(current());
+        }
+        return current().sha256().equals(applied.sha256()) ? write(before.spec()) : new ChangeResult.Conflict();
+    }
+
+    private void startWrite(String call) {
+        requireNoTransaction();
+        writes.add(call);
+        beforeWrite.run();
+    }
+
+    private ChangeResult write(String newSpec) {
         changeOutside(newSpec);
-        return new ChangeResult.Applied(current());
+        changed.add(current().spec());
+        ChangeResult written = new ChangeResult.Applied(current());
+        afterWrite.run();
+        return written;
     }
 
     /** 워커가 넘긴 사양은 지금 정책과 같아야 한다. DB(JSONB)에 넣었다 꺼낸 사양도 마찬가지다. */

@@ -17,6 +17,7 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
+import java.util.concurrent.atomic.AtomicInteger;
 import org.assertj.core.api.ThrowableAssert.ThrowingCallable;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -145,6 +146,9 @@ class JobQueueTest {
                 () -> queue.claim(Set.of("KIND"), OWNER, Duration.ofSeconds(-1)),
                 () -> queue.claim(Set.of("KIND"), OWNER, Duration.ofMillis(999)),
                 () -> queue.fail(lease, " "),
+                () -> queue.extend(lease, Duration.ofMillis(999)),
+                () -> queue.startHeartbeat(lease, Duration.ZERO),
+                () -> queue.findExhausted(Set.of()),
                 () -> new JobLease(UUID.randomUUID(), OWNER, 0));
 
         for (ThrowingCallable call : calls) {
@@ -372,6 +376,199 @@ class JobQueueTest {
 
         assertThat(row(claimed.lease().jobId()).state()).isEqualTo("RUNNING");
         assertThat(queue.succeed(claimed.lease())).isTrue();
+    }
+
+    // ---- lease 연장과 재청구(docs/design/job-recovery.md)
+
+    @Test
+    void expiredJobIsClaimedAgainWithTheNextAttempt() {
+        ClaimedJob first = claimNew();
+        JobLease lease = first.lease();
+        assertThat(claimedId(Set.of(first.kind()))).isEmpty();
+        expire(lease.jobId());
+
+        ClaimedJob second =
+                queue.claim(Set.of(first.kind()), "worker:other", LEASE).orElseThrow();
+
+        assertThat(second.lease()).isEqualTo(new JobLease(lease.jobId(), "worker:other", 2));
+        assertThat(second.payload()).isEqualTo(first.payload());
+        assertThat(second.leaseExpiresAt()).isAfter(first.leaseExpiresAt());
+        // 앞 시도는 이제 아무것도 못 한다.
+        assertThat(queue.extend(lease, LEASE)).isFalse();
+        assertThat(queue.succeed(lease)).isFalse();
+        assertThat(queue.fail(lease, "late")).isFalse();
+        assertThat(queue.succeed(second.lease())).isTrue();
+    }
+
+    @Test
+    void finishedJobIsNotClaimedAgain() {
+        ClaimedJob succeeded = claimNew();
+        queue.succeed(succeeded.lease());
+        expire(succeeded.lease().jobId());
+        ClaimedJob failed = claimNew();
+        queue.fail(failed.lease(), "boom");
+        expire(failed.lease().jobId());
+
+        assertThat(claimedId(Set.of(succeeded.kind(), failed.kind()))).isEmpty();
+    }
+
+    @Test
+    void concurrentClaimsOfAnExpiredJobTakeItOnce() throws Exception {
+        ClaimedJob dead = claimNew();
+        expire(dead.lease().jobId());
+        CountDownLatch start = new CountDownLatch(1);
+        List<Future<Optional<UUID>>> results = new ArrayList<>();
+        try (ExecutorService pool = Executors.newFixedThreadPool(8)) {
+            for (int i = 0; i < 8; i++) {
+                results.add(pool.submit(() -> {
+                    awaitQuietly(start);
+                    return claimedId(Set.of(dead.kind()));
+                }));
+            }
+            start.countDown();
+        }
+
+        int taken = 0;
+        for (Future<Optional<UUID>> result : results) {
+            taken += result.get().isPresent() ? 1 : 0;
+        }
+        assertThat(taken).isEqualTo(1);
+        assertThat(row(dead.lease().jobId()).attempt()).isEqualTo(2);
+    }
+
+    @Test
+    void extendedJobIsNotClaimedAgain() {
+        ClaimedJob claimed = claimNew();
+        expire(claimed.lease().jobId());
+
+        // 이미 지났어도 아무도 가져가지 않았으면 늘린다.
+        assertThat(queue.extend(claimed.lease(), LEASE)).isTrue();
+
+        assertThat(claimedId(Set.of(claimed.kind()))).isEmpty();
+        assertThat(jdbc.sql(
+                                "SELECT lease_expires_at BETWEEN now() + interval '20 seconds' AND now() + interval '30 seconds'"
+                                        + " FROM job WHERE id = ?")
+                        .param(claimed.lease().jobId())
+                        .query(Boolean.class)
+                        .single())
+                .isTrue();
+    }
+
+    @Test
+    void onlyTheLeaseCanBeExtended() {
+        ClaimedJob claimed = claimNew();
+        JobLease lease = claimed.lease();
+
+        assertThat(queue.extend(new JobLease(lease.jobId(), "worker:other", lease.attempt()), LEASE))
+                .isFalse();
+        assertThat(queue.extend(new JobLease(lease.jobId(), lease.owner(), lease.attempt() + 1), LEASE))
+                .isFalse();
+        queue.succeed(lease);
+        assertThat(queue.extend(lease, LEASE)).isFalse();
+    }
+
+    @Test
+    void jobThatUsedAllAttemptsIsGivenUp() {
+        ClaimedJob claimed = claimNew();
+        Set<String> kinds = Set.of(claimed.kind());
+        UUID job = claimed.lease().jobId();
+        for (int attempt = 2; attempt <= 3; attempt++) {
+            assertThat(queue.findExhausted(kinds)).isEmpty();
+            expire(job);
+            assertThat(claimedId(kinds)).contains(job);
+        }
+        assertThat(queue.findExhausted(kinds)).isEmpty(); // 마지막 시도가 아직 lease를 쥐고 있다.
+        expire(job);
+
+        assertThat(claimedId(kinds)).isEmpty();
+        ClaimedJob exhausted = queue.findExhausted(kinds).orElseThrow();
+        assertThat(exhausted.lease()).isEqualTo(new JobLease(job, OWNER, 3));
+        assertThat(queue.failExhausted(exhausted.lease())).isTrue();
+        assertThat(row(job)).isEqualTo(new JobRow("FAILED", 3, OWNER, "gave up after 3 attempts"));
+        assertThat(queue.failExhausted(exhausted.lease())).isFalse();
+    }
+
+    /** 찾은 뒤에 마지막 시도가 lease를 늘렸거나 끝냈으면 그 결과가 맞다. */
+    @Test
+    void jobIsNotGivenUpWhileTheLastAttemptIsAlive() {
+        ClaimedJob claimed = claimNew();
+        JobLease lease = claimed.lease();
+        assertThat(queue.failExhausted(lease)).isFalse();
+        expire(lease.jobId());
+        assertThat(queue.failExhausted(lease)).as("시도가 남았다").isFalse();
+        jdbc.sql("UPDATE job SET max_attempts = 1 WHERE id = ?")
+                .param(lease.jobId())
+                .update();
+        assertThat(queue.findExhausted(Set.of(claimed.kind()))).isPresent();
+
+        queue.extend(lease, LEASE);
+
+        assertThat(queue.failExhausted(lease)).isFalse();
+        assertThat(row(lease.jobId()).state()).isEqualTo("RUNNING");
+    }
+
+    @Test
+    void heartbeatKeepsTheLeaseUntilItIsClosed() throws Exception {
+        String kind = newKind();
+        queue.enqueue(kind, null, null, null);
+        Duration length = Duration.ofSeconds(1);
+        ClaimedJob claimed = queue.claim(Set.of(kind), OWNER, length).orElseThrow();
+
+        try (JobHeartbeat heartbeat = queue.startHeartbeat(claimed.lease(), length)) {
+            long end = System.nanoTime() + SECONDS.toNanos(3);
+            while (System.nanoTime() < end) {
+                assertThat(claimedId(Set.of(kind))).isEmpty();
+                Thread.sleep(50);
+            }
+            heartbeat.requireHeld();
+        }
+
+        Thread.sleep(1_500);
+        assertThat(claimedId(Set.of(kind))).contains(claimed.lease().jobId());
+    }
+
+    @Test
+    void heartbeatTellsThatTheLeaseIsLost() throws Exception {
+        ClaimedJob claimed = claimNew();
+        try (JobHeartbeat heartbeat = queue.startHeartbeat(claimed.lease(), Duration.ofSeconds(1))) {
+            heartbeat.requireHeld();
+            jdbc.sql("UPDATE job SET attempt = attempt + 1 WHERE id = ?")
+                    .param(claimed.lease().jobId())
+                    .update();
+            Thread.sleep(1_000);
+
+            assertThatThrownBy(heartbeat::requireHeld)
+                    .isInstanceOf(IllegalStateException.class)
+                    .hasMessageContaining("lease is lost");
+        }
+    }
+
+    /** DB에 잠깐 닿지 못한 것은 lease를 잃은 것이 아니다. */
+    @Test
+    void heartbeatTriesAgainAfterAnError() throws Exception {
+        AtomicInteger calls = new AtomicInteger();
+        JobQueue unreachableOnce = new JobQueue(jdbc) {
+            @Override
+            public boolean extend(JobLease lease, Duration length) {
+                if (calls.incrementAndGet() == 1) {
+                    throw new IllegalStateException("connection refused");
+                }
+                return true;
+            }
+        };
+
+        try (JobHeartbeat heartbeat = unreachableOnce.startHeartbeat(claimNew().lease(), Duration.ofSeconds(1))) {
+            Thread.sleep(1_000);
+            heartbeat.requireHeld();
+        }
+
+        assertThat(calls).hasValueGreaterThan(1);
+    }
+
+    private void expire(UUID job) {
+        jdbc.sql("UPDATE job SET lease_expires_at = now() - interval '1 second' WHERE id = ?")
+                .param(job)
+                .update();
     }
 
     private static String newKind() {

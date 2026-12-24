@@ -1,0 +1,40 @@
+-- PostgreSQL 기본 기능이 한국어를 어떻게 나누는지 본다. 결과는 results/korean-fts.txt에 있다.
+SELECT version();
+                                                           version                                                            
+------------------------------------------------------------------------------------------------------------------------------
+ PostgreSQL 17.11 (Debian 17.11-1.pgdg12+2) on x86_64-pc-linux-gnu, compiled by gcc (Debian 12.2.0-14+deb12u1) 12.2.0, 64-bit
+(1 row)
+
+SELECT count(*) AS korean_configurations FROM pg_ts_config WHERE cfgname ILIKE '%korean%';
+ korean_configurations 
+-----------------------
+                     0
+(1 row)
+
+SELECT to_tsvector('simple', '정상 요청에도 걸리는 규칙은 차단으로 바꾸지 않는다. 942100은 SQL 주입을 찾는다.');
+                                                         to_tsvector                                                         
+-----------------------------------------------------------------------------------------------------------------------------
+ '942100은':8 'sql':9 '걸리는':3 '규칙은':4 '바꾸지':6 '않는다':7 '요청에도':2 '정상':1 '주입을':10 '차단으로':5 '찾는다':11
+(1 row)
+
+SELECT q, to_tsvector('simple', '정상 요청에도 걸리는 규칙은 차단으로 바꾸지 않는다. 942100은 SQL 주입을 찾는다.')
+              @@ plainto_tsquery('simple', q) AS found
+FROM (VALUES ('정상 요청'), ('규칙'), ('차단'), ('주입'), ('942100'), ('SQL')) AS asked (q);
+     q     | found 
+-----------+-------
+ 정상 요청 | f
+ 규칙      | f
+ 차단      | f
+ 주입      | f
+ 942100    | f
+ SQL       | t
+(6 rows)
+
+CREATE EXTENSION pg_trgm;
+CREATE EXTENSION
+SELECT similarity('규칙은', '규칙'), word_similarity('규칙', '걸리는 규칙은 차단으로');
+ similarity | word_similarity 
+------------+-----------------
+        0.4 |       0.6666667
+(1 row)
+

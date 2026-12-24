@@ -10,7 +10,7 @@ public sealed interface ChangeResult {
     record Conflict() implements ChangeResult {}
 
     /**
-     * 지금은 이 변경을 할 수 없다. 자동으로 다시 시도하지 않고 사람이 사유를 본다.
+     * 지금은 이 변경을 할 수 없다. 자동으로 다시 시도하지 않고 사람이 사유를 본다. 앞서 쓴 결과를 모르는 채 이어받은 시도만 예외다(docs/design/job-recovery.md).
      *
      * @param reason 감사 기록에 남길 수 있는 문구. 정책이나 로그에서 온 값은 넣지 않는다
      */

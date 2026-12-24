@@ -147,6 +147,28 @@ eval-check:
     uv run --project {{agent}} pytest -q -p no:cacheprovider eval
     uv run --project {{agent}} python eval/build_golden.py --check
 
+# CRS 규칙 설명(services/agent/knowledge/crs-rules.jsonl)을 로컬 Coraza 이미지의 규칙 파일에서 만든다
+knowledge-crs:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    image=$(sed -n 's/^ *image: *\(ghcr\.io\/coreruleset\/coraza-crs:[^ ]*\).*/\1/p' deploy/overlays/local/coraza.yaml)
+    version=$(sed 's/.*coraza-crs:\([0-9.]*\)-.*/\1/' <<<"$image")
+    MSYS_NO_PATHCONV=1 docker run --rm --entrypoint tar "$image" -C /opt/coraza/owasp-crs -cf - rules \
+      | uv run --project {{agent}} python -m defenseloop_agent.crs_rules "$version" {{agent}}/knowledge/crs-rules.jsonl
+
+# 근거 문서를 색인한다. DATABASE_URL이 필요하고, 임베딩 서버는 EMBEDDING_URL(기본은 로컬 Ollama)과 EMBEDDING_MODEL로 바꾼다
+knowledge-index:
+    uv run --project {{agent}} python -m defenseloop_agent.search index {{agent}}/knowledge
+
+# 근거 문서를 글로 찾아 본다. 예: just knowledge-search "정상 요청이 막혔을 때"
+knowledge-search text:
+    uv run --project {{agent}} python -m defenseloop_agent.search search "{{text}}"
+
+# 근거 검색의 recall@k를 다시 잰다. Docker와 Ollama(bge-m3)가 떠 있어야 한다
+knowledge-measure:
+    PYTHONUTF8=1 uv run --project {{agent}} python experiments/probe-evidence-search/run.py
+    npx prettier --write experiments/probe-evidence-search/results --log-level warn
+
 # 지금 바뀐 파일에서 새로 생긴 중복만 실패
 dup:
     npx jscpd --changed --fail-on-new-clones

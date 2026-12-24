@@ -112,15 +112,29 @@ public final class AwsWafAdapter implements WafAdapter {
     }
 
     @Override
+    public Preview preview(PolicySnapshot base, RuleActionChange change) {
+        return Preview.of(obstacle(base, change), () -> changed(base, change));
+    }
+
+    @Override
     public ChangeResult apply(PolicySnapshot base, RuleActionChange change) {
+        return obstacle(base, change)
+                .<ChangeResult>map(ChangeResult.NotApplicable::new)
+                .orElseGet(() -> unlessRefused(() -> write(changed(base, change), base.lockToken())));
+    }
+
+    private static Optional<String> obstacle(PolicySnapshot base, RuleActionChange change) {
         Optional<AwsWafPolicy> current = AwsWafPolicy.parse(base.spec());
         if (current.isEmpty()) {
-            return new ChangeResult.NotApplicable("규칙의 동작을 알 수 없는 설정이 정책에 있음");
+            return Optional.of("규칙의 동작을 알 수 없는 설정이 정책에 있음");
         }
-        if (!change.ruleIds().stream().allMatch(current.get()::lists)) {
-            return new ChangeResult.NotApplicable("동작을 바꿀 수 없는 규칙 이름이 있음");
-        }
-        return unlessRefused(() -> write(current.get().with(change), base.lockToken()));
+        return change.ruleIds().stream().allMatch(current.get()::lists)
+                ? Optional.empty()
+                : Optional.of("동작을 바꿀 수 없는 규칙 이름이 있음");
+    }
+
+    private static String changed(PolicySnapshot base, RuleActionChange change) {
+        return AwsWafPolicy.parse(base.spec()).orElseThrow().with(change);
     }
 
     /** 바꾼 정책은 WAF의 위치마다 따로 켜진다. 주소가 가리키는 모든 곳(ALB는 가용 영역마다 하나 이상)이 새 정책으로 답해야 켜진 것으로 본다. */

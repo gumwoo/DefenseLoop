@@ -1,0 +1,54 @@
+{
+  "date": "2026-12-23",
+  "queriesSha256": "5db41aa555183934e43736c01fe9ae9373490e60c7dfc21ea89cddd1ec622551",
+  "snapshot": "knowledge-02a8907f03ce",
+  "chunks": 280,
+  "postgres": "pgvector/pgvector:0.8.6-pg17",
+  "ollama": "0.40.25",
+  "embeddingModel": {
+    "name": "bge-m3:latest",
+    "model": "bge-m3:latest",
+    "modified_at": "2026-12-24T00:04:01.2284828+09:00",
+    "size": 1157672605,
+    "digest": "7907646426070047a77226ac3e684fbbe8410524f7b4a74d02837e43f2146bab",
+    "details": {
+      "parent_model": "",
+      "format": "gguf",
+      "family": "bert",
+      "families": ["bert"],
+      "parameter_size": "566.70M",
+      "quantization_level": "F16",
+      "context_length": 8192,
+      "embedding_length": 1024,
+      "runner": "ggml"
+    },
+    "capabilities": ["embedding"]
+  },
+  "loadedModel": [
+    {
+      "name": "bge-m3:latest",
+      "model": "bge-m3:latest",
+      "size": 664000265,
+      "digest": "7907646426070047a77226ac3e684fbbe8410524f7b4a74d02837e43f2146bab",
+      "details": {
+        "parent_model": "",
+        "format": "gguf",
+        "family": "bert",
+        "families": ["bert"],
+        "parameter_size": "566.70M",
+        "quantization_level": "F16"
+      },
+      "expires_at": "2026-12-24T00:28:57.3621522+09:00",
+      "size_vram": 664000265,
+      "context_length": 4096,
+      "runner": "llamacpp"
+    }
+  ],
+  "gpuMemoryMiB": {
+    "before": 1464,
+    "after": 1464
+  },
+  "indexSeconds": 0.7,
+  "searchMilliseconds": [2340, 2386, 2356, 2403, 2273, 2365, 2274, 2358],
+  "knowledgeChunkBytes": 2048000
+}
