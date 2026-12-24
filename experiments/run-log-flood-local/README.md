@@ -2,7 +2,7 @@
 
 기획서 13절의 "로그 폭주"(초당 200건을 10분, 12만 건)를 AWS에 부하를 보내지 않고 시험하는 도구다. CloudWatch Logs를 흉내 낸 서버가 합성 로그를 내주고, 앱이 그 로그를 DB에 다 넣었는지 잰다.
 
-**앱의 폭주 시험은 아직 하지 않았다.** 앱이 로그를 읽는 주소가 코드에 고정돼 있어서다([필요한 Java 변경](#앱에-필요한-변경)). 이 문서에 나오는 시간과 건수는 도구를 확인하면서 나왔거나 미니 스택에서 잰 로그의 값이고, 앱의 성능이 아니다.
+**초당 200건을 10분 보내는 폭주 시험은 아직 하지 않았다.** 이 문서에 나오는 시간과 건수는 도구를 확인하면서 나왔거나 미니 스택에서 잰 로그의 값이고, 앱의 성능이 아니다.
 
 | 파일                                     | 하는 일                                                                    |
 | ---------------------------------------- | -------------------------------------------------------------------------- |
@@ -15,14 +15,15 @@
 
 ```sh
 just flood-check                                        # 도구 시험. Docker가 필요하다
-just flood-server <새 폴더> --start-in 120               # 2분 뒤부터 로그가 생긴다
+just flood-server <새 폴더> --start-in 300               # 5분 뒤부터 로그가 생긴다
+just flood-app                                          # 앱을 새 DB와 함께 띄운다. Docker가 필요하다
 DATABASE_URL=<앱의 DB 주소> just flood-measure <그 폴더>  # 시험 중에도, 끝난 뒤에도 잴 수 있다
 ```
 
-DB 주소는 `postgresql://<사용자>:<비밀번호>@<호스트>:<포트>/<DB>` 꼴이다. 앱 설정의 `jdbc:` 주소는 받지 않는다. PowerShell에서는 `$env:DATABASE_URL = "<주소>"`로 먼저 넣고 `just flood-measure <그 폴더>`를 부른다.
+DB 주소는 `postgresql://<사용자>:<비밀번호>@<호스트>:<포트>/<DB>` 꼴이다. 앱 설정의 `jdbc:` 주소는 받지 않는다. `just flood-app`의 DB는 `postgresql://test:test@localhost:<포트>/test`이고, 포트는 띄울 때마다 바뀐다. 앱의 로그에서 `Database: jdbc:postgresql://localhost:<포트>/test`를 찾는다. PowerShell에서는 `$env:DATABASE_URL = "<주소>"`로 먼저 넣고 `just flood-measure <그 폴더>`를 부른다.
 
 1. 서버를 띄운다. 로그 그룹 이름은 `aws-waf-logs-flood`, 주소는 `http://127.0.0.1:18100/`이다. `localhost`로 부르지 않는다. 서버는 IPv4에만 연다.
-2. 로그가 생기기 전에 앱을 띄운다. 앱은 처음 켠 때부터(시계 차이로 5분 더 앞부터) 읽으므로, 그보다 늦게 켜면 앞쪽 로그는 읽지 않고 유실로 나온다. DB는 새것을 쓴다.
+2. 로그가 생기기 전에 앱을 띄운다. 앱은 처음 켠 때부터(시계 차이로 5분 더 앞부터) 읽으므로, 그보다 늦게 켜면 앞쪽 로그는 읽지 않고 유실로 나온다. `just flood-app`은 역할 없이 `flood` 프로필만으로 띄우고, DB를 새로 만들었다가 끌 때 지운다. 그래서 앱만 다시 켜는 시험은 이것으로 할 수 없다. 셸에 남은 `DEFENSELOOP_*` 환경 변수는 그대로 적용되므로 지우고 띄운다. 취약점 수집 같은 다른 일이 켜져 있으면 측정이 흐려진다.
 3. 다음 셋이 될 때까지 가끔 잰다. 그때 잰 것이 결과다. `report.json`은 잴 때마다 덮어쓴다.
    - `everyLogStored`가 `true`다. 폭주가 끝난 뒤에 저장되는 로그도 있다.
    - `notReadYet`이 0이다.
@@ -119,7 +120,7 @@ DB에 없는 로그는 다음 둘일 때만 유실이다.
 ## 도구를 확인한 것
 
 - `just flood-check`(2026-12-24): 시계를 손으로 돌려, 12만 건을 1MB 페이지로 끝까지 읽어 로그와 요청 ID가 12만 개씩 있는 것을 봤다. 한 줄을 빼고 한 줄을 겹치게 넣으면 그것만 유실과 중복으로 나온다. 느리게 읽는 경우, 거절되는 경우, 늦게 온 로그를 다시 읽지 않는 경우, 마지막 페이지를 저장하지 못하고 다시 묻거나 앱이 다시 켜지는 경우도 따로 본다. 이 시험의 "앱"은 읽는 순서만 흉내 낸 Python 코드다.
-- 앱의 클래스로 한 번 이어 봤다(2026-12-24, 원자료를 남기지 않아 수치는 적지 않는다). `AwsJsonApi`, `AwsWafLogs`, `WafLogIngest`를 고치지 않고 컴파일해 짧은 폭주를 읽혔다. 로그가 빠짐없이 실제 스키마에 들어갔고, 막은 규칙과 걸린 값도 채워졌다. 거절을 `ThrottlingException`으로 읽고 다음에 이어 읽는 것도 봤다. 1분 주기와 사건 묶기(`WafLogWatch`, `WafIncidents`)는 넣지 않았다.
+- 앱 전체를 붙여 봤다(2026-12-24, 원자료를 남기지 않아 수치는 적지 않는다). `just flood-app`으로 띄운 앱에 1분짜리 폭주를 읽혔다. 로그가 빠짐없이 한 번씩 들어갔고, 위의 세 조건이 모두 채워졌다. 규칙에 걸린 로그는 막힌 것과 통과한 것이 사건 하나씩으로 묶여 `MANUAL_REQUIRED`가 됐고, 등록된 작업은 없었다. 짧은 폭주라 호출 한도에 닿지 않았고, 앱은 매번 제한 시간(30초) 안에 끝까지 읽었다. 거절과 이어 읽기는 같은 날 앱의 읽는 클래스만 붙여 따로 봤다. 스키마를 따로 올린 DB에 `defenseloop_log_collector` 계정으로 붙인 앱(`log-collector,flood` 프로필)도 짧은 폭주를 빠짐없이 읽었다.
 
 ## 한계
 
@@ -128,25 +129,25 @@ DB에 없는 로그는 다음 둘일 때만 유실이다.
 - 로그가 5밀리초마다 고르게 생긴다. 한순간에 몰리는 것은 다루지 않는다. 초당 1,000건을 넘기면 같은 밀리초의 로그가 여럿이 되는데, 이들의 순서는 AWS와 다를 수 있다.
 - 지연은 이 PC의 시계와 DB의 시계로 잰다. DB가 컨테이너에 있으면 두 시계가 다를 수 있어 `dbClock`을 함께 본다. 잴 때의 차이라 폭주하던 때의 차이와 다를 수 있다.
 
-## 앱에 필요한 변경
+## 앱이 가짜 서버를 읽게 하는 설정
 
-설계만 적는다. Java는 고치지 않았다.
+[`AwsWafLogsConfiguration`](../../services/control-plane/src/main/java/io/github/gumwoo/defenseloop/waflog/AwsWafLogsConfiguration.java)의 `defenseloop.waflog.aws-waf.test-endpoint`다. 기본값은 없고, 없으면 AWS를 읽는다. 저장소에서는 [`application-flood.yaml`](../../services/control-plane/src/main/resources/application-flood.yaml)에만 있다.
 
-지금은 `AwsJsonApi.logs()`가 주소를 `https://logs.<리전>.amazonaws.com/`으로 만든다. 주소를 받는 생성자는 이미 있으므로 [`AwsWafLogsConfiguration`](../../services/control-plane/src/main/java/io/github/gumwoo/defenseloop/waflog/AwsWafLogsConfiguration.java)만 고치면 된다.
+걱정은 실수로 넣은 주소에 진짜 자격 증명으로 서명한 요청이 나가는 것이다. 서명된 요청에는 접근 키 ID와 서명이 들어 있고, 임시 자격 증명이면 세션 토큰도 들어 있다. 주소를 검사하는 것만으로는 검사를 잘못 짰을 때 막지 못하므로, 이 값이 있으면 진짜 자격 증명을 아예 찾지 않고 코드에 적은 가짜 값으로만 서명한다.
 
-걱정은 실수로 넣은 주소에 진짜 자격 증명으로 서명한 요청이 나가는 것이다. 서명된 요청에는 접근 키 ID와 서명이 들어 있고, 임시 자격 증명이면 세션 토큰도 들어 있다. 주소를 검사하는 것만으로는 검사를 잘못 짰을 때 막지 못하므로, 주소를 바꾸면 진짜 자격 증명을 아예 읽지 않게 한다.
+다음이면 앱이 시작하지 않는다.
 
-1. `defenseloop.waflog.aws-waf.test-endpoint`를 더한다. 기본값은 없고, 없으면 지금과 똑같이 돈다. 타입은 `String`으로 한다. `URI`로 받으면 Spring이 빈 값을 없는 것으로 바꿔, 시험하는 줄 알고 진짜 AWS를 읽게 된다.
-2. 값이 있으면 자격 증명은 코드에 적은 가짜 값(`StaticCredentialsProvider`)만 쓴다. `DefaultCredentialsProvider`와 `ProfileCredentialsProvider`는 만들지 않는다. 그러면 주소가 무엇이든 진짜 자격 증명이 나갈 길이 없다.
-3. 값이 있는데 다음이면 앱이 시작하지 않는다.
-   - 주소가 `http://127.0.0.1:<포트>/`가 아니다. 빈 값도 여기 든다. 이름(`localhost` 포함)은 받지 않는다.
-   - `log-group`이 `aws-waf-logs-flood`가 아니다. 가짜 서버가 받는 하나뿐인 이름이고 진짜 로그 그룹에는 쓰지 않는다. 운영 설정에 시험 주소만 섞이면 여기서 걸린다. 막지 않으면 WARN만 남기고 진짜 로그를 읽지 않는다.
-   - `profile`이 함께 있다. 이 PC에서 진짜 AWS를 읽는 설정에 시험 주소가 섞인 것이다.
-   - `defenseloop.execution` 아래에 `asset-id`가 같은 실행기가 있다. 가짜 로그로 만든 사건에서 진짜 WAF를 바꾸는 승인이 나올 수 있다.
-4. 켜지면 시작할 때 WARN으로 주소를 남긴다.
-5. 커밋하는 설정 가운데 시험용 프로필 하나(예: `application-flood.yaml`)에만 이 값을 둔다. 자산 ID도 시험용으로 따로 정하고 어느 실행기에도 쓰지 않는다. EKS처럼 실행기를 따로 띄우면 3번으로는 알 수 없고, 가짜 사건은 시험이 끝나도 DB에 남기 때문이다. 자산으로 등록하지 않으면 앱이 그 사건을 모두 `MANUAL_REQUIRED`로 보낸다. 시험에 쓴 DB는 버린다.
-6. 테스트로 볼 것: 값이 없으면 AWS 주소로 간다. 환경 변수에 진짜 모양의 키가 있어도 시험 주소로 가는 요청의 `Authorization`에는 가짜 키만 있다. 빈 값을 포함해 3번의 경우마다 시작하지 않는다. 시험용이 아닌 `application*.yaml`에는 이 값이 없다.
+- 주소가 `http://127.0.0.1:<포트>/`가 아니다. 빈 값도 여기 든다. 이름(`localhost` 포함)은 받지 않는다.
+- `log-group`이 `aws-waf-logs-flood`가 아니다. 가짜 서버가 받는 하나뿐인 이름이고 진짜 로그 그룹에는 쓰지 않는다. 운영 설정에 시험 주소만 섞이면 여기서 걸린다. 막지 않으면 WARN만 남기고 진짜 로그를 읽지 않는다.
+- `asset-id`가 `asset-flood-waf`가 아니다. 실행기 설정에도 `asset` 표에도 넣지 않기로 한 자산이다. 등록되지 않은 자산의 사건은 대상이 비어 있어, 앱이 모두 `MANUAL_REQUIRED`로 보내고 DB의 제약이 정책을 바꾸는 상태(`APPLYING`)로 가지 못하게 막는다. 실행기에 이 ID를 적는 것까지 코드가 막지는 않는다.
+- `profile`이 함께 있다. 이 PC에서 진짜 AWS를 읽는 설정에 시험 주소가 섞인 것이다.
+
+`asset-id`가 아예 없으면 AWS 로그를 읽는 부분이 켜지지 않아 이 검사도 하지 않는다. 그때는 가짜 서버도 AWS도 읽지 않는다.
+
+위의 조건과 서명에 쓰는 자격 증명은 [`AwsWafLogsConfigurationTest`](../../services/control-plane/src/test/java/io/github/gumwoo/defenseloop/waflog/AwsWafLogsConfigurationTest.java)가 확인한다. 켜지면 앱이 시작할 때 WARN으로 주소를 남긴다.
+
+**진짜 AWS WAF의 로그를 읽는 앱과 DB를 함께 쓰지 않는다.** 앱은 로그를 자산이 아니라 형식(`AWS_WAF`)으로만 나눠 묶는다([한계](../../docs/design/waf-incident.md#아직-하지-않은-것)). 한 DB에 넣으면 묶지 못하고 남은 가짜 로그가 진짜 WAF의 사건이 되거나, 진짜 공격이 가짜 사건에 묻힌다. 그래서 `flood` 프로필은 평소의 `DB_URL`을 보지 않고 `FLOOD_DB_URL`을 본다. 다만 `just flood-app`으로 띄우지 않으면 `SPRING_DATASOURCE_URL` 환경 변수나 `--spring.datasource.url` 인자가 이 값을 이긴다. 사용자 이름과 비밀번호는 평소의 `DB_USERNAME`, `DB_PASSWORD`를 쓴다. 가짜 사건은 시험이 끝나도 남으므로 시험에 쓴 DB는 버린다.
 
 SDK의 `AWS_ENDPOINT_URL` 환경 변수는 쓰지 않는다. `AwsJsonApi`는 SDK의 서비스 클라이언트가 아니라서 이 값을 보지 않고, 보게 만들면 환경 변수 하나로 진짜 자격 증명이 다른 곳에 나갈 수 있다.
 
-kind와 EKS에서는 Pod의 `127.0.0.1`이 이 PC가 아니다. 가짜 서버를 로그 수집기 Pod의 두 번째 컨테이너로 띄우면 두 컨테이너가 네트워크를 함께 써서 3번을 그대로 지킬 수 있다. 이미지는 그때 만든다.
+kind와 EKS에서는 Pod의 `127.0.0.1`이 이 PC가 아니다. 가짜 서버를 로그 수집기 Pod의 두 번째 컨테이너로 띄우면 두 컨테이너가 네트워크를 함께 써서 위의 조건을 그대로 지킬 수 있다. DB는 여기서도 따로 둔다. 역할(`log-collector`)을 주고 띄운 앱은 스키마를 올리지 않고, `defenseloop_log_collector` 계정이 아니면 시작하지 않는다. 그래서 시험용 DB에도 스키마를 먼저 올리고 이 계정으로 붙는다([DB 계정](../../docs/design/process-roles.md#db-계정)). 이미지는 그때 만든다.

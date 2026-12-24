@@ -154,6 +154,10 @@ eval-check:
 flood-server folder *options:
     uv run --project {{agent}} python experiments/run-log-flood-local/log_server.py "{{folder}}" {{options}}
 
+# 로그 폭주 시험의 앱을 띄운다. 새 DB를 함께 띄우고, 끄면 DB도 지운다. AWS가 아니라 flood-server를 읽는다. Docker가 떠 있어야 한다
+flood-app:
+    cd {{control_plane}} && ./gradlew bootTestRun --args='--spring.profiles.active=flood --server.address=127.0.0.1'
+
 # 로그 폭주 시험의 유실, 중복, 지연을 잰다. DATABASE_URL에 앱의 DB를 넣는다. folder는 flood-server가 남긴 폴더다
 flood-measure folder:
     uv run --project {{agent}} python experiments/run-log-flood-local/measure.py "{{folder}}"

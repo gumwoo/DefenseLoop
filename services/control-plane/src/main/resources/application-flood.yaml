@@ -1,0 +1,19 @@
+# 로그 폭주 시험(experiments/run-log-flood-local)에서만 켠다. AWS 대신 이 PC에 띄운 가짜 CloudWatch Logs 서버에서 합성 로그를 읽는다.
+# 시험용 자산은 asset 표에 등록하지 않는다. 그래서 여기서 나온 사건은 모두 사람에게 간다(MANUAL_REQUIRED).
+spring:
+  datasource:
+    # 평소에 쓰는 DB_URL을 보지 않는다. 앱은 로그를 자산이 아니라 형식(AWS_WAF)으로만 나눠 묶으므로, 진짜 AWS WAF를 읽는 앱과 DB를 함께 쓰면
+    # 가짜 로그가 진짜 WAF의 사건이 된다. just flood-app은 새 DB를 띄워 이 값도 쓰지 않는다.
+    url: ${FLOOD_DB_URL:jdbc:postgresql://localhost:5432/defenseloop_flood}
+
+defenseloop:
+  detection:
+    enabled: true
+    waf-asset-id: asset-flood-waf
+    app-asset-id: asset-flood-app
+  waflog:
+    aws-waf:
+      asset-id: asset-flood-waf
+      region: ap-northeast-2
+      log-group: aws-waf-logs-flood
+      test-endpoint: http://127.0.0.1:18100/

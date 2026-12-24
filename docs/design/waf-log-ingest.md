@@ -41,6 +41,7 @@
 - 거절되면(`ThrottlingException` 등) 다시 시도하지 않고 예외를 올린다. 재검증은 다음 확인 때, 사건 만들기는 다음 주기에 다시 부른다. 서울 리전의 한도는 계정마다 초당 10번이고 늘릴 수 없다([한도](https://docs.aws.amazon.com/AmazonCloudWatch/latest/logs/cloudwatch_limits_cwl.html)).
 - 권한은 정책을 바꾸는 실행기와 다른 역할(`waf-log-reader`)을 쓴다. 이 로그 그룹 하나의 `FilterLogEvents`만 갖는다([`waf_log_reader.tf`](../../infra/terraform/mini-stack/waf_log_reader.tf)). 역할이 나뉘는 것은 프로필을 따로 쓰는 이 PC에서만이다. EKS의 Pod Identity는 서비스 계정 하나에 역할 하나라([문서](https://docs.aws.amazon.com/eks/latest/userguide/pod-identities.html)), [역할을 나눠 띄워도](process-roles.md) WAF 실행기 Pod는 두 권한을 모두 갖게 된다. 재검증이 로그를 직접 읽기 때문이다. 로그 수집기 Pod에는 읽는 권한만 주면 된다. EKS의 역할은 아직 만들지 않았다.
 - 설정은 `defenseloop.waflog.aws-waf.*`(`asset-id`, `region`, `profile`, `log-group`)다. `profile`은 이 PC에서만 쓴다.
+- 로그 폭주 시험에서만 `test-endpoint`로 이 PC의 가짜 서버를 읽는다. 이 값이 있으면 진짜 자격 증명을 찾지 않고, 시험용 로그 그룹과 자산이 아니면 시작하지 않는다([이유와 조건](../../experiments/run-log-flood-local/README.md#앱이-가짜-서버를-읽게-하는-설정)).
 - CloudWatch Logs도 [ADR-004](../adr/ADR-004-aws-raw-json.md)에서 만든 클라이언트로 부른다. 그 ADR이 AWS의 다른 API를 부르게 되면 다시 검토하라고 해서 다시 봤다. 읽기만 하므로 설정이 지워질 걱정은 없고, 호출이 하나뿐이라 SDK의 서비스 클라이언트를 더하지 않았다.
 
 로그가 언제, 얼마나 오는지는 AWS가 보장하지 않는다.
