@@ -6,6 +6,8 @@ requires-python = ">=3.14"
 dependencies = [
     "psycopg[binary]>=3.3,<3.4",
     "pydantic>=2.14,<3",
+    "starlette>=1.11,<1.12",
+    "uvicorn>=0.58,<0.59",
 ]
 
 [dependency-groups]
@@ -24,9 +26,7 @@ build-backend = "uv_build"
 module-name = "defenseloop_agent"
 
 [tool.datamodel-codegen]
-input = "../../contracts/analysis-result.schema.json"
 input-file-type = "jsonschema"
-output = "src/defenseloop_agent/generated/analysis_result.py"
 output-model-type = "pydantic_v2.BaseModel"
 target-python-version = "3.13"
 disable-timestamp = true

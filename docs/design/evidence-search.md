@@ -118,6 +118,5 @@ DATABASE_URL=postgresql://... just knowledge-search "정상 요청이 막혔을 
 
 ## 하지 않은 것
 
-- 찾은 문서를 사건의 근거(`incident_evidence`)로 붙이는 일. 지금은 검증기가 문서 근거를 "제공하지 않은 근거"로 거절한다. control-plane과 에이전트를 이을 때 넣는다([분석 에이전트](analysis-agent.md#남은-일)).
 - 색인을 만드는 계정과 찾는 계정의 권한 나누기. 에이전트에는 `evidence`와 `knowledge_chunk`를 읽는 권한만 준다.
 - TEI로 색인하고 찾아 보는 일. 이미지와 모델을 아직 받지 않았다.

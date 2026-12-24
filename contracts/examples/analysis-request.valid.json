@@ -1,0 +1,12 @@
+{
+  "incidentId": "7b0c5a7e-52f2-4a53-9a5c-0d9f0f3f7a11",
+  "assets": ["asset-juice-shop"],
+  "templates": ["waf-rule-block-v1", "waf-rule-count-v1", "NO_ACTION", "MANUAL_REQUIRED"],
+  "evidence": [
+    {
+      "id": "ev-waf-12",
+      "source": "WAF_LOG",
+      "content": "{\"occurredAt\":\"2026-12-24T01:02:03Z\",\"method\":\"POST\",\"path\":\"/rest/user/login\",\"query\":null,\"action\":\"ALLOW\",\"stoppedBy\":null,\"matchedRules\":[\"942100\"],\"matchedData\":[{\"ruleId\":\"942100\",\"text\":\"' OR 1=1--\"}]}"
+    }
+  ]
+}

@@ -4,7 +4,7 @@
 
 - 구현은 `detection` 모듈이다. [`RequestGroup`](../../services/control-plane/src/main/java/io/github/gumwoo/defenseloop/detection/RequestGroup.java)이 묶는 기준을, [`WafIncidents`](../../services/control-plane/src/main/java/io/github/gumwoo/defenseloop/detection/WafIncidents.java)가 사건 만들기와 근거 붙이기를, [`WafLogWatch`](../../services/control-plane/src/main/java/io/github/gumwoo/defenseloop/detection/WafLogWatch.java)가 로그를 주기마다 읽는 일을 한다. 테이블은 [`V9__waf_incident.sql`](../../services/control-plane/src/main/resources/db/migration/V9__waf_incident.sql)이다.
 - 기본으로 꺼져 있다. 환경 변수 `DEFENSELOOP_DETECTION_ENABLED=true`를 주고 띄우면 켜진다. 설정에 적은 WAF 하나의 로그를 읽는다. `local` 프로필은 로컬 Coraza를, 함께 켜는 `aws` 프로필은 미니 스택의 AWS WAF를 적는다.
-- 근거를 붙인 사건은 `TRIAGED`에서 분석을 기다린다. [규칙으로 하는 분석](rule-analysis.md)을 켜면 이어서 분석하고, 꺼 두면 거기서 멈춘다. CVE 근거는 붙이지 않는다.
+- 근거를 붙인 사건은 `TRIAGED`에서 분석을 기다린다. [분석 에이전트](analysis-agent.md#control-plane과-잇기)나 [규칙으로 하는 분석](rule-analysis.md)을 켜면 이어서 분석하고, 둘 다 꺼 두면 거기서 멈춘다. CVE 근거는 붙이지 않는다.
 
 ## 정한 것
 

@@ -8,7 +8,8 @@ uv run --project services/agent python experiments/run-agent-v1-local/probe.py
 import json
 from pathlib import Path
 
-from defenseloop_agent.analysis import AnalysisInput, analyze
+from defenseloop_agent.analysis import analyze
+from defenseloop_agent.generated.analysis_request import AnalysisRequest
 from defenseloop_agent.model import configured
 
 HERE = Path(__file__).parent
@@ -31,7 +32,7 @@ def main() -> None:
 
     # 같은 사건을 묻는 순서를 바꾸면 답이 같은가
     lines = (HERE / "inputs/train.jsonl").read_text(encoding="utf-8").splitlines()[:4]
-    asks = [AnalysisInput.model_validate_json(line) for line in lines]
+    asks = [AnalysisRequest.model_validate_json(line) for line in lines]
     first = {asked.incidentId: analyze(model, asked).text for asked in asks}
     second = {asked.incidentId: analyze(model, asked).text for asked in reversed(asks)}
     result = {

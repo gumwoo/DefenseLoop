@@ -68,12 +68,12 @@ class RuleAnalysisWorker {
     }
 
     private void analyze(Waiting incident) {
-        List<IncidentEvidence.Item> attached = evidence.of(incident.id());
+        List<IncidentEvidence.Item> attached = evidence.collectedFor(incident.id());
         if (attached.isEmpty()) {
             transitions.transition(
-                    incident.id(), TRIAGED, MANUAL_REQUIRED, AnalysisIntake.RULE_ANALYSIS, "붙은 근거가 없어 분석하지 않음");
+                    incident.id(), TRIAGED, MANUAL_REQUIRED, AnalysisIntake.RULE_ANALYSIS, AnalysisIntake.NO_EVIDENCE);
             return;
         }
-        intake.receive(incident.id(), RuleAnalysis.of(incident.id(), incident.sourceAssetId(), attached));
+        intake.receive(incident.id(), RuleAnalysis.of(incident.id(), incident.sourceAssetId(), attached), null);
     }
 }

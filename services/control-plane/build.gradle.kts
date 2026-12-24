@@ -90,9 +90,11 @@ spotless {
 
 tasks.withType<Test> {
     useJUnitPlatform()
-    // 셸에서 켜 둔 채 테스트를 돌려도 인터넷으로 나가거나 테스트의 WAF 로그로 사건을 만들지 않게 한다.
+    // 셸에서 켜 둔 채 테스트를 돌려도 인터넷으로 나가거나 테스트의 WAF 로그로 사건을 만들거나 테스트의 사건을 분석하지 않게 한다.
     environment("DEFENSELOOP_COLLECTOR_ENABLED", "false")
     environment("DEFENSELOOP_DETECTION_ENABLED", "false")
+    environment("DEFENSELOOP_ANALYSIS_RULES_ENABLED", "false")
+    environment("DEFENSELOOP_ANALYSIS_AGENT_URL", "false") // 주소 대신 false면 꺼진다.
     // 설계 문서의 표, 계약 예시, 비밀번호 생성 스크립트, 콘솔 API 문서, 로컬 Coraza 설정, 허용 템플릿, 측정 기록, 평가 정답 세트를 쓰는 테스트가 있다. 그 파일만 바뀌어도 다시 돌린다.
     inputs.dir("../../docs/design")
     inputs.dir("../../contracts")

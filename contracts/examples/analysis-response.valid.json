@@ -1,0 +1,11 @@
+{
+  "output": "{\"incidentId\":\"7b0c5a7e-52f2-4a53-9a5c-0d9f0f3f7a11\",\"incidentType\":\"WAF_MISS\"",
+  "knowledgeIds": ["ev-doc-crs-942100"],
+  "knowledgeSnapshot": "knowledge-000000000000",
+  "model": "defenseloop-qwen3-4b",
+  "promptVersion": "prompt-000000000000",
+  "finishReason": "length",
+  "promptTokens": 2100,
+  "completionTokens": 1024,
+  "seconds": 12.5
+}

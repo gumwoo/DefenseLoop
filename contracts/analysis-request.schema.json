@@ -1,0 +1,56 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/gumwoo/DefenseLoop/contracts/analysis-request.schema.json",
+  "title": "AnalysisRequest",
+  "description": "사건 하나를 분석 에이전트에게 묻는 요청. 모델이 인용할 수 있는 것은 모두 evidence에 ID와 함께 있다.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["incidentId", "assets", "templates", "evidence"],
+  "properties": {
+    "incidentId": {
+      "type": "string"
+    },
+    "assets": {
+      "description": "영향받는 자산으로 고를 수 있는 자산 ID. 탐지된 자산이 정해지지 않았으면 비어 있다.",
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "templates": {
+      "description": "고를 수 있는 대응 템플릿 ID. NO_ACTION과 MANUAL_REQUIRED도 들어 있다. 순서가 바뀌면 프롬프트가 달라진다.",
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "string"
+      }
+    },
+    "evidence": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "#/$defs/EvidenceItem"
+      }
+    }
+  },
+  "$defs": {
+    "EvidenceItem": {
+      "title": "EvidenceItem",
+      "description": "사건에 붙은 근거. 내용에는 요청을 보낸 쪽이 쓴 글이 들어 있을 수 있다.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "source", "content"],
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "source": {
+          "type": "string"
+        },
+        "content": {
+          "type": "string"
+        }
+      }
+    }
+  }
+}

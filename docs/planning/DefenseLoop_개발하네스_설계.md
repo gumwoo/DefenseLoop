@@ -79,7 +79,7 @@
 |---|---|---|
 | `incident` | 사건, 상태 머신, 승인 | `audit`, `validation`, `contract` |
 | `evidence` | 근거 저장, 검색 결과 ID 체계, WAF 규칙 ID의 종류 | — |
-| `analysis` | 규칙으로 하는 분석, 분석 에이전트 호출, LLM 출력 수신·저장, 검증기 호출과 전이 | `incident`, `evidence`, `validation`, `contract` |
+| `analysis` | 규칙으로 하는 분석, 분석 에이전트 호출, LLM 출력 수신·저장, 검증기 호출과 전이 | `incident`, `evidence`, `jobs`, `validation`, `contract` |
 | `validation` | 결정적 검증기, 허용 템플릿 | `evidence`, `contract`(계약에서 생성한 타입) |
 | `execution` | WAF·GitOps·NetworkPolicy 어댑터, 되돌리기 전에 지금 정책과 대조(reconcile) | `validation::approved-plan`(named interface), `kubernetes`, `aws` |
 | `response` | 바꿀 규칙 계산, 적용·재검증·롤백 워커, 적용 전에 지금 정책과 대조(reconcile), 작업 완료와 사건 전이를 한 트랜잭션에 묶기(ADR-001) | `jobs`, `incident`, `evidence`, `waflog`, `execution`, `validation`, `audit` |

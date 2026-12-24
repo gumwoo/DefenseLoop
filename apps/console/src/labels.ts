@@ -231,18 +231,20 @@ export function reasonLabel(actor: string, reason: string): string {
   if (!actor.startsWith("system:")) {
     return reason;
   }
-  if (reason.startsWith("analysis result ")) {
-    return "분석 결과 수신";
+  // 에이전트가 답하지 못해 규칙으로 분석했으면 그 이유가 ". " 뒤에 붙어 있다.
+  const [result, ...why] = reason.split(". ");
+  if (result.startsWith("analysis result ")) {
+    return ["분석 결과 수신", ...why].join(". ");
   }
   const blocked = reason.startsWith("rejected: ")
     ? "검증기 거절"
     : reason.startsWith("no proposal: ")
       ? "대응안 없음"
       : undefined;
-  const found = violationsIn(reason);
+  const found = violationsIn(result);
   if (blocked && found.length > 0) {
-    const more = hiddenViolations(reason);
-    return `${blocked}: ${found.join(", ")}${more > 0 ? ` 외 위반 ${more}건` : ""}`;
+    const more = hiddenViolations(result);
+    return [`${blocked}: ${found.join(", ")}${more > 0 ? ` 외 위반 ${more}건` : ""}`, ...why].join(". ");
   }
   return reason;
 }

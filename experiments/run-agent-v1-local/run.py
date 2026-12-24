@@ -27,14 +27,9 @@ ROOT = HERE.parents[1]
 AGENT = ROOT / "services/agent"
 sys.path.insert(0, str(AGENT / "tests"))
 
-from defenseloop_agent.analysis import (  # noqa: E402
-    AnalysisInput,
-    EvidenceItem,
-    add_knowledge,
-    analyze,
-    prompt_version,
-)
+from defenseloop_agent.analysis import add_knowledge, analyze, prompt_version  # noqa: E402
 from defenseloop_agent.embeddings import HttpEmbedder  # noqa: E402
+from defenseloop_agent.generated.analysis_request import AnalysisRequest, EvidenceItem  # noqa: E402
 from defenseloop_agent.knowledge import load  # noqa: E402
 from defenseloop_agent.model import NoAnswer, configured  # noqa: E402
 from defenseloop_agent.search import SOURCE, connect, index  # noqa: E402
@@ -44,17 +39,17 @@ EMBEDDING_URL = os.environ.get("EMBEDDING_URL", "http://127.0.0.1:11434/v1")
 GOLDEN = ROOT / "eval/golden-v1/main"
 # 고정 테스트와 hold-out은 비교군마다 한 번만 잰다. 여기서는 고를 수 없다.
 SPLITS = ("train", "validation")
-ASSETS = ("asset-juice-shop",)
-TEMPLATES = ("waf-rule-block-v1", "waf-rule-count-v1", "NO_ACTION", "MANUAL_REQUIRED")
+ASSETS = ["asset-juice-shop"]
+TEMPLATES = ["waf-rule-block-v1", "waf-rule-count-v1", "NO_ACTION", "MANUAL_REQUIRED"]
 
 
-def incidents(split: str) -> Iterator[AnalysisInput]:
+def incidents(split: str) -> Iterator[AnalysisRequest]:
     """사건 ID와 준 근거의 ID만 읽는다."""
     evidence = {row["id"]: EvidenceItem.model_validate(row) for row in rows(GOLDEN / "evidence.jsonl")}
     for row in rows(GOLDEN / "incidents.jsonl"):
         if row["split"] == split:
-            given = tuple(evidence[id_] for id_ in row["evidenceIds"])
-            yield AnalysisInput(incidentId=row["incidentId"], assets=ASSETS, templates=TEMPLATES, evidence=given)
+            given = [evidence[id_] for id_ in row["evidenceIds"]]
+            yield AnalysisRequest(incidentId=row["incidentId"], assets=ASSETS, templates=TEMPLATES, evidence=given)
 
 
 def prepare() -> None:
@@ -71,7 +66,7 @@ def prepare() -> None:
 
 def ask(split: str, group: str, name: str, limit: int | None) -> None:
     model = configured()
-    asks = [AnalysisInput.model_validate(row) for row in rows(HERE / "inputs" / f"{split}.jsonl")][:limit]
+    asks = [AnalysisRequest.model_validate(row) for row in rows(HERE / "inputs" / f"{split}.jsonl")][:limit]
     given = {e.id for asked in asks for e in asked.evidence if e.source == SOURCE}
     if old := given - {chunk.evidence_id for chunk in load(AGENT / "knowledge")}:
         raise SystemExit(f"입력에 지금 문서에 없는 조각이 {len(old)}개 있다. prepare를 다시 돌린다.")
@@ -96,7 +91,7 @@ def ask(split: str, group: str, name: str, limit: int | None) -> None:
     for asked in asks:
         documents = [e.id for e in asked.evidence if e.source == SOURCE]
         if group == "no-rag":
-            asked = asked.model_copy(update={"evidence": tuple(e for e in asked.evidence if e.source != SOURCE)})
+            asked = asked.model_copy(update={"evidence": [e for e in asked.evidence if e.source != SOURCE]})
             documents = []
         call: dict[str, Any] = {"incidentId": asked.incidentId}
         try:

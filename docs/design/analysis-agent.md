@@ -2,11 +2,11 @@
 
 사건 하나와 근거를 받아 모델에게 한 번 묻고, 모델이 쓴 글자를 그대로 돌려주는 규칙이다. 답을 믿을지는 여기서 정하지 않는다. 지금 있는 [검증기](plan-validation.md)가 정한다.
 
-- 구현은 agent의 [`analysis.py`](../../services/agent/src/defenseloop_agent/analysis.py)(입력, 프롬프트, 답의 모양), [`instructions.md`](../../services/agent/src/defenseloop_agent/instructions.md)(지시문), [`model.py`](../../services/agent/src/defenseloop_agent/model.py)(모델 서버 호출)다.
+- 구현은 agent의 [`analysis.py`](../../services/agent/src/defenseloop_agent/analysis.py)(입력, 프롬프트, 답의 모양), [`instructions.md`](../../services/agent/src/defenseloop_agent/instructions.md)(지시문), [`model.py`](../../services/agent/src/defenseloop_agent/model.py)(모델 서버 호출), [`server.py`](../../services/agent/src/defenseloop_agent/server.py)(HTTP 서버)다. control-plane에서 부르는 쪽은 [`AgentAnalysisWorker`](../../services/control-plane/src/main/java/io/github/gumwoo/defenseloop/analysis/AgentAnalysisWorker.java)다.
 - 문서를 찾는 규칙은 [근거 문서 검색](evidence-search.md)에 있다.
 - 로컬 모델로 돌린 기록은 [`experiments/run-agent-v1-local`](../../experiments/run-agent-v1-local/README.md)에 있다.
 
-**아직 control-plane과 이어져 있지 않다.** 지금은 함수와 평가용 실행기만 있다. 운영 사건은 [규칙으로 하는 분석](rule-analysis.md)만 답한다. 잇는 방법은 아래 "남은 일"에 있다.
+기본은 꺼져 있다. 켜는 방법은 [control-plane과 잇기](#control-plane과-잇기)에 있다. 끄면 사건은 `TRIAGED`에 머물거나, 켜 둔 [규칙으로 하는 분석](rule-analysis.md)이 답한다.
 
 ## 흐름
 
@@ -67,7 +67,7 @@
 ### 첫 답의 실패를 가리지 않는다
 
 - 형식이 틀린 답을 고치지 않고 다시 묻지도 않는다. 글자 그대로 돌려준다. 다시 물어 맞춘 답만 남으면 실패율을 잴 수 없다(근거 문서 5-5절).
-- 답을 받지 못한 것은 `NoAnswer` 예외로 끝난다. 연결 실패, 시간 초과, HTTP 오류, 채팅 API의 모양이 아닌 응답이 그렇다. 틀린 답과 다르게 센다. 다시 할지는 부르는 쪽이 정한다. 4xx는 다시 보내도 같으므로 `refused`로 구분한다(408과 429는 뺀다). 모델 이름이 틀렸거나, 서버가 스키마를 받지 않거나, 입력이 문맥 길이를 넘을 때다.
+- 답을 받지 못한 것은 `NoAnswer` 예외로 끝난다. 연결 실패, 시간 초과, HTTP 오류, 채팅 API의 모양이 아닌 응답이 그렇다. 틀린 답과 다르게 센다. 다시 할지는 부르는 쪽이 정한다. 이 입력을 다시 보내도 같은 4xx는 `refused`로 구분한다. 입력이 문맥 길이를 넘거나 서버가 스키마를 받지 않을 때다. 401, 403, 404는 키나 모델 이름이 틀린 것이라 `wrong_settings`로 따로 둔다. 408과 429는 다시 보내 볼 수 있다.
 - 답이 `max_tokens`에서 잘리면 끝난 이유가 `length`다. 잘린 글도 그대로 돌려준다.
 
 ## 모델 서버
@@ -79,6 +79,68 @@ OpenAI 호환 API의 `POST /v1/chat/completions`만 쓴다. 주소와 모델 이
 - Ollama 0.40.25는 지난 프롬프트의 계산 결과를 PC 메모리에 8GB까지 쌓아 둔다. 이 프롬프트는 큰 것이 하나에 600MiB쯤이고, 다섯 개가 쌓였을 때 2,371MiB였다. `LLAMA_ARG_CACHE_RAM=0`으로 띄우면 쌓지 않는다([기록](../../experiments/run-agent-v1-local/results/prompt-cache.txt)).
 - 라이브러리를 더하지 않고 표준 라이브러리로 부른다. 임베딩 서버를 부르는 방법과 같다.
 
+## control-plane과 잇기
+
+control-plane의 워커가 분석을 기다리는 사건(`TRIAGED`)을 가져가 에이전트를 HTTP로 한 번 부른다. 에이전트는 상태를 갖지 않고 사건을 쓰지 않는다. 주고받는 형식은 `contracts/`의 [`analysis-request`](../../contracts/analysis-request.schema.json), [`analysis-response`](../../contracts/analysis-response.schema.json), [`analysis-failure`](../../contracts/analysis-failure.schema.json)다. 응답과 실패의 예시 파일(`contracts/examples/`)은 두 언어의 테스트가 함께 읽는다. control-plane이 보내는 요청은 테스트가 스키마로 검사한다.
+
+```bash
+export MODEL_NAME=... MODEL_MAX_INPUT_CHARS=... DATABASE_URL=postgresql://...
+just agent-serve
+DEFENSELOOP_ANALYSIS_AGENT_URL=http://127.0.0.1:8091 # control-plane을 띄울 때 준다
+```
+
+`analysis.rules.enabled`와 함께 켜면 control-plane이 시작하지 않는다. 둘 다 `TRIAGED`를 가져가는데 규칙 쪽이 거의 늘 먼저 끝나, 켜 둔 에이전트가 조용히 안 쓰이기 때문이다.
+
+### 에이전트의 응답
+
+| 상태 | 뜻                                                                                          | control-plane이 하는 일              |
+| ---- | ------------------------------------------------------------------------------------------- | ------------------------------------ |
+| 200  | 모델이 답했다. 형식이 틀렸거나 잘린 답도 여기다                                             | 그대로 `AnalysisIntake`에 넘긴다     |
+| 422  | 이 사건을 다시 보내도 같다. 요청이 계약과 다르거나, 로그를 읽을 수 없거나, 입력이 너무 길다 | 다시 묻지 않고 규칙으로 분석한다     |
+| 503  | 답을 받지 못했다. 모델이나 문서 검색이 실패했거나, 시간이 지났거나, 키나 모델 이름이 틀렸다 | 시도 하나를 쓴다. 세 번이면 규칙으로 |
+
+- 계약의 JSON Schema를 통과하지 못한 응답은 상태와 상관없이 503처럼 다룬다. 응답은 1MiB까지만 읽고 리다이렉트를 따라가지 않는다.
+- 답을 받지 못한 이유는 정해 둔 코드로만 적는다. 모델이나 요청을 보낸 사람이 쓴 글이 기록에 들어가지 않는다.
+- 검색을 켰을 때 로그에 메서드나 경로가 없으면 문서를 찾을 말을 만들 수 없어 422로 답한다. 로그 여러 건 가운데 하나만 그래도 같다.
+- 문서를 찾는 데 실패하면 문서 없이 묻지 않고 503으로 답한다. 조용히 빠지면 검색을 켠 결과와 끈 결과가 섞인다. 끄려면 `KNOWLEDGE_SEARCH=off`로 띄운다.
+- 입력이 `MODEL_MAX_INPUT_CHARS`를 넘으면 자르지 않고 422로 답한다. 기본값은 없다. 모델의 문맥 길이에서 답의 몫(`max_tokens` 1024)을 뺀 토큰에 맞춘다. 문맥이 8192인 로컬 모델은 13000으로 띄운다. 로그의 쿼리에는 길이 제한이 없어서, 요청을 보내는 사람이 입력을 길게 만들 수 있다. 잘린 로그로 판단하면 공격이 잘린 쪽에 있을 수 있다. 토큰이 아니라 글자를 센다. 토크나이저가 없고 [Model Gateway](model-gateway.md)는 `/tokenize`를 열지 않는다.
+- 인증이 없다. 기본으로 `127.0.0.1`에만 연다. 클러스터에서는 NetworkPolicy로 control-plane에서만 받는다. 에이전트가 거짓 답을 해도 control-plane은 모델 출력으로만 다룬다.
+
+### 워커가 지키는 것
+
+[작업 큐](job-queue.md)의 `ANALYZE` 작업이다. 멱등 키는 `analyze:<사건 ID>:<TRIAGED가 된 시각>`이라, 같은 사건을 다시 분석하게 되면 새 작업이 된다.
+
+- 전용 스레드 하나로 돈다. `@Scheduled`는 WAF에 대응을 적용하고 되돌리는 워커와 스레드를 나눠 쓴다. 거기서 모델을 기다리면 그동안 되돌리기가 멈춘다.
+- 부르는 동안에는 사건을 잠그지 않는다. 답을 받으면 사건을 잠그고, 작업을 끝내고, 문서를 붙이고, 답을 검증하고, 호출을 기록하는 것을 트랜잭션 하나에서 한다. 작업만 끝나면 사건은 `TRIAGED`에 남는데 키가 같아서 다시 등록되지 않는다.
+- 그사이 사건이 옮겨졌거나, 다시 `TRIAGED`가 되어 시각이 달라졌거나, lease를 잃었으면 답을 버린다.
+- 사건에 붙이는 문서는 이미 저장된 `KNOWLEDGE` 근거뿐이다. 에이전트의 답으로 다른 사건의 로그를 붙이거나 없는 근거를 만들 수 없다. 보낼 때는 앞서 붙은 문서를 뺀다.
+- 형식이 틀린 답은 다시 묻지 않는다. 검증기가 `SCHEMA_INVALID`로 거절하고 사람에게 간다.
+
+### 끝내 답이 없으면 규칙으로 분석한다
+
+세 번 모두 답을 받지 못했거나, 세 번째 시도 도중 워커가 죽었거나, 422를 받은 사건은 [규칙](rule-analysis.md)으로 분석한다. 사람에게 바로 넘기면 모델이 꺼져 있는 동안의 사건이 모두 쌓인다([ADR-011](../adr/ADR-011-rules-when-the-model-does-not-answer.md)).
+
+- 누가 답했는지는 `RULES`로 남고, 사유 뒤에 규칙으로 분석한 이유가 붙는다.
+- 작업을 실패로 끝내는 것과 규칙 분석은 한 트랜잭션이다.
+- 시도를 다 쓴 작업을 새 작업보다 먼저 처리한다. 적용 워커와 반대다. 모델 서버가 멈춰 있으면 시도 하나가 최대 180초라, 밀린 사건의 시도가 모두 끝날 때까지 아무 사건도 규칙 분석으로 가지 못한다.
+- 넘기는 일 자체가 실패하면 경고를 남기고 다음에 다시 한다. 그동안 새 작업은 계속 처리하지만, 시도를 다 쓴 다른 작업은 뒤에서 기다린다. 큐가 가장 오래된 것부터 하나씩 주기 때문이다.
+- 에이전트가 꺼져 있어 바로 실패하면 세 번을 다 쓰는 데 1분 반쯤 걸린다(lease 30초와 찾는 간격 5초로 계산한 값이고 재지 않았다). 에이전트를 그보다 오래 내렸다 올리면 그동안의 사건은 규칙으로 분석된다.
+- 모델이 살아난 뒤 다시 분석하지는 않는다. 키나 모델 이름을 잘못 넣어도 그동안의 사건은 규칙 분석으로 끝난다.
+
+### 기다리는 시간
+
+에이전트는 임베딩 30초, DB 연결 5초, SQL 하나에 3초(여섯 개), 모델 120초까지 기다린다. 더하면 173초이고, control-plane은 180초를 기다린다. 에이전트가 아직 묻고 있는데 다음 시도가 또 묻는 일을 줄이려고 control-plane 쪽을 길게 뒀다. 모두 정한 값이다. 로컬에서 잰 모델 호출은 가장 긴 것이 33.08초였다([검색을 켠 검증 분할](../../experiments/run-agent-v1-local/results/validation-rag/calls.jsonl)).
+
+모델과 임베딩의 시간 제한은 데이터를 한 번 기다리는 시간이다. 서버가 응답을 조금씩 흘려보내면 더 길어질 수 있다. 전체 기한은 control-plane만 잰다.
+
+### 호출 기록
+
+부른 시도마다 `model_call`에 한 줄을 남긴다. 고치거나 지울 수 없다.
+
+- 결과는 `ANSWERED`, `NO_ANSWER`, `REFUSED` 가운데 하나다. 답을 받았으면 모델 이름, 프롬프트 버전, 문서 버전, 끝난 이유, 토큰 수, 걸린 시간을 적는다. 이 답으로 만든 분석 결과의 ID도 적는다.
+- 호출 실패율은 여기서 센다. 잘린 답은 `finish_reason`이 `length`다. 형식이 틀린 답은 `ANSWERED`이고, 감사 로그의 `SCHEMA_INVALID`로 센다.
+- 워커가 도중에 죽었거나, 답을 받고도 반영하지 못해 되돌린 시도(lease를 잃음, DB 오류)는 줄이 없다. 시도 번호가 비어 있다.
+
 ## 확인한 것
 
 로컬의 Qwen3-4B(Q4_K_M)로 검증 분할 88건에 끝까지 답하는지 봤다. 수치와 한계는 [실험 기록](../../experiments/run-agent-v1-local/README.md)에 있다. 로컬 참고치라 비교군 점수로 쓰지 않는다.
@@ -87,9 +149,17 @@ OpenAI 호환 API의 `POST /v1/chat/completions`만 쓴다. 주소와 모델 이
 - 검색을 켠 쪽이 끈 쪽보다 나빴다. 통과한 공격에 `NO_ACTION`을 고르는 일이 늘었다. 원인은 확인하지 않았고, 이 결과로 검색을 빼지는 않는다. 클러스터의 모델로 잴 때 다시 견준다.
 - 정상 요청을 모두 공격으로 답했고, 사람에게 넘기는 답을 한 번도 하지 않았다. 둘 다 지시문에 조건을 적었지만 이 모델은 따르지 않았다.
 
+control-plane, 에이전트, Ollama를 로컬에 함께 띄우고 학습 분할의 로그 하나로 사건을 만들어 네 경우를 한 번씩 봤다. DB는 Testcontainers로 띄웠고, kind와 vLLM으로는 하지 않았다.
+
+- 검색을 켰을 때와 껐을 때 모두 모델의 답이 검증을 거쳐 저장됐다. 켰을 때는 찾은 문서가 사건의 근거로 붙었다.
+- 로그가 너무 길면 모델에게 묻지 않고 바로 규칙으로 분석했다.
+- 에이전트를 끄면 세 번 시도한 뒤 규칙으로 분석했다.
+
 ## 남은 일
 
-- control-plane과 잇기. 워커가 `TRIAGED` 사건을 청구해 에이전트를 HTTP로 부르고, 찾은 문서를 근거로 붙이고, 답을 `AnalysisIntake`에 넘긴다. 두 서비스 사이의 요청 형식은 그때 `contracts/`에 만든다.
+- 에이전트의 컨테이너 이미지와 매니페스트, 역할별 DB 계정(개발계획 5단계). 같은 이미지를 역할만 바꿔 띄우므로 `defenseloop.analysis.agent.url`은 control-plane 역할에만 넣는다.
+- 통과 여부와 걸린 규칙을 코드가 읽어 모델에게 알려 줄지. 넣으면 `wafDecision`과 `matchedRule`은 답을 적어 주는 셈이라, 근거 해석 정확도에서 이 두 항목이 뜻을 잃고 모든 비교군을 다시 재야 한다.
+- 사건을 다시 분석하면 앞서 붙인 문서도 인용할 수 있는 근거로 남아 있다. 검증기는 이번에 준 문서인지까지 가리지 않는다. 지금은 사건을 다시 `TRIAGED`로 옮기는 코드가 없다.
 - 막은 규칙을 관측으로 내리면 다른 공격이 통과하는 경우를 control-plane이 걸러 낼지. 위의 3건이 그렇다.
 - 정상 요청에 걸린 규칙 목록을 근거로 줄지. 주면 위의 22건을 모델이 맞힐 수 있지만 [`RulePlanner`](rule-planning.md)가 이미 하는 일이다.
 - 로그가 많은 사건. 학습·검증 사건은 로그가 3건 이하인데 운영 사건에는 20건까지 붙는다. 입력이 문맥 길이를 넘거나 답이 `max_tokens`에서 잘리는지 재지 않았다.

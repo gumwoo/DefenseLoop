@@ -40,7 +40,7 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * just control-plane-run으로 띄운 콘솔에서 볼 사건. 분석 에이전트가 아직 없어서 손으로 넣는다.
+ * just control-plane-run으로 띄운 콘솔에서 볼 사건. 분석 에이전트 없이도 볼 수 있게 분석 결과까지 손으로 넣는다.
  *
  * <p>사건과 근거는 SQL로 넣고, WAF 로그와 분석 결과는 실제 입구({@link WafLogIngest}, {@link AnalysisIntake})로 넣는다. 그래서 검증, 바꿀 규칙 계산, 전이는 실제 규칙을 따른다. 시작하고 1분 뒤 사건 하나가
  * 분석 결과를 받아, 콘솔이 전이를 실시간으로 받는 것을 볼 수 있다.

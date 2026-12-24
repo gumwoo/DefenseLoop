@@ -19,6 +19,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import tools.jackson.core.JacksonException;
 import tools.jackson.core.StreamReadFeature;
 import tools.jackson.databind.JsonNode;
@@ -41,11 +42,21 @@ public final class PlanValidator {
 
     private final Schema schema = loadSchema();
     private final Map<String, ResponseTemplate> templates;
+    private final List<String> choices;
 
     /** @param allowedTemplates 허용된 템플릿. ID가 겹치면 예외를 던진다. */
     public PlanValidator(Collection<ResponseTemplate> allowedTemplates) {
         this.templates = allowedTemplates.stream()
                 .collect(Collectors.toUnmodifiableMap(ResponseTemplate::id, template -> template));
+        this.choices = Stream.concat(
+                        allowedTemplates.stream().map(ResponseTemplate::id),
+                        Stream.of(ResponseTemplate.NO_ACTION, ResponseTemplate.MANUAL_REQUIRED))
+                .toList();
+    }
+
+    /** 분석 결과의 templateId로 고를 수 있는 값. 설정에 적힌 순서이고, 순서가 바뀌면 모델의 프롬프트가 달라진다. */
+    public List<String> choices() {
+        return choices;
     }
 
     public ValidationResult validate(String analysisJson, ValidationContext context) {

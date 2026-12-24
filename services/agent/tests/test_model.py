@@ -1,5 +1,6 @@
 import json
 from collections.abc import Iterator
+from dataclasses import replace
 from typing import Any
 
 import pytest
@@ -63,13 +64,24 @@ def test_sends_text_that_is_not_valid_unicode(server: ChatServer) -> None:
     assert server.requests[0]["messages"] == asked
 
 
-@pytest.mark.parametrize(("status", "refused"), [(400, True), (404, True), (429, False), (502, False)])
-def test_no_answer_is_an_error_and_is_not_retried(server: ChatServer, status: int, refused: bool) -> None:
+@pytest.mark.parametrize(
+    ("status", "kind"),
+    [
+        (400, "refused"),
+        (413, "refused"),
+        (401, "wrong_settings"),
+        (404, "wrong_settings"),
+        (504, "timed_out"),
+        (429, None),
+        (502, None),
+    ],
+)
+def test_no_answer_is_an_error_and_is_not_retried(server: ChatServer, status: int, kind: str | None) -> None:
     server.status = status
 
     with pytest.raises(NoAnswer, match=f"HTTP {status}") as error:
         model(server).answer(ASKED, SCHEMA)
-    assert error.value.refused is refused
+    assert [k for k in ("refused", "wrong_settings", "timed_out") if getattr(error.value, k)] == [kind] * bool(kind)
     assert len(server.requests) == 1
 
 
@@ -89,6 +101,15 @@ def test_server_that_is_down_is_no_answer(server: ChatServer) -> None:
     with pytest.raises(NoAnswer) as error:
         asked.answer(ASKED, SCHEMA)
     assert not error.value.refused
+    assert not error.value.timed_out
+
+
+def test_slow_server_is_a_timeout(server: ChatServer) -> None:
+    server.delay_seconds = 0.5
+
+    with pytest.raises(NoAnswer) as error:
+        replace(model(server), timeout_seconds=0.05).answer(ASKED, SCHEMA)
+    assert error.value.timed_out
 
 
 def test_address_and_model_come_from_the_environment(monkeypatch: pytest.MonkeyPatch) -> None:

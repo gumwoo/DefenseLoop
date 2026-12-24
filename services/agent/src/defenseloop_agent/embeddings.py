@@ -1,6 +1,7 @@
 """OpenAI 호환 임베딩 서버를 부른다. 로컬은 Ollama, 클러스터는 TEI다."""
 
 import json
+import os
 import urllib.request
 from collections.abc import Sequence
 from dataclasses import dataclass
@@ -65,3 +66,9 @@ class HttpEmbedder:
         )
         with urllib.request.urlopen(request, timeout=self.timeout_seconds) as response:
             return _Answer.model_validate_json(response.read())
+
+
+def configured() -> HttpEmbedder:
+    return HttpEmbedder(
+        os.environ.get("EMBEDDING_URL", "http://127.0.0.1:11434/v1"), os.environ.get("EMBEDDING_MODEL", "bge-m3")
+    )

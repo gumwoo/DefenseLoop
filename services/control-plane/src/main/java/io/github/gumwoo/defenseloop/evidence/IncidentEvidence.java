@@ -26,13 +26,13 @@ public class IncidentEvidence {
         this.jdbc = jdbc;
     }
 
-    /** 사건에 붙은 근거 모두. ID 순서다. */
-    public List<Item> of(UUID incidentId) {
+    /** 사건에서 모은 근거. 분석 에이전트가 찾아 붙인 문서는 뺀다. ID 순서다. */
+    public List<Item> collectedFor(UUID incidentId) {
         return jdbc.sql("""
                         SELECT e.id, e.source, e.content
                         FROM incident_evidence i
                         JOIN evidence e ON e.id = i.evidence_id
-                        WHERE i.incident_id = :incidentId
+                        WHERE i.incident_id = :incidentId AND e.source <> 'KNOWLEDGE'
                         ORDER BY e.id
                         """)
                 .param("incidentId", incidentId)
@@ -63,6 +63,23 @@ public class IncidentEvidence {
                 .param("ids", wafEventIds.toArray(Long[]::new))
                 .query(Long.class)
                 .set();
+    }
+
+    /**
+     * 분석 에이전트가 찾아 모델에게 준 문서를 사건에 붙인다.
+     *
+     * <p>이미 저장된 문서만 붙이고 나머지 ID는 건너뛴다. 그래서 에이전트의 답으로 다른 사건의 로그를 붙이거나 없는 근거를 만들 수 없다.
+     */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void attachKnowledge(UUID incidentId, Collection<String> evidenceIds) {
+        jdbc.sql("""
+                        INSERT INTO incident_evidence (incident_id, evidence_id)
+                        SELECT :incidentId, id FROM evidence WHERE source = 'KNOWLEDGE' AND id = ANY(:ids)
+                        ON CONFLICT DO NOTHING
+                        """)
+                .param("incidentId", incidentId)
+                .param("ids", evidenceIds.toArray(String[]::new))
+                .update();
     }
 
     /** WAF 로그를 근거로 넣고 사건에 붙인다. 근거 ID는 ev-waf-&lt;waf_event.id&gt;다. */
