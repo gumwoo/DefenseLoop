@@ -10,6 +10,7 @@ import java.time.Duration;
 import java.time.InstantSource;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.concurrent.TimeUnit;
 import java.util.stream.Collectors;
 import tools.jackson.databind.JsonNode;
 
@@ -27,6 +28,13 @@ final class AwsWafLogs implements WafLogSource {
 
     /** 읽기 시작하는 시각이 이만큼 안에서 같으면 같은 요청의 로그를 다시 보러 온 것이다. */
     private static final Duration SAME_START = Duration.ofMinutes(1);
+
+    /**
+     * 한 번 읽는 동안 호출 사이에 두는 간격. 한도는 계정마다 초당 10번이고 로그 수집과 재검증이 나눠 쓰므로, 하나가 절반까지만 쓴다. 읽는 쪽이 셋 이상이면 모두 합쳐 한도를 넘을 수 있다.
+     *
+     * <p>거절되면 그 차례가 끝나 다음 주기까지 쉬므로, 한도까지 빨리 부르는 것보다 이 편이 더 많이 읽는다.
+     */
+    static final Duration CALL_INTERVAL = Duration.ofMillis(200);
 
     private final String assetId;
     private final AwsJsonApi logs;
@@ -88,6 +96,7 @@ final class AwsWafLogs implements WafLogSource {
         // 도중에 실패하면 다음에 그 자리에서 이어 읽는다.
         unfinished = request;
         while (true) {
+            long called = System.nanoTime();
             JsonNode page = read(request);
             store(page.path("events"));
             // 빈 페이지에도 다음 페이지가 있을 수 있다. 끝은 nextToken이 없는 것으로만 안다.
@@ -100,6 +109,16 @@ final class AwsWafLogs implements WafLogSource {
             if (System.nanoTime() - started >= timeLimit.toNanos()) {
                 throw new IllegalStateException("WAF log has more pages than can be read in " + timeLimit);
             }
+            waitUntil(called + CALL_INTERVAL.toNanos());
+        }
+    }
+
+    private static void waitUntil(long nanoTime) {
+        try {
+            TimeUnit.NANOSECONDS.sleep(nanoTime - System.nanoTime());
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new IllegalStateException("interrupted between WAF log pages", e);
         }
     }
 

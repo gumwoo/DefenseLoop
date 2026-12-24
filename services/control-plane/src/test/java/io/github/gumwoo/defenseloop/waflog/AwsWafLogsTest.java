@@ -40,6 +40,7 @@ class AwsWafLogsTest {
 
     private final List<String> targets = new CopyOnWriteArrayList<>();
     private final List<JsonNode> requests = new CopyOnWriteArrayList<>();
+    private final List<Long> calledAt = new CopyOnWriteArrayList<>();
     /** 페이지마다 든 로그. */
     private final List<List<String>> pages = new CopyOnWriteArrayList<>();
 
@@ -50,6 +51,7 @@ class AwsWafLogsTest {
 
     private final HttpServer api = LoopbackServer.start(exchange -> {
         try (exchange) {
+            calledAt.add(System.nanoTime());
             targets.add(exchange.getRequestHeaders().getFirst("X-Amz-Target"));
             JsonNode request = JSON.readTree(exchange.getRequestBody().readAllBytes());
             requests.add(request);
@@ -102,6 +104,20 @@ class AwsWafLogsTest {
                         first, List.of(new RequestRules.Request("ALLOW", "Default_Action", Set.of("SQLi_BODY"))),
                         second, List.of(new RequestRules.Request("ALLOW", "Default_Action", Set.of("SQLi_COOKIE"))),
                         last, List.of(new RequestRules.Request("ALLOW", "Default_Action", Set.of("SQLi_BODY")))));
+    }
+
+    /** 한도(계정마다 초당 10번)를 재검증과 나눠 쓴다. 거절되면 다음 주기까지 쉬므로 저장이 빨라도 천천히 부른다. */
+    @Test
+    void usesNoMoreThanHalfOfTheCallLimit() {
+        for (int page = 0; page < 6; page++) {
+            pages.add(List.of());
+        }
+
+        source(Duration.ofSeconds(30)).collect(Duration.ofSeconds(90));
+
+        assertThat(calledAt).hasSize(6);
+        // 첫 호출은 클라이언트를 준비하느라 늦게 도착할 수 있어 둘째부터 잰다. 네 번의 간격이면 800밀리초다.
+        assertThat(Duration.ofNanos(calledAt.getLast() - calledAt.get(1))).isGreaterThan(Duration.ofMillis(750));
     }
 
     /** 이 PC의 시계가 AWS보다 앞서면, 지난 시간만큼만 앞부터 읽어서는 방금 남은 로그를 놓친다. */
