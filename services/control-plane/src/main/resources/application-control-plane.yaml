@@ -1,0 +1,3 @@
+# 콘솔 API, 승인, 분석. WAF를 바꾸거나 로그를 읽는 설정이 있으면 시작하지 않는다(docs/design/process-roles.md).
+defenseloop:
+  role: control-plane

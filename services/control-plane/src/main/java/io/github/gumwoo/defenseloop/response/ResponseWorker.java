@@ -19,8 +19,6 @@ import io.github.gumwoo.defenseloop.execution.Propagation;
 import io.github.gumwoo.defenseloop.execution.WafAdapter;
 import io.github.gumwoo.defenseloop.incident.IncidentState;
 import io.github.gumwoo.defenseloop.incident.IncidentTransitions;
-import io.github.gumwoo.defenseloop.incident.PlanApproved;
-import io.github.gumwoo.defenseloop.incident.PlanProposed;
 import io.github.gumwoo.defenseloop.incident.ResponsePlans;
 import io.github.gumwoo.defenseloop.jobs.ClaimedJob;
 import io.github.gumwoo.defenseloop.jobs.JobHeartbeat;
@@ -32,7 +30,6 @@ import io.github.gumwoo.defenseloop.response.PolicyRecords.Write;
 import io.github.gumwoo.defenseloop.response.Reverification.Decision;
 import java.time.Duration;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
@@ -42,7 +39,7 @@ import java.util.function.Function;
 import java.util.stream.Collectors;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.context.event.EventListener;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -53,8 +50,11 @@ import tools.jackson.databind.json.JsonMapper;
  *
  * <p>WAF 호출은 DB 트랜잭션 밖에서 한다. 호출 결과는 작업 완료, 사건 전이, 다음 작업 등록을 묶은 트랜잭션 하나로 반영한다. 예상하지 못한 예외가 나거나 프로세스가 죽으면 작업은
  * RUNNING, 사건은 그때 상태로 남고, lease가 지난 뒤 다음 시도가 이어받는다. 그 규칙은 docs/design/job-recovery.md를 따른다.
+ *
+ * <p>역할을 나눠 띄우면 WAF 실행기에서만 돈다. 첫 작업을 넣는 것은 {@link ResponseJobs}다.
  */
 @Component
+@ConditionalOnProperty(name = "defenseloop.role", havingValue = "waf-executor", matchIfMissing = true)
 class ResponseWorker {
 
     static final String PLAN = "PLAN";
@@ -75,9 +75,6 @@ class ResponseWorker {
     private static final int MAX_APPLY_ATTEMPTS = 2;
     private static final String NO_ADAPTER = "대상 자산을 바꿀 실행기가 없음";
     private static final String KEPT = ". 바꾼 정책은 그대로 둠";
-
-    /** PLAN과 APPLY 작업의 payload. */
-    record PlanRef(UUID planId) {}
 
     /**
      * APPLY 뒤에 오는 작업의 payload. 앞 작업까지 끝난 만큼만 차 있고 나머지는 null이다.
@@ -137,26 +134,6 @@ class ResponseWorker {
         this.wafByAsset = wafs.stream().collect(Collectors.toMap(WafAdapter::assetId, Function.identity()));
         this.properties = properties;
         this.transaction = transaction;
-    }
-
-    /** 대응안을 저장하는 트랜잭션에서 규칙을 정하는 작업을 넣는다. */
-    @EventListener
-    void enqueuePlan(PlanProposed proposed) {
-        enqueue(PLAN, proposed.incidentId(), proposed.planId());
-    }
-
-    /** 승인과 같은 트랜잭션에서 적용 작업을 넣는다. 그래서 승인만 되고 작업이 없는 사건은 생기지 않는다. */
-    @EventListener
-    void enqueueApply(PlanApproved approved) {
-        enqueue(APPLY, approved.incidentId(), approved.planId());
-    }
-
-    private void enqueue(String kind, UUID incidentId, UUID planId) {
-        jobs.enqueue(
-                kind,
-                incidentId,
-                kind.toLowerCase(Locale.ROOT) + ":" + planId,
-                JSON.writeValueAsString(new PlanRef(planId)));
     }
 
     /** WAF가 하나도 설정되지 않았으면 작업을 가져가지 않는다. 사건은 PROPOSED나 APPROVED에 머문다. */
@@ -502,7 +479,7 @@ class ResponseWorker {
     private void planAgain(ClaimedJob job, String changed) {
         UUID renewed = plans.renew(job.incidentId(), planOf(job));
         move(job, APPLYING, PROPOSED, "대응을 정한 뒤 " + changed + " 바뀌어 바꿀 규칙을 다시 정함");
-        enqueue(PLAN, job.incidentId(), renewed);
+        ResponseJobs.enqueue(jobs, PLAN, job.incidentId(), renewed);
     }
 
     private void startConfirming(

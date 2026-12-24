@@ -118,5 +118,5 @@ DATABASE_URL=postgresql://... just knowledge-search "정상 요청이 막혔을 
 
 ## 하지 않은 것
 
-- 색인을 만드는 계정과 찾는 계정의 권한 나누기. 에이전트에는 `evidence`와 `knowledge_chunk`를 읽는 권한만 준다.
+- 색인을 만드는 계정과 찾는 계정의 권한 나누기. 에이전트에는 `evidence`와 `knowledge_chunk`를 읽는 권한만 주고, 색인은 다른 계정으로 돌린다.
 - TEI로 색인하고 찾아 보는 일. 이미지와 모델을 아직 받지 않았다.

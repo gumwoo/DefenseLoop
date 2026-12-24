@@ -17,6 +17,7 @@ import java.util.concurrent.locks.LockSupport;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.SmartLifecycle;
 import org.springframework.http.MediaType;
 import org.springframework.stereotype.Component;
@@ -30,6 +31,7 @@ import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
  * <p>기본 phase라 웹 서버의 graceful shutdown보다 먼저 멈춘다. 열린 스트림을 여기서 끝내지 않으면 graceful shutdown이 제한 시간까지 기다린다.
  */
 @Component
+@ConditionalOnProperty(name = "defenseloop.role", havingValue = "control-plane", matchIfMissing = true)
 class IncidentEventStream implements SmartLifecycle {
 
     static final String EVENT_READY = "ready";

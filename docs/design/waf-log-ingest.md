@@ -39,7 +39,7 @@
 - 30초가 지나면 다음 페이지를 읽지 않고 예외로 끝낸다. 그동안 다른 사건의 작업이 기다리기 때문이다. 읽은 로그는 저장돼 있고, 다음에 부르면 그 자리에서 이어 읽는다. 읽다가 실패해도(호출 제한, 시간 초과 등) 같다. 토큰이 거절될 때만 처음부터 읽는다. 오래된 것부터 오고 5분 앞부터 읽으므로, 매번 처음부터 읽으면 다른 요청이 많을 때 재검증 요청의 로그까지 가지 못한다. 끝까지 읽은 다음에는 다시 처음부터 읽는다. 앞쪽 시각의 로그가 늦게 올 수 있다.
 - 이미 지나온 시각의 로그가 늦게 오면 끝까지 읽고 처음으로 돌아가야 보인다. 끝 시각을 정하지 않아 재검증과 상관없는 뒤쪽 로그까지 모두 지나야 한다. 그래서 한 번에 다 읽지 못할 만큼 로그가 많고 재검증 요청의 로그가 늦으면, 로그가 와 있는데도 "알 수 없음"으로 끝날 수 있다.
 - 거절되면(`ThrottlingException` 등) 다시 시도하지 않고 예외를 올린다. 재검증은 다음 확인 때, 사건 만들기는 다음 주기에 다시 부른다. 서울 리전의 한도는 계정마다 초당 10번이고 늘릴 수 없다([한도](https://docs.aws.amazon.com/AmazonCloudWatch/latest/logs/cloudwatch_limits_cwl.html)).
-- 권한은 정책을 바꾸는 실행기와 다른 역할(`waf-log-reader`)을 쓴다. 이 로그 그룹 하나의 `FilterLogEvents`만 갖는다([`waf_log_reader.tf`](../../infra/terraform/mini-stack/waf_log_reader.tf)). 역할이 나뉘는 것은 프로필을 따로 쓰는 이 PC에서만이다. EKS의 Pod Identity는 서비스 계정 하나에 역할 하나라([문서](https://docs.aws.amazon.com/eks/latest/userguide/pod-identities.html)), control-plane을 그대로 띄우면 역할 하나가 두 권한을 모두 갖는다.
+- 권한은 정책을 바꾸는 실행기와 다른 역할(`waf-log-reader`)을 쓴다. 이 로그 그룹 하나의 `FilterLogEvents`만 갖는다([`waf_log_reader.tf`](../../infra/terraform/mini-stack/waf_log_reader.tf)). 역할이 나뉘는 것은 프로필을 따로 쓰는 이 PC에서만이다. EKS의 Pod Identity는 서비스 계정 하나에 역할 하나라([문서](https://docs.aws.amazon.com/eks/latest/userguide/pod-identities.html)), [역할을 나눠 띄워도](process-roles.md) WAF 실행기 Pod는 두 권한을 모두 갖게 된다. 재검증이 로그를 직접 읽기 때문이다. 로그 수집기 Pod에는 읽는 권한만 주면 된다. EKS의 역할은 아직 만들지 않았다.
 - 설정은 `defenseloop.waflog.aws-waf.*`(`asset-id`, `region`, `profile`, `log-group`)다. `profile`은 이 PC에서만 쓴다.
 - CloudWatch Logs도 [ADR-004](../adr/ADR-004-aws-raw-json.md)에서 만든 클라이언트로 부른다. 그 ADR이 AWS의 다른 API를 부르게 되면 다시 검토하라고 해서 다시 봤다. 읽기만 하므로 설정이 지워질 걱정은 없고, 호출이 하나뿐이라 SDK의 서비스 클라이언트를 더하지 않았다.
 

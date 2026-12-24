@@ -3,6 +3,7 @@ package io.github.gumwoo.defenseloop.auth;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import jakarta.validation.constraints.NotNull;
 import java.util.Arrays;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.web.csrf.CsrfToken;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -10,6 +11,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 /** 로그인 상태. 로그인(POST)과 로그아웃(DELETE)은 같은 주소에서 Spring Security 필터가 받는다. */
 @RestController
+@ConditionalOnProperty(name = "defenseloop.role", havingValue = "control-plane", matchIfMissing = true)
 class SessionController {
 
     /** @param user 로그인하지 않았으면 없다. API 문서와 콘솔 타입이 생략 가능으로 적으므로 null로 보내지 않는다. */

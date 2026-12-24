@@ -3,7 +3,7 @@
 저장한 WAF 로그(`waf_event`, [WAF 로그 수집](waf-log-ingest.md))를 사건으로 묶고, 그 로그를 사건의 근거로 붙이는 규칙이다.
 
 - 구현은 `detection` 모듈이다. [`RequestGroup`](../../services/control-plane/src/main/java/io/github/gumwoo/defenseloop/detection/RequestGroup.java)이 묶는 기준을, [`WafIncidents`](../../services/control-plane/src/main/java/io/github/gumwoo/defenseloop/detection/WafIncidents.java)가 사건 만들기와 근거 붙이기를, [`WafLogWatch`](../../services/control-plane/src/main/java/io/github/gumwoo/defenseloop/detection/WafLogWatch.java)가 로그를 주기마다 읽는 일을 한다. 테이블은 [`V9__waf_incident.sql`](../../services/control-plane/src/main/resources/db/migration/V9__waf_incident.sql)이다.
-- 기본으로 꺼져 있다. 환경 변수 `DEFENSELOOP_DETECTION_ENABLED=true`를 주고 띄우면 켜진다. 설정에 적은 WAF 하나의 로그를 읽는다. `local` 프로필은 로컬 Coraza를, 함께 켜는 `aws` 프로필은 미니 스택의 AWS WAF를 적는다.
+- 기본으로 꺼져 있다. 환경 변수 `DEFENSELOOP_DETECTION_ENABLED=true`를 주고 띄우면 켜진다. [역할을 나눠 띄우면](process-roles.md) 로그 수집기만 켤 수 있다. 설정에 적은 WAF 하나의 로그를 읽는다. `local` 프로필은 로컬 Coraza를, 함께 켜는 `aws` 프로필은 미니 스택의 AWS WAF를 적는다.
 - 근거를 붙인 사건은 `TRIAGED`에서 분석을 기다린다. [분석 에이전트](analysis-agent.md#control-plane과-잇기)나 [규칙으로 하는 분석](rule-analysis.md)을 켜면 이어서 분석하고, 둘 다 꺼 두면 거기서 멈춘다. CVE 근거는 붙이지 않는다.
 
 ## 정한 것
@@ -84,8 +84,8 @@
   - 여러 번에 나눠 읽었으면 다 읽은 때가 아니라 읽기 시작한 때까지 읽은 것으로 남긴다. 로그의 시각 순으로 이어 읽으므로, 그사이에 이미 지나온 시각의 로그가 늦게 와도 그때는 보지 못한다. 다음에 다시 읽어서 찾는다.
 - 읽지 못하다가 다시 읽은 때도 처음 실패한 때까지만 읽은 것으로 남긴다. 나눠 읽은 것과 구분하지 않아서다. 로그를 놓치지는 않지만, 읽지 못한 동안의 로그를 다음 주기에 한 번 더 읽는다. Coraza도 같다.
 - 어느 이벤트를 봤는지는 이벤트마다 `waf_event.grouped_at`에 남긴다. "마지막으로 본 ID"만 기억하면 안 된다. 재검증과 이 기능이 함께 로그를 저장하므로, 작은 ID가 큰 ID보다 늦게 커밋되면 영영 보지 못한다.
-- 전용 스레드로 돈다. `@Scheduled`는 대응을 적용하고 되돌리는 워커와 스레드 하나를 나눠 쓴다.
-- control-plane을 둘 띄워도 WAF마다 하나씩만 묶는다(advisory lock).
+- 전용 스레드로 돈다. 역할 없이 띄우면 `@Scheduled`는 대응을 적용하고 되돌리는 워커와 스레드 하나를 나눠 쓴다.
+- 로그를 읽는 프로세스를 둘 띄워도 WAF마다 하나씩만 묶는다(advisory lock).
 
 ## 설정
 

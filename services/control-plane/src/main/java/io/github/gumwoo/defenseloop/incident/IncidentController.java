@@ -6,6 +6,7 @@ import io.github.gumwoo.defenseloop.incident.ResponsePlanController.DecisionRequ
 import jakarta.validation.Valid;
 import java.security.Principal;
 import java.util.UUID;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -18,6 +19,7 @@ import org.springframework.web.server.ResponseStatusException;
 
 /** 콘솔의 사건 목록과 상세, 사람이 사건 닫기. 부를 수 있는 역할은 auth 모듈의 접근 규칙이 정한다(GET은 두 역할 모두). */
 @RestController
+@ConditionalOnProperty(name = "defenseloop.role", havingValue = "control-plane", matchIfMissing = true)
 class IncidentController {
 
     private final IncidentQueries queries;
