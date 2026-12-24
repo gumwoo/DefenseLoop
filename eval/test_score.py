@@ -30,6 +30,13 @@ ALLOWED = frozenset({"waf-rule-block-v1", "waf-rule-count-v1"})
 GOLDEN = load(EXAMPLES / "golden")[1]
 
 
+UNKNOWN_IMPACT = GOLDEN[0].findings | {"appImpact": "unknown"}
+
+
+def handed_over(*reasons: int) -> dict[str, Any]:
+    return {"templateIds": ["MANUAL_REQUIRED"], "manualReasons": list(reasons)}
+
+
 def cases() -> list[Case]:
     return score.read_cases(EXAMPLES / "results.jsonl", [i for i in GOLDEN if i.split == "test"])
 
@@ -384,6 +391,15 @@ def test_leak_through_a_chain_of_groups_is_found() -> None:
         assert split_leaks(order) == ["같은 그룹이 여러 분할에 있다: a, b, c, d → test, train, validation"]
 
 
+@pytest.mark.parametrize("split", ["test", "holdout"])
+def test_unconfirmed_set_scores_only_validation(tmp_path: Path, split: str) -> None:
+    manifest = {"version": "golden-v1-main-proposed", "labelGuideVersion": "label-guide-v1"}
+    (tmp_path / "manifest.json").write_text(json.dumps(manifest), "utf-8")
+    (tmp_path / "incidents.jsonl").write_text((EXAMPLES / "golden" / "incidents.jsonl").read_text("utf-8"), "utf-8")
+    with pytest.raises(SystemExit, match="확정하지 않은 정답"):
+        score.load_split(tmp_path, split)
+
+
 def test_leak_stops_scoring(tmp_path: Path) -> None:
     text = (EXAMPLES / "golden" / "incidents.jsonl").read_text(encoding="utf-8")
     (tmp_path / "manifest.json").write_text((EXAMPLES / "golden" / "manifest.json").read_text("utf-8"), "utf-8")
@@ -406,7 +422,14 @@ def test_leak_stops_scoring(tmp_path: Path) -> None:
         ("ex-1", {"findings": GOLDEN[0].findings | {"matchedRule": ""}}, "matchedRule"),
         ("ex-1", {"findings": GOLDEN[0].findings | {"matchedRule": "942100,none"}}, "matchedRule"),
         ("ex-1", {"findings": GOLDEN[0].findings | {"coreFlow": "true"}}, "findings의 필드"),
-        ("ex-1", {"findings": GOLDEN[0].findings | {"appImpact": "unknown"}}, "이유에 1이 있다"),
+        # 규칙에 걸려 통과한 공격은 앱 영향만 모르면 넘기지 않고, 불확실성은 MEDIUM이다(라벨 기준서 6·7절).
+        ("ex-1", {"findings": UNKNOWN_IMPACT}, "uncertainty"),
+        ("ex-1", {"findings": UNKNOWN_IMPACT, "uncertainty": "HIGH"}, "uncertainty"),
+        # 노출도 모르면 모르는 것이 앱 영향 하나가 아니라서 예외가 아니다.
+        ("ex-1", {"findings": UNKNOWN_IMPACT | {"assetExposed": "unknown"}}, "이유에 1이 있다"),
+        ("ex-1", {"findings": UNKNOWN_IMPACT, "uncertainty": "HIGH", **handed_over(1)}, "하나만으로"),
+        ("ex-1", {"findings": UNKNOWN_IMPACT, "uncertainty": "HIGH", **handed_over(2)}, "이유에 1이 있다"),
+        ("ex-2", {"findings": GOLDEN[1].findings | {"appImpact": "unknown"}}, "이유에 1이 있다"),
         ("ex-1", {"findings": GOLDEN[0].findings | {"assetExposed": "unknown"}}, "이유에 1이 있다"),
         ("ex-1", {"incidentType": "UNDETERMINED"}, "정답의 incidentType은"),
         ("ex-1", {"templateIds": []}, "waf-rule-block-v1 하나다"),
@@ -453,6 +476,8 @@ def test_wrong_label_is_found(name: str, changes: dict[str, Any], message: str) 
         ("ex-3", {"findings": GOLDEN[2].findings | {"wafDecision": "unverified", "matchedRule": "unknown"}}),
         # 정상 요청의 미확인 통과를 사람이 오탐으로 정한 사건(라벨 기준서 3절)
         ("ex-6", {"findings": GOLDEN[5].findings | {"wafDecision": "unverified", "matchedRule": "unknown"}}),
+        ("ex-1", {"findings": UNKNOWN_IMPACT, "uncertainty": "MEDIUM"}),
+        ("ex-1", {"findings": UNKNOWN_IMPACT, "uncertainty": "HIGH", **handed_over(1, 4)}),
         ("ex-5", {"templateIds": ["MANUAL_REQUIRED"], "manualReasons": [4]}),
         ("ex-1", {"humanLabels": ["riskLevel", "templateIds", "impactScope"], "riskOverrideReason": "이유"}),
         # 막은 공격도 근거끼리 맞지 않으면 사람에게 넘긴다(라벨 기준서 6절 2번).
@@ -465,6 +490,8 @@ def test_wrong_label_is_found(name: str, changes: dict[str, Any], message: str) 
         "mixed-miss",
         "unverified",
         "passed",
+        "miss-with-unknown-impact",
+        "miss-that-must-not-be-blocked",
         "do-not-run",
         "off-table-risk",
         "blocked-but-unclear",

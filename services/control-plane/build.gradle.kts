@@ -93,7 +93,7 @@ tasks.withType<Test> {
     // 셸에서 켜 둔 채 테스트를 돌려도 인터넷으로 나가거나 테스트의 WAF 로그로 사건을 만들지 않게 한다.
     environment("DEFENSELOOP_COLLECTOR_ENABLED", "false")
     environment("DEFENSELOOP_DETECTION_ENABLED", "false")
-    // 설계 문서의 표, 계약 예시, 비밀번호 생성 스크립트, 콘솔 API 문서, 로컬 Coraza 설정, 허용 템플릿과 측정 기록을 쓰는 테스트가 있다. 그 파일만 바뀌어도 다시 돌린다.
+    // 설계 문서의 표, 계약 예시, 비밀번호 생성 스크립트, 콘솔 API 문서, 로컬 Coraza 설정, 허용 템플릿, 측정 기록, 평가 정답 세트를 쓰는 테스트가 있다. 그 파일만 바뀌어도 다시 돌린다.
     inputs.dir("../../docs/design")
     inputs.dir("../../contracts")
     inputs.file("../../scripts/console-login.py")
@@ -105,4 +105,6 @@ tasks.withType<Test> {
     inputs.file("../../experiments/probe-aws-waf-request-set/results/requests.jsonl")
     inputs.file("../../experiments/probe-aws-waf-request-set/results-v1/block/env.json")
     inputs.file("../../infra/terraform/mini-stack/request-form-rules.json")
+    inputs.dir("../../experiments/run-eval-v1-local/results")
+    inputs.dir("../../eval/golden-v1")
 }

@@ -115,6 +115,22 @@ reqset-check: reqset
 eval-score golden results split:
     uv run --project {{agent}} python eval/score.py "{{golden}}" "{{results}}" --split {{split}}
 
+# 로컬에서 보낸 원자료(experiments/run-eval-v1-local)로 정답 세트와 검토표를 다시 만든다
+eval-golden:
+    uv run --project {{agent}} python eval/build_golden.py
+
+# 규칙으로 하는 분석(A2)의 답을 채점기가 읽는 파일로 쓴다. 예: just eval-rules eval/golden-v1/main validation results.jsonl
+eval-rules golden split out:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    export DEFENSELOOP_EVAL_GOLDEN=$(realpath "{{golden}}") DEFENSELOOP_EVAL_SPLIT={{split}}
+    export DEFENSELOOP_EVAL_RESULTS=$(realpath -m "{{out}}")
+    if command -v cygpath >/dev/null; then
+      DEFENSELOOP_EVAL_GOLDEN=$(cygpath -m "$DEFENSELOOP_EVAL_GOLDEN")
+      DEFENSELOOP_EVAL_RESULTS=$(cygpath -m "$DEFENSELOOP_EVAL_RESULTS")
+    fi
+    cd {{control_plane}} && ./gradlew test --rerun --tests '*.RuleBaselineRunTest'
+
 # 두 비교군을 같은 사건끼리 견줘 개선·악화를 판정한다. 기준이 먼저다. 예: just eval-compare <정답 폴더> a4.jsonl a5.jsonl test
 eval-compare golden base new split:
     uv run --project {{agent}} python eval/compare.py "{{golden}}" "{{base}}" "{{new}}" --split {{split}}
@@ -126,8 +142,10 @@ eval-check:
     cfg={{agent}}/pyproject.toml
     uv run --project {{agent}} ruff format --check --config "$cfg" eval
     uv run --project {{agent}} ruff check --config "$cfg" eval
-    uv run --project {{agent}} mypy --strict eval/golden.py eval/score.py eval/compare.py eval/test_score.py eval/test_compare.py
+    uv run --project {{agent}} mypy --strict eval/golden.py eval/score.py eval/compare.py eval/test_score.py eval/test_compare.py \
+      eval/app_impact.py eval/build_golden.py eval/test_app_impact.py eval/test_build_golden.py
     uv run --project {{agent}} pytest -q -p no:cacheprovider eval
+    uv run --project {{agent}} python eval/build_golden.py --check
 
 # CRS 규칙 설명(services/agent/knowledge/crs-rules.jsonl)을 로컬 Coraza 이미지의 규칙 파일에서 만든다
 knowledge-crs:

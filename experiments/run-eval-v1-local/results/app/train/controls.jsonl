@@ -1,0 +1,6 @@
+{"uri": "/", "status": 200, "contentType": "text/html; charset=UTF-8", "bodySha256": "e3a20390f6322536ab263894e45906ca7e58f167220bd0db577020deaf8103b9"}
+{"uri": "/ftp/eastere.gg", "status": 403, "contentType": "application/json; charset=utf-8", "bodySha256": "43619c77ad399a3ab578701addceb457a85c75c3df4fd34138f8e407e34396ab"}
+{"uri": "/ftp/fstab", "status": 403, "contentType": "application/json; charset=utf-8", "bodySha256": "7d2af7d3a7780cf6f19ac44e28d8653b71efd4e5e17fe4f5c259b49fed193bb2"}
+{"uri": "/ftp/hostname", "status": 403, "contentType": "application/json; charset=utf-8", "bodySha256": "7d2af7d3a7780cf6f19ac44e28d8653b71efd4e5e17fe4f5c259b49fed193bb2"}
+{"uri": "/ftp/passwd", "status": 403, "contentType": "application/json; charset=utf-8", "bodySha256": "7d2af7d3a7780cf6f19ac44e28d8653b71efd4e5e17fe4f5c259b49fed193bb2"}
+{"uri": "/ftp/win.ini", "status": 403, "contentType": "application/json; charset=utf-8", "bodySha256": "7d2af7d3a7780cf6f19ac44e28d8653b71efd4e5e17fe4f5c259b49fed193bb2"}

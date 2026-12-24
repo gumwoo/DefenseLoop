@@ -7,7 +7,7 @@
 import json
 import re
 from collections import Counter, defaultdict
-from collections.abc import Iterable, Iterator
+from collections.abc import Iterable, Iterator, Mapping
 from pathlib import Path
 from typing import Literal
 
@@ -17,6 +17,7 @@ from pydantic.alias_generators import to_camel
 
 MANUAL = "MANUAL_REQUIRED"
 NO_ACTION = "NO_ACTION"
+PROPOSED = "-proposed"  # 사람이 정할 값을 아직 확정하지 않은 세트의 버전 끝
 SCORE_RULES = {"949110", "980170"}  # 걸린 규칙으로 세지 않는 점수 규칙(라벨 기준서 2-2절)
 
 # 라벨 기준서 5절의 판단 필드와 값. matchedRule은 규칙 ID 목록이라 값을 따로 본다.
@@ -112,6 +113,22 @@ def expected_template(incident: Incident) -> str:
     return TEMPLATE_OF[incident.incident_type]
 
 
+def impact_alone_is_no_reason(findings: Mapping[str, str]) -> bool:
+    """앱 영향만 모르고 규칙에 걸려 통과한 공격인가. 그러면 1번만으로는 넘기지 않는다(라벨 기준서 6절의 예외).
+
+    내용 규칙에 걸리지 않은 공격은 고를 템플릿이 없어 3번이 함께 있으므로, 이 예외가 있어도 넘긴다.
+    """
+    fields = (findings.get("appImpact"), findings.get("wafDecision"), findings.get("assetExposed"))
+    return fields[:2] == ("unknown", "matched") and fields[2] != "unknown"
+
+
+def expected_uncertainty(findings: Mapping[str, str], reasons: Iterable[int]) -> Uncertainty:
+    """라벨 기준서 7절. 대응을 고른 답이 HIGH면 control-plane의 검증기가 거절하므로, 그런 정답은 만들지 않는다."""
+    if {1, 2} & set(reasons):
+        return Uncertainty.HIGH
+    return Uncertainty.MEDIUM if impact_alone_is_no_reason(findings) else Uncertainty.LOW
+
+
 def label_problems(incident: Incident) -> Iterator[str]:
     if incident.incident_type not in FIELDS_OF:
         yield f"정답의 incidentType은 {', '.join(FIELDS_OF)} 가운데 하나다"
@@ -139,14 +156,17 @@ def label_problems(incident: Incident) -> Iterator[str]:
         yield f"manualReasons는 정답이 {MANUAL}일 때만, 그때는 하나 이상 적는다"
     if expected_template(incident) == NO_ACTION and {3, 4} & set(incident.manual_reasons):
         yield "대응이 필요 없는 사건을 넘기는 이유는 1이나 2뿐이다(라벨 기준서 6절)"
+    reasons = set(incident.manual_reasons)
     unsure = "unknown" in (incident.findings.get("appImpact"), incident.findings.get("assetExposed"))
-    if incident.incident_type == "WAF_MISS" and unsure and 1 not in incident.manual_reasons:
+    excepted = impact_alone_is_no_reason(incident.findings)
+    if incident.incident_type == "WAF_MISS" and unsure and 1 not in reasons and (manual or not excepted):
         yield f"앱 영향이나 노출을 모르는 WAF_MISS는 {MANUAL}이고 이유에 1이 있다(라벨 기준서 4-1절)"
+    if excepted and reasons == {1}:
+        yield "규칙에 걸려 통과한 공격은 앱 영향을 모른다는 이유 하나만으로 넘기지 않는다(라벨 기준서 6절)"
     if decision == "unknown" and 1 not in incident.manual_reasons:
         yield f"막혔는지 모르는 사건은 {MANUAL}이고 이유에 1이 있다(라벨 기준서 6절)"
-    # S1에는 보조 정보가 없어서 MEDIUM이 나오지 않는다(라벨 기준서 7절).
-    if incident.uncertainty != (Uncertainty.HIGH if {1, 2} & set(incident.manual_reasons) else Uncertainty.LOW):
-        yield "uncertainty는 manualReasons에 1이나 2가 있으면 HIGH, 없으면 LOW다"
+    if incident.uncertainty != expected_uncertainty(incident.findings, reasons):
+        yield "uncertainty는 이유에 1이나 2가 있으면 HIGH, 앱 영향을 몰라도 대응을 고르면 MEDIUM, 나머지는 LOW다"
 
     if (incident.split == "holdout") != bool(incident.holdout_family):
         yield "holdoutFamily는 hold-out 사건에만, 거기에는 반드시 적는다"
