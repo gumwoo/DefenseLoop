@@ -1,0 +1,3 @@
+# Ollama 0.40.25 서버 로그(2026-12-24). length.py가 가장 긴 로그 20건을 문서 없이, 문서와 함께 물었을 때 거절한 줄
+srv    send_error: task id = 40, error: request (10977 tokens) exceeds the available context size (8192 tokens), try increasing it
+srv    send_error: task id = 43, error: request (12338 tokens) exceeds the available context size (8192 tokens), try increasing it

@@ -6,6 +6,7 @@ from typing import Any
 import pytest
 from test_search import CHUNKS, LOGIN, SQLI, WordEmbedder
 
+from defenseloop_agent import analysis
 from defenseloop_agent.analysis import (
     FIELDS,
     INSTRUCTIONS,
@@ -135,14 +136,25 @@ def test_prompt_version_does_not_depend_on_the_incident() -> None:
     assert prompt_version().startswith("prompt-")
 
 
-def test_found_documents_become_evidence_the_model_can_cite(conn: Connection) -> None:
+def test_prompt_version_changes_when_documents_move_behind_the_logs(monkeypatch: pytest.MonkeyPatch) -> None:
+    documents_first = prompt_version()
+
+    def logs_first(asked: AnalysisRequest, documents: Sequence[EvidenceItem]) -> AnalysisRequest:
+        return asked.model_copy(update={"evidence": [*asked.evidence, *documents]})
+
+    monkeypatch.setattr(analysis, "with_documents", logs_first)
+
+    assert prompt_version() != documents_first
+
+
+def test_found_documents_come_before_the_logs_and_can_be_cited(conn: Connection) -> None:
     embedder = WordEmbedder()
     index(conn, embedder, CHUNKS)
 
     asked, found = add_knowledge(conn, embedder, ASKED)
 
-    assert asked.evidence[0] == ASKED.evidence[0]
-    documents = asked.evidence[1:]
+    assert asked.evidence[-1] == ASKED.evidence[0]
+    documents = asked.evidence[:-1]
     assert [d.id for d in documents] == [c.evidence_id for c in found.chunks]
     assert {d.source for d in documents} == {"KNOWLEDGE"}
     assert {LOGIN.evidence_id, SQLI.evidence_id} <= {d.id for d in documents}

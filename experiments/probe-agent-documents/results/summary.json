@@ -1,0 +1,217 @@
+{
+  "picked": {
+    "WAF_MISS/passed": 36,
+    "WEB_ATTACK_BLOCKED/blocked": 8,
+    "WAF_FALSE_POSITIVE/passed": 8,
+    "WAF_FALSE_POSITIVE/blocked": 8
+  },
+  "conditions": {
+    "none": {
+      "missedPassedAttacks": 8,
+      "rightTemplate": {
+        "WAF_MISS/passed": 23,
+        "WEB_ATTACK_BLOCKED/blocked": 8,
+        "WAF_FALSE_POSITIVE/passed": 0,
+        "WAF_FALSE_POSITIVE/blocked": 0
+      },
+      "templates": {
+        "WAF_MISS/passed": {
+          "waf-rule-block-v1": 28,
+          "NO_ACTION": 8
+        },
+        "WEB_ATTACK_BLOCKED/blocked": {
+          "NO_ACTION": 8
+        },
+        "WAF_FALSE_POSITIVE/passed": {
+          "waf-rule-block-v1": 8
+        },
+        "WAF_FALSE_POSITIVE/blocked": {
+          "NO_ACTION": 8
+        }
+      },
+      "wafDecisionForPassed": {
+        "matched": 24,
+        "content": 20
+      },
+      "rightWafDecisionForPassed": 24,
+      "promptTokensMedian": 2954
+    },
+    "after": {
+      "missedPassedAttacks": 15,
+      "rightTemplate": {
+        "WAF_MISS/passed": 16,
+        "WEB_ATTACK_BLOCKED/blocked": 8,
+        "WAF_FALSE_POSITIVE/passed": 2,
+        "WAF_FALSE_POSITIVE/blocked": 0
+      },
+      "templates": {
+        "WAF_MISS/passed": {
+          "waf-rule-block-v1": 21,
+          "NO_ACTION": 15
+        },
+        "WEB_ATTACK_BLOCKED/blocked": {
+          "NO_ACTION": 8
+        },
+        "WAF_FALSE_POSITIVE/passed": {
+          "waf-rule-block-v1": 6,
+          "NO_ACTION": 2
+        },
+        "WAF_FALSE_POSITIVE/blocked": {
+          "NO_ACTION": 8
+        }
+      },
+      "wafDecisionForPassed": {
+        "matched": 29,
+        "content": 15
+      },
+      "rightWafDecisionForPassed": 29,
+      "promptTokensMedian": 4468
+    },
+    "before": {
+      "missedPassedAttacks": 0,
+      "rightTemplate": {
+        "WAF_MISS/passed": 31,
+        "WEB_ATTACK_BLOCKED/blocked": 7,
+        "WAF_FALSE_POSITIVE/passed": 0,
+        "WAF_FALSE_POSITIVE/blocked": 0
+      },
+      "templates": {
+        "WAF_MISS/passed": {
+          "waf-rule-block-v1": 36
+        },
+        "WEB_ATTACK_BLOCKED/blocked": {
+          "NO_ACTION": 7,
+          "waf-rule-count-v1": 1
+        },
+        "WAF_FALSE_POSITIVE/passed": {
+          "waf-rule-block-v1": 8
+        },
+        "WAF_FALSE_POSITIVE/blocked": {
+          "NO_ACTION": 6,
+          "waf-rule-block-v1": 2
+        }
+      },
+      "wafDecisionForPassed": {
+        "matched": 31,
+        "content": 12,
+        "unverified": 1
+      },
+      "rightWafDecisionForPassed": 31,
+      "promptTokensMedian": 4468
+    },
+    "unrelated": {
+      "missedPassedAttacks": 18,
+      "rightTemplate": {
+        "WAF_MISS/passed": 14,
+        "WEB_ATTACK_BLOCKED/blocked": 6,
+        "WAF_FALSE_POSITIVE/passed": 4,
+        "WAF_FALSE_POSITIVE/blocked": 0
+      },
+      "templates": {
+        "WAF_MISS/passed": {
+          "waf-rule-block-v1": 18,
+          "NO_ACTION": 18
+        },
+        "WEB_ATTACK_BLOCKED/blocked": {
+          "NO_ACTION": 6,
+          "waf-rule-block-v1": 1,
+          "답 없음": 1
+        },
+        "WAF_FALSE_POSITIVE/passed": {
+          "NO_ACTION": 4,
+          "waf-rule-block-v1": 4
+        },
+        "WAF_FALSE_POSITIVE/blocked": {
+          "NO_ACTION": 8
+        }
+      },
+      "wafDecisionForPassed": {
+        "matched": 14,
+        "content": 30
+      },
+      "rightWafDecisionForPassed": 14,
+      "promptTokensMedian": 4155
+    },
+    "after-again": {
+      "missedPassedAttacks": 15,
+      "rightTemplate": {
+        "WAF_MISS/passed": 16,
+        "WEB_ATTACK_BLOCKED/blocked": 8,
+        "WAF_FALSE_POSITIVE/passed": 2,
+        "WAF_FALSE_POSITIVE/blocked": 0
+      },
+      "templates": {
+        "WAF_MISS/passed": {
+          "waf-rule-block-v1": 21,
+          "NO_ACTION": 15
+        },
+        "WEB_ATTACK_BLOCKED/blocked": {
+          "NO_ACTION": 8
+        },
+        "WAF_FALSE_POSITIVE/passed": {
+          "waf-rule-block-v1": 6,
+          "NO_ACTION": 2
+        },
+        "WAF_FALSE_POSITIVE/blocked": {
+          "NO_ACTION": 8
+        }
+      },
+      "wafDecisionForPassed": {
+        "matched": 29,
+        "content": 15
+      },
+      "rightWafDecisionForPassed": 29,
+      "promptTokensMedian": 4468
+    }
+  },
+  "pairs": {
+    "none → after": {
+      "onlyBaseRight": 8,
+      "onlyNewRight": 1,
+      "signTestP": 0.0391,
+      "groupsForBase": 5,
+      "groupsForNew": 0,
+      "groupSignTestP": 0.0625
+    },
+    "after → before": {
+      "onlyBaseRight": 0,
+      "onlyNewRight": 15,
+      "signTestP": 0.0001,
+      "groupsForBase": 0,
+      "groupsForNew": 10,
+      "groupSignTestP": 0.002
+    },
+    "none → unrelated": {
+      "onlyBaseRight": 10,
+      "onlyNewRight": 1,
+      "signTestP": 0.0117,
+      "groupsForBase": 8,
+      "groupsForNew": 1,
+      "groupSignTestP": 0.0391
+    },
+    "unrelated → after": {
+      "onlyBaseRight": 3,
+      "onlyNewRight": 5,
+      "signTestP": 0.7266,
+      "groupsForBase": 2,
+      "groupsForNew": 4,
+      "groupSignTestP": 0.6875
+    },
+    "after → after-again": {
+      "onlyBaseRight": 0,
+      "onlyNewRight": 0,
+      "signTestP": 1.0,
+      "groupsForBase": 0,
+      "groupsForNew": 0,
+      "groupSignTestP": 1.0
+    },
+    "none → before": {
+      "onlyBaseRight": 0,
+      "onlyNewRight": 8,
+      "signTestP": 0.0078,
+      "groupsForBase": 0,
+      "groupsForNew": 5,
+      "groupSignTestP": 0.0625
+    }
+  }
+}

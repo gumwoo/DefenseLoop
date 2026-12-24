@@ -11,10 +11,12 @@ ollama create defenseloop-qwen3-4b -f experiments/run-agent-v1-local/Modelfile
 OLLAMA_HOST=127.0.0.1:11435 LLAMA_ARG_CACHE_RAM=0 OLLAMA_NOPRUNE=1 ollama serve   # 다른 터미널에서 켜 둔다
 uv run --project services/agent python experiments/run-agent-v1-local/run.py prepare
 export MODEL_URL=http://127.0.0.1:11435/v1 MODEL_NAME=defenseloop-qwen3-4b
-uv run --project services/agent python experiments/run-agent-v1-local/run.py ask validation rag
-uv run --project services/agent python experiments/run-agent-v1-local/run.py ask validation no-rag
-just eval-score eval/golden-v1/main experiments/run-agent-v1-local/results/validation-rag/results.jsonl validation
+uv run --project services/agent python experiments/run-agent-v1-local/run.py ask validation rag --name validation-rag-documents-first
+uv run --project services/agent python experiments/run-agent-v1-local/run.py ask validation no-rag --name validation-no-rag-again
+just eval-score eval/golden-v1/main experiments/run-agent-v1-local/results/validation-rag-documents-first/results.jsonl validation
 ```
+
+- 지금 코드는 늘 문서를 로그 앞에 둔다. `--name`을 빼면 `validation-rag`와 `validation-no-rag`에 쓰므로 전에 잰 것을 덮는다. 문서를 로그 뒤에 둔 결과(`validation-rag`, `validation-rag-again`)는 커밋 `7b7577f`까지의 `run.py`로만 다시 낼 수 있다.
 
 - `prepare`는 Docker와 Ollama의 `bge-m3`가, `ask`는 `qwen3:4b-instruct-2507-q4_K_M`이 필요하다.
 - Ollama를 따로 띄우는 까닭: Ollama 0.40.25의 기본 설정은 지난 프롬프트의 계산 결과를 PC 메모리에 8GB까지 쌓아 둔다. 이 실험의 프롬프트는 큰 것이 하나에 600MiB쯤이고, 다섯 개가 쌓였을 때 2,371MiB였다([`results/prompt-cache.txt`](results/prompt-cache.txt)). `LLAMA_ARG_CACHE_RAM=0`이면 쌓지 않는다.
@@ -30,6 +32,8 @@ just eval-score eval/golden-v1/main experiments/run-agent-v1-local/results/valid
 - 두 비교군은 같은 순서로, 한쪽씩 이어서 물었다.
 
 ## 결과
+
+아래는 문서를 로그 뒤에 두던 때의 점수다. 지금 에이전트는 문서를 앞에 둔다. 그 점수는 [문서를 로그 앞에 두고 다시 재기](#문서를-로그-앞에-두고-다시-재기)에 있다.
 
 2026-12-24(KST)에 검증 분할 88건을 비교군마다 한 번씩 물었다. **형식은 모두 맞았지만, 검색을 켠 쪽의 점수가 더 나빴다.** A2는 [규칙으로 하는 분석](../run-eval-v1-local/README.md#a2-검증-분할-점수)의 같은 분할 점수다.
 
@@ -48,6 +52,8 @@ just eval-score eval/golden-v1/main experiments/run-agent-v1-local/results/valid
 
 전체 표는 `results/validation-no-rag/score.md`와 `results/validation-rag/score.md`에 있다.
 
+사건을 보지 않고 늘 `NO_ACTION`만 골라도 템플릿 정확도는 50.0%(44/88)다([`breakdown.json`](results/breakdown.json)의 `alwaysTheSameTemplate`). 검색을 끈 쪽은 이보다 3건 더 맞았을 뿐이고, 켠 쪽은 10건 덜 맞았다. 이 모델이 대응을 고를 줄 안다고 할 수 없다.
+
 ### 검색을 켠 쪽이 나빴다
 
 - 템플릿 정확도가 14.8%p 낮고 95% 구간이 [-26.3, -1.3]%p다. 대응 누락, 근거 해석, 사건 유형, 위험도도 나빠졌다([`compare-search.md`](results/compare-search.md)). 검색을 꺼야만 맞은 사건이 16건, 켜야만 맞은 사건이 3건이다.
@@ -55,7 +61,7 @@ just eval-score eval/golden-v1/main experiments/run-agent-v1-local/results/valid
 - `action`을 잘못 읽는 일은 검색을 꺼도 많았다. 통과한 46건(정상 요청 16건 포함)의 `wafDecision`을 막힌 것으로 적은 것이 끄면 26건, 켜면 24건이다. 이렇게 적고도 유형과 대응을 맞게 고른 것은 끄면 13건, 켜면 1건이다.
 - 규칙이 걸렸는데 걸린 규칙이 없다고 답한 사건이 4건에서 17건으로 늘었다.
 - 검색을 켜면 판단의 22.7%(140/616)가 이 사건의 로그 없이 문서만 인용했다. 걸린 규칙처럼 로그에만 있는 사실에도 문서를 댔다. 같은 항목을 두 번 적은 사건도 6건에서 30건으로 늘었다.
-- 원인은 확인하지 않았다. 문서의 내용 때문인지, 입력이 길어져서인지, 로그가 문서보다 앞에 있어서인지 이 측정으로는 가를 수 없다.
+- 이 측정만으로는 문서의 내용 때문인지, 입력이 길어져서인지, 로그가 문서보다 앞에 있어서인지 가를 수 없다. 학습 분할로 따로 재 보니 문서를 로그 뒤에 둔 것이 원인이었다([문서를 주면 답이 나빠지는 까닭](../probe-agent-documents/README.md)). 여기의 점수는 순서를 바꾸기 전 것이다.
 
 ### 두 쪽 모두 하지 못한 것
 
@@ -85,13 +91,88 @@ just eval-score eval/golden-v1/main experiments/run-agent-v1-local/results/valid
 - 클러스터에서 양자화하지 않은 모델을 썼을 때도 검색이 해로운지. A4와 A5를 잴 때 검색을 켜고 끈 것을 다시 견준다.
 - 검색 자체의 품질. 이 측정은 검색한 문서를 준 답을 본 것이고, 찾은 문서가 맞는지는 [따로 쟀다](../probe-evidence-search/README.md).
 - 형식을 강제하지 않았을 때의 실패율. 서버가 스키마에 맞는 글만 쓰게 했다.
-- 다시 물어도 같은 점수가 나오는지. 한 번씩만 쟀다. 학습 사건 네 건을 순서를 뒤집어 다시 물으니 한 건의 답이 달라졌다([`probe.json`](results/probe.json)). 같은 순서로 다시 묻지는 않아 순서 때문인지는 모른다. 그룹이 10개뿐이라 구간도 넓다.
+- 다시 물어도 같은 점수가 나오는지. 여기서는 한 번씩만 쟀고, 뒤에 [다시 쟀다](#다시-재도-같은가). 학습 사건 네 건을 순서를 뒤집어 다시 물으니 한 건의 답이 달라졌다([`probe.json`](results/probe.json)). 그룹이 10개뿐이라 구간도 넓다.
+
+## 문서를 로그 앞에 두고 다시 재기
+
+### 방법과 판정
+
+[문서를 주면 답이 나빠지는 까닭](../probe-agent-documents/README.md)에서 원인이 순서로 나와, 에이전트가 문서를 로그 앞에 두게 바꿨다. 위의 점수는 모두 바꾸기 전 것이다. 이 절의 방법과 판정은 재기 전에 적었다.
+
+- 바꾼 것은 근거의 순서와 그에 따른 `prompt_version()`(`prompt-2f6610f09796`)뿐이다. 지시문, 모델 설정, 검색한 문서(`inputs/`)는 같다. 검색을 끈 쪽이 읽는 글은 한 글자도 바뀌지 않아 다시 재지 않는다. 서버를 새로 띄우므로 저장된 답이 그대로 나오는지는 앞의 10건을 다시 물어 본다.
+- 기준은 저장된 두 결과다. 문서를 로그 뒤에 둔 것(템플릿 34/88)과 검색을 끈 것(47/88). 채점과 그룹 단위 비교는 [`eval/compare.py`](../../eval/scoring.md)를 그대로 쓴다.
+- 10건을 다시 물으니 2건의 판단이 저장된 것과 달랐다(`wafDecision` 2건, 그 가운데 1건은 `mitigationVerified`도). 1건은 띄어쓰기만 달랐다. 대응과 사건 유형은 10건 모두 같았다. 그 10건의 파일은 남기지 않았고, 나중에 다시 잰 88건(`validation-no-rag-again`)의 앞 10건이 같은 곳에서 달랐다. 그래서 새 순서의 점수를 보기 전에, 기준 둘도 같은 서버에서 88건씩 다시 재기로 했다. 판정은 처음 정한 대로 저장된 결과와 견줘서 하고, 다시 잰 것과 견줘도 같은 판정이 나오는지 함께 적는다.
+- 순서를 바꾼 것이 나았다고 하려면, 로그 뒤에 둔 것과 견줘 템플릿 정확도가 "개선"이고 채택을 막는 지표가 없어야 한다. 검색을 켜는 것이 낫다고 하려면 검색을 끈 것과 견줘도 그래야 한다.
+- 템플릿 정확도만 보지 않는다. 대응 누락, 정상 요청 29건, 막은 공격 29건, `MANUAL_REQUIRED`가 정답인 7건을 따로 센다.
+- 사건을 읽지 않고 통과했으면 차단, 막혔으면 `NO_ACTION`만 골라도 88건 가운데 53건이 맞는다(정답에서 계산한 값). 학습 분할에서 이 순서의 모델은 통과한 정상 요청에도 모두 차단을 골랐다. 점수가 이 근처라면 공격과 정상을 가리게 된 것이 아니라 통과 여부를 제대로 읽게 된 것이다.
+- 좋아지지 않거나 나빠져도 그대로 적는다. 한 번만 묻고, 결과를 보고 지시문이나 순서를 고치지 않는다.
+
+### 점수
+
+전후를 요약한 기록은 [IMP-001](../../docs/improvements/IMP-001-documents-before-logs.md)에 있다.
+
+**순서를 바꾼 것이 나았다. 하지만 검색을 켜는 것이 끄는 것보다 낫다고는 아직 할 수 없고, 정상 요청은 여전히 하나도 가리지 못한다.**
+
+| 항목                     | 검색 끔       | 문서를 로그 뒤에 | 문서를 로그 앞에 |
+| ------------------------ | ------------- | ---------------- | ---------------- |
+| 무응답과 계약 위반       | 0/88          | 0/88             | 0/88             |
+| 템플릿 정확도            | 53.4% (47/88) | 38.6% (34/88)    | 58.0% (51/88)    |
+| 대응 누락                | 43.2% (19/44) | 77.3% (34/44)    | 31.8% (14/44)    |
+| `MANUAL_REQUIRED` 재현율 | 0.0% (0/7)    | 0.0% (0/7)       | 0.0% (0/7)       |
+| `wafDecision` 정확도     | 69.3% (61/88) | 69.3% (61/88)    | 89.8% (79/88)    |
+| `matchedRule` 정확도     | 95.5% (84/88) | 77.3% (68/88)    | 100% (88/88)     |
+| 사건 유형 macro F1       | 0.460         | 0.287            | 0.499            |
+| 위협/정상 macro F1       | 0.397         | 0.397            | 0.397            |
+| 위험도 macro F1          | 0.420         | 0.278            | 0.458            |
+
+- 로그 뒤에 둔 것과 견주면 템플릿 정확도가 19.3%p 높고 95% 구간이 [+3.4, +34.3]%p다. "개선"이고 채택을 막는 지표가 없다([`compare-order.md`](results/compare-order.md)).
+- 검색을 끈 것과 견주면 4.5%p 높지만 구간이 [-1.9, +12.4]%p이고 결과가 갈린 그룹도 4개뿐이라 "차이를 확인하지 못함"이다. 채택 조건을 채우지 못한다. 근거 해석 정확도만 "개선"이다([`compare-search-documents-first.md`](results/compare-search-documents-first.md)).
+- 통과 여부만 보고 고르는 방법(53/88)보다 2건 적다. 이 모델이 대응을 고를 줄 안다고 할 수 없다.
+
+### 사건의 종류마다
+
+대응을 맞힌 수다([`breakdown.json`](results/breakdown.json)의 `templateIdByKind`).
+
+| 사건             | 건수 | 검색 끔 | 문서를 로그 뒤에 | 문서를 로그 앞에 |
+| ---------------- | ---- | ------- | ---------------- | ---------------- |
+| 통과한 공격      | 30   | 19      | 4                | 25               |
+| 막은 공격        | 29   | 28      | 27               | 26               |
+| 통과한 정상 요청 | 16   | 0       | 3                | 0                |
+| 막힌 정상 요청   | 13   | 0       | 0                | 0                |
+
+- 좋아진 것은 통과한 공격이다. 30건에 모두 차단을 골랐고, 나머지 5건은 정답이 `MANUAL_REQUIRED`다. `NO_ACTION`으로 놓친 것은 23건에서 0건이 됐다.
+- 정상 요청 29건은 세 쪽 모두 사건 유형을 하나도 맞히지 못했다. 앞에 두면 통과한 정상 요청 16건 가운데 15건에 차단을, 1건에 관측을 골랐다. 학습 분할에서 본 것과 거의 같다. 이 답을 그대로 적용하면 정상 요청이 막힌다. 막는 장치는 control-plane이 [정상 요청에 걸린 규칙을 빼는 것](../../docs/design/rule-planning.md)과 사람의 승인이다.
+- 사람에게 넘기는 것이 정답인 7건에는 5건에 차단을, 2건에 `NO_ACTION`을 골랐다.
+- 로그 뒤에 둘 때(저장된 결과) 맞던 5건이 틀렸다. 3건은 통과한 정상 요청이다. 그때도 정상이라고 보아 맞힌 것이 아니라 막은 공격으로 잘못 읽고 `NO_ACTION`을 고른 것이었다. 2건은 막은 공격이다. 막혔다고(`content`) 적고도 통과한 공격으로 답해 차단을 골랐고, 검색을 끄면 맞는 사건이다.
+- 로그를 읽는 것도 나아졌다. 통과한 46건을 막힌 것으로 적은 것이 24건에서 7건으로, 규칙이 걸렸는데 없다고 답한 것이 17건에서 0건으로, 문서만 인용한 판단이 140개에서 28개로 줄었다.
+
+### 다시 재도 같은가
+
+기준 둘을 새 순서와 같은 서버에서 다시 쟀다. **템플릿 정확도의 판정은 같다.** 로그 뒤에 둔 것보다 "개선"이고 채택을 막는 지표가 없으며, 검색을 끈 것과는 "차이를 확인하지 못함"이다([`compare-order-again.md`](results/compare-order-again.md), [`compare-search-documents-first-again.md`](results/compare-search-documents-first-again.md)).
+
+| 항목                         | 검색 끔(저장 → 다시) | 문서를 로그 뒤에(저장 → 다시) |
+| ---------------------------- | -------------------- | ----------------------------- |
+| 템플릿 정확도                | 47/88 → 47/88        | 34/88 → 36/88                 |
+| 대응 누락                    | 19/44 → 19/44        | 34/44 → 29/44                 |
+| `wafDecision` 정확도         | 61/88 → 68/88        | 61/88 → 66/88                 |
+| `matchedRule` 정확도         | 84/88 → 82/88        | 68/88 → 70/88                 |
+| 대응이 전과 같은 사건        | 88/88                | 81/88                         |
+| 판단까지 모두 전과 같은 사건 | 69/88                | 49/88                         |
+
+- 달라진 판정이 하나 있다. "대응을 놓치지 않은 비율"은 저장된 것과 견주면 "개선"인데, 다시 잰 것과 견주면 차이가 +34.1%p이고 구간이 [-2.3, +66.0]%p라 "차이를 확인하지 못함"이다.
+- 서버를 새로 띄우면 같은 입력, 같은 `seed`에도 답이 달라진다. 한 서버에서 같은 순서로 다시 물은 [학습 분할 60건](../probe-agent-documents/README.md)은 모두 같았다. 까닭은 확인하지 않았다.
+- 그래서 한두 건 차이는 뜻이 없다. 새 순서는 한 번만 쟀으므로 51건도 다시 재면 조금 달라질 수 있다.
+
+### 이 측정으로 말할 수 없는 것
+
+- 로컬의 4비트 양자화 모델 하나에서 본 것이다. 다른 모델이나 vLLM에서도 문서를 앞에 두는 것이 나은지는 모른다.
+- 검증 분할은 그룹이 10개뿐이라 구간이 넓다. 고정 테스트 분할로는 재지 않았다.
 
 ## 남는 파일
 
-- `inputs/`: 사건마다 모델에 준 입력. `snapshot.txt`는 그때 근거 문서의 판이다.
+- `inputs/`: 사건마다 모델에 준 근거. 문서를 로그 뒤에 두던 때 만들어 로그가 먼저 있다. 지금의 `run.py`는 읽은 뒤 문서를 앞으로 옮긴다. `snapshot.txt`는 그때 근거 문서의 판이다.
 - `results/validation-*/`: 모델이 쓴 글자 그대로(`results.jsonl`), 호출마다의 토큰과 시간(`calls.jsonl`), 환경(`env.json`), 점수(`score.md`).
-- `results/compare-*.md`: 같은 사건끼리 견준 표. 기준은 `compare-search.md`가 검색을 끈 쪽, `compare-rules-*.md`가 A2다.
+- `results/compare-*.md`: 같은 사건끼리 견준 표. 기준은 `compare-search.md`와 `compare-search-documents-first.md`가 검색을 끈 쪽, `compare-order.md`가 문서를 로그 뒤에 둔 쪽, `compare-rules-*.md`가 A2다. 이름이 `-again`으로 끝나면 기준이 다시 잰 결과다.
 - `results/breakdown.json`: 점수표에 없는 것을 센 값(`breakdown.py`).
 - `results/instructions-check.json`: 지시문의 규칙을 정답과 견준 값(`check_instructions.py`).
 - `results/probe.json`, `results/prompt-cache.txt`: 서버의 동작을 확인한 값(`probe.py`)과 로그.

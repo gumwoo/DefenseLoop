@@ -4,7 +4,7 @@
 
 - 구현은 agent의 [`analysis.py`](../../services/agent/src/defenseloop_agent/analysis.py)(입력, 프롬프트, 답의 모양), [`instructions.md`](../../services/agent/src/defenseloop_agent/instructions.md)(지시문), [`model.py`](../../services/agent/src/defenseloop_agent/model.py)(모델 서버 호출), [`server.py`](../../services/agent/src/defenseloop_agent/server.py)(HTTP 서버)다. control-plane에서 부르는 쪽은 [`AgentAnalysisWorker`](../../services/control-plane/src/main/java/io/github/gumwoo/defenseloop/analysis/AgentAnalysisWorker.java)다.
 - 문서를 찾는 규칙은 [근거 문서 검색](evidence-search.md)에 있다.
-- 로컬 모델로 돌린 기록은 [`experiments/run-agent-v1-local`](../../experiments/run-agent-v1-local/README.md)에 있다.
+- 로컬 모델로 돌린 기록은 [`experiments/run-agent-v1-local`](../../experiments/run-agent-v1-local/README.md)에, 문서를 주는 방법을 바꿔 본 기록은 [`experiments/probe-agent-documents`](../../experiments/probe-agent-documents/README.md)에 있다.
 
 기본은 꺼져 있다. 켜는 방법은 [control-plane과 잇기](#control-plane과-잇기)에 있다. 끄면 사건은 `TRIAGED`에 머물거나, 켜 둔 [규칙으로 하는 분석](rule-analysis.md)이 답한다.
 
@@ -26,9 +26,10 @@
 | `incidentId` | 사건 ID                                                                            |
 | `assets`     | 영향 자산으로 고를 수 있는 ID                                                      |
 | `templates`  | 고를 수 있는 대응. 허용 템플릿과 `NO_ACTION`, `MANUAL_REQUIRED`                    |
-| `evidence`   | 근거의 `id`, `source`, `content`. WAF 로그가 먼저 오고 찾은 문서(`KNOWLEDGE`)가 뒤 |
+| `evidence`   | 근거의 `id`, `source`, `content`. 찾은 문서(`KNOWLEDGE`)가 먼저 오고 WAF 로그가 뒤 |
 
 - 인용할 수 있는 것은 모두 `evidence`에 ID와 함께 있다. ID가 없는 정보를 따로 주면 모델이 그것을 보고 판단하고도 출처를 적을 수 없다.
+- 문서를 로그 앞에 둔다. 처음에는 뒤에 뒀는데, 로컬 모델이 WAF를 통과한 공격을 이미 막은 것으로 답하고 `NO_ACTION`을 골랐다. 문서 대신 같은 길이의 상관없는 글을 넣어도 나빠졌고, 같은 문서를 앞으로 옮기니 통과한 공격에 `NO_ACTION`을 고르는 일이 없어졌다([학습 분할로 가린 기록](../../experiments/probe-agent-documents/README.md)). 통과한 것을 막은 것으로 읽는 일은 줄었지만 남아 있다. 왜 그런지는 모른다. 로컬의 4비트 모델 하나에서 본 것이라, 모델을 바꾸면 순서를 다시 견준다.
 - 검색을 끈 비교군은 같은 입력에서 `KNOWLEDGE`만 뺀다. 지시문은 같다.
 - 평가에서는 검색까지 끝난 입력을 파일로 한 번 만들고 모든 비교군이 그 파일을 읽는다. 비교군마다 다시 찾으면 문서가 달라졌는지부터 따져야 한다.
 
@@ -39,7 +40,7 @@
 - 모든 모델 비교군(A3~A5)에 똑같이 준다. 검색 문서에도 대응을 고르는 조건이 있어서, 지시문에 없으면 검색을 켠 쪽만 정답 규칙을 읽는다. 똑같이 주면 검색이 더하는 것은 주로 규칙과 앱 기능의 설명이다.
 - 그래서 모델 점수의 뜻은 "주어진 규칙을 사건에 맞게 적용하는 능력"이다. 규칙을 스스로 알아내는 능력이 아니다. A2(고정 규칙)와 견줄 때도 이것을 함께 적는다.
 - "내용 규칙에 걸려 통과한 공격은 앱 영향을 몰라도 차단"도 넣는다. 영향을 모른다는 이유로 넘기면 놓친 공격이 모두 사람에게 간다.
-- 라벨 기준서를 고치면 지시문과 검색하는 [대응 기준](../../services/agent/knowledge/response-guide.md)도 같은 PR에서 고친다. 글이 조금이라도 바뀌면 `prompt_version()`이 바뀐다. 점수를 견줄 때 이 값이 같은지 본다.
+- 라벨 기준서를 고치면 지시문과 검색하는 [대응 기준](../../services/agent/knowledge/response-guide.md)도 같은 PR에서 고친다. 지시문의 글이나 문서와 로그의 순서가 바뀌면 `prompt_version()`이 바뀐다. 점수를 견줄 때 이 값이 같은지 본다. 검색을 끈 쪽은 순서가 바뀌어도 읽는 글이 같지만 값은 함께 바뀐다.
 
 지시문의 규칙을 그대로 계산해 학습·검증 분할 383건의 정답과 견줬다([`check_instructions.py`](../../experiments/run-agent-v1-local/check_instructions.py), [결과](../../experiments/run-agent-v1-local/results/instructions-check.json)). 사건 유형, 앱 영향, 차단 범위, 핵심 흐름은 정답의 값을 넣었다. `wafDecision`, `matchedRule`, `riskLevel`은 모두 같았다. `templateId`는 25건이 달랐다. 모두 고르면 정상 요청이 막히거나 다른 방어가 사라져서 정답이 `MANUAL_REQUIRED`인 사건이다(기준서 6절 4번). 그 근거가 되는 기록을 모델에게 주지 않으므로 모델이 근거를 대고 맞힐 수 없다.
 
@@ -74,8 +75,8 @@
 
 OpenAI 호환 API의 `POST /v1/chat/completions`만 쓴다. 주소와 모델 이름, 키는 환경 변수(`MODEL_URL`, `MODEL_NAME`, `MODEL_API_KEY`)로 바꾼다. 로컬의 Ollama에서 클러스터의 [Model Gateway](model-gateway.md) 뒤 vLLM으로 옮길 수 있게 만들었다. vLLM으로는 아직 돌려 보지 않았다.
 
-- `temperature` 0, `seed` 고정. 그래도 답이 늘 같지는 않다. 학습 사건 네 건을 차례로 묻고 순서를 뒤집어 다시 물으니 한 건의 답이 달라졌다([확인한 결과](../../experiments/run-agent-v1-local/results/probe.json)의 `sameAnswerInReverseOrder`). 같은 순서로 다시 묻지는 않아 순서 때문인지는 모른다. 비교할 때는 두 쪽을 같은 순서로 묻는다.
-- 문맥 길이는 이 API로 정할 수 없다. Ollama에서는 모델에 `num_ctx`를 적어 둔다([`Modelfile`](../../experiments/run-agent-v1-local/Modelfile)). 넘치면 앞부분이 잘릴 수 있어, 받은 토큰 수(`prompt_tokens`)를 기록해 확인한다.
+- `temperature` 0, `seed` 고정. 그래도 답이 늘 같지는 않다. 한 서버에서 같은 순서로 다시 물으면 60건이 모두 같았지만, 묻는 순서를 뒤집거나 서버를 새로 띄우면 달라졌다. 서버를 새로 띄워 다시 잰 88건에서 대응이 바뀐 것은 검색을 끄면 0건, 문서를 로그 뒤에 두면 7건이다([다시 잰 기록](../../experiments/run-agent-v1-local/README.md#다시-재도-같은가)). 까닭은 확인하지 않았다. 비교할 때는 두 쪽을 한 서버에서 같은 순서로 묻는다.
+- 문맥 길이는 이 API로 정할 수 없다. Ollama에서는 모델에 `num_ctx`를 적어 둔다([`Modelfile`](../../experiments/run-agent-v1-local/Modelfile)). 입력이 문맥을 넘으면 Ollama 0.40.25는 자르지 않고 HTTP 400으로 거절한다([잰 기록](../../experiments/probe-agent-documents/README.md#로그가-많은-사건의-입력-길이)). 받은 토큰 수(`prompt_tokens`)도 기록한다.
 - Ollama 0.40.25는 지난 프롬프트의 계산 결과를 PC 메모리에 8GB까지 쌓아 둔다. 이 프롬프트는 큰 것이 하나에 600MiB쯤이고, 다섯 개가 쌓였을 때 2,371MiB였다. `LLAMA_ARG_CACHE_RAM=0`으로 띄우면 쌓지 않는다([기록](../../experiments/run-agent-v1-local/results/prompt-cache.txt)).
 - 라이브러리를 더하지 않고 표준 라이브러리로 부른다. 임베딩 서버를 부르는 방법과 같다.
 
@@ -146,8 +147,9 @@ DEFENSELOOP_ANALYSIS_AGENT_URL=http://127.0.0.1:8091 # control-plane을 띄울 �
 로컬의 Qwen3-4B(Q4_K_M)로 검증 분할 88건에 끝까지 답하는지 봤다. 수치와 한계는 [실험 기록](../../experiments/run-agent-v1-local/README.md)에 있다. 로컬 참고치라 비교군 점수로 쓰지 않는다.
 
 - 답은 모두 계약에 맞았다. 스키마로 모양을 강제한 채 쟀고, 강제하지 않은 답은 재지 않았다.
-- 검색을 켠 쪽이 끈 쪽보다 나빴다. 통과한 공격에 `NO_ACTION`을 고르는 일이 늘었다. 원인은 확인하지 않았고, 이 결과로 검색을 빼지는 않는다. 클러스터의 모델로 잴 때 다시 견준다.
-- 정상 요청을 모두 공격으로 답했고, 사람에게 넘기는 답을 한 번도 하지 않았다. 둘 다 지시문에 조건을 적었지만 이 모델은 따르지 않았다.
+- 문서를 로그 뒤에 두면 검색을 켠 쪽이 끈 쪽보다 나빴다. 통과한 공격에 `NO_ACTION`을 고르는 일이 늘었다. 앞으로 옮기니 템플릿 정확도가 34건에서 51건으로 올랐다.
+- 그래도 검색을 끈 쪽(47건)보다 낫다고는 할 수 없다. 차이가 오차 안이다. 클러스터의 모델로 잴 때 다시 견준다.
+- 정상 요청을 모두 공격으로 답했고, 사람에게 넘기는 답을 한 번도 하지 않았다. 순서를 바꿔도 그대로다. 둘 다 지시문에 조건을 적었지만 이 모델은 따르지 않았다. 통과했으면 차단, 막혔으면 `NO_ACTION`만 골라도 53건이 맞으니, 이 점수로 모델이 대응을 고를 줄 안다고 할 수 없다.
 
 control-plane, 에이전트, Ollama를 로컬에 함께 띄우고 학습 분할의 로그 하나로 사건을 만들어 네 경우를 한 번씩 봤다. DB는 Testcontainers로 띄웠고, kind와 vLLM으로는 하지 않았다.
 
@@ -162,4 +164,4 @@ control-plane, 에이전트, Ollama를 로컬에 함께 띄우고 학습 분할�
 - 사건을 다시 분석하면 앞서 붙인 문서도 인용할 수 있는 근거로 남아 있다. 검증기는 이번에 준 문서인지까지 가리지 않는다. 지금은 사건을 다시 `TRIAGED`로 옮기는 코드가 없다.
 - 막은 규칙을 관측으로 내리면 다른 공격이 통과하는 경우를 control-plane이 걸러 낼지. 위의 3건이 그렇다.
 - 정상 요청에 걸린 규칙 목록을 근거로 줄지. 주면 위의 22건을 모델이 맞힐 수 있지만 [`RulePlanner`](rule-planning.md)가 이미 하는 일이다.
-- 로그가 많은 사건. 학습·검증 사건은 로그가 3건 이하인데 운영 사건에는 20건까지 붙는다. 입력이 문맥 길이를 넘거나 답이 `max_tokens`에서 잘리는지 재지 않았다.
+- 로그가 많은 사건. 학습·검증 사건은 로그가 3건 이하인데 운영 사건에는 20건까지 붙는다. 문맥이 8192인 로컬 모델은 문서와 함께 보통 길이의 로그 10건까지는 받고 20건은 `MODEL_MAX_INPUT_CHARS`에 걸려 규칙으로 간다([입력 길이](../../experiments/probe-agent-documents/README.md#로그가-많은-사건의-입력-길이)). 이런 사건에 모델이 얼마나 맞게 답하는지는 재지 않았다.

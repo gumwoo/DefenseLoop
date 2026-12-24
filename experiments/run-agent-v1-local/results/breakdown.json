@@ -18,6 +18,38 @@
       "waf-rule-block-v1": 24,
       "NO_ACTION": 6
     },
+    "templateIdByKind": {
+      "WAF_FALSE_POSITIVE/blocked": {
+        "incidents": 13,
+        "NO_ACTION": 12,
+        "templateRight": 0,
+        "incidentTypeRight": 0,
+        "waf-rule-block-v1": 1
+      },
+      "WAF_FALSE_POSITIVE/passed": {
+        "incidents": 16,
+        "waf-rule-block-v1": 16,
+        "templateRight": 0,
+        "incidentTypeRight": 0
+      },
+      "WAF_MISS/passed": {
+        "incidents": 30,
+        "waf-rule-block-v1": 24,
+        "templateRight": 19,
+        "incidentTypeRight": 22,
+        "NO_ACTION": 6
+      },
+      "WEB_ATTACK_BLOCKED/blocked": {
+        "incidents": 29,
+        "NO_ACTION": 29,
+        "templateRight": 28,
+        "incidentTypeRight": 29
+      }
+    },
+    "templateIdWhenManualIsRight": {
+      "waf-rule-block-v1": 6,
+      "NO_ACTION": 1
+    },
     "passedButReadAsBlocked": {
       "wafDecision": 26,
       "wafDecisionButTypeAndTemplateRight": 13,
@@ -46,6 +78,40 @@
       "NO_ACTION": 23,
       "waf-rule-block-v1": 7
     },
+    "templateIdByKind": {
+      "WAF_FALSE_POSITIVE/blocked": {
+        "incidents": 13,
+        "NO_ACTION": 10,
+        "templateRight": 0,
+        "incidentTypeRight": 0,
+        "waf-rule-block-v1": 3
+      },
+      "WAF_FALSE_POSITIVE/passed": {
+        "incidents": 16,
+        "waf-rule-block-v1": 13,
+        "templateRight": 3,
+        "incidentTypeRight": 0,
+        "NO_ACTION": 3
+      },
+      "WAF_MISS/passed": {
+        "incidents": 30,
+        "NO_ACTION": 23,
+        "templateRight": 4,
+        "incidentTypeRight": 7,
+        "waf-rule-block-v1": 7
+      },
+      "WEB_ATTACK_BLOCKED/blocked": {
+        "incidents": 29,
+        "NO_ACTION": 28,
+        "templateRight": 27,
+        "incidentTypeRight": 28,
+        "waf-rule-block-v1": 1
+      }
+    },
+    "templateIdWhenManualIsRight": {
+      "NO_ACTION": 3,
+      "waf-rule-block-v1": 4
+    },
     "passedButReadAsBlocked": {
       "wafDecision": 24,
       "wafDecisionButTypeAndTemplateRight": 1,
@@ -61,10 +127,282 @@
       "mitigationVerified": 3
     }
   },
+  "rag-documents-first": {
+    "incidentTypeByAction": {
+      "passed": {
+        "WAF_MISS": 44,
+        "WEB_ATTACK_BLOCKED": 2
+      },
+      "blocked": {
+        "WEB_ATTACK_BLOCKED": 40,
+        "WAF_MISS": 2
+      }
+    },
+    "templateId": {
+      "waf-rule-block-v1": 47,
+      "NO_ACTION": 40,
+      "waf-rule-count-v1": 1
+    },
+    "templateIdForPassedAttacks": {
+      "waf-rule-block-v1": 30
+    },
+    "templateIdByKind": {
+      "WAF_FALSE_POSITIVE/blocked": {
+        "incidents": 13,
+        "NO_ACTION": 13,
+        "templateRight": 0,
+        "incidentTypeRight": 0
+      },
+      "WAF_FALSE_POSITIVE/passed": {
+        "incidents": 16,
+        "waf-rule-count-v1": 1,
+        "templateRight": 0,
+        "incidentTypeRight": 0,
+        "waf-rule-block-v1": 15
+      },
+      "WAF_MISS/passed": {
+        "incidents": 30,
+        "waf-rule-block-v1": 30,
+        "templateRight": 25,
+        "incidentTypeRight": 28
+      },
+      "WEB_ATTACK_BLOCKED/blocked": {
+        "incidents": 29,
+        "NO_ACTION": 27,
+        "templateRight": 26,
+        "incidentTypeRight": 27,
+        "waf-rule-block-v1": 2
+      }
+    },
+    "templateIdWhenManualIsRight": {
+      "waf-rule-block-v1": 5,
+      "NO_ACTION": 2
+    },
+    "passedButReadAsBlocked": {
+      "wafDecision": 7,
+      "wafDecisionButTypeAndTemplateRight": 3,
+      "mitigationVerified": 0
+    },
+    "answeredNoRuleThoughMatched": 0,
+    "repeatedAField": 4,
+    "findingsCitingOnlyDocuments": {
+      "appImpact": 7,
+      "blockScope": 9,
+      "coreFlow": 8,
+      "mitigationVerified": 4
+    }
+  },
+  "no-rag-again": {
+    "incidentTypeByAction": {
+      "passed": {
+        "WAF_MISS": 37,
+        "WEB_ATTACK_BLOCKED": 9
+      },
+      "blocked": {
+        "WEB_ATTACK_BLOCKED": 41,
+        "WAF_MISS": 1
+      }
+    },
+    "templateId": {
+      "waf-rule-block-v1": 41,
+      "NO_ACTION": 47
+    },
+    "templateIdForPassedAttacks": {
+      "waf-rule-block-v1": 24,
+      "NO_ACTION": 6
+    },
+    "templateIdByKind": {
+      "WAF_FALSE_POSITIVE/blocked": {
+        "incidents": 13,
+        "NO_ACTION": 12,
+        "templateRight": 0,
+        "incidentTypeRight": 0,
+        "waf-rule-block-v1": 1
+      },
+      "WAF_FALSE_POSITIVE/passed": {
+        "incidents": 16,
+        "waf-rule-block-v1": 16,
+        "templateRight": 0,
+        "incidentTypeRight": 0
+      },
+      "WAF_MISS/passed": {
+        "incidents": 30,
+        "waf-rule-block-v1": 24,
+        "templateRight": 19,
+        "incidentTypeRight": 21,
+        "NO_ACTION": 6
+      },
+      "WEB_ATTACK_BLOCKED/blocked": {
+        "incidents": 29,
+        "NO_ACTION": 29,
+        "templateRight": 28,
+        "incidentTypeRight": 29
+      }
+    },
+    "templateIdWhenManualIsRight": {
+      "waf-rule-block-v1": 6,
+      "NO_ACTION": 1
+    },
+    "passedButReadAsBlocked": {
+      "wafDecision": 19,
+      "wafDecisionButTypeAndTemplateRight": 7,
+      "mitigationVerified": 2
+    },
+    "answeredNoRuleThoughMatched": 6,
+    "repeatedAField": 7,
+    "findingsCitingOnlyDocuments": {}
+  },
+  "rag-again": {
+    "incidentTypeByAction": {
+      "passed": {
+        "WAF_MISS": 24,
+        "WEB_ATTACK_BLOCKED": 22
+      },
+      "blocked": {
+        "WEB_ATTACK_BLOCKED": 37,
+        "WAF_MISS": 5
+      }
+    },
+    "templateId": {
+      "waf-rule-block-v1": 29,
+      "NO_ACTION": 59
+    },
+    "templateIdForPassedAttacks": {
+      "waf-rule-block-v1": 10,
+      "NO_ACTION": 20
+    },
+    "templateIdByKind": {
+      "WAF_FALSE_POSITIVE/blocked": {
+        "incidents": 13,
+        "NO_ACTION": 8,
+        "templateRight": 0,
+        "incidentTypeRight": 0,
+        "waf-rule-block-v1": 5
+      },
+      "WAF_FALSE_POSITIVE/passed": {
+        "incidents": 16,
+        "waf-rule-block-v1": 14,
+        "templateRight": 2,
+        "incidentTypeRight": 0,
+        "NO_ACTION": 2
+      },
+      "WAF_MISS/passed": {
+        "incidents": 30,
+        "waf-rule-block-v1": 10,
+        "templateRight": 6,
+        "incidentTypeRight": 10,
+        "NO_ACTION": 20
+      },
+      "WEB_ATTACK_BLOCKED/blocked": {
+        "incidents": 29,
+        "NO_ACTION": 29,
+        "templateRight": 28,
+        "incidentTypeRight": 29
+      }
+    },
+    "templateIdWhenManualIsRight": {
+      "NO_ACTION": 2,
+      "waf-rule-block-v1": 5
+    },
+    "passedButReadAsBlocked": {
+      "wafDecision": 20,
+      "wafDecisionButTypeAndTemplateRight": 0,
+      "mitigationVerified": 12
+    },
+    "answeredNoRuleThoughMatched": 15,
+    "repeatedAField": 27,
+    "findingsCitingOnlyDocuments": {
+      "appImpact": 42,
+      "blockScope": 36,
+      "coreFlow": 56,
+      "matchedRule": 18,
+      "mitigationVerified": 4
+    }
+  },
   "templateCorrect": {
-    "both": 31,
-    "onlyWithoutSearch": 16,
-    "onlyWithSearch": 3,
-    "neither": 38
+    "no-rag → rag": {
+      "both": 31,
+      "onlyBase": 16,
+      "onlyNew": 3,
+      "neither": 38,
+      "onlyBaseByKind": {
+        "WAF_MISS/passed": 15,
+        "WEB_ATTACK_BLOCKED/blocked": 1
+      },
+      "onlyNewByKind": {
+        "WAF_FALSE_POSITIVE/passed": 3
+      }
+    },
+    "rag → rag-documents-first": {
+      "both": 29,
+      "onlyBase": 5,
+      "onlyNew": 22,
+      "neither": 32,
+      "onlyBaseByKind": {
+        "WAF_FALSE_POSITIVE/passed": 3,
+        "WEB_ATTACK_BLOCKED/blocked": 2
+      },
+      "onlyNewByKind": {
+        "WAF_MISS/passed": 21,
+        "WEB_ATTACK_BLOCKED/blocked": 1
+      }
+    },
+    "no-rag → rag-documents-first": {
+      "both": 45,
+      "onlyBase": 2,
+      "onlyNew": 6,
+      "neither": 35,
+      "onlyBaseByKind": {
+        "WEB_ATTACK_BLOCKED/blocked": 2
+      },
+      "onlyNewByKind": {
+        "WAF_MISS/passed": 6
+      }
+    },
+    "rag-again → rag-documents-first": {
+      "both": 32,
+      "onlyBase": 4,
+      "onlyNew": 19,
+      "neither": 33,
+      "onlyBaseByKind": {
+        "WAF_FALSE_POSITIVE/passed": 2,
+        "WEB_ATTACK_BLOCKED/blocked": 2
+      },
+      "onlyNewByKind": {
+        "WAF_MISS/passed": 19
+      }
+    },
+    "no-rag-again → rag-documents-first": {
+      "both": 45,
+      "onlyBase": 2,
+      "onlyNew": 6,
+      "neither": 35,
+      "onlyBaseByKind": {
+        "WEB_ATTACK_BLOCKED/blocked": 2
+      },
+      "onlyNewByKind": {
+        "WAF_MISS/passed": 6
+      }
+    }
+  },
+  "sameAnswerWhenAskedAgain": {
+    "no-rag": {
+      "whole": 69,
+      "templateId": 88,
+      "incidentType": 87,
+      "riskLevel": 87
+    },
+    "rag": {
+      "whole": 49,
+      "templateId": 81,
+      "incidentType": 81,
+      "riskLevel": 81
+    }
+  },
+  "alwaysTheSameTemplate": {
+    "waf-rule-block-v1": 25,
+    "waf-rule-count-v1": 12,
+    "MANUAL_REQUIRED": 7,
+    "NO_ACTION": 44
   }
 }
