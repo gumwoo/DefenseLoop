@@ -6,15 +6,21 @@
 
 import json
 from collections import Counter
-from itertools import combinations
 from pathlib import Path
 from typing import Any
 
 HERE = Path(__file__).parent
 GOLDEN = HERE.parents[1] / "eval/golden-v1/main"
 BLOCKED = ("content", "policy", "mixed", "other")
-# 검색을 끔, 문서를 로그 뒤에 둠, 문서를 로그 앞에 둠
-GROUPS = ("no-rag", "rag", "rag-documents-first")
+# 검색을 끔, 문서를 로그 뒤에 둠, 문서를 로그 앞에 둠. again은 앞의 둘을 새 순서와 같은 서버에서 다시 잰 것이다
+GROUPS = ("no-rag", "rag", "rag-documents-first", "no-rag-again", "rag-again")
+PAIRS = (
+    ("no-rag", "rag"),
+    ("rag", "rag-documents-first"),
+    ("no-rag", "rag-documents-first"),
+    ("rag-again", "rag-documents-first"),
+    ("no-rag-again", "rag-documents-first"),
+)
 
 
 def rows(path: Path) -> list[dict[str, Any]]:
@@ -27,6 +33,8 @@ def main() -> None:
     logs = {row["id"]: json.loads(row["content"]) for row in rows(GOLDEN / "evidence.jsonl")}
     result: dict[str, Any] = {}
     correct: dict[str, set[str]] = {}
+    answers: dict[str, dict[str, dict[str, Any]]] = {}
+    kind_of: dict[str, str] = {}
     for group in GROUPS:
         types: dict[str, Counter[str]] = {"passed": Counter(), "blocked": Counter()}
         templates: Counter[str] = Counter()
@@ -37,8 +45,10 @@ def main() -> None:
         manual: Counter[str] = Counter()  # 사람에게 넘기는 것이 정답인 사건에 고른 대응
         no_rule = repeated = 0
         correct[group] = set()
+        answers[group] = {}
         for row in rows(HERE / f"results/validation-{group}/results.jsonl"):
             answer, truth = json.loads(row["output"]), truths[row["incidentId"]]
+            answers[group][row["incidentId"]] = answer
             given = set(truth["evidenceIds"])
             passed = all(logs[id_]["action"] == "ALLOW" for id_ in given)
             types["passed" if passed else "blocked"][answer["incidentType"]] += 1
@@ -52,7 +62,8 @@ def main() -> None:
                 if truth["incidentType"] == "WAF_MISS":
                     missed[answer["templateId"]] += 1
             templates[answer["templateId"]] += 1
-            kind = kinds.setdefault(f"{truth['incidentType']}/{'passed' if passed else 'blocked'}", Counter())
+            kind_of[row["incidentId"]] = f"{truth['incidentType']}/{'passed' if passed else 'blocked'}"
+            kind = kinds.setdefault(kind_of[row["incidentId"]], Counter())
             kind.update({"incidents": 1, answer["templateId"]: 1})
             kind["templateRight"] += answer["templateId"] in truth["templateIds"]
             kind["incidentTypeRight"] += answer["incidentType"] == truth["incidentType"]
@@ -84,8 +95,21 @@ def main() -> None:
             "onlyBase": len(correct[base] - correct[new]),
             "onlyNew": len(correct[new] - correct[base]),
             "neither": len(truths) - len(correct[base] | correct[new]),
+            "onlyBaseByKind": Counter(kind_of[id_] for id_ in sorted(correct[base] - correct[new])),
+            "onlyNewByKind": Counter(kind_of[id_] for id_ in sorted(correct[new] - correct[base])),
         }
-        for base, new in combinations(GROUPS, 2)
+        for base, new in PAIRS
+    }
+    # 같은 것을 다른 서버에서 다시 물었을 때 답이 같은 사건의 수
+    result["sameAnswerWhenAskedAgain"] = {
+        group: {
+            "whole": sum(answers[group][id_] == answers[f"{group}-again"][id_] for id_ in truths),
+            **{
+                key: sum(answers[group][id_][key] == answers[f"{group}-again"][id_][key] for id_ in truths)
+                for key in ("templateId", "incidentType", "riskLevel")
+            },
+        }
+        for group in ("no-rag", "rag")
     }
     # 사건을 보지 않고 늘 같은 대응을 골랐을 때 맞는 수
     result["alwaysTheSameTemplate"] = Counter(id_ for truth in truths.values() for id_ in truth["templateIds"])
