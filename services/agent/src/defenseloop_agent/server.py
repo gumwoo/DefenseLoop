@@ -127,7 +127,7 @@ def main() -> None:
     uvicorn.run(
         app(configured()),
         host=os.environ.get("AGENT_HOST", "127.0.0.1"),
-        port=int(os.environ.get("AGENT_PORT", "8090")),
+        port=int(os.environ.get("AGENT_PORT", "8091")),
     )
 
 

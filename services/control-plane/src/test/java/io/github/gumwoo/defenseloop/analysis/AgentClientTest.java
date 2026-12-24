@@ -53,6 +53,29 @@ class AgentClientTest {
         }
     }
 
+    /** 앱이 꺼지는 중인지 워커가 알 수 있어야 한다. 본문을 받다 끊겨도 표시가 남는지 본다. */
+    @Test
+    void interruptWhileReadingTheBodyIsNotSwallowed() {
+        Thread caller = Thread.currentThread();
+        HttpServer server = LoopbackServer.start(exchange -> {
+            exchange.sendResponseHeaders(200, 0);
+            exchange.getResponseBody().write('{');
+            exchange.getResponseBody().flush();
+            try {
+                Thread.sleep(300); // 헤더를 읽고 본문을 기다리게 된 뒤에 끊는다.
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
+            caller.interrupt();
+        });
+        try {
+            assertThat(ask(server, Duration.ofSeconds(5))).isEqualTo(UNREACHABLE);
+        } finally {
+            assertThat(Thread.interrupted()).isTrue();
+            server.stop(0);
+        }
+    }
+
     @Test
     void doesNotOfferHttp2() {
         AtomicReference<Headers> headers = new AtomicReference<>();

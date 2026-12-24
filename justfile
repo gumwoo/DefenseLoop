@@ -159,7 +159,7 @@ knowledge-crs:
     MSYS_NO_PATHCONV=1 docker run --rm --entrypoint tar "$image" -C /opt/coraza/owasp-crs -cf - rules \
       | uv run --project {{agent}} python -m defenseloop_agent.crs_rules "$version" {{agent}}/knowledge/crs-rules.jsonl
 
-# 분석 에이전트를 띄운다(127.0.0.1:8090). MODEL_NAME, MODEL_MAX_INPUT_CHARS와, 문서를 찾으려면 DATABASE_URL이 필요하다
+# 분석 에이전트를 띄운다(127.0.0.1:8091). MODEL_NAME, MODEL_MAX_INPUT_CHARS와, 문서를 찾으려면 DATABASE_URL이 필요하다
 agent-serve:
     uv run --project {{agent}} python -m defenseloop_agent.server
 

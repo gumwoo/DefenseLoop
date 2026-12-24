@@ -234,7 +234,7 @@ class AgentAnalysisWorkerTest {
                         new Call(2, "NO_ANSWER", "MODEL_TIMEOUT", null),
                         new Call(3, "NO_ANSWER", "MODEL_TIMEOUT", null));
         assertThat(jobsOf(incident)).containsExactly("FAILED gave up after 3 attempts");
-        assertAnalyzedByRules(incident, "3번 물었지만 에이전트의 답을 받지 못함");
+        assertAnalyzedByRules(incident, "3번 시도했지만 에이전트의 분석을 마치지 못함");
     }
 
     @Test
@@ -246,7 +246,7 @@ class AgentAnalysisWorkerTest {
 
         assertThat(asked).isEmpty();
         assertThat(callsOf(incident)).isEmpty();
-        assertAnalyzedByRules(incident, "3번 물었지만 에이전트의 답을 받지 못함");
+        assertAnalyzedByRules(incident, "3번 시도했지만 에이전트의 분석을 마치지 못함");
     }
 
     /** 모델이 멈춰 있으면 밀린 사건의 시도를 기다리는 동안 아무 사건도 끝나지 않는다. */
@@ -293,7 +293,7 @@ class AgentAnalysisWorkerTest {
 
         worker.poll();
 
-        assertAnalyzedByRules(exhausted, "3번 물었지만 에이전트의 답을 받지 못함");
+        assertAnalyzedByRules(exhausted, "3번 시도했지만 에이전트의 분석을 마치지 못함");
     }
 
     @ParameterizedTest

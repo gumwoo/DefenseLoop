@@ -22,7 +22,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 
 class AgentConfigurationTest {
 
-    private static final String URL = "defenseloop.analysis.agent.url=http://127.0.0.1:8090";
+    private static final String URL = "defenseloop.analysis.agent.url=http://127.0.0.1:8091";
 
     private final ApplicationContextRunner context = new ApplicationContextRunner()
             .withUserConfiguration(AgentConfiguration.class)
@@ -48,10 +48,10 @@ class AgentConfigurationTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"", "127.0.0.1", "/analyze"})
+    @ValueSource(strings = {"", "127.0.0.1", "/analyze", "ftp://127.0.0.1"})
     void doesNotStartWithAnAddressItCannotCall(String url) {
         context.withPropertyValues("defenseloop.analysis.agent.url=" + url)
-                .run(app -> assertThat(app).getFailure().rootCause().hasMessageContaining("must be an absolute URL"));
+                .run(app -> assertThat(app).getFailure().rootCause().hasMessageContaining("must be an http(s) URL"));
     }
 
     /** 큐가 받지 않는 lease로 뜨면 아무 사건도 가져가지 못한다. */

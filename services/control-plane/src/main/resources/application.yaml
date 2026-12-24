@@ -17,7 +17,7 @@ defenseloop:
     rules:
       # 분석을 기다리는 사건을 AI 없이 정해 둔 규칙으로 분석한다(docs/design/rule-analysis.md). 환경 변수 DEFENSELOOP_ANALYSIS_RULES_ENABLED=true로 켠다.
       enabled: false
-    # 규칙 대신 분석 에이전트에게 묻는다(docs/design/analysis-agent.md). 환경 변수 DEFENSELOOP_ANALYSIS_AGENT_URL=http://127.0.0.1:8090으로 켠다.
+    # 규칙 대신 분석 에이전트에게 묻는다(docs/design/analysis-agent.md). 환경 변수 DEFENSELOOP_ANALYSIS_AGENT_URL=http://127.0.0.1:8091으로 켠다.
     # 둘을 함께 켜면 시작하지 않는다. 에이전트가 끝내 답하지 못한 사건은 규칙으로 분석한다.
   collector:
     # KEV·EPSS·CVE List·NVD를 인터넷에서 받는다(docs/design/vulnerability-collector.md). NVD 키는 환경 변수 NVD_API_KEY로만 받는다.

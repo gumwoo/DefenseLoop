@@ -7,6 +7,7 @@ import io.github.gumwoo.defenseloop.jobs.JobQueue;
 import io.github.gumwoo.defenseloop.validation.PlanValidator;
 import java.net.URI;
 import java.time.Duration;
+import java.util.Set;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.boot.context.properties.ConfigurationProperties;
@@ -39,7 +40,10 @@ class AgentConfiguration {
 
         Properties {
             Assert.isTrue(
-                    url != null && url.getHost() != null, "defenseloop.analysis.agent.url must be an absolute URL");
+                    url != null
+                            && url.getHost() != null
+                            && Set.of("http", "https").contains(url.getScheme()),
+                    "defenseloop.analysis.agent.url must be an http(s) URL");
             Assert.isTrue(interval.isPositive(), "defenseloop.analysis.agent.interval must be positive");
             Assert.isTrue(timeout.isPositive(), "defenseloop.analysis.agent.timeout must be positive");
             Assert.isTrue(lease.toSeconds() >= 1, "defenseloop.analysis.agent.lease must be at least 1s");

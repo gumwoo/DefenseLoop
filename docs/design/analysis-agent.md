@@ -2,7 +2,7 @@
 
 사건 하나와 근거를 받아 모델에게 한 번 묻고, 모델이 쓴 글자를 그대로 돌려주는 규칙이다. 답을 믿을지는 여기서 정하지 않는다. 지금 있는 [검증기](plan-validation.md)가 정한다.
 
-- 구현은 agent의 [`analysis.py`](../../services/agent/src/defenseloop_agent/analysis.py)(입력, 프롬프트, 답의 모양), [`instructions.md`](../../services/agent/src/defenseloop_agent/instructions.md)(지시문), [`model.py`](../../services/agent/src/defenseloop_agent/model.py)(모델 서버 호출), [`server.py`](../../services/agent/src/defenseloop_agent/server.py)(HTTP 서버)다. 부르는 쪽은 control-plane의 [`AgentAnalysisWorker`](../../services/control-plane/src/main/java/io/github/gumwoo/defenseloop/analysis/AgentAnalysisWorker.java)다.
+- 구현은 agent의 [`analysis.py`](../../services/agent/src/defenseloop_agent/analysis.py)(입력, 프롬프트, 답의 모양), [`instructions.md`](../../services/agent/src/defenseloop_agent/instructions.md)(지시문), [`model.py`](../../services/agent/src/defenseloop_agent/model.py)(모델 서버 호출), [`server.py`](../../services/agent/src/defenseloop_agent/server.py)(HTTP 서버)다. control-plane에서 부르는 쪽은 [`AgentAnalysisWorker`](../../services/control-plane/src/main/java/io/github/gumwoo/defenseloop/analysis/AgentAnalysisWorker.java)다.
 - 문서를 찾는 규칙은 [근거 문서 검색](evidence-search.md)에 있다.
 - 로컬 모델로 돌린 기록은 [`experiments/run-agent-v1-local`](../../experiments/run-agent-v1-local/README.md)에 있다.
 
@@ -81,12 +81,12 @@ OpenAI 호환 API의 `POST /v1/chat/completions`만 쓴다. 주소와 모델 이
 
 ## control-plane과 잇기
 
-control-plane의 워커가 분석을 기다리는 사건(`TRIAGED`)을 가져가 에이전트를 HTTP로 한 번 부른다. 에이전트는 상태를 갖지 않고 사건을 쓰지 않는다. 주고받는 형식은 `contracts/`의 [`analysis-request`](../../contracts/analysis-request.schema.json), [`analysis-response`](../../contracts/analysis-response.schema.json), [`analysis-failure`](../../contracts/analysis-failure.schema.json)다. 두 언어의 테스트가 같은 예시 파일(`contracts/examples/`)을 읽는다.
+control-plane의 워커가 분석을 기다리는 사건(`TRIAGED`)을 가져가 에이전트를 HTTP로 한 번 부른다. 에이전트는 상태를 갖지 않고 사건을 쓰지 않는다. 주고받는 형식은 `contracts/`의 [`analysis-request`](../../contracts/analysis-request.schema.json), [`analysis-response`](../../contracts/analysis-response.schema.json), [`analysis-failure`](../../contracts/analysis-failure.schema.json)다. 응답과 실패의 예시 파일(`contracts/examples/`)은 두 언어의 테스트가 함께 읽는다. control-plane이 보내는 요청은 테스트가 스키마로 검사한다.
 
 ```bash
 export MODEL_NAME=... MODEL_MAX_INPUT_CHARS=... DATABASE_URL=postgresql://...
 just agent-serve
-DEFENSELOOP_ANALYSIS_AGENT_URL=http://127.0.0.1:8090 # control-plane을 띄울 때 준다
+DEFENSELOOP_ANALYSIS_AGENT_URL=http://127.0.0.1:8091 # control-plane을 띄울 때 준다
 ```
 
 `analysis.rules.enabled`와 함께 켜면 control-plane이 시작하지 않는다. 둘 다 `TRIAGED`를 가져가는데 규칙 쪽이 거의 늘 먼저 끝나, 켜 둔 에이전트가 조용히 안 쓰이기 때문이다.
@@ -103,7 +103,7 @@ DEFENSELOOP_ANALYSIS_AGENT_URL=http://127.0.0.1:8090 # control-plane을 띄울 �
 - 답을 받지 못한 이유는 정해 둔 코드로만 적는다. 모델이나 요청을 보낸 사람이 쓴 글이 기록에 들어가지 않는다.
 - 검색을 켰을 때 로그에 메서드나 경로가 없으면 문서를 찾을 말을 만들 수 없어 422로 답한다. 로그 여러 건 가운데 하나만 그래도 같다.
 - 문서를 찾는 데 실패하면 문서 없이 묻지 않고 503으로 답한다. 조용히 빠지면 검색을 켠 결과와 끈 결과가 섞인다. 끄려면 `KNOWLEDGE_SEARCH=off`로 띄운다.
-- 입력이 `MODEL_MAX_INPUT_CHARS`를 넘으면 자르지 않고 422로 답한다. 로그의 쿼리에는 길이 제한이 없어서, 요청을 보내는 사람이 입력을 길게 만들 수 있다. 잘린 로그로 판단하면 공격이 잘린 쪽에 있을 수 있다. 토큰이 아니라 글자를 센다. 토크나이저가 없고 [Model Gateway](model-gateway.md)는 `/tokenize`를 열지 않는다.
+- 입력이 `MODEL_MAX_INPUT_CHARS`를 넘으면 자르지 않고 422로 답한다. 기본값은 없다. 모델의 문맥 길이에서 답의 몫(`max_tokens` 1024)을 뺀 토큰에 맞춘다. 문맥이 8192인 로컬 모델은 13000으로 띄운다. 로그의 쿼리에는 길이 제한이 없어서, 요청을 보내는 사람이 입력을 길게 만들 수 있다. 잘린 로그로 판단하면 공격이 잘린 쪽에 있을 수 있다. 토큰이 아니라 글자를 센다. 토크나이저가 없고 [Model Gateway](model-gateway.md)는 `/tokenize`를 열지 않는다.
 - 인증이 없다. 기본으로 `127.0.0.1`에만 연다. 클러스터에서는 NetworkPolicy로 control-plane에서만 받는다. 에이전트가 거짓 답을 해도 control-plane은 모델 출력으로만 다룬다.
 
 ### 워커가 지키는 것
@@ -124,6 +124,7 @@ DEFENSELOOP_ANALYSIS_AGENT_URL=http://127.0.0.1:8090 # control-plane을 띄울 �
 - 작업을 실패로 끝내는 것과 규칙 분석은 한 트랜잭션이다.
 - 시도를 다 쓴 작업을 새 작업보다 먼저 처리한다. 적용 워커와 반대다. 모델 서버가 멈춰 있으면 시도 하나가 최대 180초라, 밀린 사건의 시도가 모두 끝날 때까지 아무 사건도 규칙 분석으로 가지 못한다.
 - 넘기는 일 자체가 실패하면 경고를 남기고 다음에 다시 한다. 그동안 새 작업은 계속 처리하지만, 시도를 다 쓴 다른 작업은 뒤에서 기다린다. 큐가 가장 오래된 것부터 하나씩 주기 때문이다.
+- 에이전트가 꺼져 있어 바로 실패하면 세 번을 다 쓰는 데 1분 반쯤 걸린다(lease 30초와 찾는 간격 5초로 계산한 값이고 재지 않았다). 에이전트를 그보다 오래 내렸다 올리면 그동안의 사건은 규칙으로 분석된다.
 - 모델이 살아난 뒤 다시 분석하지는 않는다. 키나 모델 이름을 잘못 넣어도 그동안의 사건은 규칙 분석으로 끝난다.
 
 ### 기다리는 시간
@@ -147,6 +148,12 @@ DEFENSELOOP_ANALYSIS_AGENT_URL=http://127.0.0.1:8090 # control-plane을 띄울 �
 - 답은 모두 계약에 맞았다. 스키마로 모양을 강제한 채 쟀고, 강제하지 않은 답은 재지 않았다.
 - 검색을 켠 쪽이 끈 쪽보다 나빴다. 통과한 공격에 `NO_ACTION`을 고르는 일이 늘었다. 원인은 확인하지 않았고, 이 결과로 검색을 빼지는 않는다. 클러스터의 모델로 잴 때 다시 견준다.
 - 정상 요청을 모두 공격으로 답했고, 사람에게 넘기는 답을 한 번도 하지 않았다. 둘 다 지시문에 조건을 적었지만 이 모델은 따르지 않았다.
+
+control-plane, 에이전트, Ollama를 로컬에 함께 띄우고 학습 분할의 로그 하나로 사건을 만들어 네 경우를 한 번씩 봤다. DB는 Testcontainers로 띄웠고, kind와 vLLM으로는 하지 않았다.
+
+- 검색을 켰을 때와 껐을 때 모두 모델의 답이 검증을 거쳐 저장됐다. 켰을 때는 찾은 문서가 사건의 근거로 붙었다.
+- 로그가 너무 길면 모델에게 묻지 않고 바로 규칙으로 분석했다.
+- 에이전트를 끄면 세 번 시도한 뒤 규칙으로 분석했다.
 
 ## 남은 일
 

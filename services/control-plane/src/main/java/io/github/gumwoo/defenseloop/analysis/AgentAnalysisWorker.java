@@ -224,7 +224,7 @@ class AgentAnalysisWorker implements AutoCloseable {
     private void giveUp(ClaimedJob job) {
         LockedIncident incident = lock(job);
         if (jobs.failExhausted(job.lease()) && isWaitingFor(job, incident)) {
-            String attempts = job.lease().attempt() + "번 물었지만 에이전트의 답을 받지 못함";
+            String attempts = job.lease().attempt() + "번 시도했지만 에이전트의 분석을 마치지 못함";
             analyzeByRules(job, incident, attempts);
         }
     }
