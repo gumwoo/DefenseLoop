@@ -1,0 +1,88 @@
+# WAF 로그를 읽어 사건을 만든다. lab의 Pod 로그만 읽는 계정을 쓴다.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: log-collector
+  namespace: defenseloop
+  labels:
+    app: log-collector
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: log-collector
+  template:
+    metadata:
+      labels:
+        app: log-collector
+        database: client
+    spec:
+      serviceAccountName: waf-log-reader
+      automountServiceAccountToken: true
+      enableServiceLinks: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: app
+          image: defenseloop/control-plane:local
+          imagePullPolicy: Never
+          env:
+            - name: SPRING_PROFILES_ACTIVE
+              value: log-collector
+            - name: DB_URL
+              value: jdbc:postgresql://postgres:5432/defenseloop
+            - name: DB_USERNAME
+              value: defenseloop_log_collector
+            - name: DB_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: db-log-collector
+                  key: password
+          ports:
+            - name: http
+              containerPort: 8080
+          # 처음 띄울 때는 스키마가 올라올 때까지 2분을 기다린다(docs/design/process-roles.md).
+          startupProbe:
+            httpGet:
+              path: /actuator/health
+              port: http
+            periodSeconds: 5
+            failureThreshold: 48
+          readinessProbe:
+            httpGet:
+              path: /actuator/health/readiness
+              port: http
+            periodSeconds: 5
+          livenessProbe:
+            httpGet:
+              path: /actuator/health/liveness
+              port: http
+            periodSeconds: 10
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          # kind에서 사건 셋을 처리하는 동안 잰 최대는 276MiB다(experiments/run-local-roles). 로그가 몰릴 때는 재지 않았다.
+          resources:
+            requests:
+              cpu: 100m
+              memory: 320Mi
+            limits:
+              memory: 512Mi
+          volumeMounts:
+            - name: config
+              mountPath: /app/config
+              readOnly: true
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: config
+          configMap:
+            name: log-collector
+        - name: tmp
+          emptyDir: {}

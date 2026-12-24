@@ -180,7 +180,7 @@
 - **이유**
   - 안전: executor 서비스 계정을 WAF / GitOps(S2를 할 때) / NetworkPolicy로 나누고 각각 다른 권한을 준다. Pod 하나에는 서비스 계정을 하나만 붙일 수 있으므로 실행기도 셋을 각각 다른 Pod로 띄운다. 지금 코드에 있는 것은 WAF executor(AWS WAF, Coraza)뿐이다. EKS에서 WAF executor는 특정 Web ACL ARN의 `GetWebACL`·`UpdateWebACL`과, 재검증이 읽을 WAF 로그 그룹 하나의 `FilterLogEvents`만 갖는다. 관리형 규칙 그룹을 쓰면 `managedruleset` 리소스의 `UpdateWebACL`도 필요하다([공개 사례](https://github.com/aws-samples/amazon-cloudfront-waf-secretsmanager/issues/3), 미니 스택 회차에서 확인).
   - Pod Identity는 세션 태그(네임스페이스·서비스 계정)로 IAM 조건을 걸 수 있다. 역할이 잘못 공유돼도 권한이 넓어지지 않는다(확인, EKS 문서).
-  - NetworkPolicy executor는 정해 둔 네임스페이스의 NetworkPolicy만 바꾸고 AWS 권한이 없다. GitOps executor는 배포 저장소의 Git 쓰기만 갖는다. AWS 권한도 Kubernetes 변경 권한도 없고, 실제 배포는 Argo CD가 한다. WAF executor는 EKS에서 Kubernetes 권한이 없다. 로컬 kind에서는 Coraza 정책이 든 ConfigMap 하나를 읽고 고치는 권한을 갖는다([`waf-executor.yaml`](../../deploy/overlays/local/waf-executor.yaml)).
+  - NetworkPolicy executor는 정해 둔 네임스페이스의 NetworkPolicy만 바꾸고 AWS 권한이 없다. GitOps executor는 배포 저장소의 Git 쓰기만 갖는다. AWS 권한도 Kubernetes 변경 권한도 없고, 실제 배포는 Argo CD가 한다. WAF executor는 EKS에서 Kubernetes 권한이 없다. 로컬 kind에서는 Coraza 정책이 든 ConfigMap 하나를 읽고 고치는 권한과, 재검증에 쓸 Pod 로그를 읽는 권한을 갖는다([ConfigMap](../../deploy/overlays/local/waf-executor.yaml), [로그](../../deploy/overlays/local/roles/waf-executor.yaml)).
   - 시크릿이 DB 비밀번호, 콘솔 계정의 비밀번호 해시, 게이트웨이 키, S2를 하면 배포 저장소의 Git 자격 증명 정도다. EKS는 Kubernetes 1.28부터 API 데이터를 모두 기본으로 봉투 암호화해 etcd에 넣는다(확인, 2026-12-24, [EKS 문서](https://docs.aws.amazon.com/eks/latest/userguide/envelope-encryption.html)).
 - **노드 자격 증명 막기**: Pod Identity를 써도 Pod는 노드의 인스턴스 역할을 물려받을 수 있다. 노드의 IMDS를 IMDSv2만 받게 하고 hop limit을 1로 둔다(확인, 2026-12-24, [EKS 모범 사례](https://docs.aws.amazon.com/eks/latest/best-practices/identity-and-access-management.html)). `hostNetwork` Pod에는 이 제한이 듣지 않으므로 우리 Pod에는 쓰지 않는다.
 - **한계**: 봉투 암호화는 etcd에 저장된 값을 지킨다. Kubernetes API로 Secret을 읽을 권한이 있는 계정에는 그대로 보인다. 그래서 어느 역할의 서비스 계정에도 Secret 읽기 권한을 주지 않고, 필요한 Secret만 Pod에 마운트한다.
@@ -199,7 +199,7 @@
 
 ### 2-9. 네트워크·프로세스·DB의 배치 (2026-12-24)
 
-구성과 역할별 권한은 기획서 4절에 있다. 여기에는 그렇게 나눈 이유를 적는다. 앱이 역할을 나누는 설정은 만들었다([역할별로 나눠 띄우기](../design/process-roles.md)). 나눠 띄우는 환경, EKS·RDS·VPC 연결, WAF 말고 다른 실행기는 아직 만들지 않았다.
+구성과 역할별 권한은 기획서 4절에 있다. 여기에는 그렇게 나눈 이유를 적는다. 앱이 역할을 나누는 설정은 만들었다([역할별로 나눠 띄우기](../design/process-roles.md)). 로컬 kind에는 역할별 Pod로 나눠 띄운다. EKS·RDS·VPC 연결, WAF 말고 다른 실행기는 아직 만들지 않았다.
 
 - **전제**: DefenseLoop에는 사용자 요청이 지나가지 않는다. 인프라를 정하는 것은 트래픽이 아니라 권한 격리, 사건 유실 방지, 정책을 바꾸는 중의 장애 복구, GPU 비용이다.
 - **공격받는 앱은 EKS 밖에 둔다**: 미니 스택(Internal ALB + AWS WAF → Juice Shop)을 그대로 쓴다. 일부러 취약하게 만든 앱을 관리 VPC에 두지 않고, 미니 스택 1회차에서 확인한 구성을 다시 만들지 않는다.
@@ -254,7 +254,7 @@
   - 예시(Web ACL 1, 룰 10, 관리형 그룹 1, 요청 100만): 현재 16.60 → 변경 후 7.90 USD/월(계산).
 - **선택하지 않은 대안**
   - Coraza + OWASP CRS: 라이선스 비용 0이고 내부망 설명에 유리하다. 그러나 "관리형 WAF 정책을 안전하게 자동 변경"한다는 S1의 중심 서사가 약해진다. 같은 정책을 Coraza로 내보내는 이식성 실험은 선택 과제로 남긴다.
-    - 로컬 개발에는 Coraza를 쓴다(아래 "로컬 WAF" 행). 정책은 ConfigMap 하나에 두고, 바뀌면 Pod 안의 스크립트가 재로드한다. 실행기 권한이 그 ConfigMap의 조회·수정으로 끝나고, `resourceVersion`으로 AWS `LockToken`과 같은 충돌 처리를 로컬에서 시험할 수 있다. Deployment 재시작은 이미지까지 바꿀 수 있는 권한이 필요하고, Caddy 관리 API는 Pod가 재시작하면 정책이 사라지며, Argo CD는 S2를 할 때만 넣으므로(2-5) 고르지 않았다. 동작은 `docs/design/waf-adapter.md`에 있다.
+    - 로컬 개발에는 Coraza를 쓴다(아래 "로컬 WAF" 행). 정책은 ConfigMap 하나에 두고, 바뀌면 Pod 안의 스크립트가 재로드한다. 정책을 바꾸는 권한이 그 ConfigMap의 조회·수정으로 끝나고, `resourceVersion`으로 AWS `LockToken`과 같은 충돌 처리를 로컬에서 시험할 수 있다. Deployment 재시작은 이미지까지 바꿀 수 있는 권한이 필요하고, Caddy 관리 API는 Pod가 재시작하면 정책이 사라지며, Argo CD는 S2를 할 때만 넣으므로(2-5) 고르지 않았다. 동작은 `docs/design/waf-adapter.md`에 있다.
   - ModSecurity: Trustwave 상용 지원이 2024-07-01에 끝났고 프로젝트는 OWASP로 이관돼 릴리스가 계속된다(확인). "EOL"이라고 단정하면 틀린다. 신규 도입 대상으로는 Coraza보다 이점이 없다.
 - **주의**: AWS 모범사례 가이드는 사설 ALB에 WAF를 붙이는 구성을 "비용 대비 흔치 않다"고 한다. 이 프로젝트는 내부 위협 시나리오를 재현하려고 의도적으로 붙인다. 이 긴장을 ADR에 적는다.
 

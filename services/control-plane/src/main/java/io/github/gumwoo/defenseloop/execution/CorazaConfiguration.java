@@ -2,6 +2,7 @@ package io.github.gumwoo.defenseloop.execution;
 
 import io.github.gumwoo.defenseloop.kubernetes.KubernetesClient;
 import java.net.URI;
+import java.nio.file.Path;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
@@ -20,6 +21,7 @@ class CorazaConfiguration {
     /**
      * @param assetId 이 WAF의 자산 ID(asset.id)
      * @param token 실행기 서비스 계정(waf-executor)의 토큰
+     * @param tokenFile 토큰 대신, Pod에 붙은 토큰 파일. 둘 중 하나만 준다
      * @param sslBundle API 서버의 CA가 든 SSL 번들 이름(spring.ssl.bundle)
      * @param wafUrl Coraza 주소. 표지 요청과 재검증 요청을 여기로 보낸다
      */
@@ -28,6 +30,7 @@ class CorazaConfiguration {
             String assetId,
             URI kubernetesUrl,
             String token,
+            Path tokenFile,
             String sslBundle,
             URI wafUrl,
             String namespace,
@@ -36,7 +39,6 @@ class CorazaConfiguration {
         Properties {
             Assert.hasText(assetId, "defenseloop.execution.coraza.asset-id is required");
             Assert.notNull(kubernetesUrl, "defenseloop.execution.coraza.kubernetes-url is required");
-            Assert.hasText(token, "defenseloop.execution.coraza.token is required"); // 값은 메시지에 넣지 않는다.
             Assert.hasText(sslBundle, "defenseloop.execution.coraza.ssl-bundle is required");
             Assert.notNull(wafUrl, "defenseloop.execution.coraza.waf-url is required");
             Assert.hasText(namespace, "defenseloop.execution.coraza.namespace is required");
@@ -47,7 +49,9 @@ class CorazaConfiguration {
     @Bean
     CorazaAdapter corazaAdapter(Properties properties, SslBundles sslBundles) {
         RestClient kubernetes = KubernetesClient.create(
-                properties.kubernetesUrl(), properties.token(), sslBundles.getBundle(properties.sslBundle()));
+                properties.kubernetesUrl(),
+                new KubernetesClient.Token(properties.token(), properties.tokenFile()),
+                sslBundles.getBundle(properties.sslBundle()));
         return new CorazaAdapter(
                 properties.assetId(),
                 kubernetes,

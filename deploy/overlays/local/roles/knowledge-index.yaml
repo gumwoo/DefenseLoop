@@ -1,0 +1,52 @@
+# 근거 문서 색인. 문서를 바꿨을 때 사람이 한 번 돌린다(just local-knowledge-index). 서버로 떠 있는 에이전트와 DB 계정이 다르다.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  generateName: knowledge-index-
+  namespace: defenseloop
+spec:
+  backoffLimit: 0
+  activeDeadlineSeconds: 600
+  ttlSecondsAfterFinished: 3600
+  template:
+    metadata:
+      labels:
+        app: knowledge-index
+        database: client
+    spec:
+      restartPolicy: Never
+      serviceAccountName: agent
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: index
+          image: defenseloop/agent:local
+          imagePullPolicy: Never
+          command: ["python", "-m", "defenseloop_agent.search", "index", "/app/knowledge"]
+          env:
+            - name: DB_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: db-knowledge-indexer
+                  key: password
+            - name: DATABASE_URL
+              value: postgresql://defenseloop_knowledge_indexer:$(DB_PASSWORD)@postgres:5432/defenseloop
+            - name: EMBEDDING_URL
+              value: http://host.docker.internal:11434/v1
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          resources:
+            requests:
+              cpu: 50m
+              memory: 96Mi
+            limits:
+              memory: 256Mi

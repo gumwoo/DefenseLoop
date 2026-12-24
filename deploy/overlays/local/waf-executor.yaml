@@ -1,5 +1,5 @@
 # WAF 실행기의 권한. Coraza 규칙 ConfigMap 하나를 읽고 고치는 것만 된다.
-# control-plane은 클러스터 밖(PC)에서 돌므로 Pod에 붙이지 않고 토큰을 발급해 쓴다.
+# 역할별로 띄우면(roles/) 실행기 Pod가 이 계정을 쓰고, WAF 로그를 읽는 권한이 더해진다. 클러스터 밖(PC)에서 띄울 때는 토큰을 발급해 쓴다.
 apiVersion: v1
 kind: ServiceAccount
 metadata:

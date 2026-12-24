@@ -1,0 +1,21 @@
+# 이미지에 넣는 것만 적는다. .env 같은 비밀 파일이 빌드에 들어가지 않게 나머지는 모두 뺀다.
+*
+!package.json
+!package-lock.json
+!apps/console
+!contracts
+!policies
+!waf/requests/generated
+!services/control-plane/gradlew
+!services/control-plane/gradle
+!services/control-plane/*.kts
+!services/control-plane/src/main
+!services/agent/pyproject.toml
+!services/agent/uv.lock
+!services/agent/src
+!services/agent/knowledge
+**/.env*
+**/node_modules
+**/.next
+**/out
+**/__pycache__

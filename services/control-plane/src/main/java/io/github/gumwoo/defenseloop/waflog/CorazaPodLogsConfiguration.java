@@ -2,6 +2,7 @@ package io.github.gumwoo.defenseloop.waflog;
 
 import io.github.gumwoo.defenseloop.kubernetes.KubernetesClient;
 import java.net.URI;
+import java.nio.file.Path;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
@@ -18,7 +19,8 @@ class CorazaPodLogsConfiguration {
 
     /**
      * @param assetId 로그를 남긴 WAF의 자산 ID(asset.id)
-     * @param token 로그를 읽는 서비스 계정(waf-log-reader)의 토큰. 정책을 바꾸는 실행기의 토큰과 다르다
+     * @param token 로그를 읽는 서비스 계정(waf-log-reader)의 토큰. 클러스터 밖에서 띄울 때는 정책을 바꾸는 실행기의 토큰과 다르다
+     * @param tokenFile 토큰 대신, Pod에 붙은 토큰 파일. 둘 중 하나만 준다
      * @param sslBundle API 서버의 CA가 든 SSL 번들 이름(spring.ssl.bundle)
      * @param podLabel Coraza Pod를 고르는 라벨. 이름=값
      */
@@ -27,6 +29,7 @@ class CorazaPodLogsConfiguration {
             String assetId,
             URI kubernetesUrl,
             String token,
+            Path tokenFile,
             String sslBundle,
             String namespace,
             String podLabel,
@@ -35,7 +38,6 @@ class CorazaPodLogsConfiguration {
         Properties {
             Assert.hasText(assetId, "defenseloop.waflog.coraza.asset-id is required");
             Assert.notNull(kubernetesUrl, "defenseloop.waflog.coraza.kubernetes-url is required");
-            Assert.hasText(token, "defenseloop.waflog.coraza.token is required"); // 값은 메시지에 넣지 않는다.
             Assert.hasText(sslBundle, "defenseloop.waflog.coraza.ssl-bundle is required");
             Assert.hasText(namespace, "defenseloop.waflog.coraza.namespace is required");
             Assert.hasText(podLabel, "defenseloop.waflog.coraza.pod-label is required");
@@ -48,7 +50,9 @@ class CorazaPodLogsConfiguration {
         return new CorazaPodLogs(
                 properties.assetId(),
                 KubernetesClient.create(
-                        properties.kubernetesUrl(), properties.token(), sslBundles.getBundle(properties.sslBundle())),
+                        properties.kubernetesUrl(),
+                        new KubernetesClient.Token(properties.token(), properties.tokenFile()),
+                        sslBundles.getBundle(properties.sslBundle())),
                 properties.namespace(),
                 properties.podLabel(),
                 properties.container(),

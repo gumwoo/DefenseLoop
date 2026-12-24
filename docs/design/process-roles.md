@@ -80,7 +80,38 @@ control-plane 앱 하나를 설정(프로필)만 바꿔 control-plane, 로그 �
 
 Kubernetes 밖에서는 프로필 이름을 틀리게 적어도(`waf_executor` 등) 막지 못한다. 역할이 비어 있어 프로세스 하나가 모든 일을 한다.
 
-`local`, `kind`, `aws` 프로필은 역할 없이 띄울 때 쓴다. 콘솔 계정이나 실행기 설정이 함께 들어 있어 역할과 켜면 대부분 시작하지 않는다. 역할로 띄울 때는 필요한 설정만 따로 준다.
+`local`, `kind`, `aws` 프로필은 역할 없이 띄울 때 쓴다. 콘솔 계정이나 실행기 설정이 함께 들어 있어 역할과 켜면 대부분 시작하지 않는다. 역할로 띄울 때는 필요한 설정만 따로 준다. `flood`는 [로그 폭주 시험](../../experiments/run-log-flood-local/README.md)에서만 켠다.
+
+## kind에 띄우기
+
+매니페스트는 [`deploy/overlays/local/roles`](../../deploy/overlays/local/roles)에 있다. 취약점 수집기는 띄우지 않는다.
+
+1. `just local-up`: Juice Shop, Coraza, PostgreSQL.
+2. `just images`: 이미지 두 개를 이 PC에 만든다. 올리지 않는다.
+3. `just local-roles`: 역할마다 Pod를 띄운다. 콘솔 계정의 해시는 `.env`에서 읽는다([로그인](console-login.md)). 정해 둔 규칙으로 분석하며, 에이전트에게 물으려면 `just local-roles agent`로 띄운다.
+4. `just local-roles-check`: 떠 있는 Pod 넷의 계정, 권한, 통신이 아래 표대로인지 본다. 색인(`knowledge-index`)은 보지 않는다.
+5. `just local-console`: 콘솔을 <http://127.0.0.2:8080>에 연다.
+
+띄운 Pod는 계속 떠 있다. 그동안 `just control-plane-run-kind`를 돌리지 않는다. 둘이 같은 Coraza를 읽지만 DB가 달라, 한쪽이 재검증으로 보낸 공격 요청을 다른 쪽이 새 공격으로 보고 사건을 만든다.
+
+`kubectl --context kind-defenseloop delete -k deploy/overlays/local/roles`로 Pod와 통신 정책을 지운다. 주소를 채워 넣은 정책 넷(`host-egress.yaml`), DB의 데이터, 비밀번호는 남는다. `just local-roles`로 다시 띄울 수 있다. 바꾼 Coraza 정책은 `just local-policy-reset`으로 되돌린다.
+
+| Pod               | 서비스 계정      | Kubernetes에서 할 수 있는 일                                    | DB 계정             | 나갈 수 있는 곳(PostgreSQL과 DNS 말고) |
+| ----------------- | ---------------- | --------------------------------------------------------------- | ------------------- | -------------------------------------- |
+| `control-plane`   | `control-plane`  | 없음                                                            | `control_plane`     | 에이전트                               |
+| `log-collector`   | `waf-log-reader` | `lab`의 Pod 목록과 로그 읽기                                    | `log_collector`     | API 서버                               |
+| `waf-executor`    | `waf-executor`   | 정책 ConfigMap 하나 읽기와 고치기, `lab`의 Pod 목록과 로그 읽기 | `waf_executor`      | API 서버, Coraza                       |
+| `agent`           | `agent`          | 없음                                                            | `agent`             | 이 PC의 임베딩 서버와 모델 서버        |
+| `knowledge-index` | `agent`          | 없음                                                            | `knowledge_indexer` | 이 PC의 임베딩 서버                    |
+
+- 실행기에도 로그를 읽는 권한이 있다. 재검증이 WAF 로그로 판정하는데 Pod 하나에는 서비스 계정을 하나만 붙일 수 있다. 로그 수집기는 정책을 고치지 못한다.
+- 역할별 Pod 가운데 Kubernetes 권한이 없는 것에는 토큰도 붙이지 않는다. 토큰을 쓰는 두 역할은 Pod에 붙은 토큰 파일을 부를 때마다 다시 읽는다. kubelet이 만료 전에 새 토큰으로 바꾼다.
+- 소유 계정의 비밀번호는 PostgreSQL Pod와 control-plane Pod의 초기화 컨테이너에만 있다. 초기화 컨테이너가 이 계정으로 `MigrateDatabase`를 돌린다. 나머지 비밀번호는 `just local-roles`가 처음 한 번 만들어 역할마다 다른 Secret에 넣고, Pod에는 자기 것만 준다.
+- 에이전트에는 인증이 없다. 그래서 control-plane에서 온 연결만 받는다.
+- 이 PC와 API 서버의 주소는 띄울 때 알아내 정책에 채운다. NetworkPolicy에는 이름을 쓸 수 없고, 주소는 PC마다 다르다. kind 노드의 주소가 바뀌면 `just local-roles`를 다시 돌린다. 이 PC의 주소는 `host.docker.internal`이라 Docker Desktop에서만 된다.
+- 모델 서버는 포트 11435, 임베딩 서버는 11434다. 둘을 나눈 까닭과 띄우는 방법은 [실험 기록](../../experiments/run-agent-v1-local/README.md)에 있다.
+- 에이전트에게 물으려면 `just local-knowledge-index`로 근거 문서를 먼저 색인한다. 문서를 바꿨을 때도 돌린다. 색인이 비어 있으면 에이전트가 답하지 못하고(`SEARCH_FAILED`) 사건은 규칙으로 분석한다.
+- 컨테이너는 이름 없는 사용자(10001)로 돌고 루트 파일 시스템은 읽기 전용이다. control-plane 이미지는 `/tmp`에만 쓴다.
 
 ## 확인한 것
 
@@ -89,6 +120,11 @@ Kubernetes 밖에서는 프로필 이름을 틀리게 적어도(`waf_executor` �
 - [`DatabaseRolesTest`](../../services/control-plane/src/test/java/io/github/gumwoo/defenseloop/DatabaseRolesTest.java): 계정마다 직접 붙어, 주지 않은 일을 DB가 권한 오류(42501)로 거절하는지 본다. 테이블과 열에 준 권한 전체를 목록과 대조하므로, 권한을 더하거나 빼면 여기서 드러난다. 테이블 전체에 준 권한은 새 열에도 미치는데, 그것은 드러나지 않는다. 다른 종류의 근거를 꾸며 넣는 것, 다른 계정으로 뜨는 것, 스키마가 늦게 올라올 때도 본다.
 - [`RoleFlowTest`](../../services/control-plane/src/test/java/io/github/gumwoo/defenseloop/RoleFlowTest.java): 역할마다 앱을 따로 띄우고(WAF 실행기는 둘) 각자의 계정만 준 채로, WAF 로그에서 사건을 만들고 규칙으로 분석하고 승인을 받아 정책을 바꾸고 되돌릴 때까지 돌린다. 콘솔의 조회, 실시간 이벤트, 반려, 닫기도 거친다. Kubernetes API와 WAF는 테스트 안의 대역이다.
 - [`AgentAnalysisWorkerTest`](../../services/control-plane/src/test/java/io/github/gumwoo/defenseloop/analysis/AgentAnalysisWorkerTest.java), [`VulnerabilityCollectorTest`](../../services/control-plane/src/test/java/io/github/gumwoo/defenseloop/collector/VulnerabilityCollectorTest.java), [`test_search.py`](../../services/agent/tests/test_search.py): 에이전트에게 분석을 맡기는 일, 취약점 수집, 문서 색인과 검색을 그 역할의 권한만으로 돌린다. 모델과 취약점 소스는 대역이다.
+- kind(2026-12-24~25, 개인 PC, [원자료](../../experiments/run-local-roles/README.md))에서 역할별 Pod를 띄워 본 것:
+  - `just local-roles-check`의 60개가 모두 통과했다. 역할마다 서비스 계정과 DB 계정이 다르고, 정책은 WAF 실행기만 고칠 수 있고, 막은 통신은 막혔다.
+  - SQL 인젝션 요청으로 시작한 사건이 규칙 분석, 승인, 정책 변경, 재검증을 거쳐 `RESOLVED`가 됐다. 감사 로그의 DB 계정이 단계마다 그 역할의 것이었다. 재검증에서 정상 요청 194건은 모두 통과했고, 공격 요청 48건 가운데 WAF가 막은 것은 0건에서 6건이 됐다. 승인은 같은 이미지로 따로 띄운 임시 Pod에서 API로 했다. 떠 있는 Pod에서 콘솔에 로그인해 승인하는 것은 해 보지 않았다.
+  - `just local-roles agent`로 바꾸고 보낸 XSS 요청은 에이전트 Pod가 이 PC의 모델(`defenseloop-qwen3-4b`)을 불러 분석했고, 대응안이 승인 대기까지 갔다. 모델 서버를 껐을 때는 세 번 물은 뒤 규칙으로 분석했다.
+  - 토큰이 바뀐 뒤에도 로그 수집기가 계속 읽었다(원자료 없음). API 서버가 옛 토큰도 1년까지 받아 주므로, 새 토큰을 썼다는 증거는 단위 테스트뿐이다.
 
 ## 한계
 
@@ -96,8 +132,6 @@ Kubernetes 밖에서는 프로필 이름을 틀리게 적어도(`waf_executor` �
 - 로그 수집기와 실행기는 WAF 로그를 함께 쓴다. 재검증은 실행기가 보낸 시험 ID로 로그를 찾아 판정하고, 누가 넣은 로그인지는 보지 않는다. 그래서 로그 수집기가 뚫리면 꾸민 로그를 먼저 넣어, 되돌려야 할 변경을 통과한 것으로 만들 수 있다.
 - control-plane과 실행기는 종류와 상관없이 작업을 넣고 상태를 바꿀 수 있다. 하나는 승인을 받는 역할이고 하나는 그 작업을 하는 역할이라 따로 좁히지 않았다.
 - 권한을 좁혀도 뚫린 역할이 일을 멈추게 하는 것은 막지 못한다. 어느 계정이든 advisory lock을 붙들어 사건 만들기를 세우거나, 트랜잭션을 오래 열어 두어 실시간 이벤트를 늦출 수 있다.
+- NetworkPolicy는 주소와 포트까지만 본다. kind에서 에이전트가 뚫리면 이 PC의 Ollama에 추론뿐 아니라 모델을 받고 지우는 관리 API까지 부를 수 있다(시험해 보지 않았다). Ollama에는 인증이 없다. EKS에서는 [Model Gateway](model-gateway.md)가 경로를 제한한다.
+- DB를 쓰는 Pod는 DNS를 물을 수 있고, CoreDNS는 클러스터 밖의 이름을 위로 넘긴다. 뚫린 Pod가 DNS 질의에 값을 실어 내보내는 것은 막지 못한다.
 - 문서 색인 계정은 근거 문서를 새로 넣을 수 있어, 에이전트가 읽을 글을 바꿀 수 있다. 그래서 떠 있는 서버에 주지 않고 색인할 때만 쓴다.
-
-## 아직 하지 않은 것
-
-- 컨테이너 이미지와 역할별 매니페스트.

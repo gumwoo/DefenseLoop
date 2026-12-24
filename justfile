@@ -260,9 +260,85 @@ local-up:
         --from-literal=password="$(head -c 24 /dev/urandom | base64 | tr -d '/+=')"
     fi
     kubectl --context $ctx apply -k deploy/overlays/local
+    # 전에 쓰던 정책. 남아 있으면 같은 네임스페이스의 통신이 모두 열린다. apply는 없어진 것을 지우지 않는다.
+    kubectl --context $ctx -n defenseloop delete networkpolicy same-namespace --ignore-not-found
     kubectl --context $ctx -n lab rollout status deployment/juice-shop --timeout=300s
     kubectl --context $ctx -n lab rollout status deployment/coraza --timeout=300s
     kubectl --context $ctx -n defenseloop rollout status statefulset/postgres --timeout=300s
+
+# 컨테이너 이미지 두 개를 만든다. 이 PC에만 두고 올리지 않는다.
+images:
+    docker build -f {{control_plane}}/Dockerfile -t defenseloop/control-plane:local .
+    docker build -f {{agent}}/Dockerfile -t defenseloop/agent:local .
+
+# just local-up과 just images를 먼저 돌린다. analysis는 rules(정해 둔 규칙)나 agent(Ollama의 모델). 계정 해시는 .env에서 읽는다.
+# 역할마다 Pod를 따로 띄운다. 비밀번호는 처음 한 번 만들어 Secret에만 둔다.
+local-roles analysis="rules" env=".env":
+    #!/usr/bin/env bash
+    set -euo pipefail
+    k() { kubectl --context kind-defenseloop -n defenseloop "$@"; }
+    sql() { k exec -i postgres-0 -- psql -q -v ON_ERROR_STOP=1 -U defenseloop -d defenseloop >/dev/null; }
+    case "{{analysis}}" in
+      rules) setting=DEFENSELOOP_ANALYSIS_RULES_ENABLED=true ;;
+      agent) setting=DEFENSELOOP_ANALYSIS_AGENT_URL=http://agent:8091 ;;
+      *) echo "analysis는 rules나 agent다: {{analysis}}" >&2; exit 1 ;;
+    esac
+    hash() { tr -d '\r' < "{{env}}" | sed -n "s/^CONSOLE_$1_PASSWORD_HASH=//p"; }
+    operator=$(hash OPERATOR)
+    auditor=$(hash AUDITOR)
+    [ -n "$operator" ] && [ -n "$auditor" ] || { echo "{{env}}에 콘솔 계정 해시가 없다. just console-login으로 만든다." >&2; exit 1; }
+    # NetworkPolicy에는 이름을 쓸 수 없어 지금 주소를 알아낸다. PC마다 다르다.
+    node=$(k get nodes -o jsonpath='{.items[0].status.addresses[?(@.type=="InternalIP")].address}')
+    host=$(docker exec defenseloop-control-plane getent ahostsv4 host.docker.internal | awk 'NR == 1 { print $1 }' || true)
+    [ -n "$node" ] && [ -n "$host" ] || { echo "노드나 이 PC의 주소를 알아내지 못했다(host.docker.internal은 Docker Desktop에만 있다)." >&2; exit 1; }
+
+    kind load docker-image defenseloop/control-plane:local defenseloop/agent:local --name defenseloop
+    for role in control-plane log-collector waf-executor agent knowledge-indexer; do
+      if ! k get secret "db-$role" >/dev/null 2>&1; then
+        k create secret generic "db-$role" --from-literal=password="$(head -c 24 /dev/urandom | base64 | tr -d '/+=')"
+      fi
+      password=$(k get secret "db-$role" -o jsonpath='{.data.password}' | base64 -d)
+      account="defenseloop_${role//-/_}"
+      sql <<<"SELECT 'CREATE ROLE $account' WHERE NOT EXISTS (SELECT FROM pg_roles WHERE rolname = '$account') \gexec
+    ALTER ROLE $account LOGIN PASSWORD '$password';"
+    done
+    k create secret generic console-accounts --from-literal=operator="$operator" --from-literal=auditor="$auditor" \
+      --dry-run=client -o yaml | k apply -f -
+    k create configmap analysis --from-literal="$setting" --dry-run=client -o yaml | k apply -f -
+    sed -e "s/NODE_IP/$node/" -e "s/HOST_IP/$host/" deploy/overlays/local/roles/host-egress.yaml | k apply -f -
+    running=$(k get deployment control-plane log-collector waf-executor agent -o name --ignore-not-found)
+    kubectl --context kind-defenseloop apply -k deploy/overlays/local/roles
+    # 이미지 태그와 Secret 이름이 그대로라, 이미 떠 있던 것은 다시 띄워야 새 것을 쓴다.
+    [ -z "$running" ] || k rollout restart $running
+    # 스키마가 올라오는 대로 넣는다. 자산이 없을 때 생긴 사건은 사람에게 가고, 나중에 넣어도 풀리지 않는다.
+    seeded=
+    for _ in $(seq 120); do
+      sql 2>/dev/null <<<"INSERT INTO asset (id, kind, name, environment) VALUES
+      ('asset-coraza-crs', 'WAF_WEB_ACL', 'coraza', 'LOCAL'), ('asset-juice-shop', 'WEB_APP', 'juice-shop', 'LOCAL')
+      ON CONFLICT DO NOTHING;" && seeded=yes && break
+      sleep 1
+    done
+    [ -n "$seeded" ] || { echo "2분이 지나도 자산을 넣지 못했다. control-plane Pod의 migrate 컨테이너 로그를 본다." >&2; exit 1; }
+    for role in control-plane log-collector waf-executor agent; do k rollout status "deployment/$role" --timeout=300s; done
+
+# 역할별로 띄운 control-plane의 콘솔을 http://127.0.0.2:8080에 연다. 끄려면 Ctrl+C.
+local-console:
+    kubectl --context kind-defenseloop -n defenseloop port-forward --address 127.0.0.2 service/control-plane 8080:8080
+
+# 역할별 Pod의 통신, DB 권한, 토큰을 점검한다. just local-roles를 먼저 돌린다.
+local-roles-check:
+    bash scripts/local-roles-check.sh
+
+# just local-roles를 먼저 돌린다. 문서를 바꿨으면 just images부터 한다. Ollama의 bge-m3가 필요하다.
+# 근거 문서를 kind의 DB에 색인한다. 에이전트에게 분석을 맡기려면 처음 한 번은 돌려야 한다.
+local-knowledge-index:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    k() { kubectl --context kind-defenseloop -n defenseloop "$@"; }
+    job=$(k create -f deploy/overlays/local/roles/knowledge-index.yaml -o name)
+    until state=$(k get "$job" -o jsonpath='{.status.conditions[*].type}') && [[ "$state" =~ Complete|Failed ]]; do sleep 2; done
+    k logs "$job" || true
+    [[ "$state" != *Failed* ]] || { echo "색인하지 못했다: $job" >&2; exit 1; }
 
 # 로컬 환경 점검(NetworkPolicy, Coraza 규칙 기록과 정책 반영, WAF 실행기 권한, pgvector)
 local-check:
