@@ -75,7 +75,7 @@
 
 OpenAI 호환 API의 `POST /v1/chat/completions`만 쓴다. 주소와 모델 이름, 키는 환경 변수(`MODEL_URL`, `MODEL_NAME`, `MODEL_API_KEY`)로 바꾼다. 로컬의 Ollama에서 클러스터의 [Model Gateway](model-gateway.md) 뒤 vLLM으로 옮길 수 있게 만들었다. vLLM으로는 아직 돌려 보지 않았다.
 
-- `temperature` 0, `seed` 고정. 그래도 답이 늘 같지는 않다. 한 서버에서 같은 순서로 이어서 물으면 60건이 모두 같았지만, 묻는 순서를 뒤집거나 서버를 새로 띄우면 달라졌다. 서버를 새로 띄워 다시 잰 88건에서 대응이 바뀐 것은 검색을 끄면 0건, 켜면 7건이다([다시 잰 기록](../../experiments/run-agent-v1-local/README.md#다시-재도-같은가)). 까닭은 확인하지 않았다. 비교할 때는 두 쪽을 한 서버에서 같은 순서로 묻는다.
+- `temperature` 0, `seed` 고정. 그래도 답이 늘 같지는 않다. 한 서버에서 같은 순서로 다시 물으면 60건이 모두 같았지만, 묻는 순서를 뒤집거나 서버를 새로 띄우면 달라졌다. 서버를 새로 띄워 다시 잰 88건에서 대응이 바뀐 것은 검색을 끄면 0건, 문서를 로그 뒤에 두면 7건이다([다시 잰 기록](../../experiments/run-agent-v1-local/README.md#다시-재도-같은가)). 까닭은 확인하지 않았다. 비교할 때는 두 쪽을 한 서버에서 같은 순서로 묻는다.
 - 문맥 길이는 이 API로 정할 수 없다. Ollama에서는 모델에 `num_ctx`를 적어 둔다([`Modelfile`](../../experiments/run-agent-v1-local/Modelfile)). 입력이 문맥을 넘으면 Ollama 0.40.25는 자르지 않고 HTTP 400으로 거절한다([잰 기록](../../experiments/probe-agent-documents/README.md#로그가-많은-사건의-입력-길이)). 받은 토큰 수(`prompt_tokens`)도 기록한다.
 - Ollama 0.40.25는 지난 프롬프트의 계산 결과를 PC 메모리에 8GB까지 쌓아 둔다. 이 프롬프트는 큰 것이 하나에 600MiB쯤이고, 다섯 개가 쌓였을 때 2,371MiB였다. `LLAMA_ARG_CACHE_RAM=0`으로 띄우면 쌓지 않는다([기록](../../experiments/run-agent-v1-local/results/prompt-cache.txt)).
 - 라이브러리를 더하지 않고 표준 라이브러리로 부른다. 임베딩 서버를 부르는 방법과 같다.
