@@ -1,0 +1,54 @@
+{
+  "measuredAt": 1798105321368,
+  "floodEnded": true,
+  "everyLogStored": true,
+  "storedLogs": 120000,
+  "inDb": 120000,
+  "lost": 0,
+  "lostShare": 0.0,
+  "lostBecause": {
+    "givenButNotInDb": 0,
+    "windowPassed": 0
+  },
+  "lostExamples": [],
+  "notReadYet": 0,
+  "duplicateRows": 0,
+  "alteredRows": 0,
+  "unknownRows": 0,
+  "collectDelaySeconds": {
+    "logs": 120000,
+    "p50": 65.052,
+    "p95": 161.836,
+    "max": 184.902,
+    "negative": 0
+  },
+  "groupDelaySeconds": {
+    "logs": 120000,
+    "p50": 72.919,
+    "p95": 179.731,
+    "max": 214.985,
+    "negative": 0
+  },
+  "backlog": {
+    "logsAtEnd": 16524,
+    "drainSeconds": 75.66,
+    "lastLogSeconds": 76.519
+  },
+  "calls": {
+    "total": 477,
+    "accepted": 477,
+    "throttled": 0,
+    "otherErrors": {},
+    "retriesAfterThrottling": 0,
+    "longestRetryWaitSeconds": null,
+    "slowestBuildMs": 38.7
+  },
+  "given": {
+    "events": 231127,
+    "differentLogs": 120000
+  },
+  "dbClock": {
+    "aheadSeconds": 0.0,
+    "roundTripSeconds": 0.002
+  }
+}
