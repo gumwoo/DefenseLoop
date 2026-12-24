@@ -9,9 +9,10 @@ from collections.abc import Sequence
 from importlib.resources import files
 from typing import Any
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ValidationError
 
 from defenseloop_agent.embeddings import Embedder
+from defenseloop_agent.generated.analysis_request import AnalysisRequest, EvidenceItem
 from defenseloop_agent.generated.analysis_result import AnalysisResult
 from defenseloop_agent.model import Message, Model, ModelAnswer
 from defenseloop_agent.search import SOURCE, Connection, Request, SearchResult, incident_query, search
@@ -22,25 +23,8 @@ INSTRUCTIONS = files("defenseloop_agent").joinpath("instructions.md").read_text(
 FIELDS = ("matchedRule", "wafDecision", "assetExposed", "appImpact", "mitigationVerified", "blockScope", "coreFlow")
 
 
-class EvidenceItem(BaseModel):
-    """control-plane의 IncidentEvidence.Item과 같은 모양이다."""
-
-    model_config = ConfigDict(frozen=True, extra="forbid")
-
-    id: str
-    source: str
-    content: str
-
-
-class AnalysisInput(BaseModel):
-    """모델이 보는 것 전부. 인용할 수 있는 것은 모두 evidence에 ID와 함께 있다."""
-
-    model_config = ConfigDict(frozen=True, extra="forbid")
-
-    incidentId: str
-    assets: tuple[str, ...]
-    templates: tuple[str, ...]
-    evidence: tuple[EvidenceItem, ...]
+class UnreadableLog(ValueError):
+    """문서를 찾는 데 쓸 값이 WAF 로그에 없다."""
 
 
 class _WafLog(BaseModel):
@@ -51,9 +35,14 @@ class _WafLog(BaseModel):
     matchedRules: tuple[str, ...]
 
 
-def add_knowledge(conn: Connection, embedder: Embedder, asked: AnalysisInput) -> tuple[AnalysisInput, SearchResult]:
+def add_knowledge(conn: Connection, embedder: Embedder, asked: AnalysisRequest) -> tuple[AnalysisRequest, SearchResult]:
     """사건에 맞는 문서를 찾아 근거에 더한다."""
-    logs = [_WafLog.model_validate_json(e.content) for e in asked.evidence if e.source == WAF_LOG]
+    try:
+        logs = [_WafLog.model_validate_json(e.content) for e in asked.evidence if e.source == WAF_LOG]
+    except ValidationError:
+        raise UnreadableLog from None  # 원래 예외에는 요청을 보낸 사람이 쓴 글이 들어 있다.
+    if not logs:
+        raise UnreadableLog
     requests = [
         Request(
             log.method,
@@ -64,15 +53,15 @@ def add_knowledge(conn: Connection, embedder: Embedder, asked: AnalysisInput) ->
         for log in logs
     ]
     found = search(conn, embedder, incident_query(conn, requests))
-    documents = tuple(EvidenceItem(id=c.evidence_id, source=SOURCE, content=c.content) for c in found.chunks)
-    return asked.model_copy(update={"evidence": (*asked.evidence, *documents)}), found
+    documents = [EvidenceItem(id=c.evidence_id, source=SOURCE, content=c.content) for c in found.chunks]
+    return asked.model_copy(update={"evidence": [*asked.evidence, *documents]}), found
 
 
-def analyze(model: Model, asked: AnalysisInput) -> ModelAnswer:
+def analyze(model: Model, asked: AnalysisRequest) -> ModelAnswer:
     return model.answer(messages(asked), response_schema(asked))
 
 
-def messages(asked: AnalysisInput) -> list[Message]:
+def messages(asked: AnalysisRequest) -> list[Message]:
     """지시문과 자료를 나눈다. 요청을 보낸 사람이 쓴 글은 사용자 메시지의 JSON 문자열 안에만 있다."""
     body = asked.model_dump()
     body["evidence"] = [item | {"content": _readable(item["content"])} for item in body["evidence"]]
@@ -81,7 +70,7 @@ def messages(asked: AnalysisInput) -> list[Message]:
     return [{"role": "system", "content": INSTRUCTIONS}, {"role": "user", "content": said}]
 
 
-def response_schema(asked: AnalysisInput) -> dict[str, Any]:
+def response_schema(asked: AnalysisRequest) -> dict[str, Any]:
     """계약 스키마에서 고를 수 있는 값을 이 사건에 준 것으로 좁힌다. 계약에 맞지 않는 답이 새로 맞게 되지는 않는다."""
     if not asked.evidence:
         raise ValueError("근거가 없는 사건은 묻지 않는다")
@@ -102,8 +91,8 @@ def response_schema(asked: AnalysisInput) -> dict[str, Any]:
 
 def prompt_version() -> str:
     """지시문과 답의 모양이 같으면 같은 값이다. 점수를 견줄 때 같은 프롬프트로 냈는지 본다."""
-    sample = AnalysisInput(
-        incidentId="i", assets=("a",), templates=("t",), evidence=(EvidenceItem(id="e", source=WAF_LOG, content="{}"),)
+    sample = AnalysisRequest(
+        incidentId="i", assets=["a"], templates=["t"], evidence=[EvidenceItem(id="e", source=WAF_LOG, content="{}")]
     )
     text = json.dumps([messages(sample), response_schema(sample)], ensure_ascii=False)
     return f"prompt-{hashlib.sha256(text.encode()).hexdigest()[:12]}"

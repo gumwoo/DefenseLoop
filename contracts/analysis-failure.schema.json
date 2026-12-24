@@ -1,0 +1,25 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/gumwoo/DefenseLoop/contracts/analysis-failure.schema.json",
+  "title": "AnalysisFailure",
+  "description": "분석 에이전트가 모델의 답을 받지 못했을 때의 응답. 상태가 422면 같은 사건을 다시 보내도 같고, 503이면 다시 보내 볼 수 있다. 모델이나 요청을 보낸 쪽이 쓴 글은 넣지 않는다.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["reason"],
+  "properties": {
+    "reason": {
+      "description": "422: INVALID_REQUEST는 요청이 계약과 다름, UNREADABLE_LOG는 WAF 로그를 읽을 수 없음, INPUT_TOO_LONG은 입력이 상한을 넘음, MODEL_REFUSED는 모델 서버가 이 입력을 거절함. 503: SEARCH_FAILED는 문서를 찾지 못함, MODEL_TIMEOUT은 시간이 지남, MODEL_REJECTED_SETTINGS는 키나 모델 이름이 틀림, MODEL_UNAVAILABLE은 그 밖의 이유로 답을 받지 못함.",
+      "type": "string",
+      "enum": [
+        "INVALID_REQUEST",
+        "UNREADABLE_LOG",
+        "INPUT_TOO_LONG",
+        "MODEL_REFUSED",
+        "SEARCH_FAILED",
+        "MODEL_TIMEOUT",
+        "MODEL_REJECTED_SETTINGS",
+        "MODEL_UNAVAILABLE"
+      ]
+    }
+  }
+}

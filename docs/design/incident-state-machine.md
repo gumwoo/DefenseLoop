@@ -29,7 +29,7 @@
 | `DETECTED`        | `TRIAGED`         | 자산을 특정하고 근거를 붙임                                                                                                                                                                 |
 | `DETECTED`        | `MANUAL_REQUIRED` | 자산을 특정할 수 없음                                                                                                                                                                       |
 | `TRIAGED`         | `PROPOSED`        | 분석 결과가 계약 스키마를 통과함                                                                                                                                                            |
-| `TRIAGED`         | `MANUAL_REQUIRED` | 분석 실패·타임아웃, 분석 결과가 계약 스키마를 통과하지 못함, 분석 결과가 `MANUAL_REQUIRED`나 `NO_ACTION`을 고름, 붙은 근거가 없음(분석을 요청하기 전에 확인), 대상 자산을 정할 수 없음      |
+| `TRIAGED`         | `MANUAL_REQUIRED` | 분석 결과가 계약 스키마를 통과하지 못함, 분석 결과가 `MANUAL_REQUIRED`나 `NO_ACTION`을 고름, 붙은 근거가 없음(분석을 요청하기 전에 확인), 대상 자산을 정할 수 없음                          |
 | `PROPOSED`        | `VALIDATED`       | [결정적 검증](plan-validation.md)을 통과하고 [바꿀 규칙](rule-planning.md)을 정함                                                                                                           |
 | `PROPOSED`        | `MANUAL_REQUIRED` | 결정적 검증 실패, 바꿀 규칙을 정할 수 없음, 최대 시도 초과                                                                                                                                  |
 | `VALIDATED`       | `APPROVED`        | 승인자가 승인                                                                                                                                                                               |
@@ -95,6 +95,7 @@ stateDiagram-v2
 
 - 반려를 별도 상태로 두지 않고 `VALIDATED → MANUAL_REQUIRED`로 처리한다. 승인·반려 API는 [분석 결과 수신과 승인](approval-flow.md)에 있다.
 - 잠금 구간을 기획서의 "APPLYING 작업 하나"보다 넓혀 `VERIFYING`·`ROLLING_BACK`까지 포함한다. 재검증하는 동안 같은 자산이 바뀌면 재검증 결과를 믿을 수 없기 때문이다.
+- 모델이 끝내 답하지 않은 사건은 `MANUAL_REQUIRED`로 바로 보내지 않고 정해 둔 규칙으로 분석한다([분석 에이전트](analysis-agent.md#끝내-답이-없으면-규칙으로-분석한다)).
 - `RESOLVED → ROLLING_BACK`을 둔다. 롤백 API(`POST /api/response-plans/{id}/rollback`)를 해결된 사건에도 쓸 수 있게 하기 위해서다.
 - 전파 확인이 최대 대기 시간을 넘기면 변경 전으로 되돌린 뒤 `MANUAL_REQUIRED`로 보낸다. 그대로 두고 넘기면 WAF가 거절한 정책이 남는다([적용 워커](response-worker.md)).
 - `MANUAL_REQUIRED`에서 나가는 길은 재분석(`TRIAGED`)과 사람이 닫기(`RESOLVED`) 두 가지다. 닫는 API는 [분석 결과 수신과 승인](approval-flow.md)에 있고, 재분석은 아직 없다.

@@ -53,14 +53,21 @@ class _Answer(BaseModel):
 class NoAnswer(Exception):
     """모델의 답을 받지 못했다. 형식이 틀린 답과 다르다. 그것은 답이므로 그대로 돌려준다."""
 
-    def __init__(self, reason: str, status: int | None = None) -> None:
+    def __init__(self, reason: str, status: int | None = None, timed_out: bool = False) -> None:
         super().__init__(reason)
         self.status = status
+        self.timed_out = timed_out or status in (408, 504)
+
+    @property
+    def wrong_settings(self) -> bool:
+        """키나 주소, 모델 이름이 틀렸다. 어느 사건을 보내도 같다."""
+        return self.status in (401, 403, 404)
 
     @property
     def refused(self) -> bool:
-        """다시 보내도 같다. 모델 이름이 틀렸거나, 서버가 스키마를 받지 않거나, 입력이 문맥 길이를 넘을 때다."""
-        return self.status is not None and 400 <= self.status < 500 and self.status not in (408, 429)
+        """이 입력을 다시 보내도 같다. 입력이 문맥 길이를 넘거나, 서버가 스키마를 받지 않을 때다."""
+        refused = self.status is not None and 400 <= self.status < 500 and self.status not in (408, 429)
+        return refused and not self.wrong_settings
 
 
 class Model(Protocol):
@@ -101,7 +108,8 @@ class HttpModel:
         except HTTPError as error:
             raise NoAnswer(f"HTTP {error.code}", error.code) from error
         except (OSError, HTTPException) as error:  # 연결 실패, 시간 초과, 도중에 끊김
-            raise NoAnswer(type(error).__name__) from error
+            timed_out = isinstance(getattr(error, "reason", error), TimeoutError)
+            raise NoAnswer(type(error).__name__, timed_out=timed_out) from error
         except ValidationError as error:
             raise NoAnswer("서버의 응답이 채팅 API의 모양이 아니다") from error
         if not answer.choices:

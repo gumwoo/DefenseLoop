@@ -7,7 +7,7 @@
   - 승인·반려: `incident` 모듈의 [`ResponsePlans`](../../services/control-plane/src/main/java/io/github/gumwoo/defenseloop/incident/ResponsePlans.java)와 [`ResponsePlanController`](../../services/control-plane/src/main/java/io/github/gumwoo/defenseloop/incident/ResponsePlanController.java)
   - 사람이 닫기: `incident` 모듈의 [`IncidentController`](../../services/control-plane/src/main/java/io/github/gumwoo/defenseloop/incident/IncidentController.java)와 [`IncidentTransitions`](../../services/control-plane/src/main/java/io/github/gumwoo/defenseloop/incident/IncidentTransitions.java)
   - 테이블: [`V4__analysis_result.sql`](../../services/control-plane/src/main/resources/db/migration/V4__analysis_result.sql). 누가 답했는지는 [`V11__analysis_result_analyzer.sql`](../../services/control-plane/src/main/resources/db/migration/V11__analysis_result_analyzer.sql)
-- `AnalysisIntake`를 부르는 것은 [규칙으로 하는 분석](rule-analysis.md)과 테스트, 로컬 샘플([`LocalSamples`](../../services/control-plane/src/test/java/io/github/gumwoo/defenseloop/LocalSamples.java), `just control-plane-run`으로 띄울 때)이다. 규칙으로 만든 답도 모델의 답과 똑같이 검증한다. 에이전트 연결은 4단계 이후다.
+- `AnalysisIntake`를 부르는 것은 [분석 에이전트의 워커](analysis-agent.md#control-plane과-잇기), [규칙으로 하는 분석](rule-analysis.md), 테스트, 로컬 샘플([`LocalSamples`](../../services/control-plane/src/test/java/io/github/gumwoo/defenseloop/LocalSamples.java), `just control-plane-run`으로 띄울 때)이다. 규칙으로 만든 답도 모델의 답과 똑같이 검증한다.
 - 승인자가 보는 화면과 조회 API는 [콘솔](console.md)에 있다.
 
 ## 분석 결과 받기
@@ -27,7 +27,7 @@
 
 - 저장·검증·전이를 나누지 않는 이유는 `IncidentTransitions`가 사건 ID와 현재 상태만 비교하기 때문이다. 나누면 검증하는 사이 사건이 다시 분석돼 `PROPOSED`가 됐을 때, 검증하지 않은 분석 결과가 다음 단계로 간다. 검증은 외부 호출이 없는 계산이라 행을 잠근 채 해도 된다.
 - 검증을 통과한 사건은 `PROPOSED`에서 바꿀 규칙이 정해지기를 기다린다. 정해지면 `VALIDATED`가 되고, 바꿀 규칙이 없으면 `MANUAL_REQUIRED`로 간다([바꿀 규칙 정하기](rule-planning.md)). WAF 정책을 읽어야 해서 이 트랜잭션에서 함께 하지 않는다. 작업 등록은 이 트랜잭션에 들어 있어, 등록이 실패하면 대응안 저장도 롤백된다.
-- 호출한 쪽에 트랜잭션이 있으면 거기에 참여한다. 분석 워커를 만들 때 `JobQueue.succeed`와 묶을 수 있다([작업 큐](job-queue.md)의 "완료와 펜싱"). 같은 트랜잭션에서 근거를 먼저 붙이고 부르지는 않는다. 그런 호출 둘이 겹치면 교착이 난다(PostgreSQL이 하나를 끊는다).
+- 호출한 쪽에 트랜잭션이 있으면 거기에 참여한다. 분석 에이전트의 워커는 `JobQueue.succeed`와 묶는다([작업 큐](job-queue.md)의 "완료와 펜싱"). 같은 트랜잭션에서 근거를 먼저 붙이려면 사건 행을 `FOR UPDATE`로 잠근 뒤에 붙인다. 잠그지 않고 붙이면 그런 호출 둘이 겹칠 때 교착이 난다(PostgreSQL이 하나를 끊는다).
 - 대응이 필요 없다는 답(`NO_ACTION`)도 사건을 닫지 않고 사람에게 보낸다. 모델이 놓친 공격을 "막은 공격"으로 잘못 읽으면, 바로 닫을 때 아무도 보지 못하기 때문이다. 이유는 [ADR-007](../adr/ADR-007-no-action-closed-by-a-person.md)에 있다.
 - 검증을 통과했다는 기록은 따로 남기지 않는다. `system:validator`의 기록은 거절뿐이다. 바꿀 규칙은 통과한 대응안에만 정하므로, `PROPOSED → VALIDATED` 기록이 있으면 통과한 것이다.
 - 감사 로그의 사유에는 규칙 코드와 위치만 쓴다. 10개까지만 쓰고 나머지는 개수로 적는다. 대응안이 아닌 이유(위 표의 둘째 줄)는 맨 앞에 쓴다. 규칙으로 하는 분석이 사람에게 넘긴 것이면 코드 대신 넘긴 이유를 한국어로 쓴다.

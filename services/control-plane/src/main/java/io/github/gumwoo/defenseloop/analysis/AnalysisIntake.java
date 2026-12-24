@@ -51,7 +51,8 @@ public class AnalysisIntake {
     }
 
     static final String RULE_ANALYSIS = "system:rule-analysis";
-    private static final String MODEL_ANALYSIS = "system:analysis";
+    static final String MODEL_ANALYSIS = "system:analysis";
+    static final String NO_EVIDENCE = "붙은 근거가 없어 분석하지 않음";
     private static final String VALIDATOR = "system:validator";
 
     // 대응안이라고 볼 수 없는 결과. PROPOSED를 거치지 않는다(상태 머신의 TRIAGED -> MANUAL_REQUIRED).
@@ -65,8 +66,14 @@ public class AnalysisIntake {
      *
      * @param analyzer {@code analysis_result.analyzer}
      * @param handedOver 대응을 고르지 않은 이유. 모델이 쓴 결과에는 없다(null)
+     * @param instead 모델 대신 규칙으로 분석한 이유. 없으면 null
      */
-    private record Author(String analyzer, String actor, String handedOver) {}
+    private record Author(String analyzer, String actor, String handedOver, String instead) {
+
+        String explain(String reason) {
+            return instead == null ? reason : reason + ". " + instead;
+        }
+    }
 
     private static final JsonMapper JSON = JsonMapper.builder().build();
 
@@ -99,16 +106,20 @@ public class AnalysisIntake {
      */
     @Transactional
     public Outcome receive(UUID incidentId, String raw) {
-        return receive(incidentId, raw, new Author("MODEL", MODEL_ANALYSIS, null));
+        return receive(incidentId, raw, new Author("MODEL", MODEL_ANALYSIS, null, null));
     }
 
-    /** 규칙으로 만든 분석 결과를 받는다. */
+    /**
+     * 규칙으로 만든 분석 결과를 받는다.
+     *
+     * @param instead 모델 대신 규칙으로 분석한 이유. 처음부터 규칙으로 분석하면 null
+     */
     @Transactional
-    Outcome receive(UUID incidentId, RuleAnalysis.Answer answer) {
+    Outcome receive(UUID incidentId, RuleAnalysis.Answer answer, String instead) {
         return receive(
                 incidentId,
                 JSON.writeValueAsString(answer.result()),
-                new Author("RULES", RULE_ANALYSIS, answer.handedOver()));
+                new Author("RULES", RULE_ANALYSIS, answer.handedOver(), instead));
     }
 
     private Outcome receive(UUID incidentId, String raw, Author author) {
@@ -132,10 +143,10 @@ public class AnalysisIntake {
             boolean explained = author.handedOver() != null
                     && violations.stream().allMatch(it -> it.code() == Code.MANUAL_REQUIRED_SELECTED);
             String reason = explained ? author.handedOver() : "no proposal: " + describe(violations);
-            move(incidentId, TRIAGED, MANUAL_REQUIRED, author.actor(), reason);
+            move(incidentId, TRIAGED, MANUAL_REQUIRED, author.actor(), author.explain(reason));
             return Outcome.MANUAL_REQUIRED;
         }
-        move(incidentId, TRIAGED, PROPOSED, author.actor(), "analysis result " + analysisResultId);
+        move(incidentId, TRIAGED, PROPOSED, author.actor(), author.explain("analysis result " + analysisResultId));
         if (!violations.isEmpty()) {
             move(incidentId, PROPOSED, MANUAL_REQUIRED, VALIDATOR, "rejected: " + describe(violations));
             return Outcome.MANUAL_REQUIRED;

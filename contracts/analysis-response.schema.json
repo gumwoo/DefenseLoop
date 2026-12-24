@@ -1,0 +1,46 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/gumwoo/DefenseLoop/contracts/analysis-response.schema.json",
+  "title": "AnalysisResponse",
+  "description": "분석 에이전트가 모델의 답을 받았을 때의 응답(200). 답이 AnalysisResult에 맞는지는 보지 않는다.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["output", "knowledgeIds", "model", "promptVersion", "promptTokens", "completionTokens", "seconds"],
+  "properties": {
+    "output": {
+      "description": "모델이 쓴 글자 그대로. JSON이 아닐 수 있다.",
+      "type": "string"
+    },
+    "knowledgeIds": {
+      "description": "에이전트가 찾아 모델에게 함께 준 문서의 근거 ID.",
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "knowledgeSnapshot": {
+      "description": "찾은 문서의 버전. 검색을 껐으면 없다.",
+      "type": "string"
+    },
+    "model": {
+      "type": "string"
+    },
+    "promptVersion": {
+      "type": "string"
+    },
+    "finishReason": {
+      "description": "모델 서버가 알려 준, 답이 끝난 이유. length면 답이 잘렸다.",
+      "type": "string"
+    },
+    "promptTokens": {
+      "type": "integer"
+    },
+    "completionTokens": {
+      "type": "integer"
+    },
+    "seconds": {
+      "description": "모델을 부른 시간.",
+      "type": "number"
+    }
+  }
+}

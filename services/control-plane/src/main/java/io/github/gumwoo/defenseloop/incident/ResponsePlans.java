@@ -3,6 +3,8 @@ package io.github.gumwoo.defenseloop.incident;
 import io.github.gumwoo.defenseloop.audit.AuditEntry;
 import io.github.gumwoo.defenseloop.audit.AuditLog;
 import io.github.gumwoo.defenseloop.validation.PlanValidator;
+import java.time.Instant;
+import java.time.OffsetDateTime;
 import java.util.Optional;
 import java.util.UUID;
 import org.springframework.context.ApplicationEventPublisher;
@@ -20,10 +22,13 @@ import org.springframework.transaction.annotation.Transactional;
 public class ResponsePlans {
 
     /**
+     * @param stateChangedAt 지금 상태가 된 때
+     * @param sourceAssetId 탐지된 자산. 정해지지 않았으면 null
      * @param targetAssetId 대응을 적용할 자산. 정해지지 않았으면 null
      * @param planId 지금 대응안. 아직 없으면 null
      */
-    public record LockedIncident(IncidentState state, String targetAssetId, UUID planId) {}
+    public record LockedIncident(
+            IncidentState state, Instant stateChangedAt, String sourceAssetId, String targetAssetId, UUID planId) {}
 
     enum Decision {
         /** 상태를 바꾸고 감사 로그를 남겼다. */
@@ -58,10 +63,15 @@ public class ResponsePlans {
     /** 사건 행을 호출한 쪽 트랜잭션이 끝날 때까지 잠그고 읽는다. */
     @Transactional(propagation = Propagation.MANDATORY)
     public Optional<LockedIncident> lock(UUID incidentId) {
-        return jdbc.sql("SELECT state, target_asset_id, analysis_result_id FROM incident WHERE id = :id FOR UPDATE")
+        return jdbc.sql("""
+                        SELECT state, state_changed_at, source_asset_id, target_asset_id, analysis_result_id
+                        FROM incident WHERE id = :id FOR UPDATE
+                        """)
                 .param("id", incidentId)
                 .query((rs, row) -> new LockedIncident(
                         IncidentState.valueOf(rs.getString("state")),
+                        rs.getObject("state_changed_at", OffsetDateTime.class).toInstant(),
+                        rs.getString("source_asset_id"),
                         rs.getString("target_asset_id"),
                         rs.getObject("analysis_result_id", UUID.class)))
                 .optional();

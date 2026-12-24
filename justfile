@@ -53,7 +53,10 @@ arch:
 gen: gen-agent gen-console
 
 gen-agent:
-    cd {{agent}} && uv run datamodel-codegen
+    cd {{agent}} && uv run datamodel-codegen --input ../../contracts/analysis-request.schema.json --output src/defenseloop_agent/generated/analysis_request.py
+    cd {{agent}} && uv run datamodel-codegen --input ../../contracts/analysis-response.schema.json --output src/defenseloop_agent/generated/analysis_response.py
+    cd {{agent}} && uv run datamodel-codegen --input ../../contracts/analysis-failure.schema.json --output src/defenseloop_agent/generated/analysis_failure.py
+    cd {{agent}} && uv run datamodel-codegen --input ../../contracts/analysis-result.schema.json --output src/defenseloop_agent/generated/analysis_result.py
 
 # 콘솔 API 문서(apps/console/src/generated/openapi.json)에서 콘솔 타입을 만든다
 gen-console:
@@ -155,6 +158,10 @@ knowledge-crs:
     version=$(sed 's/.*coraza-crs:\([0-9.]*\)-.*/\1/' <<<"$image")
     MSYS_NO_PATHCONV=1 docker run --rm --entrypoint tar "$image" -C /opt/coraza/owasp-crs -cf - rules \
       | uv run --project {{agent}} python -m defenseloop_agent.crs_rules "$version" {{agent}}/knowledge/crs-rules.jsonl
+
+# 분석 에이전트를 띄운다(127.0.0.1:8090). MODEL_NAME, MODEL_MAX_INPUT_CHARS와, 문서를 찾으려면 DATABASE_URL이 필요하다
+agent-serve:
+    uv run --project {{agent}} python -m defenseloop_agent.server
 
 # 근거 문서를 색인한다. DATABASE_URL이 필요하고, 임베딩 서버는 EMBEDDING_URL(기본은 로컬 Ollama)과 EMBEDDING_MODEL로 바꾼다
 knowledge-index:

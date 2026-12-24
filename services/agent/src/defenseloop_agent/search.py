@@ -19,7 +19,7 @@ import psycopg
 from psycopg.rows import dict_row
 
 from defenseloop_agent.crs_rules import UNCLASSIFIED_FAMILIES
-from defenseloop_agent.embeddings import Embedder, HttpEmbedder
+from defenseloop_agent.embeddings import Embedder, configured
 from defenseloop_agent.knowledge import Chunk, load
 
 SOURCE = "KNOWLEDGE"
@@ -28,6 +28,7 @@ SEARCHED_AT_LEAST = 3
 """키로 찾은 조각이 많아도 검색으로 채우는 자리. 규칙 설명이 대응 기준을 모두 밀어내지 않게 한다."""
 CANDIDATES = 30
 RRF_K = 60
+CONNECT_SECONDS = 5
 
 Connection = psycopg.Connection[dict[str, Any]]
 
@@ -82,7 +83,7 @@ class Query:
 
 def connect(url: str) -> Connection:
     # 자동 커밋이 아니면 앞선 조회가 연 트랜잭션 안에서 search가 격리 수준을 정하지 못한다.
-    return psycopg.connect(url, row_factory=dict_row, autocommit=True)
+    return psycopg.connect(url, row_factory=dict_row, autocommit=True, connect_timeout=CONNECT_SECONDS)
 
 
 def index(conn: Connection, embedder: Embedder, chunks: Sequence[Chunk]) -> Indexed:
@@ -307,9 +308,7 @@ def main() -> None:
     commands.add_parser("search", help="글로 찾는다").add_argument("text")
     args = parser.parse_args()
 
-    embedder = HttpEmbedder(
-        os.environ.get("EMBEDDING_URL", "http://127.0.0.1:11434/v1"), os.environ.get("EMBEDDING_MODEL", "bge-m3")
-    )
+    embedder = configured()
     with connect(os.environ["DATABASE_URL"]) as conn:
         if args.command == "index":
             print(json.dumps(asdict(index(conn, embedder, load(args.directory)))))

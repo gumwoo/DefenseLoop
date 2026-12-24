@@ -53,6 +53,7 @@
 | NetworkPolicy 엔진 | VPC CNI + ClusterNetworkPolicy | Cilium, Calico | — |
 | K8s 가드레일 | ValidatingAdmissionPolicy | Kyverno, Gatekeeper | — |
 | Control plane | Spring Boot | FastAPI | NestJS |
+| 에이전트 HTTP 서버 | Starlette + Uvicorn | FastAPI | Python 표준 `http.server` |
 | 콘솔 | Next.js 정적 export | React + Vite | Next.js 서버 런타임 |
 | 실시간 전송 | SSE | — | WebSocket |
 | 콘솔 로그인 | Spring Security 세션 쿠키 + 설정에 둔 계정 | OIDC(Cognito 등) | Keycloak 자체 운영, 토큰을 브라우저에 두는 방식 |
@@ -283,6 +284,7 @@
   - 안전: LLM을 다루는 Python 에이전트와 결정적 검증기·실행기를 다른 프로세스·언어에 둔다. "LLM 출력은 신뢰하지 않는 입력"이라는 경계를 구조로 보여 준다.
   - 기술: Spring Modulith의 이벤트 발행 기록(outbox)을 쓸 수 있다.
 - **선택하지 않은 대안**: FastAPI는 언어를 통일할 수 있지만 control plane과 에이전트가 같은 런타임에 섞이기 쉽다. NestJS는 세 번째 언어만 늘어난다.
+- **에이전트의 HTTP 서버**: Starlette + Uvicorn. 엔드포인트가 하나이고 형식은 `contracts/`에서 만든 타입으로 검사하므로, 경로와 요청·응답만 있으면 된다. FastAPI는 Starlette 위에 자체 스키마와 문서 생성을 더한 것이라 여기서 쓰지 않는 기능이 딸려 온다. Python 표준 `http.server`는 공식 문서가 운영에 권하지 않는다.
 
 ### 4-2. 콘솔: Next.js 정적 export(`output: 'export'`)
 
