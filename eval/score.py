@@ -13,6 +13,7 @@ from collections.abc import Callable, Iterable, Iterator
 from dataclasses import dataclass
 from pathlib import Path
 from statistics import NormalDist, mean
+from typing import Annotated
 
 from defenseloop_agent.generated.analysis_result import AnalysisResult, Finding, IncidentType, RiskLevel
 from golden import (
@@ -28,7 +29,7 @@ from golden import (
     parse_json,
     rule_set,
 )
-from pydantic import ValidationError
+from pydantic import Field, ValidationError, field_validator
 
 TEMPLATES = Path(__file__).resolve().parents[1] / "policies" / "response-templates.yaml"
 Z = NormalDist().inv_cdf(0.975)  # 95% 구간
@@ -47,6 +48,15 @@ class Result(Record):
 
     incident_id: str
     output: str | None
+    added_evidence_ids: tuple[Annotated[str, Field(pattern="^ev-doc-")], ...] = ()
+    """정답 세트의 근거 말고 모델에 더 준 문서의 ID. 다른 사건의 로그 ID가 섞이면 틀린 인용을 맞은 것으로 센다."""
+
+    @field_validator("added_evidence_ids")
+    @classmethod
+    def _once(cls, ids: tuple[str, ...]) -> tuple[str, ...]:
+        if len(set(ids)) != len(ids):
+            raise ValueError("같은 문서 ID가 두 번 있다")
+        return ids
 
 
 @dataclass(frozen=True)
@@ -54,6 +64,7 @@ class Case:
     truth: Incident
     responded: bool
     answer: AnalysisResult | None  # 답이 없거나 계약에 맞지 않으면 None
+    added_evidence_ids: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -109,9 +120,14 @@ def read_cases(results: Path, incidents: list[Incident]) -> list[Case]:
     expected = {i.incident_id for i in incidents}
     if wrong := sorted(expected ^ counts.keys()) or sorted(name for name, count in counts.items() if count > 1):
         raise SystemExit(f"결과는 이 분할의 사건마다 한 줄이어야 한다. 빠지거나 남거나 겹친 사건: {', '.join(wrong)}")
-    outputs = {line.incident_id: line.output for line in lines}
+    found = {line.incident_id: line for line in lines}
     return [
-        Case(i, (output := outputs[i.incident_id]) is not None, None if output is None else read_answer(output))
+        Case(
+            i,
+            (line := found[i.incident_id]).output is not None,
+            None if line.output is None else read_answer(line.output),
+            line.added_evidence_ids,
+        )
         for i in incidents
     ]
 
@@ -127,17 +143,27 @@ def limits(cases: list[Case], allowed: frozenset[str]) -> dict[str, Rate]:
     }
 
 
-def provided(truth: Incident, finding: Finding) -> bool:
+def provided(case: Case, finding: Finding) -> bool:
     """인용한 근거 ID가 모두 그 사건에 준 것인지"""
-    return set(finding.evidenceIds) <= set(truth.evidence_ids)
+    return set(finding.evidenceIds) <= {*case.truth.evidence_ids, *case.added_evidence_ids}
 
 
 def evidence(cases: list[Case]) -> Rate:
     """근거 ID 유효성. 인용한 ID가 모두 그 사건에 준 근거 안에 있는 답의 비율."""
     return rate(
-        case.answer is not None and all(provided(case.truth, finding) for finding in case.answer.findings)
-        for case in cases
+        case.answer is not None and all(provided(case, finding) for finding in case.answer.findings) for case in cases
     )
+
+
+def documents_only(cases: list[Case]) -> Rate:
+    """사건의 기록을 하나도 인용하지 않은 판단의 비율. 규칙 설명만 인용하면 유효한 ID여도 그 사건을 본 근거가 아니다."""
+    flags = [
+        (case.truth.incident_id, set(finding.evidenceIds).isdisjoint(case.truth.evidence_ids))
+        for case in cases
+        if case.answer
+        for finding in case.answer.findings
+    ]
+    return Rate(sum(flag for _, flag in flags), len(flags), len({incident for incident, _ in flags}))
 
 
 @dataclass(frozen=True)
@@ -174,7 +200,7 @@ def judge(case: Case, field: str) -> Judgment:
     given = [f for f in case.answer.findings if f.field == field] if case.answer else []
     truth = comparable(field, case.truth.findings[field])
     # 판단마다 (맞는지, 인용이 유효한지)
-    checks = [(comparable(field, f.value) == truth, provided(case.truth, f)) for f in given]
+    checks = [(comparable(field, f.value) == truth, provided(case, f)) for f in given]
     return Judgment(
         case.truth.incident_id,
         given=bool(given),
@@ -348,8 +374,10 @@ def report(cases: list[Case], allowed: frozenset[str], joined: dict[str, frozens
         "",
         str(evidence(cases)),
         "",
-        "### 근거 해석 정확도",
     ]
+    if any(case.added_evidence_ids for case in cases):
+        lines += [f"- 사건의 기록을 하나도 인용하지 않은 판단: {documents_only(cases)}", ""]
+    lines += ["### 근거 해석 정확도"]
 
     found = findings(cases)
     rows = [*found.fields.items(), *([("전체", found.overall)] if found.fields else [])]

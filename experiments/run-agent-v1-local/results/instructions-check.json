@@ -1,0 +1,62 @@
+{
+  "incidents": {
+    "validation": 88,
+    "train": 295
+  },
+  "different": [
+    {
+      "field": "templateId",
+      "split": "train",
+      "incidentType": "WAF_FALSE_POSITIVE",
+      "computed": "waf-rule-count-v1",
+      "golden": "MANUAL_REQUIRED",
+      "manualReasons": "4",
+      "count": 2
+    },
+    {
+      "field": "templateId",
+      "split": "train",
+      "incidentType": "WAF_MISS",
+      "computed": "waf-rule-block-v1",
+      "golden": "MANUAL_REQUIRED",
+      "manualReasons": "1,4",
+      "count": 19
+    },
+    {
+      "field": "templateId",
+      "split": "validation",
+      "incidentType": "WAF_FALSE_POSITIVE",
+      "computed": "waf-rule-count-v1",
+      "golden": "MANUAL_REQUIRED",
+      "manualReasons": "4",
+      "count": 1
+    },
+    {
+      "field": "templateId",
+      "split": "validation",
+      "incidentType": "WAF_MISS",
+      "computed": "waf-rule-block-v1",
+      "golden": "MANUAL_REQUIRED",
+      "manualReasons": "1,4",
+      "count": 3
+    },
+    {
+      "field": "uncertainty",
+      "split": "train",
+      "incidentType": "WAF_MISS",
+      "computed": "MEDIUM",
+      "golden": "HIGH",
+      "manualReasons": "1,4",
+      "count": 19
+    },
+    {
+      "field": "uncertainty",
+      "split": "validation",
+      "incidentType": "WAF_MISS",
+      "computed": "MEDIUM",
+      "golden": "HIGH",
+      "manualReasons": "1,4",
+      "count": 3
+    }
+  ]
+}

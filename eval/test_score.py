@@ -5,6 +5,7 @@
 
 import json
 import re
+from dataclasses import replace
 from itertools import permutations
 from pathlib import Path
 from typing import Any
@@ -309,6 +310,51 @@ def test_rules_are_compared_as_a_set_without_score_rules(value: str, right: bool
     # 점수 규칙을 함께 적은 답은 틀린 것이다(eval/scoring.md 3절).
     finding = {"field": "matchedRule", "value": value, "evidenceIds": ["ev-1"]}
     assert score.judge(answered(example("ex-1"), findings=[finding]), "matchedRule").right == right
+
+
+def test_added_evidence_can_be_cited(tmp_path: Path) -> None:
+    finding = {"field": "wafDecision", "value": "matched", "evidenceIds": ["ev-1a", "ev-doc-1"]}
+    answer = answered(example("ex-1"), findings=[finding]).answer
+    assert answer
+    line = {"incidentId": "ex-1", "output": answer.model_dump_json()}
+    path = tmp_path / "results.jsonl"
+    found = []
+    for added in ({}, {"addedEvidenceIds": ["ev-doc-1"]}, {"addedEvidenceIds": ["ev-doc-2"]}):
+        path.write_text(json.dumps(line | added) + "\n", "utf-8")
+        found.append(counts(score.evidence(score.read_cases(path, [example("ex-1")]))))
+    assert found == [(0, 1), (1, 1), (0, 1)]
+
+
+@pytest.mark.parametrize("added", [["ev-1a"], ["ev-doc-1", "ev-waf-1"], ["ev-doc-1", "ev-doc-1"]])
+def test_only_documents_can_be_added_and_only_once(tmp_path: Path, added: list[str]) -> None:
+    path = tmp_path / "results.jsonl"
+    path.write_text(json.dumps({"incidentId": "ex-1", "output": None, "addedEvidenceIds": added}) + "\n", "utf-8")
+    with pytest.raises(SystemExit, match="결과 파일을 읽지 못했다"):
+        score.read_cases(path, [example("ex-1")])
+
+
+def test_judgments_that_cite_only_documents_are_counted_apart() -> None:
+    def finding(*ids: str) -> dict[str, Any]:
+        return {"field": "wafDecision", "value": "matched", "evidenceIds": list(ids)}
+
+    cited = [finding("ev-doc-1"), finding("ev-1a", "ev-doc-1"), finding("ev-1a")]
+    case = replace(answered(example("ex-1"), findings=cited), added_evidence_ids=("ev-doc-1",))
+
+    assert counts(score.documents_only([case])) == (1, 3)
+    assert counts(score.evidence([case])) == (1, 1)  # 감점하지 않는다
+    assert "인용하지 않은 판단: 33.3% (1/3)" in score.report([case], ALLOWED, joined_groups(GOLDEN))
+
+
+def test_rule_analysis_score_stays_as_recorded(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """문서를 더 주지 않은 결과의 점수표는 전과 같다."""
+    root = EXAMPLES.parents[1]
+    recorded = root / "experiments/run-eval-v1-local/a2-validation"
+    arguments = [str(root / "eval/golden-v1/main"), str(recorded / "results.jsonl"), "--split", "validation"]
+    monkeypatch.setattr("sys.argv", ["score.py", *arguments])
+    score.main()
+    assert capsys.readouterr().out.strip() == (recorded / "score.md").read_text("utf-8").strip()
 
 
 def test_empty_answer_is_a_violation_not_a_missing_answer(tmp_path: Path) -> None:
