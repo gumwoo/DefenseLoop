@@ -1,0 +1,6 @@
+{"uri": "/", "status": 200, "contentType": "text/html; charset=UTF-8", "bodySha256": "e3a20390f6322536ab263894e45906ca7e58f167220bd0db577020deaf8103b9"}
+{"uri": "/assets/i18n/boot.ini", "status": 200, "contentType": "text/html; charset=UTF-8", "bodySha256": "e3a20390f6322536ab263894e45906ca7e58f167220bd0db577020deaf8103b9"}
+{"uri": "/assets/i18n/en.json", "status": 200, "contentType": "application/json; charset=UTF-8", "bodySha256": "0e72480d271b56e5d4177e9e785f3fd6b68ffd42ef2c9d33080b5268f3b7566c"}
+{"uri": "/assets/i18n/group", "status": 200, "contentType": "text/html; charset=UTF-8", "bodySha256": "e3a20390f6322536ab263894e45906ca7e58f167220bd0db577020deaf8103b9"}
+{"uri": "/assets/i18n/issue", "status": 200, "contentType": "text/html; charset=UTF-8", "bodySha256": "e3a20390f6322536ab263894e45906ca7e58f167220bd0db577020deaf8103b9"}
+{"uri": "/assets/i18n/package.json", "status": 200, "contentType": "text/html; charset=UTF-8", "bodySha256": "e3a20390f6322536ab263894e45906ca7e58f167220bd0db577020deaf8103b9"}

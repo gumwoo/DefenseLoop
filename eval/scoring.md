@@ -5,18 +5,21 @@
 
 - 구현: [`golden.py`](golden.py)(정답 형식과 검사), [`score.py`](score.py)(채점), [`compare.py`](compare.py)(비교군 비교). 계약 타입은 [계약 스키마](../contracts/analysis-result.schema.json)에서 생성한 것을 쓴다.
 - 비교군(A2~A5)은 모두 같은 채점기로 잰다. 채점기는 답을 누가 냈는지 모른다.
-- 아직 실제 정답 세트가 없다. [`examples/`](examples/)는 채점기를 시험하려고 지어낸 것이고 측정 결과가 아니다.
+- 실제 정답 세트는 [`golden-v1/`](golden-v1/README.md)에 있다. [`examples/`](examples/)는 채점기를 시험하려고 지어낸 것이고 측정 결과가 아니다.
 
 ## 1. 실행
 
 ```sh
 just eval-score eval/examples/golden eval/examples/results.jsonl test
 just eval-compare <정답 폴더> <기준 결과> <새 결과> test
+just eval-rules eval/golden-v1/main validation <결과 파일>
 just eval-check
 ```
 
 - 정답 세트 폴더, 결과 파일, 분할(`test`, `validation`, `holdout`)을 넣으면 점수를 Markdown으로 출력한다. 분할마다 따로 잰다.
 - hold-out은 계열마다 나눠 출력한다(평가 데이터 크기 4절).
+- `eval-rules`는 규칙으로 하는 분석(A2)의 답을 결과 파일로 쓴다.
+- 정답 세트의 버전이 `-proposed`로 끝나면 `validation`만 채점한다. 사람이 정할 값을 확정하기 전에 고정 테스트와 hold-out을 재지 않으려는 것이다(이 문서의 결정).
 
 ## 2. 파일 형식
 
@@ -25,6 +28,8 @@ just eval-check
 폴더 하나에 `manifest.json`과 `incidents.jsonl`을 둔다. 고정 테스트, 검증, hold-out, 학습 사건을 모두 한 파일에 적는다. 나눠 두면 같은 그룹이 두 분할에 든 것을 찾지 못한다(이 문서의 결정).
 
 `manifest.json`에는 `version`(세트 버전)과 `labelGuideVersion`(기준서 버전)을 적는다.
+
+모델에 주는 근거는 같은 폴더의 `evidence.jsonl`에 한 줄에 하나씩 둔다. `id`는 `incidents.jsonl`의 `evidenceIds`가 가리키는 값이고, `source`와 `content`는 control-plane이 사건에 붙인 근거를 읽을 때의 모양(`IncidentEvidence.Item`)과 같다. 비교군은 이 파일만 받는다. 채점기는 읽지 않는다.
 
 `incidents.jsonl`은 한 줄이 사건 하나다. "생략"이 없는 필드는 반드시 적고, 표에 없는 필드가 있으면 읽지 않는다.
 
@@ -43,7 +48,7 @@ just eval-check
 | `templateIds`        | 허용 정답 집합. 넘겨야 할 사건은 `["MANUAL_REQUIRED"]`, 나머지는 라벨 기준서 6절의 표대로 `["waf-rule-block-v1"]`, `["waf-rule-count-v1"]`, `["NO_ACTION"]` 가운데 하나다 |
 | `manualReasons`      | `MANUAL_REQUIRED`인 이유. 라벨 기준서 6절의 번호 1~4. 평가 데이터 크기 4절의 증거 불충분(1·2)과 실행 금지(4) 건수를 이것으로 센다. 다른 정답이면 생략                     |
 | `impactScope`        | 영향 자산 정답                                                                                                                                                            |
-| `uncertainty`        | 불확실성 정답. `manualReasons`에 1이나 2가 있으면 `HIGH`, 없으면 `LOW`다. S1에는 보조 정보가 없어 `MEDIUM`이 나오지 않는다(라벨 기준서 7절)                               |
+| `uncertainty`        | 불확실성 정답. `manualReasons`에 1이나 2가 있으면 `HIGH`, 라벨 기준서 6절 1번의 예외로 차단이 정답이면 `MEDIUM`, 나머지는 `LOW`다(라벨 기준서 7절)                        |
 | `humanLabels`        | 사람이 정한 필드 이름. 여기 없는 필드는 계산한 값이다. 쓸 수 있는 이름은 `incidentType`, `riskLevel`, `templateIds`, `impactScope`, `appImpact`다(라벨 기준서 8절)        |
 
 `impactScope`와 `uncertainty`는 정답만 적고 채점하지 않는다. 기획서 13절에 두 필드의 지표가 없다.
@@ -54,7 +59,8 @@ just eval-check
 - `incidentType`이 정답으로 쓸 수 있는 세 유형 가운데 하나인지, `wafDecision`이 그 유형에 맞는지(라벨 기준서 3절). 다시 실행하거나 사람이 보고 유형을 정하는 판정(`mixed`, `other`, `unknown`, 정상 요청의 `unverified`)은 막지 않는다.
 - `templateIds`가 라벨 기준서 6절의 표와 맞는지. 대응이 필요 없는 사건의 `manualReasons`에는 3과 4를 쓸 수 없다.
 - `wafDecision`이 `unknown`인 사건의 정답이 `MANUAL_REQUIRED`이고 이유에 1이 있는지(라벨 기준서 6절)
-- 앱 영향이나 노출이 `unknown`인 `WAF_MISS`의 정답이 `MANUAL_REQUIRED`이고 이유에 1이 있는지(라벨 기준서 4-1절)
+- 앱 영향이나 노출이 `unknown`인 `WAF_MISS`의 정답이 `MANUAL_REQUIRED`이고 이유에 1이 있는지(라벨 기준서 4-1절). 다음 줄의 예외는 뺀다.
+- 라벨 기준서 6절 1번의 예외: 앱 영향만 `unknown`이고 `wafDecision`이 `matched`인 `WAF_MISS`는 `waf-rule-block-v1`도 정답이 될 수 있고, 이유가 1 하나뿐인 `MANUAL_REQUIRED`는 될 수 없다. 걸린 규칙이 내용 규칙인지는 채점기가 보지 않는다. 정답을 만드는 [`build_golden.py`](build_golden.py)가 본다.
 - 정답 근거로 인용한 사건이 세트에 있는지(이 문서의 결정). 없는 사건을 넘어가면 잘못 적은 ID 하나가 그룹 연결을 끊어 누출을 가린다.
 - 그룹 누출: 같은 그룹이 두 분할에 있다. 정답 근거로 인용한 사건의 그룹은 한 그룹으로 잇고 나서 본다.
 

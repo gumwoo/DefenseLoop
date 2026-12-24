@@ -89,8 +89,12 @@ public enum WafRuleKind {
         return CONTENT_RULE.matcher(ruleId).matches() || AWS_CONTENT_RULES.contains(ruleId) ? CONTENT : UNCLASSIFIED;
     }
 
-    /** 요청을 끝낸 규칙이 AWS의 내용 규칙인지. AWS는 규칙 하나가 요청을 끝내므로, 이때는 함께 걸린 다른 규칙이 없었어도 막혔다. */
-    public static boolean stoppedByAwsContentRule(String terminatingRuleId) {
-        return terminatingRuleId != null && AWS_CONTENT_RULES.contains(terminatingRuleId);
+    /**
+     * 내용 규칙 하나가 요청을 끝냈는지. 이때는 함께 걸린 다른 규칙이 없었어도 막혔다. 점수로 막는 CRS는 끝낸 규칙이 949110이라 여기에 들지 않는다.
+     *
+     * @param terminatingRuleId 요청을 끝낸 규칙. 없으면 null
+     */
+    public static boolean stoppedByContentRule(String terminatingRuleId) {
+        return terminatingRuleId != null && of(terminatingRuleId) == CONTENT;
     }
 }

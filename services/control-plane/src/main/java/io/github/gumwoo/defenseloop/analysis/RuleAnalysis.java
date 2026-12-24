@@ -147,7 +147,7 @@ final class RuleAnalysis {
         if (!blocked) {
             return kinds.isEmpty() ? "pass" : "matched";
         }
-        if (kinds.size() == 2 && !WafRuleKind.stoppedByAwsContentRule(stoppedBy)) {
+        if (kinds.size() == 2 && !WafRuleKind.stoppedByContentRule(stoppedBy)) {
             return "mixed";
         }
         return kinds.contains(WafRuleKind.CONTENT)

@@ -19,6 +19,7 @@ from golden import (
     FIELDS,
     MANUAL,
     NO_ACTION,
+    PROPOSED,
     Incident,
     Record,
     joined_groups,
@@ -391,6 +392,8 @@ class Split:
 
 def load_split(folder: Path, split: str) -> Split:
     manifest, everything = load(folder)
+    if manifest.version.endswith(PROPOSED) and split != "validation":
+        raise SystemExit(f"사람이 확정하지 않은 정답({manifest.version})으로는 validation만 채점한다.")
     incidents = [i for i in everything if i.split == split]
     if not incidents:
         raise SystemExit(f"정답 세트에 {split} 사건이 없다.")

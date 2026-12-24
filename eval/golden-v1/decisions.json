@@ -1,0 +1,6 @@
+{
+  "confirmed": true,
+  "impactScope": ["asset-juice-shop"],
+  "appImpact": { "cmdi": "none", "jndi": "none", "scanner": "none" },
+  "overrides": {}
+}
