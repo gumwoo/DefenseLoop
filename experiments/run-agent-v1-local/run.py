@@ -27,7 +27,7 @@ ROOT = HERE.parents[1]
 AGENT = ROOT / "services/agent"
 sys.path.insert(0, str(AGENT / "tests"))
 
-from defenseloop_agent.analysis import add_knowledge, analyze, prompt_version  # noqa: E402
+from defenseloop_agent.analysis import add_knowledge, analyze, prompt_version, with_documents  # noqa: E402
 from defenseloop_agent.embeddings import HttpEmbedder  # noqa: E402
 from defenseloop_agent.generated.analysis_request import AnalysisRequest, EvidenceItem  # noqa: E402
 from defenseloop_agent.knowledge import load  # noqa: E402
@@ -89,10 +89,10 @@ def ask(split: str, group: str, name: str, limit: int | None) -> None:
 
     results, calls = [], []
     for asked in asks:
-        documents = [e.id for e in asked.evidence if e.source == SOURCE]
-        if group == "no-rag":
-            asked = asked.model_copy(update={"evidence": [e for e in asked.evidence if e.source != SOURCE]})
-            documents = []
+        # 저장해 둔 입력의 순서와 상관없이 지금 에이전트가 두는 순서로 묻는다.
+        documents = [e for e in asked.evidence if e.source == SOURCE] if group == "rag" else []
+        logs = asked.model_copy(update={"evidence": [e for e in asked.evidence if e.source != SOURCE]})
+        asked = with_documents(logs, documents)
         call: dict[str, Any] = {"incidentId": asked.incidentId}
         try:
             answer = analyze(model, asked)
@@ -108,7 +108,8 @@ def ask(split: str, group: str, name: str, limit: int | None) -> None:
                 raise
             call["error"] = str(error)
             output = None
-        results.append({"incidentId": asked.incidentId, "output": output, "addedEvidenceIds": documents})
+        added = [e.id for e in documents]
+        results.append({"incidentId": asked.incidentId, "output": output, "addedEvidenceIds": added})
         calls.append(call)
         # 오래 걸리므로 도중에 멈춰도 받은 답이 남게 한다.
         write(folder / "results.jsonl", (json.dumps(row, ensure_ascii=False) for row in results))

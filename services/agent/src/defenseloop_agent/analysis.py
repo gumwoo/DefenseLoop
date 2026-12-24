@@ -54,7 +54,12 @@ def add_knowledge(conn: Connection, embedder: Embedder, asked: AnalysisRequest) 
     ]
     found = search(conn, embedder, incident_query(conn, requests))
     documents = [EvidenceItem(id=c.evidence_id, source=SOURCE, content=c.content) for c in found.chunks]
-    return asked.model_copy(update={"evidence": [*asked.evidence, *documents]}), found
+    return with_documents(asked, documents), found
+
+
+def with_documents(asked: AnalysisRequest, documents: Sequence[EvidenceItem]) -> AnalysisRequest:
+    """문서를 로그 앞에 둔다. 뒤에 두면 로컬 모델이 통과한 공격을 놓쳤다(experiments/probe-agent-documents)."""
+    return asked.model_copy(update={"evidence": [*documents, *asked.evidence]})
 
 
 def analyze(model: Model, asked: AnalysisRequest) -> ModelAnswer:
@@ -90,10 +95,11 @@ def response_schema(asked: AnalysisRequest) -> dict[str, Any]:
 
 
 def prompt_version() -> str:
-    """지시문과 답의 모양이 같으면 같은 값이다. 점수를 견줄 때 같은 프롬프트로 냈는지 본다."""
+    """지시문, 근거의 순서, 답의 모양이 같으면 같은 값이다. 점수를 견줄 때 같은 프롬프트로 냈는지 본다."""
     sample = AnalysisRequest(
         incidentId="i", assets=["a"], templates=["t"], evidence=[EvidenceItem(id="e", source=WAF_LOG, content="{}")]
     )
+    sample = with_documents(sample, [EvidenceItem(id="k", source=SOURCE, content="k")])
     text = json.dumps([messages(sample), response_schema(sample)], ensure_ascii=False)
     return f"prompt-{hashlib.sha256(text.encode()).hexdigest()[:12]}"
 

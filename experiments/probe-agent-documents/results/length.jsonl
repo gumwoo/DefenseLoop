@@ -1,0 +1,16 @@
+{"logs": "middle", "count": 1, "documents": 0, "characters": 5804, "promptTokens": 2938}
+{"logs": "middle", "count": 1, "documents": 8, "characters": 8434, "promptTokens": 4300}
+{"logs": "middle", "count": 5, "documents": 0, "characters": 7406, "promptTokens": 3586}
+{"logs": "middle", "count": 5, "documents": 8, "characters": 10036, "promptTokens": 4947}
+{"logs": "middle", "count": 10, "documents": 0, "characters": 9418, "promptTokens": 4470}
+{"logs": "middle", "count": 10, "documents": 8, "characters": 12048, "promptTokens": 5831}
+{"logs": "middle", "count": 20, "documents": 0, "characters": 13511, "promptTokens": 6200}
+{"logs": "middle", "count": 20, "documents": 8, "characters": 16141, "promptTokens": 7561}
+{"logs": "longest", "count": 1, "documents": 0, "characters": 6221, "promptTokens": 3131}
+{"logs": "longest", "count": 1, "documents": 8, "characters": 8851, "promptTokens": 4492}
+{"logs": "longest", "count": 5, "documents": 0, "characters": 9678, "promptTokens": 4530}
+{"logs": "longest", "count": 5, "documents": 8, "characters": 12308, "promptTokens": 5891}
+{"logs": "longest", "count": 10, "documents": 0, "characters": 14739, "promptTokens": 6396}
+{"logs": "longest", "count": 10, "documents": 8, "characters": 17369, "promptTokens": 7757}
+{"logs": "longest", "count": 20, "documents": 0, "characters": 26995, "error": "HTTP 400"}
+{"logs": "longest", "count": 20, "documents": 8, "characters": 29625, "error": "HTTP 400"}

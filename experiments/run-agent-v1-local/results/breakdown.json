@@ -66,5 +66,11 @@
     "onlyWithoutSearch": 16,
     "onlyWithSearch": 3,
     "neither": 38
+  },
+  "alwaysTheSameTemplate": {
+    "waf-rule-block-v1": 25,
+    "waf-rule-count-v1": 12,
+    "MANUAL_REQUIRED": 7,
+    "NO_ACTION": 44
   }
 }
