@@ -370,3 +370,24 @@ def test_two_active_chunks_cannot_share_a_name(conn: Connection, embedder: WordE
             "UPDATE knowledge_chunk SET document = 'crs-rules', name = '942100' WHERE evidence_id = %s",
             [METHOD.evidence_id],
         )
+
+
+def as_account(database_url: str, account: str) -> Connection:
+    """역할의 계정으로 붙는다. 마이그레이션은 계정의 로그인을 막아 두므로, 시험 계정으로 붙어 역할을 바꾼다."""
+    return connect(f"{database_url}?options=-c%20role%3D{account}")
+
+
+def test_each_account_can_only_do_its_part(database_url: str) -> None:
+    embedder = WordEmbedder()
+    changed = replace(LOGIN, content="로그인\n바뀐 내용", document_version="v2")
+    with as_account(database_url, "defenseloop_knowledge_indexer") as indexer:
+        index(indexer, embedder, CHUNKS)
+        index(indexer, embedder, [changed, *CHUNKS[1:]])  # 바뀐 것, 그대로인 것, 빠진 것
+        index(indexer, embedder, CHUNKS)  # 되돌린 문서는 닫았던 조각을 다시 연다
+
+    with as_account(database_url, "defenseloop_agent") as agent:
+        query = incident_query(agent, [Request("POST", "/rest/user/login", ("942100",), blocked=False)])
+        found = {chunk.evidence_id for chunk in search(agent, embedder, query).chunks}
+        assert {LOGIN.evidence_id, SQLI.evidence_id} <= found
+        with pytest.raises(psycopg.errors.InsufficientPrivilege):
+            index(agent, embedder, CHUNKS)

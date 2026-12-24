@@ -10,6 +10,7 @@ import com.networknt.schema.dialect.Dialects;
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpServer;
 import io.github.gumwoo.defenseloop.LoopbackServer;
+import io.github.gumwoo.defenseloop.RoleAccountTest;
 import io.github.gumwoo.defenseloop.TestcontainersConfiguration;
 import io.github.gumwoo.defenseloop.incident.IncidentState;
 import io.github.gumwoo.defenseloop.incident.IncidentTransitions;
@@ -34,7 +35,6 @@ import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
-import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import tools.jackson.core.json.JsonWriteFeature;
@@ -42,10 +42,15 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 import tools.jackson.databind.node.ObjectNode;
 
-/** 에이전트는 이 테스트 안의 HTTP 서버다. 스스로 도는 주기는 길게 잡고 한 번씩 직접 돌린다. */
+/** 에이전트는 이 테스트 안의 HTTP 서버다. 스스로 도는 주기는 길게 잡고 한 번씩 직접 돌린다. 앱은 control-plane의 DB 권한만 갖는다. */
 @Import(TestcontainersConfiguration.class)
-@SpringBootTest(properties = {"defenseloop.analysis.agent.interval=1h", "defenseloop.analysis.agent.timeout=5s"})
-class AgentAnalysisWorkerTest {
+@SpringBootTest(
+        properties = {
+            "defenseloop.analysis.agent.interval=1h",
+            "defenseloop.analysis.agent.timeout=5s",
+            "spring.datasource.hikari.connection-init-sql=SET ROLE defenseloop_control_plane"
+        })
+class AgentAnalysisWorkerTest extends RoleAccountTest {
 
     private static final JsonMapper JSON = JsonMapper.builder().build();
     private static final Path CONTRACTS = Path.of("../../contracts");
@@ -82,8 +87,9 @@ class AgentAnalysisWorkerTest {
     @Autowired
     JobQueue jobs;
 
-    @Autowired
-    JdbcClient jdbc;
+    AgentAnalysisWorkerTest() {
+        super("defenseloop_control_plane");
+    }
 
     @BeforeEach
     void clean() {

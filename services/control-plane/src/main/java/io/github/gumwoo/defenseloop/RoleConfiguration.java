@@ -1,17 +1,25 @@
 package io.github.gumwoo.defenseloop;
 
+import java.time.Duration;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
+import java.util.concurrent.locks.LockSupport;
+import javax.sql.DataSource;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.beans.factory.config.BeanFactoryPostProcessor;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.boot.cloud.CloudPlatform;
 import org.springframework.boot.context.properties.source.ConfigurationPropertyName;
 import org.springframework.boot.context.properties.source.ConfigurationPropertySources;
 import org.springframework.boot.context.properties.source.ConfigurationPropertyState;
+import org.springframework.boot.flyway.autoconfigure.FlywayMigrationStrategy;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.env.Environment;
+import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.util.Assert;
 
 /**
@@ -57,6 +65,35 @@ class RoleConfiguration {
     @Bean
     static BeanFactoryPostProcessor roleSettings(Environment environment) {
         return beans -> check(environment);
+    }
+
+    /**
+     * 역할의 DB 계정은 스키마를 바꾸지 못한다. 그 계정으로 붙었는지와, 앱이 아는 버전까지 올라가 있는지만 본다.
+     *
+     * <p>처음 띄우거나 새 버전을 올릴 때는 스키마를 올리는 초기화 컨테이너보다 다른 역할이 먼저 뜰 수 있어 잠시 기다린다. 끝내 올라오지 않으면 시작하지 않는다.
+     */
+    @Bean
+    @ConditionalOnProperty(ROLE)
+    static FlywayMigrationStrategy schemaCheck(
+            ObjectProvider<DataSource> database,
+            @Value("${" + ROLE + "}") String role,
+            @Value("${defenseloop.schema-wait:2m}") Duration wait) {
+        return flyway -> {
+            // 테이블을 소유한 계정으로 붙으면 권한도 행 정책도 걸리지 않은 채 조용히 돈다. SET ROLE은 되돌릴 수 있으므로 로그인한 계정을 본다.
+            String account = JdbcClient.create(database.getObject())
+                    .sql("SELECT session_user")
+                    .query(String.class)
+                    .single();
+            Assert.state(
+                    account.equals("defenseloop_" + role.replace('-', '_')),
+                    () -> role + " must not use the database account " + account);
+            long deadline = System.nanoTime() + wait.toNanos();
+            while (flyway.info().pending().length > 0) {
+                Assert.state(System.nanoTime() < deadline, "database schema is older than this application");
+                LockSupport.parkNanos(Duration.ofSeconds(1).toNanos());
+            }
+            flyway.validate();
+        };
     }
 
     private static void check(Environment environment) {
