@@ -2,7 +2,7 @@
   콘솔 토큰. korean-product-ui 스킬의 기본값을 관리 화면에 맞게 줄였다.
   크기는 실제 운영 콘솔(Grafana, OpenSearch, Cloudscape, GitLab)을 같은 창 폭에서 잰 값에 맞췄다:
   본문 14px, 버튼·입력 32px. 좁은 화면에서만 손가락 크기(44px)로 키운다.
-  강조색은 하나(--accent)다. 상태색은 사람이 처리할 상태(승인 대기·수동 조치 필요)에만 쓴다.
+  강조색은 하나(--accent)다. 상태색은 사람이 처리할 상태(승인 대기·수동 조치 필요)에만 쓰고, 위험도는 단계마다 색을 둔다(--risk-*).
   모서리는 4px 하나, 구역은 상자 대신 구분선으로 나눈다. 연한 배경을 깐 알약 모양 라벨은 쓰지 않는다.
 */
 :root {
@@ -24,6 +24,12 @@
   --danger-weak: #fdeeee;
   --waiting: #8a5a00;
   --waiting-weak: #fff4e0;
+
+  /* 위험도 라벨의 바탕. 긴급만 흰 글자(5.7:1), 나머지는 --text-1(7:1 이상)을 얹는다. */
+  --risk-critical: #c4262e;
+  --risk-high: #ff9a52;
+  --risk-medium: #ffd95a;
+  --risk-low: #e5e8eb;
 
   /* 머리글은 어두운 막대로 둔다(Grafana·OpenSearch·Cloudscape top navigation 실측: 44~57px, 거의 검정이나 짙은 남색). */
   --nav-bg: #191f28;
@@ -283,6 +289,37 @@ textarea.input {
 
 .state-label-danger {
   background: var(--danger);
+}
+
+/* 위험도 라벨. 글자색만 바꾸면 높음과 보통이 비슷해 보이고, 목록에서 옆 칸의 상태 글자와 헷갈려 바탕을 칠한다. */
+.risk-label {
+  display: inline-block;
+  height: 20px;
+  padding: 0 6px;
+  border-radius: var(--r);
+  color: var(--text-1);
+  font-size: var(--fs-caption);
+  font-weight: 600;
+  line-height: 20px;
+  vertical-align: top;
+  white-space: nowrap;
+}
+
+.risk-critical {
+  background: var(--risk-critical);
+  color: var(--bg);
+}
+
+.risk-high {
+  background: var(--risk-high);
+}
+
+.risk-medium {
+  background: var(--risk-medium);
+}
+
+.risk-low {
+  background: var(--risk-low);
 }
 
 /* 머리글 */

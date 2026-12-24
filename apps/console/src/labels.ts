@@ -15,7 +15,7 @@ export const stateLabel: Record<IncidentState, string> = {
   MANUAL_REQUIRED: "수동 조치 필요",
 };
 
-/** 색은 사람이 처리할 상태에만 쓴다. 나머지는 모두 회색이다. */
+/** 상태의 색은 사람이 처리할 상태에만 쓴다. 나머지는 모두 회색이다. */
 export type Tone = "neutral" | "waiting" | "danger";
 
 export const stateTone: Record<IncidentState, Tone> = {
@@ -67,7 +67,7 @@ export const riskLabel: Record<RiskLevel, string> = {
   LOW: "낮음",
   MEDIUM: "보통",
   HIGH: "높음",
-  CRITICAL: "매우 높음",
+  CRITICAL: "긴급",
 };
 
 export const uncertaintyLabel: Record<Uncertainty, string> = {

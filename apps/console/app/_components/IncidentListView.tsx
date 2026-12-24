@@ -2,10 +2,10 @@
 
 import type { IncidentList } from "@/api";
 import { ConditionBar } from "./ConditionBar";
+import { RiskLabel } from "./RiskLabel";
 import { StateText } from "./StateBadge";
 import { applyConditions, type Conditions } from "@/conditions";
 import { formatAgo, formatDateTime } from "@/format";
-import { riskLabel } from "@/labels";
 
 type Props = {
   list: IncidentList | undefined;
@@ -122,7 +122,7 @@ export function IncidentListView({
                 </td>
                 <td className={incident.target ? undefined : "none"}>{incident.target?.name ?? "-"}</td>
                 <td className={incident.riskLevel ? "risk" : "none"}>
-                  {incident.riskLevel ? riskLabel[incident.riskLevel] : "-"}
+                  {incident.riskLevel ? <RiskLabel level={incident.riskLevel} /> : "-"}
                 </td>
                 <td className="num" title={formatDateTime(incident.stateChangedAt)}>
                   {formatAgo(incident.stateChangedAt, now)}

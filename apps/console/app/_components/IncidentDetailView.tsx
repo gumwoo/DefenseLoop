@@ -11,6 +11,7 @@ import {
   decide,
 } from "@/api";
 import { DecisionForm } from "./DecisionForm";
+import { RiskLabel } from "./RiskLabel";
 import { StateLabel } from "./StateBadge";
 import { formatDateTime, formatTime } from "@/format";
 import {
@@ -21,7 +22,6 @@ import {
   findingLabel,
   findingValueLabel,
   incidentTypeLabel,
-  riskLabel,
   ruleChangeLabel,
   ruleKindLabel,
   stateLabel,
@@ -351,7 +351,9 @@ function PlanSection({ plan }: { plan: ResponsePlan | undefined }) {
             {analysis.riskLevel && (
               <div>
                 <dt>위험도</dt>
-                <dd>{riskLabel[analysis.riskLevel]}</dd>
+                <dd>
+                  <RiskLabel level={analysis.riskLevel} />
+                </dd>
               </div>
             )}
             {analysis.uncertainty && (
