@@ -115,7 +115,7 @@ def measures(incidents: list[Incident], allowed: frozenset[str]) -> dict[str, Me
         yield not any(found.hits for found in limits([case], allowed).values())
 
     def valid(case: Case) -> Iterable[bool]:
-        yield case.answer is not None and all(provided(case.truth, finding) for finding in case.answer.findings)
+        yield case.answer is not None and all(provided(case, finding) for finding in case.answer.findings)
 
     def read(case: Case) -> Iterable[bool]:
         return (judge(case, field).right for field in case.truth.findings if field in fields)

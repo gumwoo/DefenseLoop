@@ -1,0 +1,70 @@
+{
+  "no-rag": {
+    "incidentTypeByAction": {
+      "passed": {
+        "WAF_MISS": 38,
+        "WEB_ATTACK_BLOCKED": 8
+      },
+      "blocked": {
+        "WEB_ATTACK_BLOCKED": 41,
+        "WAF_MISS": 1
+      }
+    },
+    "templateId": {
+      "waf-rule-block-v1": 41,
+      "NO_ACTION": 47
+    },
+    "templateIdForPassedAttacks": {
+      "waf-rule-block-v1": 24,
+      "NO_ACTION": 6
+    },
+    "passedButReadAsBlocked": {
+      "wafDecision": 26,
+      "wafDecisionButTypeAndTemplateRight": 13,
+      "mitigationVerified": 2
+    },
+    "answeredNoRuleThoughMatched": 4,
+    "repeatedAField": 6,
+    "findingsCitingOnlyDocuments": {}
+  },
+  "rag": {
+    "incidentTypeByAction": {
+      "passed": {
+        "WEB_ATTACK_BLOCKED": 26,
+        "WAF_MISS": 20
+      },
+      "blocked": {
+        "WEB_ATTACK_BLOCKED": 38,
+        "WAF_MISS": 4
+      }
+    },
+    "templateId": {
+      "NO_ACTION": 64,
+      "waf-rule-block-v1": 24
+    },
+    "templateIdForPassedAttacks": {
+      "NO_ACTION": 23,
+      "waf-rule-block-v1": 7
+    },
+    "passedButReadAsBlocked": {
+      "wafDecision": 24,
+      "wafDecisionButTypeAndTemplateRight": 1,
+      "mitigationVerified": 15
+    },
+    "answeredNoRuleThoughMatched": 17,
+    "repeatedAField": 30,
+    "findingsCitingOnlyDocuments": {
+      "appImpact": 32,
+      "blockScope": 33,
+      "coreFlow": 49,
+      "matchedRule": 23,
+      "mitigationVerified": 3
+    }
+  },
+  "templateCorrect": {
+    "both": 31,
+    "onlyWithoutSearch": 16,
+    "onlyWithSearch": 3,
+    "neither": 38
+  }
+}

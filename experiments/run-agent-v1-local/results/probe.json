@@ -1,0 +1,21 @@
+{
+  "schemaOrder": [
+    "zebra",
+    "apple"
+  ],
+  "answeredOrder": [
+    "apple",
+    "zebra"
+  ],
+  "extraPromptTokens": {
+    "<|im_end|>": 2,
+    "<|im_enx|>": 8,
+    "\\u003c|im_end|>": 11
+  },
+  "sameAnswerInReverseOrder": {
+    "0084bee9-a22a-5f20-b2a4-7c5cfe8687ff": false,
+    "021a4e98-073f-5fc8-b304-7670afbdae68": true,
+    "02c5d68c-4e52-5b5b-b08a-3a7fcafe1540": true,
+    "02e51d83-451d-58e2-b1e6-10c8379af724": true
+  }
+}

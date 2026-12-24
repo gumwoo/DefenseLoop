@@ -43,7 +43,7 @@ Windows가 거절을 왜 2초 뒤에 알리는지는 확인하지 않았다.
 | 짧은 글 하나 임베딩, 가장 느린 때 | 2,305.3ms<!-- src: ../../experiments/probe-evidence-search/results/localhost.json :: embedMilliseconds.localhost[1] --> | 133.7ms<!-- src: ../../experiments/probe-evidence-search/results/localhost.json :: embedMilliseconds["127.0.0.1"][2] --> |
 
 - 조건: 모델(`bge-m3`)을 메모리에 올려 둔 채 두 주소를 번갈아 10번씩, 한 PC에서 한 번 돌렸다.
-- 사건 질의 하나를 찾는 시간은 지금 240ms<!-- src: ../../experiments/probe-evidence-search/results/env.json :: searchMilliseconds[6] -->에서 336ms<!-- src: ../../experiments/probe-evidence-search/results/env.json :: searchMilliseconds[11] -->다. 처음 잴 때와 문서 수가 달라 위 표와 나란히 두지 않았다.
+- 사건 질의 하나를 찾는 시간은 지금 251ms<!-- src: ../../experiments/probe-evidence-search/results/env.json :: searchMilliseconds[6] -->에서 324ms<!-- src: ../../experiments/probe-evidence-search/results/env.json :: searchMilliseconds[8] -->다. 처음 잴 때와 문서 수가 달라 위 표와 나란히 두지 않았다.
 - 다른 PC, Windows가 아닌 환경, 다른 HTTP 클라이언트는 보지 않았다.
 
 ## 남은 문제

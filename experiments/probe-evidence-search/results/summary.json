@@ -544,7 +544,7 @@
       "all": {
         "queries": 34,
         "recall@1": 0.544,
-        "recall@3": 0.755,
+        "recall@3": 0.725,
         "recall@5": 0.833,
         "recall@8": 0.873
       },
@@ -579,7 +579,7 @@
       "guide": {
         "queries": 7,
         "recall@1": 0.619,
-        "recall@3": 0.952,
+        "recall@3": 0.81,
         "recall@5": 0.952,
         "recall@8": 0.952
       }
@@ -634,7 +634,7 @@
       "all": {
         "queries": 34,
         "recall@1": 0.517,
-        "recall@3": 0.789,
+        "recall@3": 0.76,
         "recall@5": 0.809,
         "recall@8": 0.853
       },
@@ -669,7 +669,7 @@
       "guide": {
         "queries": 7,
         "recall@1": 0.476,
-        "recall@3": 0.952,
+        "recall@3": 0.81,
         "recall@5": 0.952,
         "recall@8": 0.952
       }
@@ -723,8 +723,8 @@
     "tune": {
       "all": {
         "queries": 34,
-        "recall@1": 0.537,
-        "recall@3": 0.76,
+        "recall@1": 0.566,
+        "recall@3": 0.73,
         "recall@5": 0.819,
         "recall@8": 0.892
       },
@@ -758,8 +758,8 @@
       },
       "guide": {
         "queries": 7,
-        "recall@1": 0.476,
-        "recall@3": 0.81,
+        "recall@1": 0.619,
+        "recall@3": 0.667,
         "recall@5": 0.81,
         "recall@8": 0.952
       }
@@ -815,14 +815,14 @@
         "queries": 8,
         "recall@1": 0.0,
         "recall@3": 0.229,
-        "recall@5": 0.688,
+        "recall@5": 0.854,
         "recall@8": 0.917
       },
       "incident": {
         "queries": 8,
         "recall@1": 0.0,
         "recall@3": 0.229,
-        "recall@5": 0.688,
+        "recall@5": 0.854,
         "recall@8": 0.917
       }
     },
@@ -831,14 +831,14 @@
         "queries": 4,
         "recall@1": 0.0,
         "recall@3": 0.25,
-        "recall@5": 0.708,
+        "recall@5": 0.917,
         "recall@8": 0.917
       },
       "incident": {
         "queries": 4,
         "recall@1": 0.0,
         "recall@3": 0.25,
-        "recall@5": 0.708,
+        "recall@5": 0.917,
         "recall@8": 0.917
       }
     },
@@ -848,14 +848,14 @@
         "recall@1": 0.0,
         "recall@3": 0.0,
         "recall@5": 0.0,
-        "recall@8": 0.5
+        "recall@8": 1.0
       },
       "incident": {
         "queries": 3,
         "recall@1": 0.0,
         "recall@3": 0.0,
         "recall@5": 0.0,
-        "recall@8": 0.5
+        "recall@8": 1.0
       }
     }
   },
@@ -1115,15 +1115,15 @@
         "queries": 8,
         "recall@1": 0.229,
         "recall@3": 0.688,
-        "recall@5": 0.688,
-        "recall@8": 1.0
+        "recall@5": 0.917,
+        "recall@8": 0.958
       },
       "incident": {
         "queries": 8,
         "recall@1": 0.229,
         "recall@3": 0.688,
-        "recall@5": 0.688,
-        "recall@8": 1.0
+        "recall@5": 0.917,
+        "recall@8": 0.958
       }
     },
     "check": {
@@ -1131,15 +1131,15 @@
         "queries": 4,
         "recall@1": 0.25,
         "recall@3": 0.708,
-        "recall@5": 0.708,
-        "recall@8": 1.0
+        "recall@5": 0.917,
+        "recall@8": 0.917
       },
       "incident": {
         "queries": 4,
         "recall@1": 0.25,
         "recall@3": 0.708,
-        "recall@5": 0.708,
-        "recall@8": 1.0
+        "recall@5": 0.917,
+        "recall@8": 0.917
       }
     },
     "review": {
@@ -1147,14 +1147,14 @@
         "queries": 3,
         "recall@1": 0.0,
         "recall@3": 0.5,
-        "recall@5": 0.5,
+        "recall@5": 1.0,
         "recall@8": 1.0
       },
       "incident": {
         "queries": 3,
         "recall@1": 0.0,
         "recall@3": 0.5,
-        "recall@5": 0.5,
+        "recall@5": 1.0,
         "recall@8": 1.0
       }
     }
@@ -1163,14 +1163,14 @@
     "tune": {
       "all": {
         "queries": 8,
-        "recall@1": 0.229,
+        "recall@1": 0.458,
         "recall@3": 0.917,
         "recall@5": 0.917,
         "recall@8": 0.917
       },
       "incident": {
         "queries": 8,
-        "recall@1": 0.229,
+        "recall@1": 0.458,
         "recall@3": 0.917,
         "recall@5": 0.917,
         "recall@8": 0.917
@@ -1179,14 +1179,14 @@
     "check": {
       "all": {
         "queries": 4,
-        "recall@1": 0.25,
+        "recall@1": 0.458,
         "recall@3": 0.917,
         "recall@5": 0.917,
         "recall@8": 0.917
       },
       "incident": {
         "queries": 4,
-        "recall@1": 0.25,
+        "recall@1": 0.458,
         "recall@3": 0.917,
         "recall@5": 0.917,
         "recall@8": 0.917
@@ -1195,14 +1195,14 @@
     "review": {
       "all": {
         "queries": 3,
-        "recall@1": 0.0,
+        "recall@1": 0.5,
         "recall@3": 1.0,
         "recall@5": 1.0,
         "recall@8": 1.0
       },
       "incident": {
         "queries": 3,
-        "recall@1": 0.0,
+        "recall@1": 0.5,
         "recall@3": 1.0,
         "recall@5": 1.0,
         "recall@8": 1.0
@@ -1264,14 +1264,14 @@
       "all": {
         "queries": 8,
         "recall@1": 0.229,
-        "recall@3": 0.688,
+        "recall@3": 0.917,
         "recall@5": 0.917,
         "recall@8": 0.917
       },
       "incident": {
         "queries": 8,
         "recall@1": 0.229,
-        "recall@3": 0.688,
+        "recall@3": 0.917,
         "recall@5": 0.917,
         "recall@8": 0.917
       }
@@ -1280,14 +1280,14 @@
       "all": {
         "queries": 4,
         "recall@1": 0.25,
-        "recall@3": 0.708,
+        "recall@3": 0.917,
         "recall@5": 0.917,
         "recall@8": 0.917
       },
       "incident": {
         "queries": 4,
         "recall@1": 0.25,
-        "recall@3": 0.708,
+        "recall@3": 0.917,
         "recall@5": 0.917,
         "recall@8": 0.917
       }
@@ -1296,14 +1296,14 @@
       "all": {
         "queries": 3,
         "recall@1": 0.0,
-        "recall@3": 0.5,
+        "recall@3": 1.0,
         "recall@5": 1.0,
         "recall@8": 1.0
       },
       "incident": {
         "queries": 3,
         "recall@1": 0.0,
-        "recall@3": 0.5,
+        "recall@3": 1.0,
         "recall@5": 1.0,
         "recall@8": 1.0
       }

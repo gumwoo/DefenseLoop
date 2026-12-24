@@ -1,0 +1,16 @@
+# Ollama 0.40.25 기본 설정(LLAMA_ARG_CACHE_RAM 없음), 2026-12-24. 서버 로그에서 프롬프트 캐시 줄만 옮겼다.
+srv        update:  - cache state: 0 prompts, 0.000 MiB (limits: 8192.000 MiB, 8192 tokens, 8589934592 est)
+srv        update:  - cache state: 1 prompts, 568.735 MiB (limits: 8192.000 MiB, 8192 tokens, 58249 est)
+srv        update:  - cache state: 2 prompts, 1168.972 MiB (limits: 8192.000 MiB, 8192 tokens, 58249 est)
+srv        update:  - cache state: 2 prompts, 1096.685 MiB (limits: 8192.000 MiB, 8192 tokens, 58249 est)
+srv        update:  - cache state: 3 prompts, 1704.094 MiB (limits: 8192.000 MiB, 8192 tokens, 58249 est)
+srv        update:  - cache state: 4 prompts, 1708.877 MiB (limits: 8192.000 MiB, 8192 tokens, 58249 est)
+srv        update:  - cache state: 3 prompts, 1101.467 MiB (limits: 8192.000 MiB, 8192 tokens, 58249 est)
+srv        update:  - cache state: 3 prompts, 1180.927 MiB (limits: 8192.000 MiB, 8192 tokens, 58249 est)
+srv        update:  - cache state: 3 prompts, 1152.940 MiB (limits: 8192.000 MiB, 8192 tokens, 58249 est)
+srv        update:  - cache state: 3 prompts, 1180.927 MiB (limits: 8192.000 MiB, 8192 tokens, 58249 est)
+srv        update:  - cache state: 4 prompts, 1760.350 MiB (limits: 8192.000 MiB, 8192 tokens, 58249 est)
+srv        update:  - cache state: 5 prompts, 2371.135 MiB (limits: 8192.000 MiB, 8192 tokens, 58249 est)
+
+# 같은 날, LLAMA_ARG_CACHE_RAM=0으로 띄운 서버
+srv    load_model: prompt cache is disabled - use `--cache-ram N` to enable it
