@@ -239,7 +239,7 @@ NVD 수집 및 보강 누락 대응:
 - PostgreSQL 작업 큐/Outbox로 시작하고 Kafka는 처리량 측정 결과 필요할 때 선택한다. 구현: 상태 전이는 `UPDATE … WHERE state = :expected` 조건부 갱신, job 청구는 `SELECT … FOR UPDATE SKIP LOCKED`, 이벤트 발행은 Spring Modulith 이벤트 발행 기록(outbox)으로 상태 변경과 같은 트랜잭션에 묶는다. WAF 전파 대기 같은 지연 실행은 작업 테이블의 실행 시각(`run_after`)으로 하고, KEV/EPSS 같은 주기 수집은 수집 실행 기록을 보고 받을 때가 된 소스만 받는다. 같은 대상 리소스(Web ACL, 네임스페이스)에는 APPLYING 상태 작업이 동시에 하나만 있도록 리소스 단위 잠금을 둔다. GitOps 변경 리소스와 API 직접 변경 리소스의 소유권을 명확히 나눈다.
 - 작업자 장애 복구: `SKIP LOCKED`는 청구 경합만 줄일 뿐, 청구를 커밋한 뒤 죽은 워커의 작업을 되살리지 않는다. 외부 API 호출과 전파 대기 때문에 작업 전체를 한 트랜잭션으로 잡을 수 없으므로 다음을 둔다.
   - 처리 기한(lease): 청구 시 `lease_owner`, `lease_expires_at`, `attempt`를 기록하고 바로 커밋한다. 청구 대상은 `READY` 작업과 `lease_expires_at`이 지난 `RUNNING` 작업이다.
-  - 작업자 장애 감지(heartbeat): 워커는 lease 기간의 1/3 주기로 `WHERE id = ? AND lease_owner = ? AND attempt = ?` 조건으로 기한을 연장한다. 갱신 행이 0이면 lease를 잃은 것이므로 즉시 작업을 멈춘다.
+  - 작업자 장애 감지(heartbeat): 워커는 lease 기간의 1/3 주기로 `WHERE id = ? AND lease_owner = ? AND attempt = ?` 조건으로 기한을 연장한다. 갱신 행이 0이면 lease를 잃은 것이므로 다음 확인 지점(재검증 요청을 보내기 전, 정책을 쓰기 직전, 결과를 커밋할 때 등)에서 작업을 멈춘다. 진행 중인 HTTP 호출은 끊지 않는다.
   - 만료 작업 재수행: 만료된 작업은 다른 워커가 `attempt`를 1 올려 다시 청구한다. 완료·상태 전이도 같은 `lease_owner`·`attempt` 조건으로만 성공하므로, 늦게 깨어난 이전 워커의 결과는 반영되지 않는다(fencing). 최대 시도 횟수를 넘으면 `MANUAL_REQUIRED`로 보낸다.
   - 긴 대기는 작업 안에서 하지 않는다: WAF 전파 확인 같은 대기는 현재 작업을 끝내면서 다음 확인 작업을 실행 시각과 함께 등록한다. lease는 짧게(수십 초 단위) 유지한다.
 - 외부 API 호출 결과 불확실성: 타임아웃·연결 끊김·워커 사망으로 "호출이 반영됐는지 모르는" 상태가 생긴다.
