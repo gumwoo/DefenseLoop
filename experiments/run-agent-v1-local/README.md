@@ -109,6 +109,8 @@ just eval-score eval/golden-v1/main experiments/run-agent-v1-local/results/valid
 
 ### 점수
 
+전후를 요약한 기록은 [IMP-001](../../docs/improvements/IMP-001-documents-before-logs.md)에 있다.
+
 **순서를 바꾼 것이 나았다. 하지만 검색을 켜는 것이 끄는 것보다 낫다고는 아직 할 수 없고, 정상 요청은 여전히 하나도 가리지 못한다.**
 
 | 항목                     | 검색 끔       | 문서를 로그 뒤에 | 문서를 로그 앞에 |
