@@ -1,6 +1,7 @@
 package io.github.gumwoo.defenseloop.detection;
 
 import io.github.gumwoo.defenseloop.waflog.WafLogSource;
+import io.github.gumwoo.defenseloop.waflog.WafLogUnfinishedException;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.InstantSource;
@@ -60,7 +61,17 @@ class WafLogWatch implements AutoCloseable {
         timer.shutdownNow();
     }
 
+    /** 다 읽을 때까지 쉬지 않는다. 로그가 밀렸을 때 주기마다 쉬면 그만큼 사건이 늦게 생긴다. 읽는 사이사이에 묶으므로 그동안에도 사건은 생긴다. */
     void run() {
+        boolean more;
+        do {
+            more = readAndGroup();
+        } while (more);
+    }
+
+    /** @return 바로 이어 읽을 로그가 남았는지. 읽지 못했으면 false다. 호출 한도에 걸린 것일 수 있어 다음 주기까지 쉰다 */
+    private boolean readAndGroup() {
+        boolean more = false;
         // DB는 마이크로초로 반올림한다. 그대로 넣으면 읽어 온 시각이 지금보다 뒤가 되어, 처음 읽을 때 기간이 음수가 될 수 있다.
         Instant now = clock.instant().truncatedTo(ChronoUnit.MICROS);
         if (readingSince == null) {
@@ -76,12 +87,18 @@ class WafLogWatch implements AutoCloseable {
             readingSince = null;
         } catch (RuntimeException e) {
             if (Thread.currentThread().isInterrupted()) {
-                return; // 앱이 꺼지는 중이다.
+                return false; // 앱이 꺼지는 중이다.
             }
             // 재검증이 저장한 로그도 있으므로 묶는 일은 계속한다.
-            log.warn("{}의 로그를 읽지 못했다. 다음에 같은 자리부터 다시 읽는다", logs.assetId(), e);
+            more = e instanceof WafLogUnfinishedException;
+            if (more) {
+                log.warn("{}의 로그가 밀렸다. 쉬지 않고 이어 읽는다: {}", logs.assetId(), e.getMessage());
+            } else {
+                log.warn("{}의 로그를 읽지 못했다. 다음에 같은 자리부터 다시 읽는다", logs.assetId(), e);
+            }
         }
         incidents.update();
+        return more;
     }
 
     /**

@@ -58,7 +58,7 @@
 ## 한계와 다음
 
 - **페이지 시간이 준 만큼 전체가 빨라지지는 않았다.** 이제 저장이 아니라 읽는 방식에 막힌다. 가장 오래 걸린 로그는 159.0초 <!-- src: ../../experiments/run-log-flood-local/results-compare.json :: after.worstDelay.seconds --> 가운데 120.6초 <!-- src: ../../experiments/run-log-flood-local/results-compare.json :: after.worstDelay.ofWhichResting -->를 앱이 쉬는 동안 기다렸고, 서버가 내준 355,541건 <!-- src: ../../experiments/run-log-flood-local/results-batch-insert/report.json :: given.events --> 가운데 235,541건 <!-- src: ../../experiments/run-log-flood-local/results-compare.json :: after.givenAgain -->은 이미 준 것이었다.
-- 더 줄이려면 저장이 아니라, 다 읽지 못했을 때 1분을 쉬지 않고 이어 읽거나 다시 읽는 양을 줄여야 한다. 아직 하지 않았다.
+- 더 줄이려면 저장이 아니라, 다 읽지 못했을 때 1분을 쉬지 않고 이어 읽거나 다시 읽는 양을 줄여야 한다. 앞의 것은 [IMP-003](IMP-003-keep-reading-when-behind.md)에서 했다.
 - 12만 건 시험은 한 번씩이라 지연의 차이에는 앱이 언제 읽기 시작했는지 같은 우연이 섞여 있다. 페이지 시간은 세 번 모두 차이가 뚜렷했다.
 - 12만 건 시험의 DB는 `fsync=off`다. DB가 네트워크 건너에 있으면 다녀오는 시간이 길어 차이가 더 클 것으로 보인다(추정). kind와 EKS에서는 재지 않았다.
 - 고친 뒤의 시험은 빈 메모리가 더 적은 채로 시작했다. 전은 2,770MB <!-- src: ../../experiments/run-log-flood-local/results-compare.json :: before.freeMemoryMB.atStart -->, 후는 2,400MB <!-- src: ../../experiments/run-log-flood-local/results-compare.json :: after.freeMemoryMB.atStart -->다.

@@ -27,14 +27,15 @@ import software.amazon.awssdk.auth.credentials.AwsBasicCredentials;
 import software.amazon.awssdk.auth.credentials.StaticCredentialsProvider;
 import tools.jackson.databind.json.JsonMapper;
 
-/** CloudWatch Logs에 있는 AWS WAF의 로그가 저절로 사건이 되는지. 앱에서 돌아가는 그대로 정해진 간격으로 읽는다. */
+/** CloudWatch Logs에 있는 AWS WAF의 로그가 저절로 사건이 되는지. 앱에서 돌아가는 그대로 타이머로 읽는다. */
 @Import({TestcontainersConfiguration.class, AwsWafLogWatchTest.Lab.class})
 @SpringBootTest(
         properties = {
             "defenseloop.detection.enabled=true",
             "defenseloop.detection.waf-asset-id=asset-aws-waf",
             "defenseloop.detection.app-asset-id=asset-juice-shop",
-            "defenseloop.detection.interval=100ms"
+            // 세 페이지를 쉬지 않고 이어 읽어야 30초 안에 사건이 모두 생긴다. 페이지마다 쉬면 40초가 걸린다.
+            "defenseloop.detection.interval=20s"
         })
 class AwsWafLogWatchTest {
 
@@ -64,7 +65,7 @@ class AwsWafLogWatchTest {
             });
         }
 
-        /** 시간 제한이 0이라 한 번에 한 페이지만 읽는다. 끝까지 가려면 여러 주기에 걸쳐 이어 읽어야 한다. */
+        /** 시간 제한이 0이라 한 번에 한 페이지만 읽는다. 끝까지 가려면 여러 번 이어 읽어야 한다. */
         @Bean
         WafLogSource logs(HttpServer cloudWatchLogs, WafLogIngest ingest) {
             AwsJsonApi api = new AwsJsonApi(

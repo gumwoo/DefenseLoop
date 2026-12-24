@@ -11,6 +11,7 @@ import io.github.gumwoo.defenseloop.TestcontainersConfiguration;
 import io.github.gumwoo.defenseloop.waflog.WafLogFormat;
 import io.github.gumwoo.defenseloop.waflog.WafLogIngest;
 import io.github.gumwoo.defenseloop.waflog.WafLogSource;
+import io.github.gumwoo.defenseloop.waflog.WafLogUnfinishedException;
 import java.io.BufferedReader;
 import java.io.IOException;
 import java.io.StringReader;
@@ -37,6 +38,8 @@ class WafLogWatchTest {
 
         private final List<Duration> read = new ArrayList<>();
         private boolean broken;
+        private int partsLeft;
+        private Runnable afterEachPart = () -> {};
         private Duration maxDelay = MINUTE;
 
         @Override
@@ -60,6 +63,11 @@ class WafLogWatchTest {
                 throw new IllegalStateException("Kubernetes API down");
             }
             read.add(period);
+            if (partsLeft > 0) {
+                partsLeft--;
+                afterEachPart.run();
+                throw new WafLogUnfinishedException("more to read");
+            }
         }
     }
 
@@ -188,6 +196,40 @@ class WafLogWatchTest {
         }
         assertThat(logs.read)
                 .containsExactly(Duration.ZERO, Duration.ofMinutes(20), Duration.ofMinutes(12), Duration.ofMinutes(2));
+    }
+
+    /** 밀린 로그를 두고 한 주기를 쉬면 그만큼 사건이 늦는다. 묶는 일은 다 읽기를 기다리지 않는다. */
+    @Test
+    void keepsReadingWithoutRestUntilItCatchesUp() {
+        try (WafLogWatch watch = watch(MINUTE)) {
+            watch.run();
+            pass(Duration.ofMinutes(10));
+            logs.partsLeft = 2;
+            logs.afterEachPart = () -> pass(Duration.ofSeconds(30));
+            watch.run();
+            pass(MINUTE);
+            watch.run(); // 10분에 읽기 시작해 11분에 다 읽었다. 9분부터 다시 읽는다.
+        }
+        assertThat(logs.read)
+                .containsExactly(
+                        Duration.ZERO,
+                        Duration.ofMinutes(10),
+                        Duration.ofSeconds(630),
+                        Duration.ofMinutes(11),
+                        Duration.ofMinutes(3));
+        verify(incidents, times(5)).update();
+    }
+
+    /** 이어 읽다가 실패하면 쉰다. 호출 한도에 걸린 것이면 바로 다시 불러도 또 거절된다. */
+    @Test
+    void restsWhenReadingFailsPartWay() {
+        logs.partsLeft = 1;
+        logs.afterEachPart = () -> logs.broken = true;
+        try (WafLogWatch watch = watch(MINUTE)) {
+            watch.run();
+        }
+        assertThat(logs.read).hasSize(1);
+        verify(incidents, times(2)).update();
     }
 
     /** 묶다가 실패해도 다음 주기에 다시 돈다. */
