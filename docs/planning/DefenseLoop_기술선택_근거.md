@@ -361,15 +361,16 @@
 
 - **이유**
   - bge-m3: MIT, 입력 8,192 토큰, 한·영 다국어, dense·sparse 동시 출력(llm-stack.md).
-  - TEI로 생성 모델과 분리해 서빙한다. 생성 모델 장애가 검색까지 멈추지 않는다.
-  - pgvector: 문서량이 수천~수만 건이라 별도 저장소가 필요 없다. RAG 근거와 감사 기록을 같은 DB·같은 ID 체계로 묶는다.
+  - TEI로 생성 모델과 분리해 서빙한다. 생성 모델 장애가 검색까지 멈추지 않는다. 로컬에서는 같은 OpenAI 호환 API를 주는 Ollama의 `bge-m3`를 쓴다. 색인할 때와 모델 이름이 다르면 검색을 거절한다.
+  - pgvector: 문서 조각이 수백 개라 별도 저장소도, 벡터 색인(HNSW)도 필요 없다. 모두 비교한다([근거 문서 검색](../design/evidence-search.md)). RAG 근거와 감사 기록을 같은 DB·같은 ID 체계로 묶는다.
   - 비용: 기존 DB 외 추가 0.
 - **선택하지 않은 대안**
   - multilingual-e5: 입력 512 토큰에서 잘린다.
   - OpenSearch Serverless: 서울 OCU당 0.293 USD/시간, 1개 상시면 월 213.89 USD(계산).
   - Qdrant: 필터·멀티 벡터가 많아지면 전환 후보.
   - 리랭커: 처음에는 넣지 않는다. 검색 평가(recall@k)가 부족할 때 bge-reranker-v2-m3를 추가한다.
-- **주의**: RDS의 pgvector는 0.8.6이라(확인) HNSW iterative scan을 직접 켜야 한다. PostgreSQL 기본 FTS의 한국어 처리 품질은 미확인이다.
+- **한국어 낱말 검색**: PostgreSQL 기본 FTS로는 조사가 붙은 한국어 낱말을 찾지 못한다(확인, PostgreSQL 17.11). 한국어 설정이 없고, `simple`은 조사가 붙은 낱말을 통째로 넣어 "규칙은"을 "규칙"으로 찾을 수 없다. 그래서 agent가 한글을 두 글자씩 나눠 `tsvector`에 넣고, 드문 낱말이 맞을수록 앞에 둔다. `pg_trgm`과 견준 수치는 [실험 기록](../../experiments/probe-evidence-search/README.md)에 있다.
+- **주의**: RDS의 pgvector는 0.8.6이다(확인). 나중에 HNSW를 만들면 iterative scan을 직접 켜야 한다.
 - **재검토 조건**: 검색 p95 목표 초과, HNSW 빌드 메모리 압박, 필터 결합 recall 미달 중 하나가 실측되면 전환을 검토한다.
 
 ### 5-7. 평가: 자체 golden set + pytest, promptfoo
@@ -491,7 +492,6 @@ GPU를 상시 켜면 g6.xlarge만 722.41 USD로 합계가 약 두 배가 된다(
 - 순수 HF PEFT로 Qwen3-4B bf16 LoRA·QLoRA 학습 시 실제 VRAM
 - g6·g5의 vLLM 실측 처리량과 콜드스타트 시간
 - g4dn(T4)의 bf16 지원 여부
-- PostgreSQL FTS 한국어 처리 품질
 - 서울 g6.xlarge Spot 가용성
 - Infracost 무료 범위, EKS 관리형 Argo CD의 IAM Identity Center 필수 여부
 - 일부 도구의 라이선스 원문(Karpenter, Argo CD, Flux, VPC CNI, CRS 등; 각 research 파일의 "미확인" 목록 참고)

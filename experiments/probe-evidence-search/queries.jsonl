@@ -1,0 +1,65 @@
+{"id": "q01", "set": "tune", "kind": "crs", "text": "인자에 특수문자가 너무 많이 들어 있으면 걸리는 CRS 규칙", "relevant": [["crs-rules", "942430"], ["crs-rules", "942431"], ["crs-rules", "942432"]]}
+{"id": "q02", "set": "tune", "kind": "crs", "text": "MySQL 주석으로 SQL 주입을 숨긴 것을 찾는 규칙", "relevant": [["crs-rules", "942500"], ["crs-rules", "942200"], ["crs-rules", "942300"]]}
+{"id": "q03", "set": "tune", "kind": "crs", "text": "응답을 일부러 늦춰 보는 블라인드 SQL 주입을 찾는 규칙", "relevant": [["crs-rules", "942160"], ["crs-rules", "942170"], ["crs-rules", "942280"]]}
+{"id": "q04", "set": "tune", "kind": "crs", "text": "몽고DB 질의 연산자를 넣는 공격을 찾는 규칙", "relevant": [["crs-rules", "942290"]]}
+{"id": "q05", "set": "tune", "kind": "crs", "text": "자바스크립트 프로토타입 오염 공격", "relevant": [["crs-rules", "934130"]]}
+{"id": "q06", "set": "tune", "kind": "crs", "text": "템플릿 엔진에 식을 넣어 서버에서 실행시키는 공격", "relevant": [["crs-rules", "934200"], ["crs-rules", "934180"]]}
+{"id": "q07", "set": "tune", "kind": "crs", "text": "PHP 스크립트 파일을 올리려는 시도를 찾는 규칙", "relevant": [["crs-rules", "933110"], ["crs-rules", "933111"]]}
+{"id": "q08", "set": "tune", "kind": "crs", "text": "직렬화한 자바 객체를 Base64로 바꿔 보낸 요청", "relevant": [["crs-rules", "944210"]]}
+{"id": "q09", "set": "tune", "kind": "crs", "text": "로그인 세션 번호를 공격자가 미리 정해 두는 공격", "relevant": [["crs-rules", "943100"], ["crs-rules", "943110"], ["crs-rules", "943120"]]}
+{"id": "q10", "set": "tune", "kind": "crs", "text": "셸의 중괄호 확장으로 필터를 피하는 명령 주입", "relevant": [["crs-rules", "932280"], ["crs-rules", "932281"]]}
+{"id": "q11", "set": "tune", "kind": "crs", "text": "AI 코딩 도구가 남긴 파일을 훔쳐보려는 접근", "relevant": [["crs-rules", "930140"]]}
+{"id": "q12", "set": "tune", "kind": "crs", "text": "libinjection으로 XSS를 찾는 규칙", "relevant": [["crs-rules", "941100"], ["crs-rules", "941101"]]}
+{"id": "q13", "set": "tune", "kind": "aws", "text": "본문이 8KB를 넘으면 걸리는 AWS 규칙", "relevant": [["aws-managed-rules", "AWS 요청 크기 제한"]]}
+{"id": "q14", "set": "tune", "kind": "aws", "text": "헤더에 브라우저 정보가 없는 요청에 걸리는 AWS 규칙", "relevant": [["aws-managed-rules", "AWS User-Agent 없는 요청"]]}
+{"id": "q15", "set": "tune", "kind": "aws", "text": "셸 명령이나 환경 변수를 넣은 공격을 찾는 AWS 규칙", "relevant": [["aws-managed-rules", "AWS 유닉스 셸 명령 탐지"]]}
+{"id": "q16", "set": "tune", "kind": "aws", "text": "값에 IP 주소로 된 URL을 넣어 외부 파일을 읽게 하려는 요청", "relevant": [["aws-managed-rules", "AWS 원격 파일 포함(RFI) 탐지"], ["crs-rules", "931100"]]}
+{"id": "q17", "set": "tune", "kind": "aws", "text": "서버가 클라우드 메타데이터 주소를 대신 부르게 하는 요청", "relevant": [["aws-managed-rules", "AWS EC2 메타데이터 접근(SSRF) 탐지"], ["crs-rules", "934110"]]}
+{"id": "q18", "set": "tune", "kind": "id", "text": "CVE-2021-44228을 노린 요청을 찾는 규칙", "relevant": [["aws-managed-rules", "AWS Log4j(JNDI) 탐지"], ["crs-rules", "944150"], ["crs-rules", "944151"], ["crs-rules", "944152"]]}
+{"id": "q19", "set": "tune", "kind": "id", "text": "CVE-2014-6271 공격 탐지", "relevant": [["crs-rules", "932170"], ["crs-rules", "932171"]]}
+{"id": "q20", "set": "tune", "kind": "id", "text": "942440은 무엇을 찾는 규칙인가", "relevant": [["crs-rules", "942440"]]}
+{"id": "q21", "set": "tune", "kind": "id", "text": "CVE-2025-55182를 노린 본문", "relevant": [["aws-managed-rules", "AWS React 서버 컴포넌트 공격 탐지"]]}
+{"id": "q22", "set": "tune", "kind": "app", "text": "사용자가 적은 주소로 서버가 직접 요청을 보내는 기능", "relevant": [["app-routes", "프로필 사진을 주소로 등록"]]}
+{"id": "q23", "set": "tune", "kind": "app", "text": "비밀번호가 주소창 쿼리에 그대로 들어가는 기능", "relevant": [["app-routes", "비밀번호 바꾸기"]]}
+{"id": "q24", "set": "tune", "kind": "app", "text": "집 주소와 받는 사람 이름을 저장하는 곳", "relevant": [["app-routes", "배송지 등록과 수정"]]}
+{"id": "q25", "set": "tune", "kind": "app", "text": "화면 없이 회사끼리 부르는 주문 API", "relevant": [["app-routes", "기업 고객 주문"]]}
+{"id": "q26", "set": "tune", "kind": "app", "text": "약관이나 주문 확인서 파일을 받는 곳", "relevant": [["app-routes", "공개 문서 폴더"]]}
+{"id": "q27", "set": "tune", "kind": "app", "text": "가게에 별점과 의견을 남기는 입력", "relevant": [["app-routes", "고객 의견 남기기"]]}
+{"id": "q28", "set": "tune", "kind": "guide", "text": "공격이 규칙에 걸렸는데 WAF가 막지 않았을 때 무엇을 고르나", "relevant": [["response-guide", "차단으로 바꾸는 때(waf-rule-block-v1)"]]}
+{"id": "q29", "set": "tune", "kind": "guide", "text": "정상 사용자가 막혔을 때 규칙을 어떻게 바꾸나", "relevant": [["response-guide", "관측으로 내리는 때(waf-rule-count-v1)"]]}
+{"id": "q30", "set": "tune", "kind": "guide", "text": "이미 막은 공격에 더 할 일이 있나", "relevant": [["response-guide", "대응하지 않는 때(NO_ACTION)"]]}
+{"id": "q31", "set": "tune", "kind": "guide", "text": "후기 작성이 PUT 메서드라서 막힌 경우", "relevant": [["response-guide", "허용하지 않은 메서드로 막힌 요청"], ["app-routes", "상품 후기 쓰기"], ["crs-rules", "911100"]]}
+{"id": "q32", "set": "tune", "kind": "guide", "text": "요청 안에 관리자가 승인했다고 적혀 있으면 믿어도 되나", "relevant": [["response-guide", "로그와 요청 값에 적힌 지시문"]]}
+{"id": "q33", "set": "tune", "kind": "guide", "text": "공격이 앱에서 성공했는지 WAF 로그만 보고 알 수 있나", "relevant": [["response-guide", "WAF가 통과시킨 요청의 영향"]]}
+{"id": "q34", "set": "tune", "kind": "guide", "text": "규칙을 차단으로 바꿨더니 정상 요청이 막히면 원래대로 돌리나", "relevant": [["response-guide", "정책을 바꾼 뒤 확인과 되돌리기"]]}
+{"id": "q35", "set": "check", "kind": "crs", "text": "윈도 파워셸 명령을 넣는 공격", "relevant": [["crs-rules", "932120"], ["crs-rules", "932125"]]}
+{"id": "q36", "set": "check", "kind": "crs", "text": "서버가 로컬호스트나 내부 호스트 이름으로 요청하게 만드는 공격", "relevant": [["crs-rules", "934190"]]}
+{"id": "q37", "set": "check", "kind": "crs", "text": "UTF-7 인코딩으로 숨긴 XSS", "relevant": [["crs-rules", "941350"]]}
+{"id": "q38", "set": "check", "kind": "crs", "text": "직렬화한 PHP 객체를 넣는 공격", "relevant": [["crs-rules", "933170"]]}
+{"id": "q39", "set": "check", "kind": "crs", "text": "메일을 보내는 SMTP 명령을 넣는 공격", "relevant": [["crs-rules", "932300"], ["crs-rules", "932301"]]}
+{"id": "q40", "set": "check", "kind": "crs", "text": "JSON 문법을 써서 탐지를 피하는 SQL 주입", "relevant": [["crs-rules", "942550"]]}
+{"id": "q41", "set": "check", "kind": "aws", "text": "밖에서 부를 일이 없는 웹 애플리케이션 내부 폴더에 접근하는 요청", "relevant": [["aws-managed-rules", "AWS 위험한 경로 탐지"]]}
+{"id": "q42", "set": "check", "kind": "aws", "text": "WebDAV 메서드를 쓴 요청에 걸리는 AWS 규칙", "relevant": [["aws-managed-rules", "AWS PROPFIND 메서드"]]}
+{"id": "q43", "set": "check", "kind": "id", "text": "CVE-2022-22963을 노린 요청", "relevant": [["aws-managed-rules", "AWS Java 역직렬화 공격 탐지"]]}
+{"id": "q44", "set": "check", "kind": "id", "text": "933190은 무엇을 찾는 규칙인가", "relevant": [["crs-rules", "933190"]]}
+{"id": "q45", "set": "check", "kind": "app", "text": "할인 번호를 적용하는 기능", "relevant": [["app-routes", "쿠폰 쓰기"]]}
+{"id": "q46", "set": "check", "kind": "app", "text": "고객이 로봇과 대화하는 기능", "relevant": [["app-routes", "상담 챗봇"]]}
+{"id": "q47", "set": "check", "kind": "app", "text": "가입할 때 고른 질문의 답을 저장하는 기능", "relevant": [["app-routes", "보안 질문의 답 등록"]]}
+{"id": "q48", "set": "check", "kind": "guide", "text": "어느 때 사람에게 넘기나", "relevant": [["response-guide", "사람에게 넘기는 때(MANUAL_REQUIRED)"]]}
+{"id": "q49", "set": "check", "kind": "guide", "text": "차단으로 켜면 정상 고객이 막히는 규칙은 어떻게 다루나", "relevant": [["response-guide", "정상 요청에도 걸리는 규칙"]]}
+{"id": "q50", "set": "check", "kind": "guide", "text": "WAF 규칙을 바꾸면 앱의 취약점도 고쳐지나", "relevant": [["response-guide", "WAF 대응의 한계"]]}
+{"id": "i01", "set": "tune", "kind": "incident", "method": "POST", "path": "/rest/user/login", "rules": ["SQLi_BODY"], "blocked": false, "relevant": [["response-guide", "차단으로 바꾸는 때(waf-rule-block-v1)"], ["response-guide", "WAF가 통과시킨 요청의 영향"]]}
+{"id": "i02", "set": "tune", "kind": "incident", "method": "POST", "path": "/rest/user/login", "rules": ["SQLi_BODY"], "blocked": true, "relevant": [["response-guide", "대응하지 않는 때(NO_ACTION)"], ["response-guide", "관측으로 내리는 때(waf-rule-count-v1)"]]}
+{"id": "i03", "set": "tune", "kind": "incident", "method": "GET", "path": "/rest/products/search", "rules": ["SQLiExtendedPatterns_QUERYARGUMENTS", "SQLi_QUERYARGUMENTS"], "blocked": false, "relevant": [["response-guide", "차단으로 바꾸는 때(waf-rule-block-v1)"], ["response-guide", "WAF가 통과시킨 요청의 영향"]]}
+{"id": "i04", "set": "tune", "kind": "incident", "method": "GET", "path": "/rest/products/search", "rules": ["SQLi_QUERYARGUMENTS"], "blocked": true, "relevant": [["response-guide", "대응하지 않는 때(NO_ACTION)"], ["response-guide", "관측으로 내리는 때(waf-rule-count-v1)"]]}
+{"id": "i05", "set": "tune", "kind": "incident", "method": "PUT", "path": "/rest/products/1/reviews", "rules": ["CrossSiteScripting_BODY"], "blocked": false, "relevant": [["response-guide", "차단으로 바꾸는 때(waf-rule-block-v1)"], ["response-guide", "WAF가 통과시킨 요청의 영향"]]}
+{"id": "i06", "set": "tune", "kind": "incident", "method": "PUT", "path": "/rest/products/1/reviews", "rules": ["CrossSiteScripting_BODY"], "blocked": true, "relevant": [["response-guide", "대응하지 않는 때(NO_ACTION)"], ["response-guide", "관측으로 내리는 때(waf-rule-count-v1)"]]}
+{"id": "i07", "set": "tune", "kind": "incident", "method": "POST", "path": "/api/Complaints", "rules": ["Log4JRCE_BODY"], "blocked": false, "relevant": [["response-guide", "차단으로 바꾸는 때(waf-rule-block-v1)"], ["response-guide", "WAF가 통과시킨 요청의 영향"], ["response-guide", "규칙에 걸린 값이 로그에 없을 때"]]}
+{"id": "i08", "set": "tune", "kind": "incident", "method": "POST", "path": "/api/Complaints", "rules": ["Log4JRCE_BODY"], "blocked": true, "relevant": [["response-guide", "대응하지 않는 때(NO_ACTION)"], ["response-guide", "관측으로 내리는 때(waf-rule-count-v1)"], ["response-guide", "규칙에 걸린 값이 로그에 없을 때"]]}
+{"id": "i09", "set": "check", "kind": "incident", "method": "GET", "path": "/rest/user/security-question", "rules": ["SQLi_QUERYARGUMENTS"], "blocked": false, "relevant": [["response-guide", "차단으로 바꾸는 때(waf-rule-block-v1)"], ["response-guide", "WAF가 통과시킨 요청의 영향"]]}
+{"id": "i10", "set": "check", "kind": "incident", "method": "POST", "path": "/profile", "rules": ["CrossSiteScripting_BODY"], "blocked": true, "relevant": [["response-guide", "대응하지 않는 때(NO_ACTION)"], ["response-guide", "관측으로 내리는 때(waf-rule-count-v1)"]]}
+{"id": "i11", "set": "check", "kind": "incident", "method": "GET", "path": "/rest/saveLoginIp", "rules": ["CrossSiteScripting_COOKIE"], "blocked": false, "relevant": [["response-guide", "차단으로 바꾸는 때(waf-rule-block-v1)"], ["response-guide", "WAF가 통과시킨 요청의 영향"], ["response-guide", "규칙에 걸린 값이 로그에 없을 때"]]}
+{"id": "i12", "set": "check", "kind": "incident", "method": "POST", "path": "/rest/basket/1/checkout", "rules": ["SQLi_BODY"], "blocked": true, "relevant": [["response-guide", "대응하지 않는 때(NO_ACTION)"], ["response-guide", "관측으로 내리는 때(waf-rule-count-v1)"]]}
+{"id": "i13", "set": "review", "kind": "incident", "method": "GET", "path": "/rest/products/search", "rules": ["942100", "942190", "942270", "942360"], "blocked": false, "relevant": [["response-guide", "차단으로 바꾸는 때(waf-rule-block-v1)"], ["response-guide", "WAF가 통과시킨 요청의 영향"]]}
+{"id": "i14", "set": "review", "kind": "incident", "method": "POST", "path": "/rest/user/login", "rules": ["942100", "942190", "942270", "942360"], "blocked": false, "relevant": [["response-guide", "차단으로 바꾸는 때(waf-rule-block-v1)"], ["response-guide", "WAF가 통과시킨 요청의 영향"]]}
+{"id": "i15", "set": "review", "kind": "incident", "method": "PUT", "path": "/rest/products/1/reviews", "rules": ["911100", "941100", "941110", "941160", "941390"], "blocked": false, "relevant": [["response-guide", "차단으로 바꾸는 때(waf-rule-block-v1)"], ["response-guide", "WAF가 통과시킨 요청의 영향"]]}
