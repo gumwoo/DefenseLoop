@@ -199,7 +199,7 @@
 
 ### 2-9. 네트워크·프로세스·DB의 배치 (2026-12-24)
 
-구성과 역할별 권한은 기획서 4절에 있다. 여기에는 그렇게 나눈 이유를 적는다. 역할별로 나눠 띄우는 것, EKS·RDS·VPC 연결, WAF 말고 다른 실행기는 아직 만들지 않았다.
+구성과 역할별 권한은 기획서 4절에 있다. 여기에는 그렇게 나눈 이유를 적는다. 앱이 역할을 나누는 설정은 만들었다([역할별로 나눠 띄우기](../design/process-roles.md)). 나눠 띄우는 환경, EKS·RDS·VPC 연결, WAF 말고 다른 실행기는 아직 만들지 않았다.
 
 - **전제**: DefenseLoop에는 사용자 요청이 지나가지 않는다. 인프라를 정하는 것은 트래픽이 아니라 권한 격리, 사건 유실 방지, 정책을 바꾸는 중의 장애 복구, GPU 비용이다.
 - **공격받는 앱은 EKS 밖에 둔다**: 미니 스택(Internal ALB + AWS WAF → Juice Shop)을 그대로 쓴다. 일부러 취약하게 만든 앱을 관리 VPC에 두지 않고, 미니 스택 1회차에서 확인한 구성을 다시 만들지 않는다.
@@ -207,6 +207,7 @@
   - 보안 그룹만으로는 WAF 실행기 Pod를 가려낼 수 없다. Pod가 다른 VPC로 보내는 요청은 기본으로 노드의 주소로 나가고(확인, 2026-12-24, [EKS 문서](https://docs.aws.amazon.com/eks/latest/userguide/external-snat.html)), Pod마다 보안 그룹을 주는 기능은 t 계열 인스턴스를 지원하지 않는다(확인, 2026-12-24, [EKS 문서](https://docs.aws.amazon.com/eks/latest/userguide/security-groups-for-pods.html)). ALB는 노드에서 온 것까지만 가리고, 어느 Pod가 보낼 수 있는지는 NetworkPolicy와 ClusterNetworkPolicy로 막는다.
   - 연결 방식은 정하지 않았다. 비용은 만드는 요금이 없는 VPC 피어링으로 계산했다(확인, 2026-12-24, [VPC 문서](https://docs.aws.amazon.com/vpc/latest/peering/what-is-vpc-peering.html)).
 - **같은 이미지를 역할별로 따로 띄운다**: control-plane, 로그 수집기, 실행기들은 코드를 여러 서비스로 쪼개지 않고 설정(프로필)만 바꿔 띄운다. Pod Identity는 서비스 계정 하나에 역할 하나라(확인, [EKS 문서](https://docs.aws.amazon.com/eks/latest/userguide/pod-identities.html)), 한 프로세스로 띄우면 콘솔 API까지 Web ACL을 바꾸는 권한을 갖는다. 서비스를 쪼개면 사건 전이와 작업 완료를 한 트랜잭션에 묶은 구조(4-4)를 다시 만들어야 한다.
+- **취약점 수집은 네 번째 역할로 둔다(2026-12-24)**: KEV·EPSS·CVE List·NVD를 받으려면 인터넷에 나가야 한다. 로그 수집기에 합치면 WAF 로그를 읽는 권한을 가진 Pod에, control-plane에 두면 승인을 받는 Pod에 인터넷을 열게 된다. S1 루프에는 필요 없어 로컬 기본 구성에는 띄우지 않는다.
 - **실행기는 노드마다 하나씩 두 개를 띄운다**: 노드가 갑자기 끊기면 Kubernetes는 그것을 알아챈 뒤 기본으로 5분(`tolerationSeconds=300`)을 기다렸다가 Pod를 옮긴다(확인, 2026-12-24, [Kubernetes 문서](https://kubernetes.io/docs/concepts/scheduling-eviction/taint-and-toleration/)). 작업 큐는 lease 30초가 지나면 다른 워커가 이어받으므로, 다른 노드에 이미 떠 있는 실행기가 있어야 5분을 기다리지 않는다. 두 Pod가 서로 다른 노드에 놓이도록 배치 규칙을 건다.
   - 끊긴 노드의 Pod는 계속 돌 수 있다(같은 문서). 그래서 앞 실행기와 이어받은 실행기가 함께 움직이는 때가 생긴다. 막는 범위는 [작업 복구](../design/job-recovery.md)대로다.
     - DB: 사건을 옮기거나 정책을 쓰기 직전의 트랜잭션은 lease가 그대로일 때만 커밋된다(펜싱). lease를 잃은 앞 실행기는 여기서 멈춘다.
@@ -323,7 +324,7 @@
 - **결정**: Coraza 감사 로그와 AWS WAF 로그를 control-plane의 `waflog` 모듈이 같은 내부 이벤트로 정규화해 저장한다. 이 모듈은 EKS에서 control-plane과 같은 이미지를 로그 수집기 역할로 따로 띄워 돌린다(2-9). 분석 에이전트는 control-plane이 고른 필드만 받는다. 필드 대응과 처리 규칙은 `docs/design/waf-log-ingest.md`에 있다.
 - **이유**
   - 안전: WAF 로그의 경로·쿼리·헤더는 공격자가 쓴 문자열이다. 이 입력을 처음 파싱하고 저장하는 쪽을 LLM 프로세스와 떼어 둔다(4-1의 경계). 클라우드 로그에 넣은 지시문으로 LLM 디버깅 에이전트를 공격한 LogJack(arXiv 2604.15368, 단일 저자 프리프린트)은 8개 모델 가운데 6개에서 원격 코드 실행(`curl | bash` 등)이 성공했다고 보고했다. 입력 쪽 가드레일은 공격 페이로드 32개 가운데 Azure Prompt Shield가 1개, GCP Model Armor가 0개를 잡았고, AWS Bedrock Guardrails는 도구 결과를 검사하지 않아 측정하지 못했다. 에이전트가 AWS 로그 읽기 자격 증명을 갖지 않아도 된다(OWASP LLM01:2025의 최소 권한).
-  - 구조: 기획서 4절 구조도(보안 로그 → control plane)와 같다. 3단계의 로그 기준 판정기와 사건 생성이 같은 쪽에 있어 한 트랜잭션에 묶을 수 있다. 주기 수집(KEV/EPSS)을 control-plane에 두기로 한 4-4와도 같다.
+  - 구조: 기획서 4절 구조도(보안 로그 → control plane)와 같다. 3단계의 로그 기준 판정기와 사건 생성이 같은 쪽에 있어 한 트랜잭션에 묶을 수 있다. 주기 수집(KEV/EPSS)도 같은 앱의 모듈로 둔 4-4와도 같다.
 - **모델에 주는 요청 값**: 경로와 쿼리, 그리고 본문·헤더에서는 WAF에 걸린 부분만. Coraza는 걸린 조각과 그 조각이 든 인자의 값을, AWS WAF는 걸린 조각만 준다. 규칙마다 280자까지다. Coraza에서 조각만 주지 않는 것은 942100처럼 조각이 `s&1c` 같은 내부 표기여서 그것만으로는 무엇이 걸렸는지 알 수 없는 규칙이 있기 때문이다.
   - 본문은 로그에 남지 않고 헤더는 저장하지 않아, 경로와 쿼리만으로는 본문이나 헤더만 다른 요청을 구분하지 못한다. 평가용 요청 세트 v1의 고정 테스트 위험 요청 105건은 메서드·경로·쿼리로 보면 45가지다([`attack.yaml`](../../waf/requests/eval-v1/test/attack.yaml)에서 센 수).
   - 본문 전체를 남기지 않는 이유: 비밀번호처럼 판단에 필요 없는 값까지 모델 입력과 학습 데이터에 들어간다.

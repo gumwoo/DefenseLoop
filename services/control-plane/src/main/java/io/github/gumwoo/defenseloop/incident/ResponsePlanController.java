@@ -6,6 +6,7 @@ import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import java.security.Principal;
 import java.util.UUID;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -17,6 +18,7 @@ import org.springframework.web.server.ResponseStatusException;
 
 /** 대응안 승인과 반려. 부를 수 있는 역할은 auth 모듈의 접근 규칙이 정한다. 감사 로그의 actor는 로그인한 계정이다. */
 @RestController
+@ConditionalOnProperty(name = "defenseloop.role", havingValue = "control-plane", matchIfMissing = true)
 class ResponsePlanController {
 
     /** @param reason 감사 로그에 남는다. PostgreSQL TEXT는 NUL을 담지 못한다. */

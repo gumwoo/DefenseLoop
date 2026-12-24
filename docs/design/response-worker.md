@@ -3,6 +3,7 @@
 승인된 대응을 WAF에 적용하고, 켜졌는지 확인하고, 재검증하고, 켜지지 않거나 나빠졌으면 되돌리는 규칙이다. 재검증에서 무엇을 보내고 어떻게 판정하는지는 [재검증](reverification.md)에 있다. 승인하기 전에 어느 규칙을 바꿀지 정하는 일(`PLAN`)도 이 워커가 하고, 그 규칙은 [바꿀 규칙 정하기](rule-planning.md)에 있다.
 
 - 구현은 `response` 모듈의 [`ResponseWorker`](../../services/control-plane/src/main/java/io/github/gumwoo/defenseloop/response/ResponseWorker.java)와 [`PolicyRecords`](../../services/control-plane/src/main/java/io/github/gumwoo/defenseloop/response/PolicyRecords.java), 테이블은 [`V5__policy_change.sql`](../../services/control-plane/src/main/resources/db/migration/V5__policy_change.sql)이다.
+- 역할을 나눠 띄우면 이 워커는 WAF 실행기에서만 돈다. 대응안을 저장하거나 승인할 때 첫 작업을 넣는 것은 control-plane의 [`ResponseJobs`](../../services/control-plane/src/main/java/io/github/gumwoo/defenseloop/response/ResponseJobs.java)다([역할별로 나눠 띄우기](process-roles.md)).
 - 모듈을 나눈 이유는 [ADR-001](../adr/ADR-001-response-module.md), WAF를 읽고 쓰는 규칙은 [WAF 어댑터](waf-adapter.md), 작업 청구와 완료는 [작업 큐](job-queue.md), 워커가 중간에 죽거나 쓴 결과를 모를 때 이어받는 규칙은 [작업 복구](job-recovery.md)에 있다.
 
 ## 흐름
@@ -129,7 +130,7 @@ AWS WAF로 보는 것은 미니 스택을 띄운 회차에서만 한다([회차 
 - 대상 자산이 사용 중이면 다음 사건은 30초마다 다시 시도하고, 그때마다 `job`에 행이 하나 는다. 기준 재기, 반영, 재검증이 끝날 때까지 자산을 잡고 있다. 기본값의 최대 대기 시간을 모두 채우면 약 40분이다(반영 5분과 로그 15분을 두 번씩).
 - `POLICY_ACTIVE`는 상태가 바뀌는 기록이 아니라서 콘솔에 실시간으로 보내지 않는다. 화면을 다시 읽거나 재검증이 끝나 상태가 바뀌면 보인다.
 - 기준을 재는 동안 사건은 `APPLYING`이다. 콘솔에는 적용 중으로만 보이고, 기준을 재는 중인지 정책을 쓰는 중인지는 나오지 않는다.
-- 실행기 토큰과 로그를 읽는 토큰은 시작할 때 한 번 읽는다. control-plane을 클러스터 안에 둘 때는 주기적으로 바뀌는 토큰 파일을 읽게 고쳐야 한다.
+- 실행기 토큰과 로그를 읽는 토큰은 시작할 때 한 번 읽는다. 실행기와 로그 수집기를 클러스터 안에 둘 때는 주기적으로 바뀌는 토큰 파일을 읽게 고쳐야 한다.
 
 ## 아직 하지 않은 것
 

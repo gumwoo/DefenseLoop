@@ -4,7 +4,7 @@
 
 - 쓰는 곳은 둘이다. 개발계획의 M1("AI 없이 규칙만으로 S1 루프가 로컬에서 끝까지 돈다")과, 4단계 실험에서 모델과 견줄 기준(A2 고정 규칙)이다.
 - 구현은 `analysis` 모듈이다. [`RuleAnalysis`](../../services/control-plane/src/main/java/io/github/gumwoo/defenseloop/analysis/RuleAnalysis.java)가 판단하고, [`RuleAnalysisWorker`](../../services/control-plane/src/main/java/io/github/gumwoo/defenseloop/analysis/RuleAnalysisWorker.java)가 사건을 찾아 넘긴다. 규칙 ID를 나누는 기준은 [`WafRuleKind`](../../services/control-plane/src/main/java/io/github/gumwoo/defenseloop/evidence/WafRuleKind.java)에 있고 [사건 묶기](waf-incident.md)와 같이 쓴다.
-- 기본으로 꺼져 있다. 환경 변수 `DEFENSELOOP_ANALYSIS_RULES_ENABLED=true`로 켠다. 공격 요청부터 보려면 `DEFENSELOOP_DETECTION_ENABLED=true`도 함께 준다.
+- 기본으로 꺼져 있다. 환경 변수 `DEFENSELOOP_ANALYSIS_RULES_ENABLED=true`로 켠다. 공격 요청부터 보려면 `DEFENSELOOP_DETECTION_ENABLED=true`도 함께 준다. [역할을 나눠 띄우면](process-roles.md) 이것은 control-plane에, 탐지는 로그 수집기에 켠다.
 
 ## 판단
 
@@ -96,5 +96,5 @@ AWS WAF에서는 요청마다 바꿀 규칙이 나오는지만 테스트로 확�
 - AWS WAF는 미니 스택에 넣은 규칙 그룹 4개만 나눴다. 다른 그룹을 넣거나 그룹의 버전을 올려 새 규칙이 생기면 분류하지 않은 규칙이라 사람에게 간다. 라벨 기준서 2-2절에 먼저 정하고 `WafRuleKind`에 넣는다.
 - AWS WAF의 로그를 늘 읽어 이 분석까지 잇는 것은 실제 AWS에서 [아직 해 보지 않았다](waf-incident.md#아직-하지-않은-것).
 - 공격이 앱에서 효과를 냈는지, 같은 출발지가 되풀이하는지 보지 않는다. 앞의 것은 로그에 없고, 뒤의 것은 근거에 IP를 넣지 않는다.
-- 대응을 적용하고 되돌리는 [워커](response-worker.md)와 스레드 하나(`@Scheduled`)를 나눠 쓴다. DB만 쓰는 계산이라 따로 두지 않았다. 워커가 재검증하는 동안에는 분석이 기다리고, 쌓인 사건이 많으면 워커가 그만큼 기다린다. 얼마나 기다리는지는 재지 않았다.
+- 역할 없이 띄우면 대응을 적용하고 되돌리는 [워커](response-worker.md)와 스레드 하나(`@Scheduled`)를 나눠 쓴다. DB만 쓰는 계산이라 따로 두지 않았다. 워커가 재검증하는 동안에는 분석이 기다리고, 쌓인 사건이 많으면 워커가 그만큼 기다린다. 얼마나 기다리는지는 재지 않았다.
 - 켜 두면 `TRIAGED` 사건을 모두 가져간다. [분석 에이전트](analysis-agent.md#control-plane과-잇기)와 함께 켤 수 없다. 에이전트를 켜면 이 워커는 끄고, 에이전트가 끝내 답하지 못한 사건만 같은 규칙으로 분석한다.

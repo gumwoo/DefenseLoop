@@ -20,7 +20,7 @@ import org.springframework.scheduling.support.TaskUtils;
 /**
  * WAF 하나의 로그를 주기마다 읽고 사건으로 묶는다.
  *
- * <p>전용 스레드 하나로 돈다. &#64;Scheduled는 WAF에 대응을 적용하고 되돌리는 워커와 스레드 하나를 나눠 쓰므로, 로그를 읽는 요청이 늦어지면 그 워커가 멈춘다.
+ * <p>전용 스레드 하나로 돈다. 역할 없이 띄우면 &#64;Scheduled는 WAF에 대응을 적용하고 되돌리는 워커와 스레드 하나를 나눠 쓰므로, 로그를 읽는 요청이 늦어지면 그 워커가 멈춘다.
  */
 class WafLogWatch implements AutoCloseable {
 

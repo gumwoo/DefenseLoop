@@ -1,0 +1,5 @@
+# WAF 로그를 읽어 사건을 만든다. 어느 WAF의 로그인지(defenseloop.waflog, defenseloop.detection.*)는 환경마다 따로 준다.
+defenseloop:
+  role: log-collector
+  detection:
+    enabled: true
