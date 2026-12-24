@@ -7,14 +7,22 @@ import io.github.gumwoo.defenseloop.TestcontainersConfiguration;
 import java.io.BufferedReader;
 import java.io.IOException;
 import java.io.StringReader;
+import java.io.UncheckedIOException;
+import java.sql.Connection;
+import java.sql.Statement;
 import java.sql.Timestamp;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Random;
 import java.util.Set;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.TimeUnit;
+import java.util.stream.IntStream;
 import java.util.stream.LongStream;
+import javax.sql.DataSource;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -42,6 +50,9 @@ class WafLogIngestTest {
 
     @Autowired
     JdbcClient jdbc;
+
+    @Autowired
+    DataSource dataSource;
 
     @BeforeEach
     void clear() {
@@ -257,5 +268,66 @@ class WafLogIngestTest {
                         ingest(WafLogFormat.CORAZA_AUDIT_JSON, String.join("\n", lines.get(0), broken, lines.get(2))))
                 .isInstanceOf(DataAccessException.class);
         assertThat(count()).isEqualTo(1);
+    }
+
+    private static String line(String id) {
+        return "{\"transaction\": {\"id\": \"%s\", \"unix_timestamp\": 1, \"is_interrupted\": false}}".formatted(id);
+    }
+
+    @Test
+    void manyLinesAreStoredInOrderAndCountedOneByOne() throws IOException {
+        List<String> ids = IntStream.range(0, 2 * WafLogIngest.BATCH + 1)
+                .mapToObj(i -> "event-" + i)
+                .toList();
+        List<String> lines =
+                new ArrayList<>(ids.stream().map(WafLogIngestTest::line).toList());
+        lines.add(WafLogIngest.BATCH, line("event-3")); // 앞 묶음에 있는 것
+        lines.add(20, line("event-10")); // 같은 묶음에 있는 것
+        lines.add(10, "{\"transaction\": {}}"); // 거절
+        lines.add(5, "");
+        String log = String.join("\n", lines);
+
+        assertThat(ingest(WafLogFormat.CORAZA_AUDIT_JSON, log)).isEqualTo(new IngestResult(ids.size(), 2, 1, 1));
+        assertThat(ingest(WafLogFormat.CORAZA_AUDIT_JSON, log)).isEqualTo(new IngestResult(0, ids.size() + 2, 1, 1));
+        // 같은 시각이면 id로 앞뒤를 가리므로 로그의 순서가 남아야 한다.
+        assertThat(jdbc.sql("SELECT source_event_id FROM waf_event ORDER BY id")
+                        .query(String.class)
+                        .list())
+                .isEqualTo(ids);
+    }
+
+    /** 로그 수집기와 재검증은 같은 로그를 함께 넣는다. 순서가 엇갈려 서로 기다리면 DB가 하나를 취소한다. */
+    @Test
+    void deadlockWithAnotherReaderLosesNothing() throws Exception {
+        String insert = "INSERT INTO waf_event (source, source_event_id, occurred_at, action) "
+                + "VALUES ('CORAZA_AUDIT_JSON', '%s', now(), 'ALLOW')";
+        try (Connection other = dataSource.getConnection();
+                Statement statement = other.createStatement()) {
+            other.setAutoCommit(false);
+            statement.execute("SET LOCAL deadlock_timeout = '30s'"); // 이쪽이 아니라 수집 쪽이 취소되게 한다.
+            statement.execute(insert.formatted("second"));
+            CompletableFuture<IngestResult> ingested = CompletableFuture.supplyAsync(() -> {
+                try {
+                    return ingest(
+                            WafLogFormat.CORAZA_AUDIT_JSON,
+                            line("first") + "\n" + line("second") + "\n" + line("third"));
+                } catch (IOException e) {
+                    throw new UncheckedIOException(e);
+                }
+            });
+            String waiting = "SELECT count(*) FROM pg_stat_activity WHERE wait_event_type = 'Lock'";
+            while (jdbc.sql(waiting).query(Integer.class).single() == 0) {
+                assertThat(ingested).isNotDone();
+            }
+            statement.execute(insert.formatted("first"));
+            other.commit();
+
+            assertThat(ingested.get(30, TimeUnit.SECONDS)).isEqualTo(new IngestResult(1, 2, 0, 0));
+        }
+        assertThat(count()).isEqualTo(3);
+        assertThat(jdbc.sql("SELECT deadlocks FROM pg_stat_database WHERE datname = current_database()")
+                        .query(Integer.class)
+                        .single())
+                .isPositive();
     }
 }

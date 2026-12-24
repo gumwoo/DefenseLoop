@@ -1,0 +1,216 @@
+{
+  "before": {
+    "turns": [
+      {
+        "startSeconds": 11.4,
+        "fromTheStart": true,
+        "calls": 1,
+        "logs": 335,
+        "seconds": 0.0,
+        "behindAtStart": 335,
+        "finished": true
+      },
+      {
+        "startSeconds": 71.8,
+        "fromTheStart": true,
+        "calls": 29,
+        "logs": 14135,
+        "seconds": 11.2,
+        "behindAtStart": 11634,
+        "finished": true
+      },
+      {
+        "startSeconds": 144.1,
+        "fromTheStart": true,
+        "calls": 64,
+        "logs": 31053,
+        "seconds": 23.7,
+        "behindAtStart": 12300,
+        "finished": true
+      },
+      {
+        "startSeconds": 228.5,
+        "fromTheStart": true,
+        "calls": 80,
+        "logs": 39055,
+        "seconds": 29.6,
+        "behindAtStart": 12244,
+        "finished": false
+      },
+      {
+        "startSeconds": 318.7,
+        "fromTheStart": false,
+        "calls": 55,
+        "logs": 26549,
+        "seconds": 21.8,
+        "behindAtStart": 22301,
+        "finished": true
+      },
+      {
+        "startSeconds": 401.5,
+        "fromTheStart": true,
+        "calls": 81,
+        "logs": 39542,
+        "seconds": 29.7,
+        "behindAtStart": 12252,
+        "finished": false
+      },
+      {
+        "startSeconds": 491.6,
+        "fromTheStart": false,
+        "calls": 80,
+        "logs": 39084,
+        "seconds": 29.8,
+        "behindAtStart": 30364,
+        "finished": false
+      },
+      {
+        "startSeconds": 582.3,
+        "fromTheStart": false,
+        "calls": 78,
+        "logs": 38083,
+        "seconds": 29.8,
+        "behindAtStart": 35455,
+        "finished": false
+      },
+      {
+        "startSeconds": 673.6,
+        "fromTheStart": false,
+        "calls": 7,
+        "logs": 3291,
+        "seconds": 2.6,
+        "behindAtStart": 3291,
+        "finished": true
+      }
+    ],
+    "logsInFullTurnMean": 38941,
+    "steadyLogsPerSecond": 30.2,
+    "newPageMedianMs": 388.0,
+    "againPageMedianMs": 366.5,
+    "mostBehind": {
+      "logs": 35465,
+      "atSeconds": 582.358
+    },
+    "givenAgain": 111127,
+    "worstDelay": {
+      "seconds": 184.903,
+      "ofWhichResting": 125.3
+    },
+    "freeMemoryMB": {
+      "atStart": 2770,
+      "least": 1999,
+      "last": 2082
+    },
+    "cpuBusyShare": {
+      "least": 0.079,
+      "most": 0.164
+    }
+  },
+  "after": {
+    "turns": [
+      {
+        "startSeconds": 11.8,
+        "fromTheStart": true,
+        "calls": 1,
+        "logs": 383,
+        "seconds": 0.0,
+        "behindAtStart": 383,
+        "finished": true
+      },
+      {
+        "startSeconds": 72.0,
+        "fromTheStart": true,
+        "calls": 27,
+        "logs": 13007,
+        "seconds": 5.2,
+        "behindAtStart": 11623,
+        "finished": true
+      },
+      {
+        "startSeconds": 137.8,
+        "fromTheStart": true,
+        "calls": 57,
+        "logs": 27360,
+        "seconds": 11.3,
+        "behindAtStart": 12153,
+        "finished": true
+      },
+      {
+        "startSeconds": 209.5,
+        "fromTheStart": true,
+        "calls": 89,
+        "logs": 42982,
+        "seconds": 17.7,
+        "behindAtStart": 12145,
+        "finished": true
+      },
+      {
+        "startSeconds": 287.8,
+        "fromTheStart": true,
+        "calls": 123,
+        "logs": 60054,
+        "seconds": 24.6,
+        "behindAtStart": 12156,
+        "finished": true
+      },
+      {
+        "startSeconds": 373.0,
+        "fromTheStart": true,
+        "calls": 150,
+        "logs": 73262,
+        "seconds": 30.1,
+        "behindAtStart": 12176,
+        "finished": false
+      },
+      {
+        "startSeconds": 463.5,
+        "fromTheStart": false,
+        "calls": 38,
+        "logs": 18493,
+        "seconds": 7.4,
+        "behindAtStart": 17034,
+        "finished": true
+      },
+      {
+        "startSeconds": 531.5,
+        "fromTheStart": true,
+        "calls": 150,
+        "logs": 73262,
+        "seconds": 30.1,
+        "behindAtStart": 12124,
+        "finished": false
+      },
+      {
+        "startSeconds": 621.6,
+        "fromTheStart": false,
+        "calls": 96,
+        "logs": 46738,
+        "seconds": 19.1,
+        "behindAtStart": 28245,
+        "finished": true
+      }
+    ],
+    "logsInFullTurnMean": 73262,
+    "steadyLogsPerSecond": 56.8,
+    "newPageMedianMs": 201,
+    "againPageMedianMs": 201,
+    "mostBehind": {
+      "logs": 28245,
+      "atSeconds": 628.528
+    },
+    "givenAgain": 235541,
+    "worstDelay": {
+      "seconds": 158.987,
+      "ofWhichResting": 120.6
+    },
+    "freeMemoryMB": {
+      "atStart": 2400,
+      "least": 1754,
+      "last": 1920
+    },
+    "cpuBusyShare": {
+      "least": 0.081,
+      "most": 0.137
+    }
+  }
+}

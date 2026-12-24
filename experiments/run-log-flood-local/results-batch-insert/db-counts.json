@@ -1,0 +1,25 @@
+[
+  {
+    "sql": "SELECT action, count(*), count(incident_id), count(grouped_at) FROM waf_event GROUP BY 1",
+    "rows": [
+      ["ALLOW", 96116, 36091, 96116],
+      ["BLOCK", 23884, 23884, 23884]
+    ]
+  },
+  {
+    "sql": "SELECT state, count(*) FROM incident GROUP BY 1",
+    "rows": [["MANUAL_REQUIRED", 2]]
+  },
+  {
+    "sql": "SELECT count(*), count(DISTINCT source_event_id), count(DISTINCT client_ip) FROM waf_event",
+    "rows": [[120000, 120000, 120000]]
+  },
+  {
+    "sql": "SELECT count(*) FROM job",
+    "rows": [[0]]
+  },
+  {
+    "sql": "SELECT pg_size_pretty(pg_total_relation_size('waf_event'))",
+    "rows": [["90 MB"]]
+  }
+]
