@@ -11,6 +11,7 @@
   - [`results/summary.json`](results/summary.json): recall@k의 평균
   - [`results/korean-fts.txt`](results/korean-fts.txt): 한국어 FTS 확인([`korean-fts.sql`](korean-fts.sql)의 출력)
   - [`results/env-localhost.json`](results/env-localhost.json): 주소를 `localhost`로 두고 처음 쟀을 때의 환경과 시간. 질의 해시와 스냅샷은 고치기 전의 것이다. 색인 시간은 만들어 둔 벡터를 다시 써서 잰 값이라 쓰지 않는다
+  - [`results/localhost.json`](results/localhost.json): `localhost`와 `127.0.0.1`을 번갈아 부른 시간([`localhost.py`](localhost.py)의 출력)
   - [`results/incident-with-rule-titles.jsonl`](results/incident-with-rule-titles.jsonl): 고치기 전 사건 질의의 결과
 
 ## 방법
@@ -18,7 +19,8 @@
 - 글로 묻는 질의 50개와 사건 질의 15개다. 사건 질의 12개는 요청 세트 v1을 AWS WAF에 보낸 기록의 학습·검증 분할에서, 3개(`review`)는 어느 분할에도 없는 요청 세트 v0을 Coraza에 보낸 기록에서 경로와 걸린 규칙만 가져왔다. 이 3건은 원래 기록에서는 막혔는데, 통과한 것으로 바꿔 물었다. 고정 테스트와 hold-out은 쓰지 않았다.
 - 정답 조각은 검색을 돌리기 전에 적었다. 처음 42개(`tune`)의 결과를 보고 낱말 검색의 순위와 사건 질의의 글을 고쳤고, 대응 기준의 정책 규칙 절에 키를 더했다. 고치기 전에 새 질의 20개(`check`)를 적어 두고, 고친 뒤에 처음 셌다. 확인용 결과를 보고 검색 방법을 다시 고치지는 않았다.
 - 그 뒤 독립 검토에서 문서와 정답의 오류가 나와 고치고 모두 다시 쟀다. AWS 규칙이 값을 로그에 남기는지 잘못 적은 것을 바로잡았고, 그래서 틀렸던 i11의 정답에 절 하나를 더했다. 규칙이 많이 걸린 사건 3개도 이때 더했다. 고치기 전 수치는 [`results/summary-before-review.json`](results/summary-before-review.json)에 있다.
-- 마지막으로 빠져 있던 CRS 920·921·922 계열의 설명 80개를 더했다. 여러 조건을 이은 규칙이 첫 조건만 보는 것처럼 적힌 것과, 모든 규칙이 값을 로그에 남긴다고 적은 것도 바로잡았다. 아래 표는 이렇게 고친 뒤의 수치이고, 고치기 전 수치는 [`results/summary-before-crs-920.json`](results/summary-before-crs-920.json)에 있다. 질의와 정답은 바꾸지 않았다.
+- 그다음에 빠져 있던 CRS 920·921·922 계열의 설명 80개를 더했다. 여러 조건을 이은 규칙이 첫 조건만 보는 것처럼 적힌 것과, 모든 규칙이 값을 로그에 남긴다고 적은 것도 바로잡았다. 고치기 전 수치는 [`results/summary-before-crs-920.json`](results/summary-before-crs-920.json)에 있다. 질의와 정답은 바꾸지 않았다.
+- 라벨 기준서 v1에 맞춰 앱 기능 문서의 "흐름" 여섯 곳을 고친 뒤 한 번 더 쟀다(스냅샷 `knowledge-30867c25a5e9`). 아래 표와 수치는 이때의 것이다. recall은 고치기 전과 모두 같았다. 글로 묻는 질의에서는 질의와 방법을 짝지은 450가지 가운데 55가지에서 앞의 8개가 바뀌었고, 사건 질의의 결과는 그대로였다.
 - recall@k는 질의마다 정답 조각 가운데 앞의 k개에 든 비율이고, 표는 그 평균이다. 글로 묻는 질의에는 키로 찾기를 쓰지 않았다.
 - 낱말 검색은 네 가지를 견줬다. PostgreSQL의 `simple` 설정, `pg_trgm`, 한글을 두 글자씩 나눈 것에 `ts_rank`를 쓴 것, 같은 것에 드문 낱말일수록 무게를 준 것이다. 마지막 것을 쓴다.
 
@@ -98,9 +100,9 @@
 
 한 번 잰 값이다.
 
-- 360개를 색인하는 데 98.4초, 사건 질의 하나를 찾는 데 253~349ms가 걸렸다. 찾는 시간에는 질의를 임베딩하는 시간이 들어 있다.
-- GPU 메모리는 모델을 올리기 전 738MiB, 끝난 뒤 1479MiB였다. 화면 표시 같은 다른 프로그램의 몫이 함께 들어 있다. Ollama가 답한 모델 크기는 633MiB다.
-- 처음에는 Ollama 주소를 `localhost`로 적었고, 사건 질의 하나에 2,273~2,403ms가 걸렸다([`results/env-localhost.json`](results/env-localhost.json)). Windows가 IPv6(`::1`)로 먼저 연결하는데 Ollama는 `127.0.0.1`만 듣기 때문이다. 그래서 기본 주소를 `127.0.0.1`로 했다.
+- 360개를 색인하는 데 100.3초, 사건 질의 하나를 찾는 데 240~336ms가 걸렸다. 찾는 시간에는 질의를 임베딩하는 시간이 들어 있다.
+- GPU 메모리는 모델을 올리기 전 1157MiB, 끝난 뒤 1921MiB였다. 화면 표시 같은 다른 프로그램의 몫이 함께 들어 있다. Ollama가 답한 모델 크기는 633MiB다.
+- 처음에는 Ollama 주소를 `localhost`로 적었고, 사건 질의 하나에 2,273~2,403ms가 걸렸다([`results/env-localhost.json`](results/env-localhost.json)). Windows가 IPv6(`::1`)로 먼저 연결하는데 Ollama는 `127.0.0.1`만 듣기 때문이다. 그래서 기본 주소를 `127.0.0.1`로 했다. 두 주소를 번갈아 다시 잰 값은 [`results/localhost.json`](results/localhost.json)에, 원인은 [TS-006](../../docs/troubleshooting/TS-006-ollama-localhost-two-seconds.md)에 있다.
 
 ## 재지 못한 것
 
