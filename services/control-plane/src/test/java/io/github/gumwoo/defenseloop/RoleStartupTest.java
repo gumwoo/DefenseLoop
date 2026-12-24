@@ -11,6 +11,7 @@ import java.util.List;
 import java.util.UUID;
 import java.util.function.BooleanSupplier;
 import java.util.stream.Stream;
+import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
@@ -33,11 +34,9 @@ import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandlerMapping;
-import org.testcontainers.postgresql.PostgreSQLContainer;
-import org.testcontainers.utility.DockerImageName;
 
 /**
- * 역할마다 프로필과 그 역할의 설정으로 앱을 띄우고, 자기 작업만 가져가는지와 콘솔 API가 control-plane에만 있는지 본다(docs/design/process-roles.md).
+ * 역할마다 프로필, DB 계정, 그 역할의 설정으로 앱을 띄우고, 자기 작업만 가져가는지와 콘솔 API가 control-plane에만 있는지 본다(docs/design/process-roles.md).
  *
  * <p>WAF와 에이전트에는 닿지 않는다. 작업을 가져갔는지만 보므로 닿을 필요가 없다. 역할이 같은 DB를 쓰므로, 다음 역할을 띄우기 전에 앞 역할을 끈다.
  */
@@ -50,22 +49,25 @@ class RoleStartupTest {
     private static final List<String> ALL_JOBS =
             Stream.concat(RESPONSE_JOBS.stream(), Stream.of("ANALYZE")).toList();
 
-    private static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer(
-            DockerImageName.parse("pgvector/pgvector:pg17").asCompatibleSubstituteFor("postgres"));
+    private static RoleDatabase database;
 
     private static String certificate;
 
     @BeforeAll
-    static void createCertificate(@TempDir Path dir) throws Exception {
+    static void start(@TempDir Path dir) throws Exception {
+        database = RoleDatabase.start().allowLogin();
         certificate = "base64:" + SelfSignedServer.kubeconfigCa(SelfSignedServer.certificate(dir, "server"), "server");
+    }
+
+    @AfterAll
+    static void stop() {
+        database.close();
     }
 
     @DynamicPropertySource
     static void database(DynamicPropertyRegistry properties) {
-        POSTGRES.start(); // 이미 떠 있으면 아무것도 하지 않는다.
-        properties.add("spring.datasource.url", POSTGRES::getJdbcUrl);
-        properties.add("spring.datasource.username", POSTGRES::getUsername);
-        properties.add("spring.datasource.password", POSTGRES::getPassword);
+        properties.add("spring.datasource.url", () -> database.url());
+        properties.add("spring.datasource.password", () -> RoleDatabase.PASSWORD);
         // Kubernetes에 접속하지 않아도 CA는 읽을 수 있어야 뜬다.
         properties.add("spring.ssl.bundle.pem.kubernetes.truststore.certificate", () -> certificate);
     }
@@ -73,6 +75,7 @@ class RoleStartupTest {
     @Nested
     @SpringBootTest(
             properties = {
+                "spring.datasource.username=defenseloop_control_plane",
                 "defenseloop.analysis.agent.url=http://127.0.0.1:1",
                 "defenseloop.analysis.agent.interval=100ms"
             })
@@ -121,6 +124,7 @@ class RoleStartupTest {
     @Nested
     @SpringBootTest(
             properties = {
+                "spring.datasource.username=defenseloop_log_collector",
                 "defenseloop.detection.enabled=true", // Gradle이 테스트에서 환경 변수로 꺼서, 프로필의 값이 가려진다. 프로필의 값은
                 // RoleConfigurationTest가 본다.
                 "defenseloop.detection.waf-asset-id=" + WAF,
@@ -151,6 +155,7 @@ class RoleStartupTest {
     @Nested
     @SpringBootTest(
             properties = {
+                "spring.datasource.username=defenseloop_waf_executor",
                 "defenseloop.response.normal-request-rules." + WAF + "=classpath:normal-request-rules.json",
                 "defenseloop.execution.coraza.asset-id=" + WAF,
                 "defenseloop.execution.coraza.kubernetes-url=" + UNREACHABLE,
@@ -184,7 +189,11 @@ class RoleStartupTest {
     }
 
     @Nested
-    @SpringBootTest(properties = "defenseloop.collector.enabled=true") // LogCollector와 같은 이유로 다시 켠다.
+    @SpringBootTest(
+            properties = {
+                "spring.datasource.username=defenseloop_vulnerability_collector",
+                "defenseloop.collector.enabled=true" // LogCollector와 같은 이유로 다시 켠다.
+            })
     @AutoConfigureMockMvc
     @ActiveProfiles("vulnerability-collector")
     @DirtiesContext
@@ -218,8 +227,8 @@ class RoleStartupTest {
         @Autowired
         ApplicationContext app;
 
-        @Autowired
-        JdbcClient jdbc;
+        /** 넣고 살펴보는 것은 소유 계정으로 한다. 작업을 지울 수 있는 역할이 없고, 수집기의 계정은 읽지도 못한다. */
+        final JdbcClient jdbc = database.owner();
 
         @Autowired
         MockMvc mvc;

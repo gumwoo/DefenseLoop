@@ -5,7 +5,11 @@ import com.sun.net.httpserver.HttpServer;
 import io.github.gumwoo.defenseloop.LoopbackServer;
 import java.io.IOException;
 import java.net.URI;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.util.ArrayList;
+import java.util.HexFormat;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -13,6 +17,7 @@ import java.util.UUID;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.Function;
 import java.util.function.Supplier;
+import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -25,6 +30,8 @@ public final class SimulatedWaf implements AutoCloseable {
 
     /** 시험 ID 앞에 붙는 UUID와 하이픈의 길이. */
     private static final int PREFIX = 37;
+
+    private static final Pattern BLOCKED = Pattern.compile("SecRuleUpdateActionById (\\d+)");
 
     private static final JsonMapper JSON = JsonMapper.builder().build();
 
@@ -49,6 +56,25 @@ public final class SimulatedWaf implements AutoCloseable {
         this.blockedRules = blockedRules;
         this.policyMarker = policyMarker;
         server = LoopbackServer.start(this::handle);
+    }
+
+    /** 정책 파일을 읽는 WAF. 파일이 차단으로 바꾼 규칙을 막고, 파일의 해시를 표지로 쓴다. */
+    public static SimulatedWaf reading(Supplier<String> policy, Function<String, List<String>> rulesOf) {
+        return new SimulatedWaf(rulesOf, () -> blockedBy(policy.get()), () -> sha256(policy.get()));
+    }
+
+    /** 정책 파일이 차단으로 바꾼 규칙. */
+    public static Set<String> blockedBy(String policy) {
+        return BLOCKED.matcher(policy).results().map(match -> match.group(1)).collect(Collectors.toSet());
+    }
+
+    private static String sha256(String text) {
+        try {
+            return HexFormat.of()
+                    .formatHex(MessageDigest.getInstance("SHA-256").digest(text.getBytes(StandardCharsets.UTF_8)));
+        } catch (NoSuchAlgorithmException e) {
+            throw new IllegalStateException(e);
+        }
     }
 
     public URI url() {

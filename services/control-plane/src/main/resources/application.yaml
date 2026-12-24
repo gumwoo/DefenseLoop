@@ -31,6 +31,12 @@ spring:
     name: control-plane
   config:
     import: classpath:policies/response-templates.yaml # 저장소의 policies/. 빌드할 때 넣는다
+  modulith:
+    events:
+      jdbc:
+        schema-initialization:
+          # 이벤트 표는 V1 마이그레이션이 만든다. 적지 않으면 켜져서(2.2.0의 설명에는 기본값이 false라고 나온다), 표를 만들 권한이 없는 역할 계정으로는 앱이 뜨지 않는다.
+          enabled: false
   security:
     filter:
       # 접근 규칙은 처음 요청에만 적용한다. 기본값이면 SSE가 끝날 때와 오류 응답을 만들 때 다시 검사한다.

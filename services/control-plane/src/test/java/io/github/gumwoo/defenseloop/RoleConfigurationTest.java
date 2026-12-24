@@ -12,6 +12,8 @@ import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.boot.WebApplicationType;
 import org.springframework.boot.builder.SpringApplicationBuilder;
+import org.springframework.boot.convert.ApplicationConversionService;
+import org.springframework.boot.flyway.autoconfigure.FlywayMigrationStrategy;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import org.springframework.core.env.StandardEnvironment;
 import org.springframework.core.env.SystemEnvironmentPropertySource;
@@ -33,13 +35,15 @@ class RoleConfigurationTest {
             "vulnerability-collector", List.of(COLLECTOR),
             "waf-executor", List.of(EXECUTION, WAF_LOGS));
 
-    private final ApplicationContextRunner context =
-            new ApplicationContextRunner().withUserConfiguration(RoleConfiguration.class);
+    private final ApplicationContextRunner context = new ApplicationContextRunner()
+            .withInitializer(app -> app.getBeanFactory().setConversionService(new ApplicationConversionService()))
+            .withUserConfiguration(RoleConfiguration.class);
 
     @ParameterizedTest
     @ValueSource(strings = {"control-plane", "log-collector", "vulnerability-collector", "waf-executor"})
     void startsWithTheSettingsOfTheRole(String role) {
-        with(role, ALLOWED.get(role)).run(app -> assertThat(app).hasNotFailed());
+        with(role, ALLOWED.get(role))
+                .run(app -> assertThat(app).hasNotFailed().hasSingleBean(FlywayMigrationStrategy.class));
     }
 
     static Stream<Arguments> settingsOfAnotherRole() {
@@ -168,7 +172,7 @@ class RoleConfigurationTest {
     @Test
     void oneProcessDoesEverythingWithoutARole() {
         context.withPropertyValues(AGENT, ACCOUNT, DETECTION, EXECUTION, WAF_LOGS)
-                .run(app -> assertThat(app).hasNotFailed());
+                .run(app -> assertThat(app).hasNotFailed().doesNotHaveBean(FlywayMigrationStrategy.class));
     }
 
     @Test

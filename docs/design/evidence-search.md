@@ -102,6 +102,7 @@ DATABASE_URL=postgresql://... just knowledge-search "정상 요청이 막혔을 
 ```
 
 - 임베딩 서버는 `EMBEDDING_URL`(기본 `http://127.0.0.1:11434/v1`)과 `EMBEDDING_MODEL`(기본 `bge-m3`)로 바꾼다.
+- 색인하는 DB 계정과 찾는 계정이 다르다. 찾는 계정은 읽기만 하고, 둘 다 `evidence`에서 문서 근거만 본다([역할별로 나눠 띄우기](process-roles.md#db-계정)).
 - 색인은 한 트랜잭션이다. 임베딩 서버가 도중에 끊기면 아무것도 바뀌지 않는다.
 - V13은 `CREATE EXTENSION vector`를 부른다. 이 확장은 DB 관리자 권한이 있어야 만들 수 있다. 마이그레이션을 관리자가 아닌 계정으로 돌리게 되면 확장을 먼저 만들어 둔다.
 
@@ -118,5 +119,4 @@ DATABASE_URL=postgresql://... just knowledge-search "정상 요청이 막혔을 
 
 ## 하지 않은 것
 
-- 색인을 만드는 계정과 찾는 계정의 권한 나누기. 에이전트에는 `evidence`와 `knowledge_chunk`를 읽는 권한만 주고, 색인은 다른 계정으로 돌린다.
 - TEI로 색인하고 찾아 보는 일. 이미지와 모델을 아직 받지 않았다.

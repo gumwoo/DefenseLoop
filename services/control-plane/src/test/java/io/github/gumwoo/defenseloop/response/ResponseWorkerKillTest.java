@@ -14,16 +14,13 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.security.KeyStore;
-import java.security.MessageDigest;
 import java.sql.Connection;
 import java.sql.DriverManager;
 import java.sql.SQLException;
 import java.time.Duration;
 import java.util.ArrayList;
-import java.util.HexFormat;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.CountDownLatch;
@@ -31,7 +28,6 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 import java.util.function.BooleanSupplier;
-import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import org.flywaydb.core.Flyway;
@@ -57,7 +53,6 @@ class ResponseWorkerKillTest {
     private static final String ASSET = "asset-coraza-crs";
     private static final String CONFIG_MAP = "/api/v1/namespaces/lab/configmaps/coraza-policy";
     private static final String PODS = "/api/v1/namespaces/lab/pods";
-    private static final Pattern BLOCKED = Pattern.compile("SecRuleUpdateActionById (\\d+)");
 
     /** 프로세스가 멈춰 있을 곳. */
     private enum Point {
@@ -116,7 +111,7 @@ class ResponseWorkerKillTest {
             policy = data.getOrDefault("defenseloop.conf", "");
             policies.add(policy);
         });
-        waf = new SimulatedWaf(this::rulesOf, this::blockedRules, () -> sha256(policy));
+        waf = SimulatedWaf.reading(() -> policy, this::rulesOf);
         KeyStore certificate = SelfSignedServer.certificate(dir, "kubernetes");
         ca = SelfSignedServer.kubeconfigCa(certificate, "kubernetes");
         kubernetes = SelfSignedServer.create(certificate, this::kubernetesApi);
@@ -413,19 +408,6 @@ class ResponseWorkerKillTest {
             case "attack-0001" -> List.of("941100", "941110");
             default -> List.of();
         };
-    }
-
-    private Set<String> blockedRules() {
-        return BLOCKED.matcher(policy).results().map(match -> match.group(1)).collect(Collectors.toSet());
-    }
-
-    private static String sha256(String text) {
-        try {
-            return HexFormat.of()
-                    .formatHex(MessageDigest.getInstance("SHA-256").digest(text.getBytes(StandardCharsets.UTF_8)));
-        } catch (Exception e) {
-            throw new IllegalStateException(e);
-        }
     }
 
     // ---- 준비와 확인

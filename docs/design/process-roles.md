@@ -40,6 +40,35 @@ control-plane 앱 하나를 설정(프로필)만 바꿔 control-plane, 로그 �
 - 역할 이름이 조금이라도 다르면(`WAF_EXECUTOR` 등) 시작하지 않는다. 그대로 두면 작업자가 하나도 없는 프로세스가 조용히 떠 있게 된다.
 - 역할 프로필은 하나만 켠다. 둘을 켜면 뒤에 적은 역할 하나로 뜨거나, 앞 역할의 설정 때문에 시작하지 않는다. 두 역할을 함께 하지는 않는다.
 
+## DB 계정
+
+역할마다 DB 계정이 다르다. 계정과 권한은 [`V15__database_roles.sql`](../../services/control-plane/src/main/resources/db/migration/V15__database_roles.sql)이 만든다. 여기에 적지 않은 테이블은 읽지도 못한다. 표에는 업무 테이블만 적었다. control-plane 이미지를 쓰는 네 계정은 `flyway_schema_history`와 `event_publication`도 읽는다.
+
+| 계정(`defenseloop_` 뒤)   | 읽기                                                                   | 넣기                                                    | 고치기                                                |
+| ------------------------- | ---------------------------------------------------------------------- | ------------------------------------------------------- | ----------------------------------------------------- |
+| `control_plane`           | 자산의 ID·이름·종류, 사건, 분석 결과, 근거, 작업, 감사 로그, 바꿀 규칙 | 분석 결과, 사건에 붙는 근거, 작업, 모델 호출, 감사 로그 | 사건의 상태와 대응안, 작업의 상태                     |
+| `log_collector`           | 자산의 ID, 사건, WAF 로그와 읽은 위치, WAF 로그 근거, 재검증의 시험 ID | 사건, WAF 로그, WAF 로그 근거, 읽은 위치, 감사 로그     | 사건의 상태, 로그가 속한 사건, 읽은 위치, 요청 수     |
+| `waf_executor`            | 사건, 분석 결과, WAF 로그, WAF 로그 근거, 작업, 변경 기록, 재검증      | 분석 결과, WAF 로그, 작업, 변경 기록, 재검증, 감사 로그 | 사건의 상태와 대응안, 작업의 상태, 재검증 요청의 응답 |
+| `agent`                   | 근거 문서                                                              | 없음                                                    | 없음                                                  |
+| `knowledge_indexer`       | 근거 문서                                                              | 근거 문서                                               | 색인                                                  |
+| `vulnerability_collector` | 취약점 근거와 수집 기록                                                | 취약점 근거와 수집 기록                                 | 수집 기록                                             |
+
+- 감사 로그를 고치거나 지우는 권한은 어느 계정에도 없다. 지우기(`DELETE`, `TRUNCATE`)는 어느 테이블에도 주지 않았다.
+- 감사 로그에 넣을 때도 번호와 시각은 DB만 적는다. 번호까지 넣을 수 있으면 앞으로 쓸 번호를 미리 채워, 다른 역할의 감사 기록과 같은 트랜잭션에 있는 사건 전이까지 실패하게 할 수 있다. 로그 수집기와 실행기가 함께 넣는 `waf_event`도 같은 이유로 번호를 넣지 못한다.
+- 감사 로그의 `actor`는 앱이 적는 값이라 뚫린 역할이 사람이 승인한 것처럼 꾸밀 수 있다. 그래서 쓴 계정을 DB가 `db_account`에 적는다. 역할을 나눠 띄운 뒤의 승인 기록인데 `defenseloop_control_plane`이 아니면 꾸민 것이다.
+- 고치는 권한은 열마다 준다. 로그 수집기는 사건의 상태는 옮겨도 대응안(`analysis_result_id`)은 바꾸지 못하고, 어느 역할도 사건의 대상 자산을 바꾸지 못한다.
+- `evidence`에는 WAF 로그, 취약점 정보, 근거 문서가 함께 있어 행으로도 나눴다(row-level security). 에이전트와 색인 계정에는 `KNOWLEDGE`만 보이고, 색인 계정은 WAF 로그라고 적은 근거를 넣지 못한다. 넣을 때는 ID의 앞부분(`ev-waf-`, `ev-doc-`, `ev-kev-` 등)도 종류와 맞아야 한다. 다른 종류가 쓸 ID를 먼저 차지하면 로그 수집기가 로그를 붙이지 못해 사건이 멈춘다. 테이블을 나누지 않은 것은 `incident_evidence`가 근거 ID 하나로 셋을 모두 가리키기 때문이다.
+- 마이그레이션은 계정만 만들고 로그인은 막아 둔다(`NOLOGIN`). 로그인과 비밀번호는 저장소 밖에서 준다. 같은 이름의 계정이 이미 있으면 그대로 쓰되, 관리 권한(`SUPERUSER`, `BYPASSRLS`, `CREATEROLE`, `CREATEDB`, `REPLICATION`)이 있거나, 다른 계정의 권한을 물려받거나, 이 DB에서 이미 받은 권한이 있으면 멈춘다.
+- `event_publication`에는 읽기만 준다. 지금 코드는 여기에 쓰지 않지만, 앱을 끌 때 Spring Modulith가 끝나지 않은 이벤트를 찾아본다. 이 표에 남는 이벤트를 쓰기 시작하면 권한도 더해야 한다.
+
+### 스키마는 누가 올리는가
+
+테이블을 소유한 계정으로 [`MigrateDatabase`](../../services/control-plane/src/main/java/io/github/gumwoo/defenseloop/MigrateDatabase.java)를 따로 돌린다. 소유자는 위 권한과 행 정책에 걸리지 않으므로 앱에는 주지 않는다. 계정을 만들려면 소유 계정에 `CREATEROLE`이 있어야 한다. 줄 수 없으면 여섯 계정을 관리자가 먼저 만들어 둔다. 소유 계정이 슈퍼유저가 아니면 `vector` 확장도 먼저 만들어 둔다([근거 문서 검색](evidence-search.md)).
+
+역할이 있는 앱은 먼저 자기 역할의 계정으로 붙었는지 본다. 소유 계정이나 다른 역할의 계정이면 시작하지 않는다. `SET ROLE`로 바꾼 것은 되돌릴 수 있으므로 로그인한 계정을 본다. `spring.flyway.enabled=false`를 주면 이 확인도 함께 빠지므로 쓰지 않는다. 에이전트와 문서 색인은 이 확인을 하지 않고 `DATABASE_URL`에 적힌 계정을 그대로 쓴다. 스키마는 올리지 않고, 자기가 아는 버전까지 올라와 있는지만 본다. 아직이면 1초마다 다시 보며 2분(`defenseloop.schema-wait`)까지 기다리고, 그래도 아니면 시작하지 않는다. 다른 역할이 먼저 떠도 몇 초 늦은 정도로는 Pod가 재시작하지 않게 하려는 것이다. 계정이 아직 없거나 비밀번호가 틀리면 기다리지 않고 멈춘다. 계정에 버전을 읽을 권한을 주는 V15가 올라가기 전에 떠도 그렇다. 이때는 Pod가 다시 시작하면 풀린다.
+
+역할이 없으면 지금까지처럼 앱이 뜰 때 스키마를 올린다. 그 계정도 V15에서 위의 `CREATEROLE`이 필요하다.
+
 ## 역할 없이 띄우기
 
 `defenseloop.role`이 없으면 지금까지처럼 프로세스 하나가 모든 일을 한다. `just control-plane-run`, `just control-plane-run-kind`, `just control-plane-run-aws`와 테스트가 이렇게 쓴다. 남겨 둔 이유는 두 가지다.
@@ -56,10 +85,19 @@ Kubernetes 밖에서는 프로필 이름을 틀리게 적어도(`waf_executor` �
 ## 확인한 것
 
 - [`RoleConfigurationTest`](../../services/control-plane/src/test/java/io/github/gumwoo/defenseloop/RoleConfigurationTest.java): 위 표의 거절과 필요, 틀린 역할 이름, 환경 변수로 들어온 다른 역할의 토큰, 토큰만 있는 실행기, Kubernetes에서 역할이 없을 때.
-- [`RoleStartupTest`](../../services/control-plane/src/test/java/io/github/gumwoo/defenseloop/RoleStartupTest.java): 역할마다 앱 전체를 띄우고 모든 종류의 작업을 넣는다. 취약점 수집기는 인터넷에 나가는 부분을 빼고 띄운다. 자기 종류만 가져가고 나머지는 새 작업도, 최대 시도를 다 쓴 작업도 그대로 두는지 본다. 콘솔 API의 경로가 control-plane에만 있는지, control-plane이 첫 작업(`PLAN`, `APPLY`)을 넣는지도 본다. WAF와 에이전트에는 닿지 않는다.
+- [`RoleStartupTest`](../../services/control-plane/src/test/java/io/github/gumwoo/defenseloop/RoleStartupTest.java): 역할마다 자기 DB 계정으로 앱 전체를 띄우고 모든 종류의 작업을 넣는다. 취약점 수집기는 인터넷에 나가는 부분을 빼고 띄운다. 자기 종류만 가져가고 나머지는 새 작업도, 최대 시도를 다 쓴 작업도 그대로 두는지 본다. 콘솔 API의 경로가 control-plane에만 있는지, control-plane이 첫 작업(`PLAN`, `APPLY`)을 넣는지도 본다. WAF와 에이전트에는 닿지 않는다.
+- [`DatabaseRolesTest`](../../services/control-plane/src/test/java/io/github/gumwoo/defenseloop/DatabaseRolesTest.java): 계정마다 직접 붙어, 주지 않은 일을 DB가 권한 오류(42501)로 거절하는지 본다. 테이블과 열에 준 권한 전체를 목록과 대조하므로, 권한을 더하거나 빼면 여기서 드러난다. 테이블 전체에 준 권한은 새 열에도 미치는데, 그것은 드러나지 않는다. 다른 종류의 근거를 꾸며 넣는 것, 다른 계정으로 뜨는 것, 스키마가 늦게 올라올 때도 본다.
+- [`RoleFlowTest`](../../services/control-plane/src/test/java/io/github/gumwoo/defenseloop/RoleFlowTest.java): 역할마다 앱을 따로 띄우고(WAF 실행기는 둘) 각자의 계정만 준 채로, WAF 로그에서 사건을 만들고 규칙으로 분석하고 승인을 받아 정책을 바꾸고 되돌릴 때까지 돌린다. 콘솔의 조회, 실시간 이벤트, 반려, 닫기도 거친다. Kubernetes API와 WAF는 테스트 안의 대역이다.
+- [`AgentAnalysisWorkerTest`](../../services/control-plane/src/test/java/io/github/gumwoo/defenseloop/analysis/AgentAnalysisWorkerTest.java), [`VulnerabilityCollectorTest`](../../services/control-plane/src/test/java/io/github/gumwoo/defenseloop/collector/VulnerabilityCollectorTest.java), [`test_search.py`](../../services/agent/tests/test_search.py): 에이전트에게 분석을 맡기는 일, 취약점 수집, 문서 색인과 검색을 그 역할의 권한만으로 돌린다. 모델과 취약점 소스는 대역이다.
+
+## 한계
+
+- 사건의 상태를 옮기는 권한은 control-plane, 로그 수집기, 실행기에 모두 있고, DB는 어느 상태로 옮기는지까지 보지 않는다. 실행기가 뚫리면 승인하지 않은 사건을 승인된 것으로 바꿀 수 있다. 그 기록은 감사 로그에 남기지 않을 수도 있다. 남긴다면 `db_account`로 드러난다.
+- 로그 수집기와 실행기는 WAF 로그를 함께 쓴다. 재검증은 실행기가 보낸 시험 ID로 로그를 찾아 판정하고, 누가 넣은 로그인지는 보지 않는다. 그래서 로그 수집기가 뚫리면 꾸민 로그를 먼저 넣어, 되돌려야 할 변경을 통과한 것으로 만들 수 있다.
+- control-plane과 실행기는 종류와 상관없이 작업을 넣고 상태를 바꿀 수 있다. 하나는 승인을 받는 역할이고 하나는 그 작업을 하는 역할이라 따로 좁히지 않았다.
+- 권한을 좁혀도 뚫린 역할이 일을 멈추게 하는 것은 막지 못한다. 어느 계정이든 advisory lock을 붙들어 사건 만들기를 세우거나, 트랜잭션을 오래 열어 두어 실시간 이벤트를 늦출 수 있다.
+- 문서 색인 계정은 근거 문서를 새로 넣을 수 있어, 에이전트가 읽을 글을 바꿀 수 있다. 그래서 떠 있는 서버에 주지 않고 색인할 때만 쓴다.
 
 ## 아직 하지 않은 것
 
-- 역할마다 DB 계정을 나누는 일. 지금은 어느 역할로 띄워도 같은 계정을 쓴다.
-- 스키마를 소유 계정으로만 올리는 일. 지금은 어느 역할이든 뜰 때 마이그레이션을 돌린다.
 - 컨테이너 이미지와 역할별 매니페스트.
