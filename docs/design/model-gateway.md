@@ -1,6 +1,6 @@
 # Model Gateway
 
-vLLM 앞에서 경로와 키를 확인하는 프록시다. vLLM과 같은 Pod에서 돈다. 실제 vLLM과 EKS에는 아직 붙여 보지 않았다. 가짜 서버로 시험했고, 개발계획 5단계의 EKS 1회차에서 확인한다.
+vLLM 앞에서 경로와 키를 확인하는 프록시다. vLLM과 같은 Pod에서 돈다. 실제 vLLM과 EKS에는 아직 붙여 보지 않았다. 가짜 서버로 시험했고, 개발계획 9단계의 EKS 회차에서 확인한다.
 
 - 설정은 [`model-gateway.conf`](../../deploy/overlays/aws/model-gateway.conf), Pod는 [`vllm.yaml`](../../deploy/overlays/aws/vllm.yaml), 출처 제한은 [`network-policies.yaml`](../../deploy/overlays/aws/network-policies.yaml)이다.
 - nginx를 고른 이유와 경로를 비교하는 방법은 [ADR-006](../adr/ADR-006-model-gateway-raw-path.md)에 있다.
@@ -22,7 +22,7 @@ vLLM 앞에서 경로와 키를 확인하는 프록시다. vLLM과 같은 Pod에
 | 300초 동안 vLLM이 답하지 않음  | 504. 답을 보내던 중이면 200인 채로 끊긴다                                |
 
 - 동시 요청 수와 요청 하나가 만드는 답의 수(`n`)는 제한하지 않는다. 기준으로 삼을 측정이 아직 없다. 실험 C에서 잰 뒤 정한다. `n`은 vLLM의 `VLLM_MAX_N_SEQUENCES`로 줄인다(v0.35.0의 기본값은 16,384).
-- 프록시와 에이전트 사이는 TLS가 아니다. 기획서 9절은 TLS도 두기로 했으므로 EKS 1회차를 준비할 때 정한다.
+- 프록시와 에이전트 사이는 TLS가 아니다. 기획서 9절은 TLS도 두기로 했으므로 EKS 회차를 준비할 때 정한다.
 - vLLM은 `serving` 네임스페이스에 따로 둔다. NetworkPolicy는 허용이 더해지기만 해서, 로컬의 `defenseloop`처럼 같은 네임스페이스끼리 여는 정책이 있으면 포트별 제한이 풀린다.
 
 ## 점검
@@ -46,9 +46,9 @@ kubectl -n serving exec deployment/vllm -c model-gateway -- sh -c 'cat /proc/net
 - 점검은 `VLLM_PATHS`에 적힌 경로를 본다. vLLM 버전을 올리면 새로 생긴 경로를 더한다.
 - 점검은 요청을 보낸 자리에서 받은 답만 안다. 다른 출처에만 열리는 설정이나 `HOSTS`에 없는 이름의 `server`는 보지 못한다. 저장소의 설정에 `location`이나 `server`가 늘었는지, 출처를 보는 지시어가 있는지는 `just model-gateway-check`가 설정의 글자로 확인한다.
 
-## EKS 1회차 전에 정할 것
+## EKS 회차 전에 정할 것
 
-- **키를 넣는 방법**: 지금은 Secret `model-gateway-clients`를 마운트한다. 기술선택 근거 2-7절대로 ASCP로 바꾸면 Pod의 서비스 계정에 IAM 역할이 붙는데, vLLM 컨테이너가 그 권한을 쓰려면 Pod Identity Agent(169.254.170.23)에 닿아야 한다. `default-deny`가 나가는 길을 막고, 시크릿은 노드에서 도는 ASCP가 받아 오므로 영향이 없을 것으로 본다. vLLM 컨테이너에서 이 주소가 실제로 막히는지 EKS에서 확인한 뒤 바꾼다. 모델이 클라우드 권한에 닿지 않는다는 원칙(기획서 4절)이 걸려 있다.
+- **키를 넣는 방법**: Secret `model-gateway-clients`를 마운트하는 지금 방법을 그대로 쓴다(기술선택 근거 2-7절). 사람이 회차를 시작할 때 만든다. ASCP를 쓰지 않으므로 vLLM Pod의 서비스 계정에 IAM 역할을 붙이지 않는다. 노드 자격 증명(169.254.169.254)과 Pod Identity Agent(169.254.170.23)에 vLLM 컨테이너가 닿지 못하는지는 EKS에서 확인한다. 모델이 클라우드 권한에 닿지 않는다는 원칙(기획서 4절)이 걸려 있다.
 - **키를 바꾸는 절차**: nginx는 키 파일을 시작할 때만 읽는다. Secret에서 키를 지워도 Pod를 다시 띄울 때까지 옛 키가 통과한다. GPU가 한 장이라 Pod를 다시 띄우면 모델을 읽는 동안 추론이 멈춘다.
 - **모델 파일을 넣는 방법**: Pod는 밖으로 나가지 못하게 막았다. PVC `model-weights`를 미리 채워야 한다.
 - **GPU 노드의 taint**: `vllm.yaml`에는 toleration이 없다. GPU 노드에 taint를 걸면 함께 넣어야 Pod가 뜬다.

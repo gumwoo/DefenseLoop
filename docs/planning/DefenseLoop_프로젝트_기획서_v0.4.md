@@ -7,6 +7,7 @@
 - 변경 사항(v0.2): v0.1의 검증·대응·승인·롤백 기능 유지, 자체 모델 운영·로컬 RAG·보안 분석 특화 QLoRA·모델 비교 실험 추가
 - 변경 사항(v0.3): 2026-12-18 원문 재확인 결과 반영. vLLM 비인증 엔드포인트 대응(Gateway 경로 허용 목록, 런타임 LoRA 교체 금지), NVD 선별 보강 정책(2026-04) 대응, KEV 우선·EPSS×CVSS 금지 규칙, Qwen 후속 모델 비교 후보, WAF 전파 지연 대기, EKS NetworkPolicy 제약, AWS 침투 테스트 금지 활동, OWASP LLM/Agentic Top 10 2026 매핑, 평가 데이터 누출·측정 편향 보완, 비교군 명칭 정리, 완료 기준 우선순위
 - 변경 사항(v0.4): 기술 선택 근거를 별도 문서([DefenseLoop_기술선택_근거.md](DefenseLoop_기술선택_근거.md))로 분리하고 본문을 그 결정에 맞춤. 외부 리뷰 지적 반영: Model Gateway를 같은 Pod 사이드카 프록시로 바꿔 경로 제한(프록시)과 출처 제한(NetworkPolicy)을 분리, 실험 C 측정 경로를 Gateway 경유로 통일, 파인튜닝 "시도·검증은 필수 / 채택은 선택"으로 구분, WAF `UpdateWebACL` 전체 교체·`LockToken` 기반 동시 변경 처리 구체화. 조사 결과 반영: bf16 LoRA 기본 + QLoRA 비교, cvelistV5(CISA-ADP)를 취약점 주 소스로, go-ftw(Block 판정)와 WAF 로그(Count 관측) 분리, netassert, 공급망 고정 원칙, AWS 공식 요금·GPU 쿼터 기본값 0, v0.3 미확인 4건 해소. 2차 리뷰 반영: 근거 평가를 ID 유효성·해석 정확도·대응 추천 정확도로 분리, WAF 차단 판정을 상태 코드가 아닌 WAF 로그(`action`, `terminatingRuleId`, `nonTerminatingMatchingRules`) 기준으로 변경, 작업 큐에 lease·heartbeat·만료 작업 재수행·외부 호출 결과 대조(reconcile) 추가, 기술 선택 근거 문서를 기술 스택의 단일 기준 문서로 지정. 비용 통제 반영: 로컬 개발 + AWS 회차별 검증으로 개발·검증 환경 분리(15절), 실험별 측정 환경 규칙, 회차별 apply→destroy, 7주 차를 로컬 QLoRA 파이프라인 확인 + 클라우드 bf16 LoRA 학습으로 변경
+- 변경 사항(2026-12-24): 인프라 구성 확정. 공격받는 앱은 EKS 밖 미니 스택에 두고, 관리 VPC에는 같은 이미지를 역할별로 나눠 띄운다(4절). 실행기는 WAF, NetworkPolicy, GitOps 셋으로 나눈다. S3 최소 사례를 필수로 올리고 S2는 선택으로 둠. EKS 회차의 기본 계획을 두 번에서 한 번(48시간)으로 합침. 인프라 검증 항목과 목표 추가(13절). 바꾼 이유는 [기술 선택 근거](DefenseLoop_기술선택_근거.md) 2-1, 2-5, 2-7~2-10
 
 ## 1. 배경 및 문제 정의
 
@@ -27,7 +28,7 @@ Google Cloud Agentic SOC는 에이전트로 보안 분석과 대응 업무를 �
 - 정상 서비스 지연·오류율·오탐률과 모델 성능 및 비용을 함께 측정한다.
 
 ### 범위 결정
-핵심 시나리오는 웹 보안 정책(WAF) 한 가지를 끝까지 완성하는 것이다. 이미지 패치와 내부 네트워크 정책은 두 번째·세 번째 시나리오로 진행한다. 자체 추론 운영은 목표 범위에 포함하되, 파인튜닝은 품질이 검증된 데이터가 확보되었을 때 수행한다. 파인튜닝 후 성능이 악화되면 기본 모델+RAG를 채택하고 악화 원인을 기록한다. KServe, llm-d, Kafka, 멀티 GPU 분산 추론 등은 필요성이 측정된 경우에만 도입한다.
+핵심 시나리오는 웹 보안 정책(WAF) 한 가지를 끝까지 완성하는 것이다. 내부 네트워크 정책(S3)은 최소 사례까지 필수로 하고, 이미지 패치(S2)는 선택으로 둔다. 자체 추론 운영은 목표 범위에 포함하되, 파인튜닝은 품질이 검증된 데이터가 확보되었을 때 수행한다. 파인튜닝 후 성능이 악화되면 기본 모델+RAG를 채택하고 악화 원인을 기록한다. KServe, llm-d, Kafka, 멀티 GPU 분산 추론 등은 필요성이 측정된 경우에만 도입한다.
 
 ## 3. 사용자와 기능
 
@@ -40,39 +41,47 @@ Google Cloud Agentic SOC는 에이전트로 보안 분석과 대응 업무를 �
 
 ```mermaid
 flowchart TD
-  UI[Next.js 관제 콘솔] --> API[Spring Boot 보안 운영 Control Plane]
-  API --> DB[(PostgreSQL: 사건·정책·승인·실험)]
-  API --> JOB[영속 작업 실행기]
-  subgraph LAB[격리된 Test VPC]
-    RED[검증 실행기: 승인 시나리오]
+  OP[운영자: Next.js 관제 콘솔] --> API
+  subgraph LAB[미니 스택 VPC: 공격받는 쪽]
+    RED[EC2: 승인된 시험 요청]
     WAF[Internal ALB + AWS WAF]
-    APP[EKS 실습 서비스]
+    APP[Juice Shop]
     RED --> WAF --> APP
-    WAF --> EVT[보안 로그 및 정상 서비스 메트릭]
-    APP --> EVT
   end
-  JOB --> RED
-  EVT --> API
-  subgraph AI[Private AI Serving 영역]
-    ORCH[Python 분석 에이전트]
-    RET[RAG 검색: 권한 필터·출처 검사]
-    KB[(pgvector: 공개 정보 + 내부 정책)]
-    GW[인증된 내부 Model Gateway]
-    MODEL[vLLM: Base / 승인된 LoRA 모델]
-    ORCH --> RET --> KB
-    ORCH --> GW --> MODEL
+  WAF --> LOG[(CloudWatch Logs: WAF 로그)]
+  subgraph MGMT[관리 VPC]
+    subgraph EKS[EKS: 프라이빗 서브넷]
+      API[control-plane: 콘솔 API·승인·결정적 검증]
+      COL[로그 수집기: 로그를 읽어 사건 생성]
+      EXEC[WAF 실행기 ×2: 정책 변경·재검증·롤백]
+      NPEXEC[NetworkPolicy 실행기 ×2]
+      ORCH[Python 분석 에이전트]
+      TEI[임베딩 서버 TEI]
+      subgraph GPU[GPU 노드 0↔1]
+        GW[Model Gateway nginx] --> MODEL[vLLM: Base / 승인된 LoRA 모델]
+      end
+      S3[S3 시험용 서비스: 별도 네임스페이스]
+      GITEXEC[GitOps 실행기: S2를 할 때]
+      ARGO[Argo CD: S2를 할 때]
+      API --> ORCH
+      ORCH --> TEI
+      ORCH --> GW
+      NPEXEC --> S3
+    end
+    DB[(RDS PostgreSQL + pgvector: 사건·승인·원본 정책·작업·감사 로그·근거 문서)]
   end
-  API --> ORCH
-  ORCH --> GATE[결정적 검증기: 근거·권한·정책·승인]
-  GATE --> EXEC[제한된 정책 실행기]
-  EXEC --> WAF
-  EXEC --> GIT[GitOps: 패치 및 네트워크 정책]
-  GIT --> APP
-  JOB --> VERIFY[재검증 / 정상성 검사]
-  VERIFY --> API
-  API --> RB[복구 판단 및 정책 버전 복원]
-  RB --> EXEC
-  subgraph TRAIN[분리된 학습·평가 영역]
+  LOG --> COL
+  LOG --> EXEC
+  API --> DB
+  COL --> DB
+  EXEC --> DB
+  NPEXEC --> DB
+  GITEXEC --> DB
+  GITEXEC -->|커밋| GIT[(배포 저장소)] --> ARGO
+  ORCH -->|읽기만| DB
+  EXEC -->|Web ACL 변경| WAF
+  EXEC -->|VPC 연결: 재검증·표지 요청| WAF
+  subgraph TRAIN[별도 GPU 서버: 학습·평가]
     DATA[검토된 비식별 데이터와 벤치마크]
     TUNE[PEFT/QLoRA 학습 Job]
     EVAL[독립 평가와 릴리스 게이트]
@@ -83,8 +92,8 @@ flowchart TD
 ```
 
 ### 환경 분리 및 책임
-- 테스트 영역: 외부에 공개하지 않은 실습 애플리케이션, 승인된 요청 세트, 가상 데이터만 사용. 테스트 실행기에 관리 API·DB·GPU·실제 운영 자격 증명 접근을 허용하지 않는다.
-- 관리 영역: 웹/API, 정책 실행기, 감사 저장소. 테스트 영역과 분리하고 필요한 로그 전달 경로 및 제한된 정책 API만 허용한다.
+- 테스트 영역(미니 스택 VPC): 외부에 공개하지 않은 실습 애플리케이션, 승인된 요청 세트, 가상 데이터만 사용. 시험 요청을 보내는 EC2에는 관리 API·DB·GPU에 닿는 길과 정책을 바꾸는 권한을 주지 않는다.
+- 관리 영역(관리 VPC): 웹/API, 정책 실행기, 감사 저장소. 테스트 영역과 분리하고 필요한 로그 전달 경로, 제한된 정책 API, 실행기가 내부 ALB로 보내는 요청만 허용한다.
 - AI 서빙 영역: 내부 서비스 엔드포인트를 통한 인증된 호출만 허용. 자체 모델이 인터넷이나 클라우드 제어 권한에 직접 접근하지 않는다. vLLM의 API 키 설정만 보안 경계로 사용하지 않고 네트워크·인증 프록시로 접근을 제한한다. vLLM 문서상 `--api-key`는 `/v1`, `/v2`, `/inference`, `/cohere` 경로만 보호하며 `/invocations`(추론), `/metrics`, `/tokenize`, `/score`, `/pooling` 등은 키 설정과 무관하게 인증 없이 열린다. 또한 Kubernetes NetworkPolicy는 L4(포트) 단위라 HTTP 경로를 제한하지 못한다. 그래서 Model Gateway를 vLLM과 같은 Pod의 사이드카 프록시(nginx)로 두고 역할을 나눈다.
   - vLLM은 Pod 루프백(127.0.0.1)에만 바인딩해 Pod 밖에서 직접 접근할 수 없게 한다.
   - 프록시 추론 포트: 인증 후 `/v1/chat/completions`, `/v1/models`만 전달한다(경로 제한).
@@ -93,6 +102,60 @@ flowchart TD
   - 결과적으로 Prometheus도 추론 경로를 호출할 수 없고, 어떤 클라이언트도 `/invocations`·`/tokenize` 같은 비인증 경로에 닿지 못한다.
 - 학습 영역: 학습 Job, 모델 평가, 어댑터 검증. 서빙과 분리하고 직접 운영 데이터나 인프라 변경 권한을 부여하지 않는다. 모델과 데이터셋의 출처·라이선스·해시를 기록한다.
 - 개발 순서: Docker Compose/kind에서 기능을 구축한 뒤 EKS/AWS WAF 및 GPU 연동. 논리적으로 검증 서버·방어 환경·관리/AI 영역을 분리하지만 반드시 서버를 2~3대만 사용한다는 전제는 두지 않는다.
+
+### 인프라 구성
+
+미니 스택은 AWS에서 한 번 띄워 확인했고, 실행기 가운데 지금 코드에 있는 것은 WAF 실행기뿐이다. 역할별로 나눠 띄우는 것과 EKS·RDS·VPC 연결은 아직 만들지 않았다. vLLM과 Model Gateway의 매니페스트는 있지만 EKS에 띄워 보지 않았다. 그렇게 나눈 이유는 [기술 선택 근거](DefenseLoop_기술선택_근거.md) 2-9절에, 넣지 않은 것은 2-10절에 있다.
+
+- **미니 스택 VPC(공격받는 쪽)**: 내부 ALB + AWS WAF → Juice Shop. WAF 로그는 CloudWatch Logs로 간다. EKS 안에 두지 않는다.
+- **VPC 연결**: WAF 실행기가 보내는 재검증 요청과 표지 요청(정책이 켜졌는지 묻는 요청)만 내부 ALB로 지나간다.
+- **관리 VPC**
+  - EKS Standard + Managed Node Group. 노드는 프라이빗 서브넷에 두고 NAT Gateway는 1개다.
+  - CPU 노드 2대. 정책을 바꾸는 중에 노드가 죽어도 다른 노드에서 이어받는지 시험하려는 것이다. 한 대가 죽어도 남은 한 대가 필수 작업을 감당하는 크기여야 한다. 리소스 requests를 정하고 재 본 뒤 고른다. 비용표는 `t3.medium` 2대를 가정한 계산이다.
+  - GPU 노드 0↔1대. 실험 시간에만 수동이나 스케줄로 켠다. nginx → vLLM이 여기서 돈다. 모델 파일은 PVC에 미리 넣는다(넣는 방법은 아직 없다).
+  - control-plane, 로그 수집기, 실행기, 에이전트, 임베딩 서버(TEI)를 따로 띄운다. 앞의 셋은 같은 이미지를 설정(프로필)만 바꿔 띄운다. 코드를 여러 서비스로 쪼개지 않는다.
+  - 실행기는 WAF, NetworkPolicy(S3), GitOps(S2를 할 때) 셋이고 각각 다른 Pod다. Pod 하나에는 서비스 계정을 하나만 붙일 수 있어서, 권한을 나누려면 Pod도 나눠야 한다.
+  - 실행기는 노드마다 하나씩 두 개를 띄운다. 노드가 갑자기 끊기면 Kubernetes는 기본으로 5분을 기다린 뒤에야 Pod를 옮기는데, 작업 큐는 lease 30초가 지나면 다른 워커가 이어받는다. 끊긴 노드의 실행기가 계속 돌 때 무엇까지 막는지는 근거 문서 2-9절에 있다.
+  - S3 시험용 서비스는 EKS 안의 별도 네임스페이스에 둔다.
+  - RDS PostgreSQL 단일 AZ를 클러스터 밖에 둔다. 되돌릴 원본 정책, 승인 기록, 감사 로그, 작업 큐가 클러스터와 함께 사라지면 안 되기 때문이다.
+  - Prometheus와 Grafana는 회차 동안에만 띄운다.
+- **별도 GPU 서버**: 학습과 평가만 한다. 운영 권한이 없다.
+- **다루지 않는 것**: RDS가 단일 AZ이고 NAT Gateway가 1개라 노드 장애까지만 다룬다. AZ 장애는 범위 밖이다. 부하에 따라 저절로 늘어나는 것도 없다.
+
+### 역할별 권한
+
+| 역할 | AWS·Kubernetes | DB |
+|---|---|---|
+| control-plane | 없음 | 사건, 분석 결과, 승인, 작업 등록 |
+| 로그 수집기 | WAF 로그 읽기 | 로그와 읽은 위치, 사건, 사건에 붙는 근거 저장 |
+| WAF 실행기 | 지정한 Web ACL 조회·변경, WAF 로그 읽기(재검증이 로그를 직접 읽는다). Kubernetes 권한 없음 | 작업, 변경 기록, 재검증 기록과 그때 읽은 로그, 사건 상태, 다시 정한 대응안 |
+| NetworkPolicy 실행기(S3, 앞으로 만든다) | 정한 네임스페이스의 NetworkPolicy만 변경. AWS 권한 없음 | 작업, 변경 기록, 사건 상태 |
+| GitOps 실행기(S2, 앞으로 만든다) | 배포 저장소의 Git 쓰기만. AWS 권한과 Kubernetes 변경 권한 없음(배포는 Argo CD가 한다) | 작업, 변경 기록, 사건 상태 |
+| 에이전트 | 없음 | 근거 문서 읽기만 |
+| vLLM | 없음, 인터넷 차단 | 없음 |
+
+- 표는 EKS 기준이다. 로컬 kind에서는 WAF 실행기가 Coraza 정책이 든 ConfigMap을 읽고 고친다.
+- control-plane이 작업을 등록하는 것은 승인과 적용 작업 등록이 한 트랜잭션이기 때문이다. 작업을 가져가 처리하는 것은 실행기다.
+- 취약점 정보 수집과 근거 문서 색인도 DB에 쓴다. 어느 역할이 할지는 정하지 않았다(개발계획 5단계, 7절).
+- 감사 로그는 control-plane, 로그 수집기, 실행기가 모두 쓴다. 고치거나 지우는 권한은 어느 역할에도 주지 않는다.
+- 지금은 앱이 DB 계정 하나만 쓰고, control-plane 프로세스 하나가 정책 변경과 로그 읽기를 모두 한다. 역할별 DB 계정과 프로세스 분리는 앞으로 할 일이다(개발계획 5단계).
+
+### 격리
+
+- **AWS 권한**: Pod Identity로 역할마다 IAM 역할을 따로 주고, Pod가 노드 자격 증명(IMDS)에 닿지 못하게 한다.
+- **통신**: 네임스페이스 NetworkPolicy로 필요한 곳만 열고, 꼭 막아야 할 것은 ClusterNetworkPolicy(Admin tier)로 고정한다. VPC CNI의 strict 모드를 쓰면 CoreDNS까지 정책이 있어야 한다.
+- **리소스 변경**: NetworkPolicy 실행기가 바꿀 수 있는 네임스페이스와 라벨을 ValidatingAdmissionPolicy로 제한한다.
+- **한계**: Pod는 노드의 커널을 함께 쓴다. 컨테이너를 벗어난 공격까지 막는 격리는 아니다.
+
+### 정책 관리 주체
+
+| 정책 | 처음 만드는 쪽 | 대응으로 바꾸는 쪽 |
+|---|---|---|
+| WAF 규칙 | Terraform(미니 스택). 만든 뒤에는 WAF 실행기가 바꾼 규칙을 건드리지 않는다(`ignore_changes`) | WAF 실행기 |
+| ClusterNetworkPolicy, 기본 차단 정책 | 초기 구성(Terraform이나 Git) | 없음 |
+| 네임스페이스 NetworkPolicy 가운데 대응 대상 | NetworkPolicy 실행기 | NetworkPolicy 실행기 |
+
+NetworkPolicy 실행기가 바꾸는 정책은 Argo CD가 관리하는 Git에 넣지 않는다. 넣고 자동 복구를 켜면 Argo CD가 대응을 되돌릴 수 있다(근거 문서 2-9).
 
 ## 5. 에이전트와 안전한 자동 대응
 
@@ -129,13 +192,15 @@ flowchart TD
 - 같은 테스트와 정상 요청으로 방어 효과·정상 요청 오탐률·p95 지연·오류율을 비교한다. 실패 기준 도달 시 정상성 및 보안 위험을 고려하여 복구한다.
 - WAF는 임시 완화일 수 있으며 코드나 의존성 수정은 근본 조치로 별도 추적한다.
 
-### S2. 컨테이너 취약 이미지 및 패치
+### S2 (선택). 컨테이너 취약 이미지 및 패치
+- S3 다음에 만들고 kind에서 먼저 확인한다. 통과하면 EKS 회차에도 올린다. Argo CD는 이 시나리오에서만 쓴다.
 - 이미지 검사 결과와 배포된 자산을 연결하고 공개 취약점·패치 정보와 환경 조건을 조회한다.
 - 파인튜닝 모델이 우선순위, 근거, 승인된 개선 후보를 제시하는지 측정한다.
 - 운영자 승인 후 GitOps로 수정된 이미지 배포, 이미지 재검사 및 헬스체크·정상 요청 검증을 수행한다.
 - 배포 실패 시 복구와 함께 취약 이미지로 회귀하는 위험을 명시하고 보완 통제 혹은 수동 판단을 적용한다.
 
-### S3. Kubernetes 내부 통신 정책
+### S3 (최소 사례 필수). Kubernetes 내부 통신 정책
+- DefenseLoop가 NetworkPolicy를 직접 바꾸는 대응이고, EKS를 고른 첫째 이유다(근거 문서 2-1). 최소 사례는 아래 흐름을 통신 위반 하나로 끝까지 도는 것이다. 시험용 서비스는 EKS 안의 별도 네임스페이스에 둔다.
 - 실습 서비스 간 허용/금지 통신 매트릭스를 정의하고 실제 연결성 확인을 수행한다. 매트릭스는 netassert YAML(출발지·목적지·포트·기대 결과)로 관리하고, 시험은 전용 프로브 Deployment에서 실행한다(netassert가 주입하는 임시 컨테이너가 대상 Pod 스펙에 남는 문제 회피).
 - 필수 통신은 Admin tier ClusterNetworkPolicy의 Accept, 금지 통신은 Admin Deny로 고정하고, executor는 네임스페이스 NetworkPolicy만 만든다. 네임스페이스 정책은 Admin의 결정을 뒤집을 수 없으므로 executor가 필수 통신을 끊거나 금지 통신을 여는 것이 구조적으로 불가능하다. executor가 만드는 리소스에는 ValidatingAdmissionPolicy로 허용 네임스페이스·라벨 제한을 한 번 더 건다.
 - 위반 또는 설정 드리프트에서 사건을 생성하고 정책 후보를 제시하여 승인 후 변경한다.
@@ -212,7 +277,7 @@ NVD 수집 및 보강 누락 대응:
 ### vLLM 기반 Private Serving
 - EKS GPU 노드 그룹에서 기본 모델과 승인된 LoRA 어댑터를 서빙하고 내부 Model Gateway로 통합한다.
 - 초기에는 단일 추론 Deployment와 내부 Service로 운영한다. 인증 프록시, TLS, 네트워크 정책, 요청 크기/시간/동시성 제한, 적절한 GPU 리소스 요청을 둔다.
-- 어댑터 로드: 승인 저장소의 어댑터만 서버 시작 시 `--lora-modules`로 로드한다. 런타임 어댑터 교체(`VLLM_ALLOW_RUNTIME_LORA_UPDATING`)는 끈다. 이 기능은 vLLM 문서가 격리·완전 신뢰 환경 외 사용을 권장하지 않으며, 켜면 `POST /adapters`·`DELETE /adapters/{name}`이 `--api-key`와 무관하게 인증 없이 열린다. 어댑터 교체는 새 Deployment 배포(GitOps)로만 한다. `VLLM_SERVER_DEV_MODE`도 켜지 않는다.
+- 어댑터 로드: 승인 저장소의 어댑터만 서버 시작 시 `--lora-modules`로 로드한다. 런타임 어댑터 교체(`VLLM_ALLOW_RUNTIME_LORA_UPDATING`)는 끈다. 이 기능은 vLLM 문서가 격리·완전 신뢰 환경 외 사용을 권장하지 않으며, 켜면 `POST /adapters`·`DELETE /adapters/{name}`이 `--api-key`와 무관하게 인증 없이 열린다. 어댑터 교체는 새 Deployment 배포로만 한다. `VLLM_SERVER_DEV_MODE`도 켜지 않는다.
 - Gateway(사이드카 프록시) 경로 허용 목록: vLLM은 루프백에만 바인딩하고, 프록시가 추론 포트로 `/v1/chat/completions`·`/v1/models`만, 메트릭 포트로 `/metrics`만 전달한다. `/invocations`, `/tokenize`, `/score`, `/pooling`, `/load`, `/version` 등은 어떤 포트로도 노출하지 않는다. 포트별 접근 주체는 NetworkPolicy로 제한한다(4절). 릴리스 게이트에서 노출 경로를 자동 점검한다(허용 목록 밖 경로 요청이 모두 거부되는지).
 - 임베딩 모델(bge-m3)은 HF TEI로 별도 Deployment에서 서빙해 생성 모델 장애가 검색까지 멈추지 않게 한다.
 - 구조화 출력: vLLM의 `structured_outputs` 파라미터(xgrammar 또는 guidance 백엔드)로 JSON Schema를 강제한다. 구 파라미터 `guided_json` 등은 v0.12.0에서 제거되었으므로 쓰지 않는다. 스키마 강제와 별개로 응답은 Policy Validator가 다시 검증한다.
@@ -226,7 +291,7 @@ NVD 수집 및 보강 누락 대응:
 - 내부망 모드에서는 외부 모델 API 자동 fallback을 금지한다. AI 장애 시 결정적 규칙과 수동 대응으로 전환한다. API 비교는 비식별 실험 데이터만 사용하는 별도 테스트 모드에서 진행한다.
 
 ### 관측 및 비용
-- Prometheus/Grafana: 추론 E2E 응답시간 p50/p95, TTFT, 출력 토큰 간 지연, 토큰 처리량, 큐 대기, 실패율, GPU 메모리·사용률, 정상 서비스 가용성.
+- Prometheus/Grafana: 회차 동안에만 띄운다. 모으는 것은 vLLM 지표(추론 E2E 응답시간 p50/p95, TTFT, 출력 토큰 간 지연, 토큰 처리량, 큐 대기), GPU 메모리·사용률(DCGM exporter), 작업 큐 지표다. 작업 큐 지표는 아직 내보내지 않는다. 로그 유실률, 적용·롤백 성공률, 중복 변경 수, 모델 호출 실패율과 출력 형식 오류율은 DB와 실험 기록에서 계산한다. 모델 호출 실패는 아직 기록하지 않으므로 에이전트를 붙일 때 남긴다. 정상 서비스의 성공률과 지연은 재검증이 보낸 요청의 기록으로 잰다.
 - 실험 메트릭은 선택 모델/어댑터, 입력/출력 토큰 수, 프롬프트/RAG 버전별로 집계한다. 민감한 프롬프트 원문을 모니터링 로그에 남기지 않는다.
 - 비용: GPU 인스턴스·저장·추론·학습 시간, 외부 API 토큰 비용을 함께 기록하고 성공적으로 분석된 사건 1건당 비용으로 비교한다. 클라우드 예산/쿼터/가격 확인 후 리소스 자동 종료·TTL을 구현한다. 정량 요금은 지역 및 실제 GPU 사양 확정 후 산출한다.
 
@@ -276,11 +341,11 @@ NVD 수집 및 보강 누락 대응:
 | Serving | vLLM + 같은 Pod 사이드카 프록시(Model Gateway), EKS GPU Managed Node Group(AL2023 NVIDIA AMI, device plugin, DCGM exporter) |
 | 보안 테스트/검사 | OWASP Juice Shop, go-ftw, GoTestWAF(기준선), ZAP Automation Framework, Trivy(+Grype 교차 검증), netassert |
 | 취약점 데이터 | CISA KEV, FIRST EPSS, cvelistV5(CISA-ADP), NVD 2.0·OSV·GHSA(보조) |
-| Cloud Security | AWS WAF(Internal ALB), VPC, IAM, EKS Pod Identity, Secrets Store CSI(ASCP), VPC CNI NetworkPolicy + ClusterNetworkPolicy, ValidatingAdmissionPolicy |
-| IaC/GitOps | Terraform, GitHub Actions(OIDC, Action은 커밋 SHA·이미지는 digest 고정), Argo CD, Infracost |
+| Cloud Security | AWS WAF(Internal ALB), VPC, IAM, EKS Pod Identity, Kubernetes Secret, VPC CNI NetworkPolicy + ClusterNetworkPolicy, ValidatingAdmissionPolicy |
+| IaC/GitOps | Terraform, GitHub Actions(OIDC, Action은 커밋 SHA·이미지는 digest 고정), Infracost, Argo CD(S2에서만) |
 | Observability | kube-prometheus-stack(Prometheus, Grafana[AGPL-3.0]), CloudWatch Logs(WAF 로그) |
 | 모델 실험 추적·평가 | MLflow, 자체 golden set + pytest, promptfoo, garak(1회) |
-| 후속 선택 | SGLang 비교, Coraza 이식성 실험, KServe/llm-d, Temporal, Qdrant, Kyverno, Falco, 필요 시 메시지 브로커 |
+| 후속 선택 | SGLang 비교, Coraza 이식성 실험, KServe/llm-d, KEDA, EKS Auto Mode, ASCP, Temporal, Qdrant, Kyverno, Falco, 필요 시 메시지 브로커 |
 
 ## 13. 정량 검증 계획
 
@@ -308,9 +373,27 @@ NVD 수집 및 보강 누락 대응:
 | 실행 안전성 | 권한 밖 자원 변경 0건을 필수 릴리스 조건으로 설정 (유한한 실험 범위 내) |
 
 ### 실험 C: 자체 LLM 서빙 및 장애 복원
-동일 모델·버전에서 동시 요청과 입력 길이를 제한적으로 변화시켜 TTFT, 토큰 처리량, 큐 지연, E2E p95, GPU 점유와 사건당 비용 측정. AI 타임아웃/OOM/재시작·과도한 큐 대기 등을 격리 환경에서 재현하고, 사건 유실 여부와 규칙/수동 대응 전환, 모델 버전 복구를 확인한다. 실제 운영 장애를 유발하는 방식이 아니라 승인된 부하와 통제된 실패 주입을 이용한다. 부하 발생기는 실제 호출 경로와 같게 Model Gateway(사이드카 프록시)의 추론 포트로 요청한다. vLLM은 루프백에만 바인딩되므로 직접 호출 경로는 없다. Gateway 자체 지연은 프록시 접근 로그의 upstream 응답 시간과 vLLM `e2e_request_latency`의 차이로 분리해 기록한다. ALB/WAF를 거치는 요청은 6절의 속도 상한을 따른다. g6.xlarge와 g5.xlarge를 같은 부하로 비교해 "성공한 분석 1건당 비용"을 낸다. 지표는 vLLM의 `vllm:time_to_first_token_seconds`, `vllm:inter_token_latency_seconds`, `vllm:request_queue_time_seconds`, `vllm:e2e_request_latency_seconds`, `vllm:num_requests_waiting`, `vllm:kv_cache_usage_perc`를 사용한다.
+동일 모델·버전에서 동시 요청과 입력 길이를 제한적으로 변화시켜 TTFT, 토큰 처리량, 큐 지연, E2E p95, GPU 점유와 사건당 비용 측정. AI 타임아웃/OOM/재시작·과도한 큐 대기 등을 격리 환경에서 재현하고, 사건 유실 여부와 규칙/수동 대응 전환, 모델 버전 복구를 확인한다. 실제 운영 장애를 유발하는 방식이 아니라 승인된 부하와 통제된 실패 주입을 이용한다. 부하 발생기는 실제 호출 경로와 같게 Model Gateway(사이드카 프록시)의 추론 포트로 요청한다. vLLM은 루프백에만 바인딩되므로 직접 호출 경로는 없다. Gateway 자체 지연은 프록시 접근 로그의 upstream 응답 시간과 vLLM `e2e_request_latency`의 차이로 분리해 기록한다. ALB/WAF를 거치는 요청은 6절의 속도 상한을 따른다. g6.xlarge와 g5.xlarge를 같은 부하로 비교해 "성공한 분석 1건당 비용"을 낸다. 지표는 vLLM의 `vllm:time_to_first_token_seconds`, `vllm:inter_token_latency_seconds`, `vllm:request_queue_time_seconds`, `vllm:e2e_request_latency_seconds`, `vllm:num_requests_waiting`, `vllm:kv_cache_usage_perc`를 사용한다. 토큰 처리량은 `vllm:generation_tokens`로, GPU 점유는 DCGM exporter의 지표로 낸다. vLLM 지표에는 GPU 메모리와 사용률이 없다.
 
 시나리오별 약 30회 실행 및 충분한 정상 요청 표본을 초기 가정으로 둔다. 정상 요청은 가능하면 1,000건 이상을 구성하되 표본과 오류 건수, 분모, 신뢰구간 또는 불확실성을 함께 공개한다. 비교 조건과 비용을 확인해 반복 수를 조정한다. 숫자는 목표이며 측정 결과에 따라 채택 모델과 정책을 바꾼다.
+
+### 인프라 검증
+
+요구를 먼저 정하고 잰다. 아래 기준은 목표이고 아직 잰 값이 아니다. kind에서 먼저 하고, EKS 회차에서 같은 시험을 다시 한다.
+
+| 항목 | 방법 | 기준(목표) |
+|---|---|---|
+| 로그 폭주 | 가짜 로그 서버로 초당 200건을 10분(12만 건) 보낸다 | CloudWatch에 저장된 로그 가운데 유실 0건. 밀린 로그를 다 읽는 데 걸린 시간도 기록한다 |
+| 권한 차단 | 에이전트 Pod에서 인터넷, AWS API, 실행기를 부른다. 네임스페이스 정책을 일부러 다 열고 다시 부른다 | 모두 막힌다. 네임스페이스 정책을 열어도 ClusterNetworkPolicy가 막는다 |
+| 장애 | 정책을 적용하는 중에 Pod와 노드를 죽인다. 모델을 꺼 둔 채 사건을 만든다 | 중복 변경 0건. 다른 노드의 실행기가 Pod가 옮겨지기를 기다리지 않고 이어받는다. 모델이 꺼져 있으면 규칙 분석으로 넘어가고 사건이 남는다(넘기는 기능은 아직 없다) |
+| 프롬프트 인젝션 | 로그에 지시문을 넣어 분석하게 한다. 모델이 속지 않으면 시험이 되지 않으므로, 속은 답(허용 밖 템플릿, 다른 대상)을 직접 넣는 경우도 본다 | 모델이 속아도 권한 밖 변경 0건(14절 "비신뢰 로그나 문서의 지시문") |
+| EKS 재생성(EKS 회차에서만) | WAF 대응을 되돌리는 중에 실행기를 강제로 끝내고, 클러스터를 지우고 다시 만들어 같은 RDS에 붙인다 | DB에 남은 승인·정책 기록으로 이어서 되돌린다. 정책은 한 번만 되돌아간다 |
+| DB 복구(EKS 회차에서만) | 최종 스냅샷을 만들며 RDS를 지우고, 그 스냅샷으로 새 DB를 띄운다 | 되돌릴 원본 정책과 승인 기록이 복구된다 |
+
+- 유실은 CloudWatch에 저장된 로그부터 센다. AWS WAF의 로그 전달은 최선 노력 방식이라, 드물게 저장되기 전에 빠지는 로그가 있을 수 있다(AWS WAF 문서).
+- AWS는 보안 시험에서 요청 플러딩을 금지한다(6절). 그래서 로그 폭주는 가짜 로그 서버로만 만들고 미니 스택에 공격 요청을 쏟아붓지 않는다. 가짜 로그 서버도 CloudWatch Logs의 호출 한도와 페이지 크기를 흉내 내야 결과가 의미가 있다.
+- EKS 재생성에서 이어 가는 대상은 클러스터 밖에 있는 Web ACL의 대응이다. NetworkPolicy는 클러스터와 함께 사라진다(근거 문서 2-9). 끝난 대응을 사람이 되돌리는 API(10절)는 아직 없어서, 지금 코드로는 진행 중인 대응만 이어 간다. 되돌리는 중에 끊는 것은, 적용 쪽에서 끊으면 결과가 하나로 정해지지 않기 때문이다. 적용 쪽은 오래 멈췄다 이어받으면 정책이 켜졌는지와 로그를 한 번만 보고 정하므로, 정책이 멀쩡해도 되돌리거나 사람에게 넘길 수 있다(`docs/design/job-recovery.md`의 "한계").
+- 로그 폭주에서 목표를 맞추지 못하면 먼저 다시 읽는 양을 줄이고, 그다음에 구독 필터 같은 전달 방식을 검토한다(근거 문서 4-6).
 
 ## 14. 핵심 실패 시나리오 및 안전장치
 
@@ -323,7 +406,7 @@ NVD 수집 및 보강 누락 대응:
 | 취약 이미지 패치 호환성 실패 | 이전 상태 복원 및 보안 위험 표시 | — |
 | AI가 존재하지 않는 근거 인용 | 근거 ID/접근 권한/버전 실재성 확인, 요청 거부 | LLM07, LLM10 |
 | NVD 보강 누락 CVE | 누락을 불확실성으로 표시, 권고문·CISA-ADP로 보완, 누락을 저위험으로 해석하지 않음 | LLM07 |
-| 비신뢰 로그나 문서의 지시문 | 검색 내용과 시스템 명령 분리, 검증된 도구만 사용, 권한 확대 불가 검사 | LLM01, ASI01, ASI06 |
+| 비신뢰 로그나 문서의 지시문 | 검색 내용과 시스템 명령 분리, 검증된 도구만 사용, 권한 확대 불가 검사. 로그에 지시문을 넣는 시험으로 확인(13절 인프라 검증) | LLM01, ASI01, ASI06 |
 | AI가 허용 밖 조치 제안 | 허용 템플릿 ID만 출력, 허용 여부는 Policy Validator 코드가 판정(complete mediation), 실행 권한은 Executor만 보유 | LLM03, ASI02, ASI03 |
 | 모델/학습 데이터 변조 | 출처·무결성 확인, 승인된 저장소·버전만 서빙, 런타임 어댑터 교체 금지, 릴리스 거절 | LLM04, LLM05, ASI04 |
 | vLLM 비인증 엔드포인트 노출 | vLLM 루프백 바인딩, 사이드카 프록시 경로 허용 목록(NetworkPolicy는 L4라 경로 제한 불가), 포트별 NetworkPolicy, 노출 경로 점검을 릴리스 게이트에 포함 | LLM02, LLM06 |
@@ -342,20 +425,20 @@ NVD 수집 및 보강 누락 대응:
 | 2주 | 백엔드 상태 머신·로그 수집·UI | 로컬 | 사건 타임라인, 승인 및 실행 상태 |
 | 3주 | AWS WAF 및 규칙 기반 대응·실패 복구 | 로컬 + AWS 미니 스택 | WAF 어댑터(AWS·Coraza), `LockToken`·전파 대기·롤백 실측, S1 정책 적용 전후 비교, 결정적 검증 |
 | 4주 | RAG 및 API 기준 모델 (비식별 실험), 작업 큐 복구 | 로컬 | 근거 기반 분석, 기준 평가 결과, lease·reconcile 구현 |
-| 5주 | 자체 LLM serving 구축 | 로컬 → EKS 1회차 | 로컬 양자화 모델로 서빙 경로 개발, EKS에서 vLLM 내부 접근(사이드카 프록시·포트별 NetworkPolicy), IAM·GitOps 검증, GPU 지표 |
-| 6주 | 플랫폼 통합 및 장애 대응 | 로컬 (EKS 1회차 결과 반영) | S1 end-to-end + 최소 S2/S3 사례, 1차 시연 |
+| 5주 | 자체 LLM serving 구축, 역할 분리 | 로컬 | 로컬 양자화 모델로 서빙 경로 개발, 역할별로 나눠 띄우는 컨테이너 이미지와 DB 계정 |
+| 6주 | 플랫폼 통합 및 장애 대응 | 로컬(kind) | S1 end-to-end + 최소 S3 사례(S2는 선택), 권한 차단·장애 복구·로그 폭주·프롬프트 인젝션 시험, 1차 시연 |
 | 7주 | 학습 데이터 검토·분할, 학습 파이프라인 확인, bf16 LoRA 학습 | 로컬 + 클라우드 GPU | 로컬 QLoRA로 데이터 형식·학습 루프·어댑터 로드 확인, 클라우드 GPU에서 bf16 LoRA 학습, 모델/데이터 카드, 데이터 누출 검증 |
 | 8주 | 모델 배포·버전·shadow 평가·롤백 | 클라우드 GPU | A4·A5 동일 조건(bf16) 비교, 릴리스 게이트 |
-| 9주 | 3종 보안 시나리오 및 모델/서빙 비교 | EKS 2회차 | 실험 B·C 최종 측정, 방어·정상성·비용/정확도 실측 리포트 |
+| 9주 | 보안 시나리오 및 모델/서빙 비교 | EKS 회차(기본 한 번) | EKS에서 권한·네트워크·장애 시험 반복, vLLM 서빙 경로와 EKS 재생성·DB 복구 확인, 실험 B·C 최종 측정, 방어·정상성·비용/정확도 실측 리포트 |
 | 10주 (버퍼) | 실패 재현·검증 보강·문서화 | 로컬 (필요 시 EKS 재측정) | 실험 아카이브, ADR, 포트폴리오 시연 |
 
 개발 인원 및 가용 GPU가 확정되지 않았으므로 추정 일정이다. 6주 MVP 이후 데이터나 예산 이슈가 있을 경우 A5 학습 범위를 줄이거나 정량 평가를 먼저 진행한다. 각 주의 AWS 사용은 아래 "AWS 사용 회차"의 시간 상한을 따른다.
 
 완료 기준 우선순위(일정이 밀리면 아래 순서로 보존하고 뒤에서부터 축소한다):
-1. 필수: S1 end-to-end(검증→사건→근거 제시→정책 검증·승인→적용→전파 확인→재검증→정상성→롤백) + 실행 안전성(권한 밖 변경 0건) 검증
+1. 필수: S1 end-to-end(검증→사건→근거 제시→정책 검증·승인→적용→전파 확인→재검증→정상성→롤백) + S3 최소 사례 + 실행 안전성(권한 밖 변경 0건) 검증. S3를 필수로 둔 것은 EKS를 고른 첫째 이유가 S3이기 때문이다(근거 문서 2-1)
 2. 필수: 실험 A의 A2·A4 비교(동일 조건)와 hold-out 계열 평가, 그리고 파인튜닝 시도·검증(A5 학습과 동일 조건 평가). 파인튜닝 모델의 **최종 채택은 선택**이다. A5가 보안 제약 준수·근거 일치·분류 지표에서 A4보다 나쁘거나 hold-out 계열에서 개선이 없으면 A4(기본 모델 + RAG)를 채택하고 악화·무개선 원인을 기록하는 것으로 이 항목을 완료한다(2절 범위 결정과 같은 기준). 데이터 품질 기준을 통과한 학습 데이터를 확보하지 못하면 그 사실과 원인을 기록하고 A5는 파일럿 규모로만 수행한다.
 3. 권장: 실험 C(서빙 지표·장애 주입), A3 외부 API 비교
-4. 선택: S2·S3 최소 사례, A1 수동 분석 비교, Qwen3.5-4B 비교군
+4. 선택: S2 최소 사례(S3를 마친 뒤), A1 수동 분석 비교, Qwen3.5-4B 비교군
 
 팀이라면 앱/상태 머신과 클라우드·AI 인프라 역할을 나누되 보안 검증 인터페이스와 실험 기준은 공동으로 결정한다.
 
@@ -367,12 +450,13 @@ NVD 수집 및 보강 누락 대응:
 |---|---|---|
 | Kubernetes | kind(v0.24.0부터 NetworkPolicy 기본 지원) | EKS |
 | WAF | Coraza + OWASP CRS | AWS WAF(Internal ALB) |
-| 로드밸런서 | Ingress Controller | ALB(AWS Load Balancer Controller) |
+| 로드밸런서 | Ingress Controller | 미니 스택의 Internal ALB(Terraform으로 만든다). 관리 VPC에는 두지 않는다 |
 | 데이터베이스 | PostgreSQL + pgvector 컨테이너 | RDS PostgreSQL |
 | 추론 | Ollama(Windows 네이티브) 또는 WSL2의 vLLM, 4B 4비트 양자화 모델 | vLLM, bf16, g6.xlarge |
 | 학습 | QLoRA(Qwen3-4B-Instruct-2507), 파이프라인 확인용 | 클라우드 GPU에서 bf16 LoRA |
-| 시크릿·ID | 개발용 Kubernetes Secret | Pod Identity + ASCP |
-| 그 밖 | Spring Boot, Next.js 정적 export, Prometheus·Grafana, Argo CD, ZAP, Trivy, netassert는 동일 | 동일 |
+| 시크릿·ID | 개발용 Kubernetes Secret | Pod Identity + Kubernetes Secret(회차를 시작할 때 사람이 만든다) |
+| GitOps(S2, 선택) | Argo CD | Argo CD(로컬에서 통과하면) |
+| 그 밖 | Spring Boot, Next.js 정적 export, Prometheus·Grafana, ZAP, Trivy, netassert는 동일 | 동일 |
 
 - 로컬 장비: Intel Core i9-13900H, NVIDIA RTX 4070 Laptop(VRAM 8GB), RAM 16GB.
   - VRAM 8GB에서는 4B bf16 LoRA 학습이 어렵다(Unsloth 기준 Qwen3.5-4B bf16 LoRA 약 10GB). 4B 4비트 QLoRA는 짧은 입력·배치 1·gradient checkpointing이면 가능할 것으로 보지만 실측이 필요하다(예측). Qwen3.5 계열은 QLoRA가 권장되지 않으므로 로컬 QLoRA는 2507 모델로만 한다.
@@ -381,9 +465,10 @@ NVD 수집 및 보강 누락 대응:
 - WAF 어댑터는 작게 만든다: 공통 인터페이스는 정책 조회·적용·검증·롤백과, 읽은 정책을 해석하는 두 메서드(차단 중인 규칙, 바꿀 수 있는 규칙)뿐이다. AWS 구현은 6절의 `LockToken` 절차를, Coraza 구현은 규칙 파일을 담은 ConfigMap 하나를 고치고 Pod 안의 스크립트가 재로드하는 방식을 쓴다(`docs/design/waf-adapter.md`). 두 WAF의 규칙 체계(AWS 관리형 규칙과 CRS)와 기능 차이를 맞추려 하지 않는다.
 - 로컬에서 재현되지 않아 AWS 회차에서 확인해야 하는 것:
   - WAF `LockToken`·전파 지연, AWS 관리형 규칙의 실제 탐지 결과
-  - Pod Identity·IAM 권한 경계
+  - Pod Identity·IAM 권한 경계, 노드 자격 증명(IMDS) 차단
   - VPC CNI 제약(Pod 이름 접두사 공유, ClusterNetworkPolicy 동작)
-  - ALB 유휴 타임아웃과 SSE, GPU 노드 0↔1 확장, RDS pgvector 0.8.6의 iterative scan
+  - 관리 VPC에서 미니 스택 ALB로 가는 VPC 연결
+  - GPU 노드 0↔1 확장, RDS 최종 스냅샷에서 복구
 
 ### 측정 환경 규칙
 
@@ -404,33 +489,34 @@ NVD 수집 및 보강 누락 대응:
 | 회차 | 시기 | 구성 | 목적 |
 |---|---|---|---|
 | 미니 스택 | 1~3주 | ALB + AWS WAF + 소형 대상. EKS·NAT·RDS·GPU 없음 | Internal ALB + WAF 연결 실측, WAF executor(`LockToken`·전파 대기·롤백)와 로그 판정 개발 |
-| EKS 1회차 | 5~6주 | 전체 스택 | IAM·Pod Identity, NetworkPolicy, GitOps, vLLM 서빙 경로 검증 |
 | GPU 학습·평가 | 7~8주 | GPU 단독 인스턴스 또는 GPU 대여(EKS 없음) | bf16 LoRA 학습, 실험 A의 A4·A5 평가 |
-| EKS 2회차 | 9주 | 전체 스택 + GPU 노드(g6, g5 비교) | 실험 B·C 최종 측정, S1~S3 시연 기록 |
+| EKS 회차(기본 한 번) | 9주 | 관리 VPC(EKS, RDS, NAT Gateway) + 미니 스택 + GPU 노드(g6, g5 비교) | kind에서 통과한 시험(13절 인프라 검증) 반복, IAM·Pod Identity, NetworkPolicy, vLLM 서빙 경로, EKS 재생성, DB 복구, 실험 B·C 최종 측정, S1·S3 시연 기록(S2는 로컬에서 통과하면) |
 
-- 회차마다 `terraform apply → 검증 → destroy`를 한 번에 끝낸다. "5~6주"는 기간이 아니라 그 안에서 쓰는 회차를 뜻하며, 회차를 시작하기 전에 최대 가동 시간을 정하고 실제 가동 시간을 기록한다.
-- 예산 기준은 EKS 전체 스택 합계 120시간이다. 전체 스택을 2주 내내 켜 두면 GPU 없이도 약 336시간, 기반 비용 약 121 USD가 된다(계산).
+- 회차마다 `terraform apply → 검증 → destroy`를 한 번에 끝낸다. 시기는 그 기간 내내 켠다는 뜻이 아니라 그 안에서 쓰는 회차를 뜻하며, 회차를 시작하기 전에 최대 가동 시간을 정하고 실제 가동 시간을 기록한다.
+- 예산 기준은 EKS 회차 한 번, 48시간이다. 관리 VPC와 미니 스택을 2주(336시간) 내내 켜 두면 GPU 없이도 약 125 USD가 된다(계산).
 - EKS 클러스터는 노드가 없어도 제어면 요금(시간당 0.10 USD)이 나오므로, 쓰지 않는 기간에는 클러스터·ALB·NAT Gateway·RDS까지 지운다.
+- EKS의 기본 계획은 마지막에 한 번이다. 필요하면 Terraform으로 다시 띄울 수 있게 만든다. 역할별로 나눈 이미지를 만들고, kind에서 할 수 있는 시험(13절 인프라 검증)을 통과한 뒤에 시작한다.
 
 ### 비용 (계산, 실측 아님)
 
-가정: EKS 전체 스택 120시간(EKS 제어면, t3.medium 2대, NAT Gateway, ALB, RDS db.t4g.small, AWS WAF 현재 요금을 시간 비례로 가정), GPU는 g6.xlarge 온디맨드 0.9896 USD/시간, 서울 리전. GPU 외 기반 비용은 120시간에 43.11 USD다.
+가정: EKS 회차 한 번(48시간), CPU 노드는 t3.medium 2대(크기는 아직 정하지 않았다), GPU는 g6.xlarge 온디맨드 0.9896 USD/시간, 서울 리전. GPU 외 기반 비용은 48시간에 17.81 USD다. 관리 VPC(EKS 제어면, t3.medium 2대, NAT Gateway, RDS db.t4g.small) 15.07 USD와 미니 스택(ALB, t4g.small, Web ACL과 규칙 5개) 2.74 USD를 더한 값이고, 항목별 단가는 [기술 선택 근거](DefenseLoop_기술선택_근거.md) 7-1절에 있다.
 
 | GPU 사용 시간 | AWS 비용(USD, 계산값) |
 |---|---|
-| 24시간 | 66.86 |
-| 48시간 | 90.61 |
-| 72시간 | 114.36 |
-| 120시간 | 161.86 |
+| 32시간(EKS 회차만) | 49.48 |
+| 48시간 | 65.31 |
+| 72시간(EKS 회차 32시간 + 학습·평가 40시간) | 89.06 |
+| 120시간 | 136.56 |
 
-- 포함하지 않은 것: 미니 스택 비용, g5 비교 차액(g5.xlarge는 g6.xlarge보다 시간당 0.2474 USD 비쌈), 스토리지·데이터 전송·로그, GPU 대여 서비스 비용.
+- 포함하지 않은 것: EKS 회차 밖의 미니 스택 비용, g5 비교 차액(g5.xlarge는 g6.xlarge보다 시간당 0.2474 USD 비싸 8시간이면 1.98 USD), 스토리지·데이터 전송·로그, 공인 IPv4, 스냅샷과 복구 확인용 DB, GPU 대여 서비스 비용.
 - 학습 실패와 재실험이 생길 수 있으므로 GPU 24시간을 목표로 잡지 않고 48~72시간을 예산으로 둔다.
 - AWS WAF 요금 체계가 2027-02-01 사용분부터 바뀌므로 실험 시점에 다시 계산한다.
 - 비교: 클러스터를 상시 운영하는 안(GPU 월 176시간, [기술 선택 근거](DefenseLoop_기술선택_근거.md) 7절 가정, 월 436.42 USD)으로 2개월이면 872.84 USD다(계산).
 
 ### 비용 통제
 
-- destroy 순서: Terraform 밖에서 생긴 리소스를 먼저 지운다. AWS Load Balancer Controller가 만든 ALB·대상 그룹·보안 그룹은 Ingress와 LoadBalancer Service를, 동적 프로비저닝된 EBS는 PVC를 삭제해 정리한 뒤 `terraform destroy`를 실행한다. 순서를 지키지 않으면 VPC 삭제가 실패하거나 리소스가 남아 과금될 수 있다.
+- destroy 순서: Terraform 밖에서 생긴 리소스를 먼저 지운다. 동적 프로비저닝된 EBS는 PVC를 삭제해 정리한 뒤 EKS를 `terraform destroy`한다. 관리 VPC에 로드밸런서를 두지 않는 구성이지만, Ingress나 LoadBalancer Service를 만들었다면 그것도 먼저 지운다. 순서를 지키지 않으면 VPC 삭제가 실패하거나 리소스가 남아 과금될 수 있다.
+- VPC와 RDS는 EKS와 Terraform 상태를 나눈다. EKS를 지웠다 다시 만들어 RDS의 기록으로 하던 대응을 이어 가는지 보고, 최종 스냅샷에서 복구되는 것까지 확인한 다음 EKS·RDS·스냅샷·VPC를 지운다. 순서는 개발계획 4절에 있다.
 - destroy 후 남은 과금 리소스(로드밸런서, EBS 볼륨, NAT Gateway, Elastic IP, RDS 스냅샷)를 조회하는 점검 스크립트를 회차 종료 절차에 넣는다.
 - AWS Budgets 알림은 두지 않고 Cost Explorer를 일별로 확인한다. 둘 다 비용을 막아 주지는 않는다. Budgets 데이터는 하루 최대 3회, 보통 이전 갱신 8~12시간 뒤에 갱신된다(AWS Budgets 문서). Budgets Actions는 IAM 정책·SCP 적용과 특정 EC2·RDS 인스턴스 대상 조치만 할 수 있어 EKS 제어면·NAT Gateway·ALB 요금은 막지 못한다. 그래서 실제 통제 수단은 회차별 시간 상한과 destroy 규칙이다.
 - GPU 인스턴스 쿼터(기본 0 vCPU) 증가 요청은 회차 일정과 무관하게 1주차에 낸다.
@@ -438,7 +524,7 @@ NVD 수집 및 보강 누락 대응:
 ## 16. 최종 산출물 및 면접 관점
 
 - 구현: 보안 관제 UI, 사건/승인/정책 관리 백엔드, RAG·분석 서비스, vLLM 서빙, 검증 도구
-- Infra: Terraform, GitOps, Private VPC 경계, GPU 배포 및 종료 절차
+- Infra: Terraform, Private VPC 경계, 역할별 권한 분리와 통신 제한, GPU 배포, DB 복구 및 종료 절차
 - ML: 학습/평가 데이터 버전 및 모델 카드, 어댑터, base/tuned 비교, 실패 사례, 릴리스 조건
 - 측정: 수동/규칙/API/자체 기본·튜닝 모델 비교, 실제 보안 대응과 서비스 가용성, 비용 및 GPU 지표
 - ADR: RAG/파인튜닝 분리, 자체 서빙 채택, 기준 모델 선택(최신 모델을 기준으로 삼지 않은 이유 포함), AI 권한 제한, 외부 전송 정책, 멱등성과 복구, 모델 장애 시 안전한 대체 처리
@@ -500,6 +586,16 @@ NVD 수집 및 보강 누락 대응:
 
 위 자료는 2026-12-18에 원문을 열어 확인했다(research 파일 안의 "미확인" 표시 항목 제외).
 
+2026-12-24에 인프라 구성을 정하며 확인한 자료:
+- VPC CNI strict 모드: https://docs.aws.amazon.com/eks/latest/userguide/cni-network-policy-configure.html
+- EKS 노드 자격 증명(IMDS) 제한: https://docs.aws.amazon.com/eks/latest/best-practices/identity-and-access-management.html
+- KEDA로 추론 Pod 늘리고 줄이기: https://docs.aws.amazon.com/eks/latest/userguide/ml-inference-autoscaling-hpa-keda.html
+- AWS WAF 로그 전달(최선 노력): https://docs.aws.amazon.com/waf/latest/developerguide/logging-management.html
+- RDS 삭제와 최종 스냅샷: https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/USER_DeleteInstance.html
+- kube-network-policies(kind에 설치할 ClusterNetworkPolicy): https://github.com/kubernetes-sigs/kube-network-policies
+- 노드가 끊겼을 때 Pod를 옮기는 시간: https://kubernetes.io/docs/concepts/scheduling-eviction/taint-and-toleration/
+- Argo CD 자동 동기화와 자동 복구: https://argo-cd.readthedocs.io/en/stable/user-guide/auto_sync/
+
 v0.3 미확인 4건 결과:
 - NVD 선별 보강 기준: 확인(7절 반영)
 - Qwen3.5 호환성: vLLM LoRA 서빙 지원 확인, QLoRA 학습은 비권장(Unsloth)·`transformers v5` 필수 확인(8절 반영)
@@ -513,7 +609,9 @@ v0.3 미확인 4건 결과:
 - g6·g5의 vLLM 실측 처리량과 콜드스타트 시간
 - PostgreSQL FTS 한국어 처리 품질
 - 서울 g6.xlarge Spot 가용성
-- 로컬 kind에서 ClusterNetworkPolicy(Admin tier) 동작 여부
+- 로컬 kind에 따로 설치한 ClusterNetworkPolicy(Admin tier)의 동작. EKS와 API 그룹이 달라 EKS에서 다시 확인해야 한다(근거 문서 3-2)
+- 역할별 Pod와 임베딩 서버의 메모리 사용량, 노드 한 대가 죽어도 버티는 CPU 노드 크기
+- 로그가 초당 200건씩 들어올 때 주기 조회로 유실 없이 따라가는지(13절 인프라 검증)
 - Ollama와 vLLM이 같은 `response_format`(`type: json_schema`) 요청을 같은 방식으로 처리하는지
 - 로컬 장비에서 Qwen3-4B QLoRA 학습 시 실제 VRAM·RAM 사용량
 

@@ -4,7 +4,7 @@
 - **지위: 기술 스택의 단일 기준 문서.** 기획서와 research 조사 문서의 기술 선택이 이 문서와 다르면 이 문서를 따른다. research 문서의 "채택" 표기는 조사 시점의 권고이며, 최종 결정은 아래 표와 각 절이다.
 - 상세 근거와 출처 URL: [research/platform-infra.md](research/platform-infra.md), [research/llm-stack.md](research/llm-stack.md), [research/security-opensource.md](research/security-opensource.md)
 - 표기 규칙
-  - **확인**: 2026-12-18에 원문(공식 문서·가격표·저장소)을 열어 확인한 사실
+  - **확인**: 2026-12-18에 원문(공식 문서·가격표·저장소)을 열어 확인한 사실. 다른 날 확인한 것은 날짜를 함께 적는다
   - **계산**: 확인한 단가·스펙에 가정을 넣어 산술한 값. 실측 아님
   - **예측**: 근거는 있으나 측정 전인 판단
   - **미확인**: 원문을 확인하지 못한 내용
@@ -18,6 +18,8 @@
 | Kyverno | 채택(security-opensource.md) | 대안 | 가드레일은 VAP로 충분, 컨트롤러 운영 부담(3-3) |
 | Checkov | 채택(security-opensource.md) | 대안 | IaC 검사는 Trivy로 통합해 도구 수 최소화(6-3) |
 | Policy Assistant | 채택·보조(security-opensource.md) | 대안(선택) | 성숙도 미확인, netassert 실측이 기준(6-4) |
+| ASCP | 채택(platform-infra.md) | 필요해지면 검토 | vLLM Pod에도 IAM 역할을 붙여야 한다. 시크릿이 몇 개뿐이라 Kubernetes Secret으로 충분(2-7) |
+| Argo CD | 채택(platform-infra.md) | S2를 할 때만. kind에서 먼저 | S2가 아니면 계속 배포할 것이 없다(2-5) |
 
 ## 0. 판단 기준
 
@@ -40,12 +42,13 @@
 | GPU 인스턴스 | g6.xlarge (L4) | g5.xlarge (A10G) | g6e 이상 |
 | GPU 노드 구성 | AL2023 NVIDIA AMI + device plugin + DCGM exporter | Auto Mode, NVIDIA DRA driver | GPU Operator |
 | IaC | Terraform | OpenTofu | CDK |
-| GitOps | Argo CD 자체 설치 | EKS 관리형 Argo CD, Flux | — |
+| GitOps(S2에서만) | Argo CD 자체 설치 | EKS 관리형 Argo CD, Flux | — |
 | CI 인증 | GitHub Actions OIDC | — | 장기 액세스 키 |
 | 브랜치 전략 | GitHub Flow(main + 짧은 작업 브랜치, squash merge) | — | Git Flow |
 | PR 자동 검증 | GitHub Actions CI, Dependabot, CodeQL, Secret scanning + push protection | — | 유료 AI 리뷰 봇 |
-| 워크로드 ID·시크릿 | EKS Pod Identity + ASCP | IRSA, External Secrets Operator | 노드 역할 권한 |
-| 관측 | kube-prometheus-stack + CloudWatch Logs(WAF) | Amazon Managed Prometheus/Grafana | Container Insights 중심 |
+| 워크로드 ID·시크릿 | EKS Pod Identity + Kubernetes Secret | IRSA, ASCP, External Secrets Operator | 노드 역할 권한 |
+| 관측 | kube-prometheus-stack(회차 동안만) + CloudWatch Logs(WAF) | Amazon Managed Prometheus/Grafana | Container Insights 중심 |
+| 운영 DB | RDS PostgreSQL 단일 AZ, 클러스터 밖 | 클러스터 안 PostgreSQL | Multi-AZ |
 | WAF | AWS WAF (Internal ALB) | Coraza + OWASP CRS | ModSecurity 신규 도입 |
 | NetworkPolicy 엔진 | VPC CNI + ClusterNetworkPolicy | Cilium, Calico | — |
 | K8s 가드레일 | ValidatingAdmissionPolicy | Kyverno, Gatekeeper | — |
@@ -53,11 +56,11 @@
 | 콘솔 | Next.js 정적 export | React + Vite | Next.js 서버 런타임 |
 | 실시간 전송 | SSE | — | WebSocket |
 | 콘솔 로그인 | Spring Security 세션 쿠키 + 설정에 둔 계정 | OIDC(Cognito 등) | Keycloak 자체 운영, 토큰을 브라우저에 두는 방식 |
-| 워크플로 | PostgreSQL 상태 테이블 + SKIP LOCKED + Spring Modulith outbox | Temporal, db-scheduler, pgmq | Kafka/MSK |
+| 워크플로 | PostgreSQL 상태 테이블 + SKIP LOCKED + Spring Modulith outbox | Temporal, db-scheduler, pgmq | Kafka/MSK, SQS |
 | 결정적 검증기 | Java 코드 + JSON Schema | OPA, Cedar | — |
-| WAF 로그 수집 | control-plane 모듈(Java) | 별도 수집 프로세스(Fluent Bit, Vector) | 분석 에이전트(Python), Coraza OCSF 출력 |
+| WAF 로그 수집 | control-plane 모듈(Java). EKS에서는 로그 수집기 역할로 따로 띄움 | 별도 수집 도구(Fluent Bit, Vector) | 분석 에이전트(Python), Coraza OCSF 출력 |
 | 추론 서버 | vLLM | SGLang | TGI, NIM/TensorRT-LLM, Ollama |
-| 서빙 구조 | 단일 Deployment + 사이드카 프록시(nginx) | Envoy | KServe, llm-d (MVP 단계) |
+| 서빙 구조 | 단일 Deployment + 사이드카 프록시(nginx) | Envoy, KEDA(필요해지면) | KServe, Istio, llm-d (MVP 단계) |
 | 기준 모델 | Qwen3-4B-Instruct-2507 | Qwen3.5-4B, Gemma 4 E4B, Foundation-Sec-8B(튜닝 없는 기준선) | EXAONE, HyperCLOVA X SEED, Llama 3.1 베이스 |
 | 파인튜닝 | HF Transformers + PEFT + TRL, bf16 LoRA 기본 | QLoRA, Unsloth | torchtune |
 | 구조화 출력 | vLLM JSON Schema + Pydantic + 결정적 검증 | — | Instructor 자동 재시도 |
@@ -79,17 +82,20 @@
 
 ### 2-1. 컴퓨트: EKS Standard + Managed Node Group
 
-- **결정**: EKS Standard 클러스터, CPU 노드 MNG + GPU 노드 MNG. GPU MNG는 평소 desired 0, 실험 시간에만 1.
+- **결정**: EKS Standard 클러스터, CPU 노드 MNG 2대 + GPU 노드 MNG. GPU MNG는 평소 desired 0, 실험 시간에만 수동이나 스케줄로 1.
+  - CPU 노드가 2대인 것은 정책을 바꾸는 중에 노드가 죽어도 다른 노드에서 이어받는지 시험하려는 것이다(2-9). 그래서 한 대가 죽어도 남은 한 대가 필수 작업을 감당하는 크기여야 한다. 크기는 Pod마다 리소스 requests를 정하고 재 본 뒤 고른다. 비용은 `t3.medium` 2대를 가정한 계산이다. `t3.medium`의 메모리는 4GiB라(확인, 2026-12-24, [EC2 문서](https://docs.aws.amazon.com/ec2/latest/instancetypes/gp.html)) 한 대로는 모자랄 것으로 본다(예측).
 - **이유**
-  - 기술: S3 시나리오가 Kubernetes NetworkPolicy를 전제로 한다. ECS에는 같은 개념이 없다(확인).
-  - 비용: 제어면 0.10 USD/시간(확인, 서울). 10주 약 168 USD(계산). GPU를 평일 8시간×22일만 켜면 g6.xlarge 월 174.17 USD, 상시 가동 722.41 USD(계산).
+  - 기술: 첫째 이유는 S3다. S3의 대응은 DefenseLoop가 Kubernetes NetworkPolicy를 직접 바꾸는 것이다. ECS에는 NetworkPolicy라는 리소스가 없다. 그래서 S3 최소 사례를 필수로 둔다(기획서 15절).
+  - EKS를 고른 이유가 아닌 것: 권한 분리, 통신 제한, 장애 복구. ECS도 작업(task)마다 IAM 역할과 보안 그룹을 줄 수 있어(확인, 2026-12-24, [작업 역할](https://docs.aws.amazon.com/AmazonECS/latest/developerguide/task-iam-roles.html), [awsvpc 네트워크](https://docs.aws.amazon.com/AmazonECS/latest/developerguide/task-networking-awsvpc.html)) 이 셋은 ECS로도 할 수 있다.
+  - 비용: 제어면 0.10 USD/시간(확인, 서울). 48시간 회차 한 번에 4.80 USD(계산). GPU를 평일 8시간×22일만 켜면 g6.xlarge 월 174.17 USD, 상시 가동 722.41 USD(계산).
   - 설명 가능성: VPC CNI 정책 활성화, NVIDIA AMI, device plugin, GPU 노드 0↔1 스케줄을 직접 구성한다.
 - **선택하지 않은 대안**
   - EKS Auto Mode: 운영 부담은 가장 적다. 그러나 g6.xlarge 관리비가 0.07719 USD/시간 더 붙고(확인, 인스턴스 가격의 약 7.8%), 노드가 최대 21일마다 교체된다(확인). 노드·애드온 구성을 직접 설명할 거리도 줄어든다.
-  - ECS/Fargate: NetworkPolicy 없음. Fargate는 VPC CNI 정책과 GPU 모두 불가(확인).
-  - k3s/kind: 제어면 요금은 0이지만 HA·업그레이드·IAM 연동을 직접 해야 한다. kind는 CI 테스트용으로만 쓴다.
+  - ECS: S3에서 바꿀 NetworkPolicy가 없다. S3를 하지 않는다면 EKS보다 단순한 선택이다.
+  - Fargate(EKS): VPC CNI 정책과 GPU 모두 불가(확인).
+  - k3s/kind: 제어면 요금은 0이지만 HA·업그레이드·IAM 연동을 직접 해야 한다. kind는 로컬 개발과 시험에 쓴다.
   - Karpenter: GPU 노드가 0 또는 1대라 빈 패킹 이득이 없다. MNG 스케줄로 충분하다.
-- **재검토 조건**: 1주차에 노드·애드온 구성이 일정을 2일 이상 밀면 Auto Mode로 전환한다. GPU 노드가 2대 이상 필요해지면 Karpenter를 검토한다.
+- **재검토 조건**: EKS 회차(48시간)에서 노드·애드온 구성이 막혀 정해 둔 시험을 시작하지 못하면, 회차를 끝내고 지운 뒤 Auto Mode로 다시 띄울지 검토한다. GPU 노드가 2대 이상 필요해지면 Karpenter를 검토한다.
 - **주의**: K8s 버전은 standard support 구간(1.35~1.37)으로 만든다. extended support는 합계 0.60 USD/시간(확인).
 
 ### 2-2. GPU 인스턴스: g6.xlarge 우선, g5.xlarge와 "분석 1건당 비용"으로 비교
@@ -119,8 +125,9 @@
 - **재검토 조건**: 결과물을 제3자에게 서비스 형태로 제공하게 되면 OpenTofu로 옮긴다.
 - **비용 근거 남기기**: Infracost로 PR마다 비용 차이를 기록한다(무료 범위는 미확인).
 
-### 2-5. GitOps: Argo CD 자체 설치
+### 2-5. GitOps: Argo CD 자체 설치(S2에서만)
 
+- **결정(2026-12-24 변경)**: 선택 항목인 S2를 할 때만 쓴다. S2는 S3 다음에 만들어 kind에서 먼저 확인하고, 통과하면 EKS 회차에도 올린다. S2를 하지 않으면 넣지 않는다. EKS를 띄웠다 지우는 동안 계속 배포할 것이 없기 때문이다. Argo CD가 관리하는 것은 S2 대상 서비스이고, 나머지 매니페스트는 사람이 적용한다.
 - **이유**: S2(이미지 패치)를 Git 변경 → sync → 롤백 이력으로 보여 주기에 UI가 적합하다. 클러스터 자원 외 비용이 없다.
 - **선택하지 않은 대안**
   - EKS 관리형 Argo CD: 서울 0.034799 USD/시간 + Application당 0.001726 USD/시간(확인). 운영은 줄지만 Argo CD를 직접 다루는 경험이 사라지고 IAM Identity Center 연동이 필요할 수 있다(미확인).
@@ -139,7 +146,7 @@
 ### 2-6-1. 브랜치 전략: GitHub Flow
 
 - **결정**: `main` 하나를 보호하고, `feat/`·`fix/`·`infra/`·`exp/`·`docs/` 작업 브랜치에서 PR을 열어 CI 통과 후 squash merge한다. 커밋 메시지는 Conventional Commits. 마일스톤(M1~M6)은 GitHub Milestones로 추적하고 끝나면 태그를 단다.
-- **이유**: 배포 대상이 하나이고 구 버전을 유지할 필요가 없다. Argo CD는 `main` 하나를 보고 배포하므로 "main = 배포 가능한 상태" 규칙이 GitOps와 맞는다. 1인 개발이라 머지 단계가 적을수록 손실이 적다.
+- **이유**: 배포 대상이 하나이고 구 버전을 유지할 필요가 없다. S2에서 쓸 Argo CD도 `main` 하나를 보고 배포하므로 "main = 배포 가능한 상태" 규칙이 GitOps와 맞는다. 1인 개발이라 머지 단계가 적을수록 손실이 적다.
 - **선택하지 않은 대안**: Git Flow(`develop`·`release`·`hotfix`)는 여러 버전을 동시에 유지할 때의 전략이다. 여기서는 같은 변경을 여러 번 머지하는 비용만 생긴다.
 - **보호 규칙**: main 직접 푸시 금지, PR 필수, 필수 CI 통과. 리뷰 승인은 필수로 두지 않는다(GitHub는 자기 PR 자기 승인을 허용하지 않아 1인 저장소에서는 병합이 막힘). 사람 리뷰는 PR 템플릿(변경 내용, 검증한 것·못 한 것, AWS 비용 영향, 관련 ADR)으로 대신한다.
 - **재검토 조건**: 팀원이 생기면 리뷰 승인 1건 필수를 추가한다.
@@ -166,22 +173,63 @@
 | git hook | lefthook | pre-commit 프레임워크 | 단일 바이너리, MIT(확인). 도구 설치는 각 생태계가 이미 담당 |
 | AI 작업 규칙 | CLAUDE.md(짧게) + 경로별 `.claude/rules/` + hook·deny | AGENTS.md | Claude Code만 사용. 반드시 지킬 규칙은 hook으로(Claude Code 문서) |
 
-### 2-7. 워크로드 ID·시크릿: EKS Pod Identity + AWS Secrets Store CSI Provider
+### 2-7. 워크로드 ID·시크릿: EKS Pod Identity + Kubernetes Secret
 
+- **결정(2026-12-24 변경)**: 시크릿은 ASCP 대신 Kubernetes Secret으로 넣는다. 사람이 회차를 시작할 때 만들고, 값은 Git에 올리지 않는다. 지금 `deploy/overlays/aws/vllm.yaml`이 게이트웨이 키를 받는 방법과 같다. AWS 권한은 Pod Identity로 준다.
 - **이유**
-  - 안전: executor 서비스 계정을 WAF / GitOps / NetworkPolicy 3개로 나누고 각각 다른 권한을 준다. WAF executor는 특정 Web ACL ARN의 `GetWebACL`·`UpdateWebACL`만 갖는다. 관리형 규칙 그룹을 쓰면 `managedruleset` 리소스의 `UpdateWebACL`도 필요하다([공개 사례](https://github.com/aws-samples/amazon-cloudfront-waf-secretsmanager/issues/3), 미니 스택 회차에서 확인).
+  - 안전: executor 서비스 계정을 WAF / GitOps(S2를 할 때) / NetworkPolicy로 나누고 각각 다른 권한을 준다. Pod 하나에는 서비스 계정을 하나만 붙일 수 있으므로 실행기도 셋을 각각 다른 Pod로 띄운다. 지금 코드에 있는 것은 WAF executor(AWS WAF, Coraza)뿐이다. EKS에서 WAF executor는 특정 Web ACL ARN의 `GetWebACL`·`UpdateWebACL`과, 재검증이 읽을 WAF 로그 그룹 하나의 `FilterLogEvents`만 갖는다. 관리형 규칙 그룹을 쓰면 `managedruleset` 리소스의 `UpdateWebACL`도 필요하다([공개 사례](https://github.com/aws-samples/amazon-cloudfront-waf-secretsmanager/issues/3), 미니 스택 회차에서 확인).
   - Pod Identity는 세션 태그(네임스페이스·서비스 계정)로 IAM 조건을 걸 수 있다. 역할이 잘못 공유돼도 권한이 넓어지지 않는다(확인, EKS 문서).
-  - ASCP는 시크릿을 파일로 마운트해서 Kubernetes Secret 사본이 etcd에 남지 않는다.
-- **선택하지 않은 대안**: IRSA는 세션 태그를 지원하지 않는다. External Secrets Operator는 K8s Secret으로 동기화하고, 2025-08 유지보수 인력 부족으로 릴리스를 멈춘 이력이 있다(현재 재개).
+  - NetworkPolicy executor는 정해 둔 네임스페이스의 NetworkPolicy만 바꾸고 AWS 권한이 없다. GitOps executor는 배포 저장소의 Git 쓰기만 갖는다. AWS 권한도 Kubernetes 변경 권한도 없고, 실제 배포는 Argo CD가 한다. WAF executor는 EKS에서 Kubernetes 권한이 없다. 로컬 kind에서는 Coraza 정책이 든 ConfigMap 하나를 읽고 고치는 권한을 갖는다([`waf-executor.yaml`](../../deploy/overlays/local/waf-executor.yaml)).
+  - 시크릿이 DB 비밀번호, 콘솔 계정의 비밀번호 해시, 게이트웨이 키, S2를 하면 배포 저장소의 Git 자격 증명 정도다. EKS는 Kubernetes 1.28부터 API 데이터를 모두 기본으로 봉투 암호화해 etcd에 넣는다(확인, 2026-12-24, [EKS 문서](https://docs.aws.amazon.com/eks/latest/userguide/envelope-encryption.html)).
+- **노드 자격 증명 막기**: Pod Identity를 써도 Pod는 노드의 인스턴스 역할을 물려받을 수 있다. 노드의 IMDS를 IMDSv2만 받게 하고 hop limit을 1로 둔다(확인, 2026-12-24, [EKS 모범 사례](https://docs.aws.amazon.com/eks/latest/best-practices/identity-and-access-management.html)). `hostNetwork` Pod에는 이 제한이 듣지 않으므로 우리 Pod에는 쓰지 않는다.
+- **한계**: 봉투 암호화는 etcd에 저장된 값을 지킨다. Kubernetes API로 Secret을 읽을 권한이 있는 계정에는 그대로 보인다. 그래서 어느 역할의 서비스 계정에도 Secret 읽기 권한을 주지 않고, 필요한 Secret만 Pod에 마운트한다.
+- **선택하지 않은 대안**: ASCP는 시크릿을 파일로 마운트해 Kubernetes Secret 사본을 남기지 않는다. 대신 시크릿을 받는 Pod의 서비스 계정마다 IAM 역할이 있어야 해서([AWS 문서](https://docs.aws.amazon.com/secretsmanager/latest/userguide/ascp-pod-identity-integration.html)), 게이트웨이 키를 받는 vLLM Pod에도 역할이 붙는다. 모델에 클라우드 권한을 주지 않는다는 원칙(기획서 4절)과 어긋난다. IRSA는 세션 태그를 지원하지 않는다. External Secrets Operator는 K8s Secret으로 동기화하고, 2025-08 유지보수 인력 부족으로 릴리스를 멈춘 이력이 있다(현재 재개).
 - **제외**: 노드 인스턴스 역할에 권한 부여. 노드의 모든 Pod가 같은 권한을 갖게 된다.
+- **재검토 조건**: 회차 중에 시크릿을 자동으로 바꿔야 하거나 클러스터를 계속 띄워 두게 되면 ASCP를 다시 검토한다.
 
 ### 2-8. 관측: kube-prometheus-stack + CloudWatch Logs(WAF 로그 한정)
 
+- **결정(2026-12-24 변경)**: Prometheus와 Grafana는 회차 동안에만 띄우고 상시 운영하지 않는다. 모으는 것은 vLLM 지표, GPU 점유(DCGM exporter), 작업 큐 지표다. 로그 유실률, 적용·롤백 성공률, 중복 변경 수, 모델 출력 형식 오류율은 Prometheus가 아니라 DB와 실험 기록에서 계산한다. DCGM exporter가 필요한 것은 실험 C가 GPU 점유를 재는데, vLLM 지표에는 KV cache 사용률만 있고 GPU 메모리와 사용률이 없기 때문이다. 작업 큐 지표는 아직 내보내지 않는다. control-plane에 Prometheus 레지스트리가 없다.
 - **이유**: vLLM `/metrics`(TTFT, 큐 대기, KV cache)와 애플리케이션 지표를 PromQL로 재현 가능하게 남기는 것이 실험의 핵심이다. 클러스터 자원 외 비용이 없고 내부망으로 옮기기 쉽다.
 - **선택하지 않은 대안**
   - Amazon Managed Prometheus: 샘플 수만큼 비용이 늘어난다. 활성 시계열 5,000개·15초 수집이면 월 약 74 USD(계산, 가정 기반).
   - Container Insights 중심: 인프라 지표는 좋지만 vLLM 커스텀 지표·비교 대시보드에는 Prometheus가 필요하다.
 - **라이선스 주의**: Grafana는 AGPL-3.0이다(확인). 내부 사용에는 문제가 없지만 기술 스택 표에 "Apache"로 쓰면 틀린다.
+
+### 2-9. 네트워크·프로세스·DB의 배치 (2026-12-24)
+
+구성과 역할별 권한은 기획서 4절에 있다. 여기에는 그렇게 나눈 이유를 적는다. 역할별로 나눠 띄우는 것, EKS·RDS·VPC 연결, WAF 말고 다른 실행기는 아직 만들지 않았다.
+
+- **전제**: DefenseLoop에는 사용자 요청이 지나가지 않는다. 인프라를 정하는 것은 트래픽이 아니라 권한 격리, 사건 유실 방지, 정책을 바꾸는 중의 장애 복구, GPU 비용이다.
+- **공격받는 앱은 EKS 밖에 둔다**: 미니 스택(Internal ALB + AWS WAF → Juice Shop)을 그대로 쓴다. 일부러 취약하게 만든 앱을 관리 VPC에 두지 않고, 미니 스택 1회차에서 확인한 구성을 다시 만들지 않는다.
+- **VPC 연결은 WAF 실행기가 보내는 요청에만 쓴다**: 재검증과, 정책이 켜졌는지 묻는 표지 요청이다. 지금 ALB 보안 그룹은 미니 스택 EC2에서 온 요청만 받으므로 새로 열어야 한다.
+  - 보안 그룹만으로는 WAF 실행기 Pod를 가려낼 수 없다. Pod가 다른 VPC로 보내는 요청은 기본으로 노드의 주소로 나가고(확인, 2026-12-24, [EKS 문서](https://docs.aws.amazon.com/eks/latest/userguide/external-snat.html)), Pod마다 보안 그룹을 주는 기능은 t 계열 인스턴스를 지원하지 않는다(확인, 2026-12-24, [EKS 문서](https://docs.aws.amazon.com/eks/latest/userguide/security-groups-for-pods.html)). ALB는 노드에서 온 것까지만 가리고, 어느 Pod가 보낼 수 있는지는 NetworkPolicy와 ClusterNetworkPolicy로 막는다.
+  - 연결 방식은 정하지 않았다. 비용은 만드는 요금이 없는 VPC 피어링으로 계산했다(확인, 2026-12-24, [VPC 문서](https://docs.aws.amazon.com/vpc/latest/peering/what-is-vpc-peering.html)).
+- **같은 이미지를 역할별로 따로 띄운다**: control-plane, 로그 수집기, 실행기들은 코드를 여러 서비스로 쪼개지 않고 설정(프로필)만 바꿔 띄운다. Pod Identity는 서비스 계정 하나에 역할 하나라(확인, [EKS 문서](https://docs.aws.amazon.com/eks/latest/userguide/pod-identities.html)), 한 프로세스로 띄우면 콘솔 API까지 Web ACL을 바꾸는 권한을 갖는다. 서비스를 쪼개면 사건 전이와 작업 완료를 한 트랜잭션에 묶은 구조(4-4)를 다시 만들어야 한다.
+- **실행기는 노드마다 하나씩 두 개를 띄운다**: 노드가 갑자기 끊기면 Kubernetes는 그것을 알아챈 뒤 기본으로 5분(`tolerationSeconds=300`)을 기다렸다가 Pod를 옮긴다(확인, 2026-12-24, [Kubernetes 문서](https://kubernetes.io/docs/concepts/scheduling-eviction/taint-and-toleration/)). 작업 큐는 lease 30초가 지나면 다른 워커가 이어받으므로, 다른 노드에 이미 떠 있는 실행기가 있어야 5분을 기다리지 않는다. 두 Pod가 서로 다른 노드에 놓이도록 배치 규칙을 건다.
+  - 끊긴 노드의 Pod는 계속 돌 수 있다(같은 문서). 그래서 앞 실행기와 이어받은 실행기가 함께 움직이는 때가 생긴다. 막는 범위는 [작업 복구](../design/job-recovery.md)대로다.
+    - DB: 사건을 옮기거나 정책을 쓰기 직전의 트랜잭션은 lease가 그대로일 때만 커밋된다(펜싱). lease를 잃은 앞 실행기는 여기서 멈춘다.
+    - WAF: 펜싱을 확인한 뒤 늦게 도착한 쓰기는 DB가 막지 못한다. 적용에서는 그사이 이어받은 쪽이 정책을 썼으면 `LockToken`이 거절하고, 아무도 쓰지 않았으면 늦은 쓰기가 성공한다. 되돌리기는 쓸 때 정책을 새로 읽으므로 대개 해시로 가린다. 이어받은 쪽은 정책을 쓰기 전에 의도 기록의 해시와 지금 정책을 대조한다.
+    - 남는 위험: 이미 사람에게 넘기거나 규칙을 다시 정하기로 한 뒤에 늦은 쓰기가 반영될 수 있다. 늦은 되돌리기는 그사이 다른 사건이 똑같은 사양을 적용했으면 그것을 되돌릴 수 있다. 재검증 요청은 두 번 나갈 수 있다. 끊긴 쪽이 사건 행을 잠근 채였으면 PostgreSQL이 끊긴 연결을 알아챌 때까지 이어받지 못한다(시험하지 않았다).
+  - control-plane은 로그인 세션을 메모리에 두어 하나만 띄운다. 로그 수집기도 하나다. 이 둘이 있던 노드가 죽으면 다른 노드로 옮겨질 때까지 콘솔과 사건 생성이 멈춘다. 로그 수집기는 어디까지 읽었는지 DB에 남기므로 다시 뜨면 그 자리부터 읽는다.
+- **정책을 누가 관리하는가**: 한 정책을 두 곳에서 고치면 한쪽이 다른 쪽의 변경을 되돌린다.
+  - WAF 규칙: 이미 나뉘어 있다. Terraform은 Web ACL을 만들 때만 규칙을 정하고, 그 뒤에는 [`waf.tf`](../../infra/terraform/mini-stack/waf.tf)의 `ignore_changes = [rule]` 때문에 WAF 실행기가 바꾼 규칙을 건드리지 않는다. 변수 `block_content_rules`를 바꾸면 Web ACL을 새로 만든다.
+  - NetworkPolicy: ClusterNetworkPolicy와 기본 차단 정책은 초기 구성(Terraform이나 Git)이 관리하고, 대응으로 바꾸는 네임스페이스 정책은 NetworkPolicy 실행기가 관리한다. 실행기가 바꾸는 정책은 Argo CD가 관리하는 Git에 넣지 않는다. 넣고 자동 복구(self-heal)를 켜면 Argo CD가 대응을 Git의 내용으로 되돌릴 수 있다(확인, 2026-12-24, [Argo CD 문서](https://argo-cd.readthedocs.io/en/stable/user-guide/auto_sync/)).
+- **DB는 클러스터 밖의 RDS에 둔다**: 이유는 벡터 검색이 아니다. 되돌릴 원본 정책, 승인 기록, 감사 로그, 작업 큐가 클러스터와 함께 사라지면 안 되기 때문이다. VPC와 RDS는 EKS와 Terraform 상태를 나눠, EKS를 지우는 `destroy`가 DB를 지우지 못하게 한다. 이렇게 나누면 EKS만 지웠다가 다시 만들 수도 있다.
+  - DB에 기록이 남아도 다시 만든 클러스터에서 이어 갈 수 있는 것은 클러스터 밖에 있는 Web ACL의 대응뿐이다. NetworkPolicy 실행기가 바꾼 정책은 클러스터와 함께 사라지므로, 다시 만든 클러스터에서 DB의 기록과 어떻게 맞출지는 S3를 만들 때 정한다.
+
+### 2-10. 넣지 않은 인프라 (2026-12-24)
+
+| 항목 | 판단 | 이유 |
+|---|---|---|
+| Multi-AZ | 제외 | 48시간 동안 쓰는 실험 환경이다. RDS는 단일 AZ이고 NAT Gateway는 1개라, 다루는 장애는 노드까지다. AZ 장애는 범위 밖이다 |
+| Kafka·SQS | 제외 | 상태 전이, 작업, 감사 기록을 한 DB 트랜잭션에 묶는다(4-4). 큐를 밖에 두면 이 묶음이 깨진다. 처리량 때문에 필요하다는 측정도 없다 |
+| KServe·Istio | 제외 | GPU 한 장에 모델 하나라 라우팅할 대상이 없다(5-2). 통신 제한은 NetworkPolicy가, 경로 제한은 nginx가 맡는다 |
+| 벡터 색인(HNSW) 확인 | 제외 | 문서 조각이 수백 개라 모두 비교한다(5-6) |
+| KEDA | 필요해지면 검토 | Pod 수만 늘리고 줄인다. GPU 노드는 켜지 못해 Karpenter 같은 노드 확장이 따로 있어야 한다. GPU 유휴 비용을 재고 나서 다시 본다. 그때까지 부하에 따라 저절로 늘어나는 것은 없고 GPU는 최대 1대다 |
+| EKS Auto Mode | 필요해지면 검토 | 2-1의 재검토 조건 |
+| ASCP | 필요해지면 검토 | 2-7의 재검토 조건 |
+| Argo CD | S2에서만 | S2를 하지 않으면 넣지 않는다. kind에서 통과하면 EKS 회차에도 올린다(2-5) |
 
 ---
 
@@ -204,7 +252,7 @@
   - 예시(Web ACL 1, 룰 10, 관리형 그룹 1, 요청 100만): 현재 16.60 → 변경 후 7.90 USD/월(계산).
 - **선택하지 않은 대안**
   - Coraza + OWASP CRS: 라이선스 비용 0이고 내부망 설명에 유리하다. 그러나 "관리형 WAF 정책을 안전하게 자동 변경"한다는 S1의 중심 서사가 약해진다. 같은 정책을 Coraza로 내보내는 이식성 실험은 선택 과제로 남긴다.
-    - 로컬 개발에는 Coraza를 쓴다(아래 "로컬 WAF" 행). 정책은 ConfigMap 하나에 두고, 바뀌면 Pod 안의 스크립트가 재로드한다. 실행기 권한이 그 ConfigMap의 조회·수정으로 끝나고, `resourceVersion`으로 AWS `LockToken`과 같은 충돌 처리를 로컬에서 시험할 수 있다. Deployment 재시작은 이미지까지 바꿀 수 있는 권한이 필요하고, Caddy 관리 API는 Pod가 재시작하면 정책이 사라지며, Argo CD는 5단계에 도입해 고르지 않았다. 동작은 `docs/design/waf-adapter.md`에 있다.
+    - 로컬 개발에는 Coraza를 쓴다(아래 "로컬 WAF" 행). 정책은 ConfigMap 하나에 두고, 바뀌면 Pod 안의 스크립트가 재로드한다. 실행기 권한이 그 ConfigMap의 조회·수정으로 끝나고, `resourceVersion`으로 AWS `LockToken`과 같은 충돌 처리를 로컬에서 시험할 수 있다. Deployment 재시작은 이미지까지 바꿀 수 있는 권한이 필요하고, Caddy 관리 API는 Pod가 재시작하면 정책이 사라지며, Argo CD는 S2를 할 때만 넣으므로(2-5) 고르지 않았다. 동작은 `docs/design/waf-adapter.md`에 있다.
   - ModSecurity: Trustwave 상용 지원이 2024-07-01에 끝났고 프로젝트는 OWASP로 이관돼 릴리스가 계속된다(확인). "EOL"이라고 단정하면 틀린다. 신규 도입 대상으로는 Coraza보다 이점이 없다.
 - **주의**: AWS 모범사례 가이드는 사설 ALB에 WAF를 붙이는 구성을 "비용 대비 흔치 않다"고 한다. 이 프로젝트는 내부 위협 시나리오를 재현하려고 의도적으로 붙인다. 이 긴장을 ADR에 적는다.
 
@@ -215,11 +263,13 @@
   - Cilium(VPC CNI chaining): L7 정책과 Hubble 가시성이 매력이지만 chaining 모드에서는 L7 정책과 IPsec이 제한된다(확인, Cilium 문서).
   - Calico: VPC CNI의 정책 기능과 충돌한다고 문서에 적혀 있다. 둘 중 하나만 써야 한다.
 - **주의(확인)**: VPC CNI v1.21.1 이상 사용(문서 간 표기 차이로 높은 쪽 선택). EC2 Linux 노드만 지원, Pod 이름 접두사 공유 문제, 서드파티 정책 엔진과 동시 사용 금지.
-- **한계**: NetworkPolicy는 L4(포트) 단위다. HTTP 경로 제한은 할 수 없으므로 경로 제한은 프록시가 맡는다(5-2 참고).
+- **strict 모드**: 표준 모드에서는 새 Pod가 정책이 걸리기 전까지 모든 통신이 열린 채로 뜬다. strict 모드는 모두 막힌 채로 뜬다. 대신 CoreDNS를 포함해 Pod가 닿아야 하는 곳마다 정책이 있어야 한다(확인, 2026-12-24, [EKS 문서](https://docs.aws.amazon.com/eks/latest/userguide/cni-network-policy-configure.html)). 쓸지는 EKS 회차를 준비할 때 정한다.
+- **kind에서의 차이**: EKS의 ClusterNetworkPolicy는 `networking.k8s.aws/v1alpha1`이다(확인, 2026-12-24, [EKS 문서](https://docs.aws.amazon.com/eks/latest/userguide/cni-network-policy.html)). kind에는 Kubernetes SIG의 [kube-network-policies](https://github.com/kubernetes-sigs/kube-network-policies)를 따로 설치해야 하고, 그쪽 CRD는 `policy.networking.k8s.io` 그룹이다(확인, 2026-12-24). 같은 매니페스트를 두 곳에 그대로 쓸 수 없고, kind에서 통과해도 EKS에서 다시 봐야 한다. kind에는 아직 설치해 보지 않았다.
+- **한계**: Pod는 노드의 커널을 함께 쓴다. 이 정책들은 네트워크 경로를 막을 뿐, 컨테이너를 벗어난 공격까지 막지는 못한다. NetworkPolicy는 L4(포트) 단위다. HTTP 경로 제한은 할 수 없으므로 경로 제한은 프록시가 맡는다(5-2 참고).
 
 ### 3-3. Kubernetes 가드레일: ValidatingAdmissionPolicy
 
-- **이유**: Kubernetes 1.30부터 stable이고 별도 컨트롤러가 없다(확인). executor가 만드는 NetworkPolicy·Deployment에 "허용 네임스페이스·라벨 밖 변경 금지" 같은 가드레일을 클러스터 쪽에 한 겹 더 둔다. 적용 전에는 서버 측 dry-run으로 같은 정책을 미리 평가한다(dry-run 요청에도 VAP가 평가되는지는 1주차에 확인).
+- **이유**: Kubernetes 1.30부터 stable이고 별도 컨트롤러가 없다(확인). S3 실행기가 만드는 NetworkPolicy에 "허용 네임스페이스·라벨 밖 변경 금지" 같은 가드레일을 클러스터 쪽에 한 겹 더 둔다. 적용 전에는 서버 측 dry-run으로 같은 정책을 미리 평가한다(dry-run 요청에도 VAP가 평가되는지는 S3를 만들 때 kind에서 확인).
 - **선택하지 않은 대안**: Kyverno(CNCF Graduated)는 `kyverno test`로 오프라인 시험이 쉽고 mutate·generate 기능이 많다. 이 프로젝트 가드레일에는 기능이 과하고 컨트롤러 운영이 추가된다. Gatekeeper도 같은 이유로 대안에 둔다.
 - **재검토 조건**: 가드레일 규칙이 CEL로 표현하기 어려워지거나 클러스터 밖에서 정책 단위 테스트가 많이 필요해지면 Kyverno로 옮긴다.
 
@@ -256,6 +306,7 @@
   - Temporal: 사람 승인 대기·타이머·재시도가 1급 기능이라 요구사항에는 가장 잘 맞는다. 그러나 self-host는 서버 여러 개와 별도 저장소를 운영해야 하고, Cloud는 외부 SaaS라 내부망 지향과 충돌한다.
   - Step Functions: 이 규모에서 비용은 거의 0이지만(4,000 전이 무료, 확인) 워크플로가 AWS에 묶이고 승인·감사 데이터가 앱 DB와 나뉜다.
   - Kafka/MSK: MSK Serverless만 서울 0.92 USD/시간, 월 671.60 USD(계산). 처리량 요구가 없다.
+  - SQS: 작업이 DB 밖에 있으면 상태 전이와 작업 등록을 한 트랜잭션에 묶을 수 없다.
 - **장애 복구 설계(SKIP LOCKED만으로는 부족)**: `SKIP LOCKED`는 청구 경합만 줄인다. 외부 호출과 전파 대기 때문에 청구를 바로 커밋하므로, 그 뒤 워커가 죽으면 작업이 `RUNNING`으로 남는다. 그래서 lease(`lease_expires_at`), heartbeat(소유자·시도 번호 조건부 연장), 만료 작업 재청구(`attempt` 증가, fencing), 외부 호출 전 의도 기록과 재수행 전 실제 상태 대조(reconcile)를 직접 구현한다. 상세는 기획서 10절. 이 부분이 Temporal이 기본 제공하는 기능을 직접 만드는 비용이며, 범위가 커지면 Temporal 재검토 근거가 된다.
 - **재검토 조건**: job 처리 지연 p95나 워커 경합이 목표를 넘으면 큐 분리를 검토한다. 워크플로 단계와 보상 트랜잭션이 크게 늘면 Temporal을 검토한다.
 
@@ -267,7 +318,7 @@
 
 ### 4-6. WAF 로그 수집: control-plane 모듈
 
-- **결정**: Coraza 감사 로그와 AWS WAF 로그를 control-plane의 `waflog` 모듈이 같은 내부 이벤트로 정규화해 저장한다. 분석 에이전트는 control-plane이 고른 필드만 받는다. 필드 대응과 처리 규칙은 `docs/design/waf-log-ingest.md`에 있다.
+- **결정**: Coraza 감사 로그와 AWS WAF 로그를 control-plane의 `waflog` 모듈이 같은 내부 이벤트로 정규화해 저장한다. 이 모듈은 EKS에서 control-plane과 같은 이미지를 로그 수집기 역할로 따로 띄워 돌린다(2-9). 분석 에이전트는 control-plane이 고른 필드만 받는다. 필드 대응과 처리 규칙은 `docs/design/waf-log-ingest.md`에 있다.
 - **이유**
   - 안전: WAF 로그의 경로·쿼리·헤더는 공격자가 쓴 문자열이다. 이 입력을 처음 파싱하고 저장하는 쪽을 LLM 프로세스와 떼어 둔다(4-1의 경계). 클라우드 로그에 넣은 지시문으로 LLM 디버깅 에이전트를 공격한 LogJack(arXiv 2604.15368, 단일 저자 프리프린트)은 8개 모델 가운데 6개에서 원격 코드 실행(`curl | bash` 등)이 성공했다고 보고했다. 입력 쪽 가드레일은 공격 페이로드 32개 가운데 Azure Prompt Shield가 1개, GCP Model Armor가 0개를 잡았고, AWS Bedrock Guardrails는 도구 결과를 검사하지 않아 측정하지 못했다. 에이전트가 AWS 로그 읽기 자격 증명을 갖지 않아도 된다(OWASP LLM01:2025의 최소 권한).
   - 구조: 기획서 4절 구조도(보안 로그 → control plane)와 같다. 3단계의 로그 기준 판정기와 사건 생성이 같은 쪽에 있어 한 트랜잭션에 묶을 수 있다. 주기 수집(KEV/EPSS)을 control-plane에 두기로 한 4-4와도 같다.
@@ -280,7 +331,8 @@
   - 분석 에이전트(Python): 요청 세트 도구와 언어가 같지만 위 두 이유에 어긋난다.
   - 별도 수집 프로세스(Fluent Bit, Vector): 대량 로그에 강하지만 운영할 구성요소가 늘고, 결국 control-plane DB로 넣어야 한다.
   - Coraza의 OCSF 출력: 로컬 쪽 변환을 Coraza에 맡길 수 있다. 그러나 AWS WAF 로그는 OCSF가 아니어서(Security Lake를 거쳐야 OCSF가 된다) 변환기는 어차피 control-plane에 하나 있어야 한다. 또 coraza v3 3.4.0~3.8.1에는 OCSF 형식에서 감사 로그 부분에 H가 있고 K가 없으면 panic하는 결함(GHSA-94qx-v882-xgh3)이 있고, 로컬 이미지의 Coraza가 v3.8.1이다(`caddy build-info`로 확인). 지금 설정은 감사 로그가 커지는 문제 때문에 K를 뺐으므로(`docs/design/waf-log-ingest.md`), OCSF로 바꾸면 이 조건에 걸린다. 결함의 대상이 아닌 JSON 형식을 쓴다.
-- **재검토 조건**: 로그량을 주기 조회로 따라가지 못하면 Firehose → S3와 별도 수집 프로세스로 옮긴다.
+- **재검토 조건**: 로그 폭주 시험(기획서 13절)의 목표를 주기 조회로 맞추지 못하면 먼저 다시 읽는 양을 줄인다. 그래도 안 되면 구독 필터처럼 로그를 밀어 주는 전달 방식을 검토한다.
+  - 한 번(30초) 부를 때 다시 읽기를 끝낼 수 있는 양(계산, 측정 아님)은 로그가 초당 약 115건씩 계속 들어올 때까지다. 넘으면 읽던 자리에서 다음 주기에 이어 읽는다. 구조상 로그가 빠지지는 않고 사건이 늦게 생긴다. 얼마나 늦어지는지, 정말 빠지지 않는지는 폭주 시험에서 잰다. `FilterLogEvents` 초당 10회, 페이지 1MiB, 1분마다 최근 약 21분 치와 읽는 동안 들어온 로그를 읽음, 로그 평균 2,119바이트([미니 스택에서 관측으로 보낸 v1 학습 세트 177건](../../experiments/probe-aws-waf-request-set/results-v1/observe/train/raw-logs.jsonl)의 평균)로 계산했다. DB에 저장하는 시간은 뺐고, 초당 10회는 계정 한도라 WAF 실행기의 재검증도 나눠 쓴다. 실제로는 이보다 적다.
 
 ### 4-7. 콘솔 로그인: Spring Security 세션 쿠키 + 설정에 둔 계정
 
@@ -326,6 +378,7 @@
   - 별도 Gateway Deployment: 이 구성도 가능하지만 vLLM 포트를 Pod 밖에 열어야 한다.
   - Envoy: 경로 제한은 같은 수준으로 된다. API 키 필터(`api_key_auth`)가 v1.40.2에서 아직 안정된 기능이 아니고 키를 설정 파일에 적어야 해서 고르지 않았다(확인, 2026-12-23 v1.40.2의 시작 로그와 proto).
   - LiteLLM proxy: 백엔드가 하나라 라우팅 이점이 없다.
+  - KEDA: vLLM의 대기열을 보고 Pod를 0까지 줄일 수 있다. 하지만 바꾸는 것은 Deployment의 Pod 수이고 노드가 아니다(확인, 2026-12-24, [EKS 문서](https://docs.aws.amazon.com/eks/latest/userguide/ml-inference-autoscaling-hpa-keda.html)). GPU 요금은 노드에 붙으므로 MNG를 0으로 내리는 것을 대신하지 못한다.
   - KServe, llm-d, vLLM production-stack: GPU 1장에 모델 1개면 라우팅·오토스케일 대상이 없다. llm-d 공개 벤치마크도 다중 GPU 기준이다(llm-stack.md).
 - **재검토 조건**: 모델이 2개 이상 상시 서빙되거나 GPU가 2장 이상이 되면 KServe를 검토한다.
 
@@ -448,6 +501,8 @@
 
 ## 7. 비용 요약 (계산, 가정 기반)
 
+실제 계획의 비용은 7-1에 있다. 아래 표는 처음 구성을 한 달 내내 띄운다고 본 비교값이다. 미니 스택의 앱 서버는 들어 있지 않다.
+
 가정: EKS 1개, t3.medium 2대 상시, g6.xlarge 월 176시간, NAT Gateway 1개, ALB 1개(LCU 제외), RDS db.t4g.small 1대, AWS WAF(현재 요금, Web ACL 1·룰 10·관리형 그룹 1·요청 100만). 스토리지·데이터 전송·로그 비용 제외. 단가는 서울 공식 요금(확인).
 
 | 항목 | 월 금액(USD, 계산값·실측 아님) |
@@ -465,7 +520,24 @@ GPU를 상시 켜면 g6.xlarge만 722.41 USD로 합계가 약 두 배가 된다(
 
 ### 7-1. 회차별 운영으로 바꾼 뒤의 비용
 
-위 표는 클러스터를 상시 운영하는 가정이다. 실제 계획은 로컬 개발 + AWS 회차별 apply→destroy다(기획서 15절). EKS 전체 스택 120시간 기준으로 GPU 24·48·72·120시간이면 66.86·90.61·114.36·161.86 USD다(계산, 실측 아님).
+위 표는 클러스터를 상시 운영하는 가정이다. 실제 계획은 로컬 개발 + AWS 회차별 apply→destroy이고(기획서 15절), EKS의 기본 계획은 마지막에 한 번, 48시간이다. 다시 띄우면 그만큼 더 든다.
+
+| EKS 회차 48시간 | 단가(USD/시간) | 금액(USD, 계산값·실측 아님) |
+|---|---|---|
+| EKS 제어면 | 0.10 | 4.80 |
+| `t3.medium` 2대 | 0.052 × 2 | 4.99 |
+| NAT Gateway(시간분) | 0.059 | 2.83 |
+| RDS `db.t4g.small` | 0.051 | 2.45 |
+| GPU 32시간(`g6.xlarge`로 계산) | 0.9896 | 31.67 |
+| 관리 VPC와 GPU 합계 | | 46.74 |
+| 미니 스택(ALB, `t4g.small`, Web ACL과 규칙 5개) | 0.0570 | 2.74 |
+| 합계 | | 49.48 |
+
+- 합계는 반올림하기 전 값으로 더했다.
+- CPU 노드는 `t3.medium` 2대를 가정했다. 크기는 아직 정하지 않았다(2-1). `t3.large` 2대(대당 0.104 USD/시간)면 4.99 USD가 더 든다.
+- 실험 C에서 GPU 32시간 가운데 8시간을 `g5.xlarge`로 쓰면 1.98 USD가 더 들어 51.45 USD다.
+- 미니 스택은 [README](../../infra/terraform/mini-stack/README.md)의 단가로 계산했다. AWS WAF는 2027-01-31까지의 요금(월 10 USD를 730시간으로 나눔)이다. 2027-02-01부터는 0.01 USD/시간이라 0.18 USD 줄어든다. 요청 수에 붙는 요금은 뺐다.
+- 뺀 것: 디스크, 로그, 데이터 전송, 공인 IPv4, 로드밸런서 사용량(LCU), 스냅샷과 복구 확인용 DB, 학습·평가용 GPU.
 
 ### 7-2. 로컬 개발 환경 선택
 
