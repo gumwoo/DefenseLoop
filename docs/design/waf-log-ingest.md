@@ -131,4 +131,4 @@ ALB가 WAF 앞에서 400으로 끊은 요청은 로그가 없다. 루트 위로 
 ## 아직 하지 않은 것
 
 - 보존 기간과 삭제. 근거로 붙은 이벤트는 지울 수 없다(외래 키).
-- 다시 읽는 양 줄이기. 가짜 로그 서버로 초당 200건을 10분 보내면 유실은 없지만 수집이 최대 103초 밀린다. 저장([IMP-002](../improvements/IMP-002-store-logs-in-batches.md))과 쉬는 시간([IMP-003](../improvements/IMP-003-keep-reading-when-behind.md))을 고친 뒤라, 이제는 다 읽은 뒤에 쉬는 1분과 매번 처음부터 다시 읽는 시간이 남았다. 뒤의 것은 폭주가 이어질수록 는다([측정](../../experiments/run-log-flood-local/README.md#이제-무엇에-막히는가)).
+- 다시 읽는 양 줄이기. 가짜 로그 서버로 초당 200건을 10분 보내면 유실은 없지만 수집이 이 PC에서 최대 103초, kind에서 최대 109초([측정](../../experiments/run-kind-log-flood/README.md)) 밀린다. 저장([IMP-002](../improvements/IMP-002-store-logs-in-batches.md))과 쉬는 시간([IMP-003](../improvements/IMP-003-keep-reading-when-behind.md))을 고친 뒤라, 이제는 다 읽은 뒤에 쉬는 1분과 매번 처음부터 다시 읽는 시간이 남았다. 뒤의 것은 폭주가 이어질수록 는다([측정](../../experiments/run-log-flood-local/README.md#이제-무엇에-막히는가)).

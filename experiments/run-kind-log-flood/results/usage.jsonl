@@ -1,0 +1,200 @@
+{"at": 1798170276, "container": "app", "memory": 249520128, "cpuMicros": 12340718}
+{"at": 1798170277, "container": "log-server", "memory": 22728704, "cpuMicros": 444198}
+{"at": 1798170277, "container": "postgres", "memory": 94740480, "cpuMicros": 1354138}
+{"at": 1798170277, "pcFreeMemoryKB": 2331272}
+{"at": 1798170292, "container": "app", "memory": 249946112, "cpuMicros": 12471420}
+{"at": 1798170293, "container": "log-server", "memory": 23048192, "cpuMicros": 488733}
+{"at": 1798170293, "container": "postgres", "memory": 95227904, "cpuMicros": 1779306}
+{"at": 1798170294, "pcFreeMemoryKB": 2350876}
+{"at": 1798170309, "container": "app", "memory": 250130432, "cpuMicros": 12659077}
+{"at": 1798170309, "container": "log-server", "memory": 22642688, "cpuMicros": 533021}
+{"at": 1798170310, "container": "postgres", "memory": 95219712, "cpuMicros": 2221821}
+{"at": 1798170310, "pcFreeMemoryKB": 2161812}
+{"at": 1798170325, "container": "app", "memory": 250470400, "cpuMicros": 12827192}
+{"at": 1798170325, "container": "log-server", "memory": 22695936, "cpuMicros": 577362}
+{"at": 1798170326, "container": "postgres", "memory": 97873920, "cpuMicros": 2678559}
+{"at": 1798170326, "pcFreeMemoryKB": 2124064}
+{"at": 1798170341, "container": "app", "memory": 250363904, "cpuMicros": 12995577}
+{"at": 1798170342, "container": "log-server", "memory": 22663168, "cpuMicros": 625363}
+{"at": 1798170342, "container": "postgres", "memory": 98660352, "cpuMicros": 3097331}
+{"at": 1798170343, "pcFreeMemoryKB": 2028768}
+{"at": 1798170358, "container": "app", "memory": 250863616, "cpuMicros": 13152570}
+{"at": 1798170358, "container": "log-server", "memory": 22708224, "cpuMicros": 670937}
+{"at": 1798170358, "container": "postgres", "memory": 98852864, "cpuMicros": 3506891}
+{"at": 1798170359, "pcFreeMemoryKB": 2093524}
+{"at": 1798170374, "container": "app", "memory": 251125760, "cpuMicros": 13297801}
+{"at": 1798170374, "container": "log-server", "memory": 22847488, "cpuMicros": 715461}
+{"at": 1798170375, "container": "postgres", "memory": 99012608, "cpuMicros": 3909179}
+{"at": 1798170375, "pcFreeMemoryKB": 2060424}
+{"at": 1798170390, "container": "app", "memory": 251019264, "cpuMicros": 13432369}
+{"at": 1798170391, "container": "log-server", "memory": 22859776, "cpuMicros": 764756}
+{"at": 1798170391, "container": "postgres", "memory": 98922496, "cpuMicros": 4314144}
+{"at": 1798170391, "pcFreeMemoryKB": 1938808}
+{"at": 1798170407, "container": "app", "memory": 251166720, "cpuMicros": 13608703}
+{"at": 1798170407, "container": "log-server", "memory": 22892544, "cpuMicros": 809954}
+{"at": 1798170407, "container": "postgres", "memory": 98816000, "cpuMicros": 4708247}
+{"at": 1798170408, "pcFreeMemoryKB": 1891700}
+{"at": 1798170423, "container": "app", "memory": 252530688, "cpuMicros": 13724461}
+{"at": 1798170423, "container": "log-server", "memory": 22966272, "cpuMicros": 855740}
+{"at": 1798170424, "container": "postgres", "memory": 99012608, "cpuMicros": 5134955}
+{"at": 1798170424, "pcFreeMemoryKB": 1922456}
+{"at": 1798170439, "container": "app", "memory": 252727296, "cpuMicros": 13868252}
+{"at": 1798170439, "container": "log-server", "memory": 22888448, "cpuMicros": 900979}
+{"at": 1798170440, "container": "postgres", "memory": 98906112, "cpuMicros": 5537810}
+{"at": 1798170440, "pcFreeMemoryKB": 1876060}
+{"at": 1798170455, "container": "app", "memory": 296214528, "cpuMicros": 17166623}
+{"at": 1798170456, "container": "log-server", "memory": 27140096, "cpuMicros": 1373820}
+{"at": 1798170456, "container": "postgres", "memory": 143699968, "cpuMicros": 6447091}
+{"at": 1798170457, "pcFreeMemoryKB": 1886980}
+{"at": 1798170472, "container": "app", "memory": 296423424, "cpuMicros": 17524078}
+{"at": 1798170472, "container": "log-server", "memory": 27361280, "cpuMicros": 1420186}
+{"at": 1798170473, "container": "postgres", "memory": 143757312, "cpuMicros": 6844608}
+{"at": 1798170473, "pcFreeMemoryKB": 1883696}
+{"at": 1798170488, "container": "app", "memory": 297246720, "cpuMicros": 17649033}
+{"at": 1798170488, "container": "log-server", "memory": 24039424, "cpuMicros": 1465706}
+{"at": 1798170489, "container": "postgres", "memory": 143659008, "cpuMicros": 7362282}
+{"at": 1798170489, "pcFreeMemoryKB": 2528136}
+{"at": 1798170504, "container": "app", "memory": 296779776, "cpuMicros": 17760168}
+{"at": 1798170505, "container": "log-server", "memory": 22978560, "cpuMicros": 1510175}
+{"at": 1798170505, "container": "postgres", "memory": 143429632, "cpuMicros": 7759227}
+{"at": 1798170505, "pcFreeMemoryKB": 2524776}
+{"at": 1798170521, "container": "app", "memory": 304267264, "cpuMicros": 19455996}
+{"at": 1798170521, "container": "log-server", "memory": 27025408, "cpuMicros": 2155509}
+{"at": 1798170521, "container": "postgres", "memory": 161771520, "cpuMicros": 8496680}
+{"at": 1798170522, "pcFreeMemoryKB": 2463272}
+{"at": 1798170537, "container": "app", "memory": 307232768, "cpuMicros": 20541892}
+{"at": 1798170537, "container": "log-server", "memory": 27140096, "cpuMicros": 2657445}
+{"at": 1798170538, "container": "postgres", "memory": 203354112, "cpuMicros": 9861773}
+{"at": 1798170538, "pcFreeMemoryKB": 2479172}
+{"at": 1798170553, "container": "app", "memory": 306987008, "cpuMicros": 20646717}
+{"at": 1798170554, "container": "log-server", "memory": 27459584, "cpuMicros": 2701842}
+{"at": 1798170554, "container": "postgres", "memory": 203321344, "cpuMicros": 10281039}
+{"at": 1798170554, "pcFreeMemoryKB": 2406572}
+{"at": 1798170570, "container": "app", "memory": 307519488, "cpuMicros": 20799728}
+{"at": 1798170570, "container": "log-server", "memory": 27422720, "cpuMicros": 2748604}
+{"at": 1798170570, "container": "postgres", "memory": 203771904, "cpuMicros": 10709963}
+{"at": 1798170571, "pcFreeMemoryKB": 2403804}
+{"at": 1798170586, "container": "app", "memory": 310874112, "cpuMicros": 21000567}
+{"at": 1798170586, "container": "log-server", "memory": 27529216, "cpuMicros": 2812680}
+{"at": 1798170587, "container": "postgres", "memory": 203407360, "cpuMicros": 11164591}
+{"at": 1798170587, "pcFreeMemoryKB": 2417812}
+{"at": 1798170602, "container": "app", "memory": 311394304, "cpuMicros": 23400517}
+{"at": 1798170603, "container": "log-server", "memory": 28807168, "cpuMicros": 4591358}
+{"at": 1798170603, "container": "postgres", "memory": 226365440, "cpuMicros": 12879344}
+{"at": 1798170603, "pcFreeMemoryKB": 2419748}
+{"at": 1798170618, "container": "app", "memory": 311439360, "cpuMicros": 23751015}
+{"at": 1798170619, "container": "log-server", "memory": 27529216, "cpuMicros": 4661983}
+{"at": 1798170619, "container": "postgres", "memory": 260210688, "cpuMicros": 13450840}
+{"at": 1798170620, "pcFreeMemoryKB": 2408688}
+{"at": 1798170635, "container": "app", "memory": 310648832, "cpuMicros": 23863813}
+{"at": 1798170635, "container": "log-server", "memory": 27758592, "cpuMicros": 4708251}
+{"at": 1798170635, "container": "postgres", "memory": 260087808, "cpuMicros": 13901914}
+{"at": 1798170636, "pcFreeMemoryKB": 2413984}
+{"at": 1798170651, "container": "app", "memory": 310947840, "cpuMicros": 23961860}
+{"at": 1798170651, "container": "log-server", "memory": 27701248, "cpuMicros": 4752240}
+{"at": 1798170652, "container": "postgres", "memory": 260366336, "cpuMicros": 14363600}
+{"at": 1798170652, "pcFreeMemoryKB": 2305868}
+{"at": 1798170667, "container": "app", "memory": 310984704, "cpuMicros": 24478120}
+{"at": 1798170668, "container": "log-server", "memory": 27504640, "cpuMicros": 5265770}
+{"at": 1798170668, "container": "postgres", "memory": 260149248, "cpuMicros": 15395963}
+{"at": 1798170668, "pcFreeMemoryKB": 2294984}
+{"at": 1798170684, "container": "app", "memory": 311234560, "cpuMicros": 26409930}
+{"at": 1798170684, "container": "log-server", "memory": 27508736, "cpuMicros": 6992054}
+{"at": 1798170684, "container": "postgres", "memory": 262930432, "cpuMicros": 16683145}
+{"at": 1798170685, "pcFreeMemoryKB": 2256720}
+{"at": 1798170700, "container": "app", "memory": 310968320, "cpuMicros": 26926021}
+{"at": 1798170700, "container": "log-server", "memory": 27586560, "cpuMicros": 7302304}
+{"at": 1798170701, "container": "postgres", "memory": 301600768, "cpuMicros": 17498994}
+{"at": 1798170701, "pcFreeMemoryKB": 2264480}
+{"at": 1798170716, "container": "app", "memory": 311398400, "cpuMicros": 27017533}
+{"at": 1798170717, "container": "log-server", "memory": 27623424, "cpuMicros": 7348509}
+{"at": 1798170717, "container": "postgres", "memory": 301420544, "cpuMicros": 18283696}
+{"at": 1798170717, "pcFreeMemoryKB": 2258772}
+{"at": 1798170733, "container": "app", "memory": 311009280, "cpuMicros": 27124151}
+{"at": 1798170733, "container": "log-server", "memory": 27435008, "cpuMicros": 7395079}
+{"at": 1798170733, "container": "postgres", "memory": 301326336, "cpuMicros": 18706452}
+{"at": 1798170734, "pcFreeMemoryKB": 2267260}
+{"at": 1798170749, "container": "app", "memory": 311214080, "cpuMicros": 27422380}
+{"at": 1798170749, "container": "log-server", "memory": 27754496, "cpuMicros": 7699049}
+{"at": 1798170750, "container": "postgres", "memory": 301735936, "cpuMicros": 19286580}
+{"at": 1798170750, "pcFreeMemoryKB": 2252260}
+{"at": 1798170765, "container": "app", "memory": 311078912, "cpuMicros": 29073889}
+{"at": 1798170766, "container": "log-server", "memory": 27721728, "cpuMicros": 9422795}
+{"at": 1798170766, "container": "postgres", "memory": 301379584, "cpuMicros": 20495699}
+{"at": 1798170766, "pcFreeMemoryKB": 2236764}
+{"at": 1798170781, "container": "app", "memory": 313970688, "cpuMicros": 30449541}
+{"at": 1798170782, "container": "log-server", "memory": 27545600, "cpuMicros": 10792420}
+{"at": 1798170782, "container": "postgres", "memory": 364335104, "cpuMicros": 21893748}
+{"at": 1798170783, "pcFreeMemoryKB": 2241548}
+{"at": 1798170798, "container": "app", "memory": 313544704, "cpuMicros": 30554130}
+{"at": 1798170798, "container": "log-server", "memory": 27639808, "cpuMicros": 10839173}
+{"at": 1798170799, "container": "postgres", "memory": 364032000, "cpuMicros": 22332781}
+{"at": 1798170799, "pcFreeMemoryKB": 2253044}
+{"at": 1798170814, "container": "app", "memory": 313536512, "cpuMicros": 30673472}
+{"at": 1798170814, "container": "log-server", "memory": 28102656, "cpuMicros": 10886682}
+{"at": 1798170815, "container": "postgres", "memory": 364253184, "cpuMicros": 22763386}
+{"at": 1798170815, "pcFreeMemoryKB": 2214992}
+{"at": 1798170830, "container": "app", "memory": 313655296, "cpuMicros": 30775633}
+{"at": 1798170831, "container": "log-server", "memory": 27545600, "cpuMicros": 10934424}
+{"at": 1798170831, "container": "postgres", "memory": 363958272, "cpuMicros": 23179380}
+{"at": 1798170832, "pcFreeMemoryKB": 2164044}
+{"at": 1798170847, "container": "app", "memory": 313806848, "cpuMicros": 31674984}
+{"at": 1798170847, "container": "log-server", "memory": 27643904, "cpuMicros": 11859709}
+{"at": 1798170847, "container": "postgres", "memory": 346816512, "cpuMicros": 24425555}
+{"at": 1798170848, "pcFreeMemoryKB": 2215456}
+{"at": 1798170863, "container": "app", "memory": 313810944, "cpuMicros": 33283626}
+{"at": 1798170863, "container": "log-server", "memory": 27570176, "cpuMicros": 13655361}
+{"at": 1798170864, "container": "postgres", "memory": 347766784, "cpuMicros": 25724577}
+{"at": 1798170864, "pcFreeMemoryKB": 2192584}
+{"at": 1798170879, "container": "app", "memory": 314220544, "cpuMicros": 34646212}
+{"at": 1798170880, "container": "log-server", "memory": 27697152, "cpuMicros": 15280288}
+{"at": 1798170880, "container": "postgres", "memory": 391315456, "cpuMicros": 27293655}
+{"at": 1798170880, "pcFreeMemoryKB": 2097228}
+{"at": 1798170896, "container": "app", "memory": 314114048, "cpuMicros": 34760029}
+{"at": 1798170896, "container": "log-server", "memory": 27648000, "cpuMicros": 15325661}
+{"at": 1798170896, "container": "postgres", "memory": 391196672, "cpuMicros": 28211474}
+{"at": 1798170897, "pcFreeMemoryKB": 2722132}
+{"at": 1798170912, "container": "app", "memory": 314105856, "cpuMicros": 34877379}
+{"at": 1798170912, "container": "log-server", "memory": 27996160, "cpuMicros": 15371272}
+{"at": 1798170913, "container": "postgres", "memory": 391438336, "cpuMicros": 28660940}
+{"at": 1798170913, "pcFreeMemoryKB": 2659480}
+{"at": 1798170928, "container": "app", "memory": 313790464, "cpuMicros": 34974910}
+{"at": 1798170929, "container": "log-server", "memory": 27676672, "cpuMicros": 15416393}
+{"at": 1798170929, "container": "postgres", "memory": 391749632, "cpuMicros": 29144861}
+{"at": 1798170929, "pcFreeMemoryKB": 2635052}
+{"at": 1798170944, "container": "app", "memory": 316047360, "cpuMicros": 35776169}
+{"at": 1798170945, "container": "log-server", "memory": 27901952, "cpuMicros": 16197891}
+{"at": 1798170945, "container": "postgres", "memory": 391385088, "cpuMicros": 29943803}
+{"at": 1798170946, "pcFreeMemoryKB": 2612012}
+{"at": 1798170961, "container": "app", "memory": 316772352, "cpuMicros": 37525629}
+{"at": 1798170961, "container": "log-server", "memory": 28065792, "cpuMicros": 17976367}
+{"at": 1798170962, "container": "postgres", "memory": 391438336, "cpuMicros": 31215508}
+{"at": 1798170962, "pcFreeMemoryKB": 2562356}
+{"at": 1798170977, "container": "app", "memory": 322158592, "cpuMicros": 39099488}
+{"at": 1798170977, "container": "log-server", "memory": 27615232, "cpuMicros": 19683618}
+{"at": 1798170978, "container": "postgres", "memory": 391450624, "cpuMicros": 32498458}
+{"at": 1798170978, "pcFreeMemoryKB": 2580184}
+{"at": 1798170993, "container": "app", "memory": 310591488, "cpuMicros": 40095911}
+{"at": 1798170994, "container": "log-server", "memory": 27721728, "cpuMicros": 20681643}
+{"at": 1798170994, "container": "postgres", "memory": 457367552, "cpuMicros": 33901617}
+{"at": 1798170994, "pcFreeMemoryKB": 2502040}
+{"at": 1798171010, "container": "app", "memory": 310329344, "cpuMicros": 40184652}
+{"at": 1798171010, "container": "log-server", "memory": 27893760, "cpuMicros": 20729354}
+{"at": 1798171011, "container": "postgres", "memory": 457068544, "cpuMicros": 34354042}
+{"at": 1798171011, "pcFreeMemoryKB": 2867680}
+{"at": 1798171031, "container": "app", "memory": 310284288, "cpuMicros": 40311865}
+{"at": 1798171031, "container": "log-server", "memory": 28106752, "cpuMicros": 24733697}
+{"at": 1798171032, "container": "postgres", "memory": 461692928, "cpuMicros": 35586133}
+{"at": 1798171032, "pcFreeMemoryKB": 2401220}
+{"at": 1798171052, "container": "app", "memory": 311123968, "cpuMicros": 40873411}
+{"at": 1798171052, "container": "log-server", "memory": 28303360, "cpuMicros": 29268151}
+{"at": 1798171053, "container": "postgres", "memory": 457125888, "cpuMicros": 36615777}
+{"at": 1798171053, "pcFreeMemoryKB": 2396228}
+{"at": 1798171073, "container": "app", "memory": 310648832, "cpuMicros": 42644831}
+{"at": 1798171073, "container": "log-server", "memory": 28073984, "cpuMicros": 35430939}
+{"at": 1798171073, "container": "postgres", "memory": 457277440, "cpuMicros": 38372573}
+{"at": 1798171074, "pcFreeMemoryKB": 2383936}
+{"at": 1798171094, "container": "app", "memory": 313528320, "cpuMicros": 44614525}
+{"at": 1798171094, "container": "log-server", "memory": 28364800, "cpuMicros": 41747802}
+{"at": 1798171094, "container": "postgres", "memory": 457289728, "cpuMicros": 40163767}
+{"at": 1798171095, "pcFreeMemoryKB": 2336948}

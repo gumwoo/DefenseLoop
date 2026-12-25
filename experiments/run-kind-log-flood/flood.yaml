@@ -1,0 +1,137 @@
+# kind에서 로그 폭주를 시험할 때만 띄우는 것. run.sh가 띄우고 지운다. 설명은 README.md에 있다.
+# DB를 따로 둔다. 앱은 로그를 형식(AWS_WAF)으로만 나눠 묶어, 진짜 로그를 읽는 앱과 함께 쓰면 가짜 로그가 진짜 사건이 된다.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: default-deny
+  namespace: flood-test
+spec:
+  podSelector: {}
+  policyTypes: [Ingress, Egress]
+---
+# 로그 수집기는 DB와 DNS로만 나간다. 시험 주소가 잘못돼도 AWS에 닿지 못한다.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: log-collector-to-postgres
+  namespace: flood-test
+spec:
+  podSelector:
+    matchLabels:
+      app: log-collector
+  policyTypes: [Egress]
+  egress:
+    - to:
+        - podSelector:
+            matchLabels:
+              app: postgres
+      ports:
+        - port: 5432
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+          podSelector:
+            matchLabels:
+              k8s-app: kube-dns
+      ports:
+        - port: 53
+          protocol: UDP
+        - port: 53
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: postgres-from-log-collector
+  namespace: flood-test
+spec:
+  podSelector:
+    matchLabels:
+      app: postgres
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app: log-collector
+      ports:
+        - port: 5432
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: postgres
+  namespace: flood-test
+spec:
+  selector:
+    app: postgres
+  ports:
+    - name: postgres
+      port: 5432
+      targetPort: postgres
+---
+# 이미지와 자원은 deploy/overlays/local/postgres.yaml과 같다. 데이터는 Pod와 함께 지워진다.
+apiVersion: v1
+kind: Pod
+metadata:
+  name: postgres
+  namespace: flood-test
+  labels:
+    app: postgres
+spec:
+  automountServiceAccountToken: false
+  securityContext:
+    runAsNonRoot: true
+    runAsUser: 999
+    runAsGroup: 999
+    fsGroup: 999
+    seccompProfile:
+      type: RuntimeDefault
+  containers:
+    - name: postgres
+      image: pgvector/pgvector:0.8.6-pg17@sha256:cf134a767f474095eeba57e0117be8e568e011a63f33fbf252f14c9b760f8e6f
+      env:
+        - name: POSTGRES_DB
+          value: defenseloop_flood
+        - name: POSTGRES_USER
+          value: defenseloop
+        - name: POSTGRES_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: flood-db
+              key: owner
+        - name: PGDATA
+          value: /var/lib/postgresql/data/pgdata
+      ports:
+        - name: postgres
+          containerPort: 5432
+      readinessProbe:
+        exec:
+          # 처음 띄울 때 잠깐 도는 임시 서버는 TCP를 열지 않는다. 그것을 준비된 것으로 보지 않게 TCP로 묻는다.
+          command: ["pg_isready", "-h", "127.0.0.1", "-U", "defenseloop", "-d", "defenseloop_flood"]
+        periodSeconds: 2
+      securityContext:
+        allowPrivilegeEscalation: false
+        readOnlyRootFilesystem: true
+        capabilities:
+          drop: ["ALL"]
+      resources:
+        requests:
+          cpu: 100m
+          memory: 256Mi
+        limits:
+          memory: 1Gi
+      volumeMounts:
+        - name: run
+          mountPath: /var/run/postgresql
+        - name: tmp
+          mountPath: /tmp
+        - name: data
+          mountPath: /var/lib/postgresql/data
+  volumes:
+    - name: run
+      emptyDir: {}
+    - name: tmp
+      emptyDir: {}
+    - name: data
+      emptyDir: {}
