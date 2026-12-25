@@ -9,6 +9,7 @@ import io.github.gumwoo.defenseloop.audit.AuditLog;
 import io.github.gumwoo.defenseloop.execution.ChangeResult;
 import io.github.gumwoo.defenseloop.execution.PolicySnapshot;
 import io.github.gumwoo.defenseloop.execution.Propagation;
+import io.github.gumwoo.defenseloop.execution.WafAdapter;
 import io.github.gumwoo.defenseloop.incident.IncidentTransitions;
 import io.github.gumwoo.defenseloop.incident.PlanApproved;
 import io.github.gumwoo.defenseloop.incident.PlanProposed;
@@ -729,18 +730,7 @@ class ResponseWorkerTest {
     void workerWithoutAnyWafLeavesTheJobs() {
         Incident incident = approved();
 
-        new ResponseWorker(
-                        queue,
-                        plans,
-                        transitions,
-                        audit,
-                        policies,
-                        planner,
-                        replays,
-                        List.of(),
-                        properties,
-                        transaction)
-                .poll();
+        workerWith(List.of(), properties).poll();
 
         assertThat(stateOf(incident)).isEqualTo("APPROVED");
         assertThat(jobs()).containsExactly(new Job("APPLY", "READY"));
@@ -1412,6 +1402,25 @@ class ResponseWorkerTest {
                         + " WAF 정책을 되돌렸는지 알 수 없음. 지금 정책 확인 필요");
     }
 
+    /** 적용한 뒤 대상 WAF가 설정에서 빠졌다. 되돌리기를 부른 적이 없으니 되돌렸는지 모른다고 적으면 안 된다. */
+    @Test
+    void rollbackThatCannotReachTheWafIsNotRecordedAsTried() {
+        Incident incident = rollingBack();
+        ResponseWorker withoutTheWaf = workerWith(List.of(), properties);
+        for (int attempt = 1; attempt <= 3; attempt++) {
+            assertThatThrownBy(withoutTheWaf::runNext).isInstanceOf(RuntimeException.class);
+            expireLeases();
+        }
+
+        runDue();
+
+        assertThat(intents(incident)).singleElement().asString().startsWith("apply:");
+        assertThat(waf.writes).containsExactly("apply");
+        assertThat(history(incident))
+                .last()
+                .isEqualTo("INCIDENT_TRANSITION MANUAL_REQUIRED 작업(ROLLBACK)을 3번 시도했지만 끝내지 못함. 바꾼 정책은 그대로 둠");
+    }
+
     @Test
     void jobThatNeverEndsDoesNotMoveAnIncidentThatNoLongerWaitsForIt() {
         Incident stopped = beforeJob("CHANGE_POLICY");
@@ -2060,8 +2069,12 @@ class ResponseWorkerTest {
     }
 
     private ResponseWorker workerWith(ResponseConfiguration.Properties settings) {
-        return new ResponseWorker(
-                queue, plans, transitions, audit, policies, planner, replays, List.of(waf), settings, transaction);
+        return workerWith(List.of(waf), settings);
+    }
+
+    private ResponseWorker workerWith(List<WafAdapter> wafs, ResponseConfiguration.Properties settings) {
+        WafTarget target = new WafTarget(plans, policies, planner, replays, wafs, settings);
+        return new ResponseWorker(queue, plans, transitions, audit, policies, target, settings, transaction);
     }
 
     private ResponseConfiguration.Properties withLease(Duration lease) {

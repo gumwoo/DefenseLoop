@@ -2,9 +2,9 @@
 
 승인된 대응을 WAF에 적용하고, 켜졌는지 확인하고, 재검증하고, 켜지지 않거나 나빠졌으면 되돌리는 규칙이다. 재검증에서 무엇을 보내고 어떻게 판정하는지는 [재검증](reverification.md)에 있다. 승인하기 전에 어느 규칙을 바꿀지 정하는 일(`PLAN`)도 이 워커가 하고, 그 규칙은 [바꿀 규칙 정하기](rule-planning.md)에 있다.
 
-- 구현은 `response` 모듈의 [`ResponseWorker`](../../services/control-plane/src/main/java/io/github/gumwoo/defenseloop/response/ResponseWorker.java)와 [`PolicyRecords`](../../services/control-plane/src/main/java/io/github/gumwoo/defenseloop/response/PolicyRecords.java), 테이블은 [`V5__policy_change.sql`](../../services/control-plane/src/main/resources/db/migration/V5__policy_change.sql)이다.
+- 구현은 `response` 모듈의 [`ResponseWorker`](../../services/control-plane/src/main/java/io/github/gumwoo/defenseloop/response/ResponseWorker.java)(쓰고 되돌리는 순서, 이어받기, 사건 전이), [`WafTarget`](../../services/control-plane/src/main/java/io/github/gumwoo/defenseloop/response/WafTarget.java)(WAF에서 무엇을 바꾸고 무엇으로 판정할지), [`PolicyRecords`](../../services/control-plane/src/main/java/io/github/gumwoo/defenseloop/response/PolicyRecords.java)(기록), 테이블은 [`V5__policy_change.sql`](../../services/control-plane/src/main/resources/db/migration/V5__policy_change.sql)이다.
 - 역할을 나눠 띄우면 이 워커는 WAF 실행기에서만 돈다. 대응안을 저장하거나 승인할 때 첫 작업을 넣는 것은 control-plane의 [`ResponseJobs`](../../services/control-plane/src/main/java/io/github/gumwoo/defenseloop/response/ResponseJobs.java)다([역할별로 나눠 띄우기](process-roles.md)).
-- 모듈을 나눈 이유는 [ADR-001](../adr/ADR-001-response-module.md), WAF를 읽고 쓰는 규칙은 [WAF 어댑터](waf-adapter.md), 작업 청구와 완료는 [작업 큐](job-queue.md), 워커가 중간에 죽거나 쓴 결과를 모를 때 이어받는 규칙은 [작업 복구](job-recovery.md)에 있다.
+- 모듈을 나눈 이유는 [ADR-001](../adr/ADR-001-response-module.md), 워커와 대상을 나눈 이유는 [ADR-012](../adr/ADR-012-response-target.md), WAF를 읽고 쓰는 규칙은 [WAF 어댑터](waf-adapter.md), 작업 청구와 완료는 [작업 큐](job-queue.md), 워커가 중간에 죽거나 쓴 결과를 모를 때 이어받는 규칙은 [작업 복구](job-recovery.md)에 있다.
 
 ## 흐름
 
