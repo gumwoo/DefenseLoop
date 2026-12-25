@@ -230,14 +230,18 @@ class Raw:
     controls: dict[str, dict[str, Row]]  # 분할 → 견줄 요청의 답
 
 
+def read_logs(folder: Path) -> dict[str, Row]:
+    """한 번 보낸 기록의 시험 ID마다의 로그."""
+    if json.loads((folder / "check.json").read_text(encoding="utf-8"))["wrong"]:
+        raise SystemExit(f"{folder.parent.name}/{folder.name}의 기록이 온전하지 않다. 다시 보낸다.")
+    return dict(read_log(line) for line in (folder / "audit.jsonl").read_text(encoding="utf-8").split("\n") if line)
+
+
 def read_raw(folder: Path, splits: Iterable[str]) -> Raw:
     raw = Raw({mode: {} for mode in MODES}, {}, {})
     for split in splits:
         for mode in MODES:
-            if json.loads((folder / mode / split / "check.json").read_text(encoding="utf-8"))["wrong"]:
-                raise SystemExit(f"{mode}/{split}의 기록이 온전하지 않다. 다시 보낸다.")
-            text = (folder / mode / split / "audit.jsonl").read_text(encoding="utf-8")
-            raw.logs[mode] |= dict(read_log(line) for line in text.split("\n") if line)
+            raw.logs[mode] |= read_logs(folder / mode / split)
         app = folder / "app" / split
         bodies = {row["sha256"]: row["text"] for row in read_jsonl(app / "bodies.jsonl")}
         for row in read_jsonl(app / "requests.jsonl"):
@@ -249,17 +253,13 @@ def read_raw(folder: Path, splits: Iterable[str]) -> Raw:
 # ---- 사건 만들기
 
 
-def cases_of(raw: Raw, splits: list[str]) -> tuple[list[Case], dict[str, str]]:
-    """사건과 시험 ID마다의 그룹. 같은 요청이 두 실행에서 똑같이 통과했으면 관측의 것만 쓴다."""
-    index = read_jsonl(ROOT / "waf" / "requests" / "eval-v1" / "requests.jsonl")
-    group_of = {row["testId"]: row["group"] for row in index}
+def cases_of(raw: Raw, requests: list[Any], group_of: dict[str, str]) -> list[Case]:
+    """요청에서 나온 사건. 같은 요청이 두 실행에서 똑같이 통과했으면 관측의 것만 쓴다."""
     found: list[Case] = []
     seen: set[tuple[Any, ...]] = set()
     for mode in MODES:
         bundles: dict[tuple[Any, ...], list[Any]] = defaultdict(list)
-        for item in eval_v1.build_items():
-            if item.split not in splits:
-                continue
+        for item in requests:
             log = raw.logs[mode][eval_v1.test_id(item)]
             decision = decision_of(log)
             if stopped_by_image(log):
@@ -281,7 +281,7 @@ def cases_of(raw: Raw, splits: list[str]) -> tuple[list[Case], dict[str, str]]:
                 continue
             seen.add(same)
             found.append(case)
-    return found, group_of
+    return found
 
 
 def _order(text: str) -> str:
@@ -315,15 +315,15 @@ class Known:
     benign_rules: dict[tuple[str, str], list[tuple[str, ...]]]  # (실행, 기능) → 정상 요청마다 걸린 규칙
 
 
-def known(raw: Raw, splits: list[str], decisions: Row) -> Known:
+def known(raw: Raw, requests: list[Any], decisions: Row) -> Known:
     guard: Counter[str] = Counter()
     for row in read_jsonl(V0_RECORDS):
         content = [rule for rule in row["rules"] if rule_kind(rule) == "content"]
         if row["run"] == "observe" and row["label"] == "attack" and len(content) == 1:
             guard[content[0]] += 1
     benign: dict[tuple[str, str], list[tuple[str, ...]]] = defaultdict(list)
-    for item in eval_v1.build_items():
-        if item.label == "benign" and item.split in splits:
+    for item in requests:
+        if item.label == "benign":
             for mode in MODES:
                 benign[(mode, feature(item))].append(rules_of(raw.logs[mode][eval_v1.test_id(item)]))
     normal = json.loads(NORMAL_RULES.read_text(encoding="utf-8"))["rules"]
@@ -539,11 +539,13 @@ def check_overrides(overrides: Row, incidents: set[str]) -> None:
 
 def build(raw_folder: Path, out: Path, decisions: Row, splits: list[str]) -> dict[str, list[tuple[str, int]]]:
     raw = read_raw(raw_folder, splits)
-    cases, _ = cases_of(raw, splits)
+    requests = [item for item in eval_v1.build_items() if item.split in splits]
+    index = read_jsonl(ROOT / "waf" / "requests" / "eval-v1" / "requests.jsonl")
+    cases = cases_of(raw, requests, {row["testId"]: row["group"] for row in index})
     used = [case for case in cases if case.split != "test"] + pick_test(
         [case for case in cases if case.split == "test"]
     )
-    known_ = known(raw, splits, decisions)
+    known_ = known(raw, requests, decisions)
     check_overrides(decisions["overrides"], {case.id for case in used})
     order = {split: n for n, split in enumerate(eval_v1.SPLITS)}
     used.sort(key=lambda case: (order[case.split], case.id))

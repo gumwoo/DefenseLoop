@@ -8,14 +8,17 @@ import java.nio.file.Path;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import org.junit.jupiter.api.Test;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
+import tools.jackson.databind.node.ObjectNode;
 
 /**
- * 평가 정답 세트의 근거가, 이 서버가 같은 로그로 사건에 붙이는 근거와 같은지 본다. 근거는 eval/build_golden.py가 만든다.
+ * 평가 정답 세트와 학습 레코드의 근거가, 이 서버가 같은 로그로 사건에 붙이는 근거와 같은지 본다. 근거는 eval/build_golden.py가 만든다.
  *
  * <p>정답 세트에는 고정 테스트가 들어 있으므로 실패해도 어느 근거인지만 알리고 내용은 보이지 않는다.
  */
@@ -23,6 +26,8 @@ class GoldenEvidenceTest {
 
     private static final Path EVIDENCE = Path.of("../../eval/golden-v1/main/evidence.jsonl");
     private static final Path RECORDS = Path.of("../../experiments/run-eval-v1-local/results");
+    private static final Path TRAINING = Path.of("../../training/s1-v1/records.jsonl");
+    private static final Path TRAINING_RECORDS = Path.of("../../experiments/run-train-v1-local/results");
     private static final JsonMapper JSON = JsonMapper.builder().build();
 
     @Test
@@ -47,6 +52,41 @@ class GoldenEvidenceTest {
         }
 
         assertThat(different).as("서버가 만드는 근거와 다른 것").isEmpty();
+    }
+
+    /** 학습 레코드는 시각만 바꿔 적는다. 나머지는 서버가 붙이는 것과 같아야 한다. */
+    @Test
+    void trainingInputIsWhatTheServerWouldAttach() throws IOException {
+        Set<JsonNode> expected = new HashSet<>();
+        CorazaAuditLogParser parser = new CorazaAuditLogParser();
+        for (String run : List.of("observe", "block")) {
+            for (Path folder : List.of(
+                    RECORDS.resolve(run).resolve("train"),
+                    TRAINING_RECORDS.resolve(run).resolve("train-v1"))) {
+                for (String line : Files.readAllLines(folder.resolve("audit.jsonl"))) {
+                    expected.add(withoutTime(content(parser.parse(line).orElseThrow())));
+                }
+            }
+        }
+
+        List<String> different = new ArrayList<>();
+        List<String> records = Files.readAllLines(TRAINING);
+        for (String line : records) {
+            JsonNode request = JSON.readTree(line).get("request");
+            for (JsonNode item : request.get("evidence")) {
+                if (!expected.contains(
+                        withoutTime(JSON.readTree(item.get("content").asString())))) {
+                    different.add(request.get("incidentId").asString());
+                }
+            }
+        }
+
+        assertThat(records).isNotEmpty();
+        assertThat(different).as("서버가 만드는 근거와 다른 학습 입력").isEmpty();
+    }
+
+    private static JsonNode withoutTime(JsonNode content) {
+        return ((ObjectNode) content).without("occurredAt");
     }
 
     /** detection의 WafIncidents가 근거로 적는 값. */

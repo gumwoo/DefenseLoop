@@ -95,7 +95,7 @@ tasks.withType<Test> {
     environment("DEFENSELOOP_DETECTION_ENABLED", "false")
     environment("DEFENSELOOP_ANALYSIS_RULES_ENABLED", "false")
     environment("DEFENSELOOP_ANALYSIS_AGENT_URL", "false") // 주소 대신 false면 꺼진다.
-    // 설계 문서의 표, 계약 예시, 비밀번호 생성 스크립트, 콘솔 API 문서, 로컬 Coraza 설정, 통신 시험용 서비스, 허용 템플릿, 측정 기록, 평가 정답 세트를 쓰는 테스트가 있다. 그 파일만 바뀌어도 다시 돌린다.
+    // 설계 문서의 표, 계약 예시, 비밀번호 생성 스크립트, 콘솔 API 문서, 로컬 Coraza 설정, 통신 시험용 서비스, 허용 템플릿, 측정 기록, 평가 정답 세트, 학습 레코드를 쓰는 테스트가 있다. 그 파일만 바뀌어도 다시 돌린다.
     inputs.dir("../../docs/design")
     inputs.dir("../../contracts")
     inputs.file("../../scripts/console-login.py")
@@ -109,5 +109,7 @@ tasks.withType<Test> {
     inputs.file("../../experiments/probe-aws-waf-request-set/results-v1/block/env.json")
     inputs.file("../../infra/terraform/mini-stack/request-form-rules.json")
     inputs.dir("../../experiments/run-eval-v1-local/results")
+    inputs.dir("../../experiments/run-train-v1-local/results")
     inputs.dir("../../eval/golden-v1")
+    inputs.dir("../../training/s1-v1")
 }

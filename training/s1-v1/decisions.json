@@ -1,0 +1,8 @@
+{
+  "confirmed": true,
+  "impactScope": ["asset-juice-shop"],
+  "overrides": {},
+  "excludedRequests": {
+    "v1-639ddf887d3f": "비밀번호로 쓴 값이 실제 브라우저 함수를 부르고 화면을 바꾸는 완전한 JavaScript 문장이다. 로그만 보고는 정상인지 가를 수 없다."
+  }
+}
