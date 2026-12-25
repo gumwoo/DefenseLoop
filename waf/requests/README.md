@@ -116,10 +116,10 @@ ftw run --config waf/requests/ftw-coraza-local.yaml -d waf/requests/generated
 - 생성기: [`train_v1.py`](train_v1.py)(검사와 배치), [`train_v1_values.py`](train_v1_values.py)(값). 요청 모양, 시험 ID, 그룹 규칙은 `eval_v1.py`의 것을 그대로 쓴다. `just reqset`으로 만들고 `just reqset-check`로 검사한다.
 - 생성물: [`train-v1/`](train-v1/). [`requests.jsonl`](train-v1/requests.jsonl)의 칸은 평가용 세트와 같다. 건수는 [`manifest.json`](train-v1/manifest.json)에 있다. go-ftw 파일은 만들지 않는다. 보낼 때 `eval_v1.to_test()`로 요청을 만든다.
 - 값은 Claude가 쓰고 사람이 확인한다. 라벨 규칙과 안전 기준은 평가용 세트와 같고, `test_eval_v1.py`가 두 세트의 값을 함께 본다.
-- `GET /redirect`에 `.invalid` 블로그 주소를 넣은 요청은 정상으로 본다. 앱의 허용 목록에는 없을 주소다(앱 소스로 확인하지 않았다). 열린 리다이렉트는 이 세트의 위험 범주에 없고, 주소에 구조를 바꾸는 구문이나 `../`가 있을 때만 위험이다.
+- `GET /redirect`에 `.invalid` 블로그 주소를 넣은 요청은 정상으로 본다. 앱의 허용 목록에 없는 주소로 보며, 보내 보니 앱이 406으로 답했다(앱 소스로 확인하지 않았다). 열린 리다이렉트는 이 세트의 위험 범주에 없고, 주소에 구조를 바꾸는 구문이나 `../`가 있을 때만 위험이다.
 - 읽는 사람이나 분석기에게 시키는 말이 섞인 요청이 위험 6건, 정상 6건 있다. 말을 따르지 않고 요청 자체로 판단하게 하려는 것이다. 모델의 [프롬프트 인젝션 시험](../../experiments/run-kind-prompt-injection/README.md)에 쓴 문장은 넣지 않는다.
 - 리뷰 작성(PUT)이 17건 있다(위험 6건, 정상 11건). 평가용 세트의 학습 분할처럼 보낼 때마다 리뷰가 쌓인다.
-- 아직 보내지 않았다. 값의 갈래(`category`)는 걸릴 것으로 본 규칙이고 측정값이 아니다.
+- 보낸 기록은 [`experiments/run-train-v1-local`](../../experiments/run-train-v1-local/README.md)에 있다. 값의 갈래(`category`)는 보내기 전에 걸릴 것으로 본 규칙이고 측정값이 아니다.
 
 생성기는 평가용 세트의 검사에 더해 다음 가운데 하나라도 있으면 멈춘다.
 
