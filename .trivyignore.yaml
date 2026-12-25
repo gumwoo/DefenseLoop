@@ -16,3 +16,7 @@ misconfigurations:
     paths:
       - "infra/terraform/mini-stack/app.tf"
     statement: NAT Gateway 없이 인스턴스가 패키지·컨테이너 이미지·SSM에 닿도록 443 송신만 연다. 수신은 ALB 보안 그룹에서 오는 3000번만 허용한다.
+  - id: KSV-0056
+    paths:
+      - "deploy/base/network-policy-executor/permissions.yaml"
+    statement: 네트워크 정책을 고치는 것이 이 실행기의 일이다. 이름을 정한 정책 둘의 get과 patch만 주고 만들거나 지우지는 못한다. 같은 파일의 승인 정책이 들어오는 규칙 말고 다른 변경을 거절하게 했다.
