@@ -15,6 +15,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.TreeSet;
+import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 import tools.jackson.databind.JsonNode;
@@ -136,6 +137,29 @@ class RulePlannerTest {
                 .isEqualTo(new Plan.NoChange("사건의 요청에 걸린 규칙 가운데 지금 차단인 것이 없음"));
     }
 
+    /** 정상 요청에도 걸리는 규칙이지만 공격 하나를 혼자 막고 있다. 함께 걸린 규칙이 관측이면 막는 것은 여전히 그 규칙뿐이다. */
+    @Test
+    void ruleThatAloneStopsAnAttackIsNotLowered() {
+        Plan refused = new Plan.NoChange("막은 규칙만 막던 시험 공격 1건이 통과하게 되어 관측으로 내리지 않음");
+        List<Set<String>> attacks = List.of(Set.of("942100", "942270"), Set.of("941100"), NOTHING);
+
+        assertThat(count(Set.of("942100", "942270"), attacks, stopped("942100")))
+                .isEqualTo(change(Action.COUNT, Set.of("942100"), NOTHING));
+        assertThat(count(Set.of("942100"), attacks, stopped("942100"))).isEqualTo(refused);
+    }
+
+    /** 하나씩 보면 서로가 막아 주지만 함께 내리면 아무것도 막지 않는다. */
+    @Test
+    void rulesThatTogetherStopAnAttackAreNotLoweredTogether() {
+        Set<String> blocked = Set.of("911100", "942100");
+        List<Set<String>> attacks = List.of(blocked);
+
+        assertThat(count(blocked, attacks, stopped("942100")))
+                .isEqualTo(change(Action.COUNT, Set.of("942100"), NOTHING));
+        assertThat(count(blocked, attacks, stopped("942100", "911100")))
+                .isEqualTo(new Plan.NoChange("막은 규칙만 막던 시험 공격 1건이 통과하게 되어 관측으로 내리지 않음"));
+    }
+
     // ---- 측정 기록과 대조
 
     /**
@@ -173,6 +197,38 @@ class RulePlannerTest {
         });
     }
 
+    /** 정상 요청에 걸린 규칙을 하나씩 내려 본다. 측정에서 나온 규칙이 모두 차단인 정책이다. */
+    @Test
+    void measuredAttacksDecideWhichRulesOfNormalRequestsCanBeLowered() throws IOException {
+        assertThat(loweredOneByOne("coraza-crs-normal-request-rules.json"))
+                .isEqualTo(Map.of("911100", 2, "930120", 0, "932160", 0, "942100", 6));
+        assertThat(loweredOneByOne("aws-managed-normal-request-rules.json"))
+                .isEqualTo(Map.of("UNIXShellCommandsVariables_BODY", 3, "UNIXShellCommandsVariables_QUERYSTRING", 5));
+    }
+
+    /** @return 규칙마다 풀려나는 공격 수. 내릴 수 있으면 0 */
+    private static Map<String, Integer> loweredOneByOne(String file) throws IOException {
+        Set<String> normal = normalRules(file);
+        List<Set<String>> attacks = attackRules(file);
+        Set<String> blocked = new TreeSet<>(normal);
+        attacks.forEach(blocked::addAll);
+        Map<String, Integer> released = new TreeMap<>();
+        for (String rule : normal) {
+            Plan plan = RulePlanner.choose(Action.COUNT, List.of(stopped(rule)), blocked, normal, attacks, any -> true);
+            released.put(
+                    rule,
+                    switch (plan) {
+                        case Plan.Change found -> {
+                            assertThat(found.change().ruleIds()).containsExactly(rule);
+                            yield 0;
+                        }
+                        case Plan.NoChange none ->
+                            Integer.parseInt(none.reason().replaceAll("\\D", ""));
+                    });
+        }
+        return released;
+    }
+
     /** 같은 요청 세트를 미니 스택의 AWS WAF에 보내 잰 기록. 로그가 남지 않은 요청 3건은 규칙 목록이 없어 뺀다. */
     @Test
     void measuredAwsRequestsLeadToRulesThatNormalRequestsDoNotHit() throws IOException {
@@ -182,7 +238,7 @@ class RulePlannerTest {
         for (JsonNode request : measured("probe-aws-waf-request-set", "observe")) {
             if (request.has("rules")) {
                 Plan plan = RulePlanner.choose(
-                        Action.BLOCK, List.of(passed(rules(request))), NOTHING, normal, rule -> true);
+                        Action.BLOCK, List.of(passed(rules(request))), NOTHING, normal, List.of(), rule -> true);
                 String outcome = plan instanceof Plan.NoChange none ? none.reason() : "바꿀 규칙이 있음";
                 (request.get("label").asString().equals("attack") ? attacks : others).merge(outcome, 1, Integer::sum);
             }
@@ -205,6 +261,14 @@ class RulePlannerTest {
         return Set.copyOf(JSON.readTree(Files.readString(Path.of("../../policies/" + file)))
                 .get("rules")
                 .propertyNames());
+    }
+
+    private static List<Set<String>> attackRules(String file) throws IOException {
+        return JSON.readTree(Files.readString(Path.of("../../policies/" + file)))
+                .get("attacks")
+                .valueStream()
+                .map(attack -> attack.valueStream().map(JsonNode::asString).collect(Collectors.toSet()))
+                .toList();
     }
 
     private static Set<String> rulesBlockedInTheExperiment() throws IOException {
@@ -255,12 +319,17 @@ class RulePlannerTest {
         return choose(Action.COUNT, blocked, NORMAL, requests);
     }
 
+    private static Plan count(Set<String> blocked, List<Set<String>> attacks, Request... requests) {
+        return RulePlanner.choose(Action.COUNT, List.of(requests), blocked, NORMAL, attacks, rule -> true);
+    }
+
     private static Plan choose(Action action, Set<String> blocked, Set<String> normal, Request... requests) {
         return RulePlanner.choose(
                 action,
                 Stream.of(requests).toList(),
                 blocked,
                 normal,
+                List.of(),
                 rule -> !rule.startsWith("980") && !rule.startsWith("200"));
     }
 
