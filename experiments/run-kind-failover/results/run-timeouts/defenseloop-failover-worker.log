@@ -1,0 +1,217 @@
+2026-12-25T08:31:14.059272371Z 
+2026-12-25T08:31:14.059326165Z   .   ____          _            __ _ _
+2026-12-25T08:31:14.059331580Z  /\\ / ___'_ __ _ _(_)_ __  __ _ \ \ \ \
+2026-12-25T08:31:14.059333009Z ( ( )\___ | '_ | '_| | '_ \/ _` | \ \ \ \
+2026-12-25T08:31:14.059334306Z  \\/  ___)| |_)| | | | | || (_| |  ) ) ) )
+2026-12-25T08:31:14.059335542Z   '  |____| .__|_| |_|_| |_\__, | / / / /
+2026-12-25T08:31:14.059336665Z  =========|_|==============|___/=/_/_/_/
+2026-12-25T08:31:14.059337838Z 
+2026-12-25T08:31:14.059573029Z  :: Spring Boot ::                (v4.2.1)
+2026-12-25T08:31:14.059579610Z 
+2026-12-25T08:31:14.103460168Z 2026-12-25T08:31:14.099Z  INFO 1 --- [control-plane] [           main] i.g.g.d.ControlPlaneApplication          : Starting ControlPlaneApplication v0.0.1-SNAPSHOT using Java 21.0.13.1 with PID 1 (/app/control-plane.jar started by ? in /app)
+2026-12-25T08:31:14.104771982Z 2026-12-25T08:31:14.104Z  INFO 1 --- [control-plane] [           main] i.g.g.d.ControlPlaneApplication          : The following 2 profiles are active: "waf-executor", "failover"
+2026-12-25T08:31:15.220915682Z 2026-12-25T08:31:15.220Z  INFO 1 --- [control-plane] [           main] o.s.boot.tomcat.TomcatWebServer          : Tomcat initialized with port 8080 (http)
+2026-12-25T08:31:15.230827817Z 2026-12-25T08:31:15.230Z  INFO 1 --- [control-plane] [           main] o.apache.catalina.core.StandardService   : Starting service [Tomcat]
+2026-12-25T08:31:15.230970261Z 2026-12-25T08:31:15.230Z  INFO 1 --- [control-plane] [           main] o.apache.catalina.core.StandardEngine    : Starting Servlet engine: [Apache Tomcat/11.0.30]
+2026-12-25T08:31:15.256356387Z 2026-12-25T08:31:15.255Z  INFO 1 --- [control-plane] [           main] b.w.c.s.WebApplicationContextInitializer : Root WebApplicationContext: initialization completed in 1120 ms
+2026-12-25T08:31:15.539579770Z 2026-12-25T08:31:15.538Z  INFO 1 --- [control-plane] [           main] com.zaxxer.hikari.HikariDataSource       : HikariPool-1 - Starting...
+2026-12-25T08:31:15.695536098Z 2026-12-25T08:31:15.695Z  INFO 1 --- [control-plane] [           main] com.zaxxer.hikari.pool.HikariPool        : HikariPool-1 - Added connection org.postgresql.jdbc.PgConnection@106cd9c8
+2026-12-25T08:31:15.696624080Z 2026-12-25T08:31:15.696Z  INFO 1 --- [control-plane] [           main] com.zaxxer.hikari.HikariDataSource       : HikariPool-1 - Start completed.
+2026-12-25T08:31:15.722032722Z 2026-12-25T08:31:15.721Z  INFO 1 --- [control-plane] [           main] org.flywaydb.core.FlywayExecutor         : Database: jdbc:postgresql://postgres:5432/defenseloop?socketTimeout=30 (PostgreSQL 17.11)
+2026-12-25T08:31:15.800833565Z 2026-12-25T08:31:15.800Z  INFO 1 --- [control-plane] [           main] org.flywaydb.core.FlywayExecutor         : Database: jdbc:postgresql://postgres:5432/defenseloop?socketTimeout=30 (PostgreSQL 17.11)
+2026-12-25T08:31:15.817333272Z 2026-12-25T08:31:15.816Z  INFO 1 --- [control-plane] [           main] o.f.core.internal.command.DbValidate     : Successfully validated 15 migrations (execution time 00:00.009s)
+2026-12-25T08:31:16.352735328Z 2026-12-25T08:31:16.352Z  INFO 1 --- [control-plane] [           main] itializeUserDetailsBeanManagerConfigurer : Global AuthenticationManager configured with UserDetailsService bean with name accounts
+2026-12-25T08:31:16.809889004Z 2026-12-25T08:31:16.809Z  INFO 1 --- [control-plane] [           main] o.s.b.a.e.web.EndpointLinksResolver      : Exposing 2 endpoints beneath base path '/actuator'
+2026-12-25T08:31:16.866428860Z 2026-12-25T08:31:16.866Z  INFO 1 --- [control-plane] [           main] o.s.boot.tomcat.TomcatWebServer          : Tomcat started on port 8080 (http) with context path '/'
+2026-12-25T08:31:16.880996633Z 2026-12-25T08:31:16.880Z  INFO 1 --- [control-plane] [           main] i.g.g.d.ControlPlaneApplication          : Started ControlPlaneApplication in 3.176 seconds (process running for 3.429)
+2026-12-25T08:31:18.166118138Z 2026-12-25T08:31:18.165Z  INFO 1 --- [control-plane] [nio-8080-exec-1] o.a.c.c.C.[Tomcat].[localhost].[/]       : Initializing Spring DispatcherServlet 'dispatcherServlet'
+2026-12-25T08:31:18.166527527Z 2026-12-25T08:31:18.165Z  INFO 1 --- [control-plane] [nio-8080-exec-1] o.s.web.servlet.DispatcherServlet        : Initializing Servlet 'dispatcherServlet'
+2026-12-25T08:31:18.167740842Z 2026-12-25T08:31:18.167Z  INFO 1 --- [control-plane] [nio-8080-exec-1] o.s.web.servlet.DispatcherServlet        : Completed initialization in 1 ms
+2026-12-25T08:33:01.211815190Z 2026-12-25T08:33:01.211Z  WARN 1 --- [control-plane] [  job-heartbeat] com.zaxxer.hikari.pool.PoolBase          : HikariPool-1 - Failed to validate connection org.postgresql.jdbc.PgConnection@44490318 (This connection has been closed.). Possibly consider using a shorter maxLifetime value.
+2026-12-25T08:33:01.526930734Z 2026-12-25T08:33:01.526Z  WARN 1 --- [control-plane] [l-1:housekeeper] com.zaxxer.hikari.pool.PoolBase          : HikariPool-1 - Failed to validate connection org.postgresql.jdbc.PgConnection@30f2dad5 (This connection has been closed.). Possibly consider using a shorter maxLifetime value.
+2026-12-25T08:33:06.216906769Z 2026-12-25T08:33:06.216Z  WARN 1 --- [control-plane] [  job-heartbeat] com.zaxxer.hikari.pool.PoolBase          : HikariPool-1 - Failed to validate connection org.postgresql.jdbc.PgConnection@755b4654 (This connection has been closed.). Possibly consider using a shorter maxLifetime value.
+2026-12-25T08:33:06.533824612Z 2026-12-25T08:33:06.532Z  WARN 1 --- [control-plane] [l-1:housekeeper] com.zaxxer.hikari.pool.PoolBase          : HikariPool-1 - Failed to validate connection org.postgresql.jdbc.PgConnection@3e3532bb (This connection has been closed.). Possibly consider using a shorter maxLifetime value.
+2026-12-25T08:33:11.224040930Z 2026-12-25T08:33:11.222Z  WARN 1 --- [control-plane] [  job-heartbeat] com.zaxxer.hikari.pool.PoolBase          : HikariPool-1 - Failed to validate connection org.postgresql.jdbc.PgConnection@7986ca24 (This connection has been closed.). Possibly consider using a shorter maxLifetime value.
+2026-12-25T08:33:11.539934307Z 2026-12-25T08:33:11.539Z  WARN 1 --- [control-plane] [l-1:housekeeper] com.zaxxer.hikari.pool.PoolBase          : HikariPool-1 - Failed to validate connection org.postgresql.jdbc.PgConnection@3a0ab1a5 (This connection has been closed.). Possibly consider using a shorter maxLifetime value.
+2026-12-25T08:33:16.230018020Z 2026-12-25T08:33:16.229Z  WARN 1 --- [control-plane] [  job-heartbeat] com.zaxxer.hikari.pool.PoolBase          : HikariPool-1 - Failed to validate connection org.postgresql.jdbc.PgConnection@494d79e7 (This connection has been closed.). Possibly consider using a shorter maxLifetime value.
+2026-12-25T08:33:16.449926036Z 2026-12-25T08:33:16.445Z  WARN 1 --- [control-plane] [   scheduling-1] com.zaxxer.hikari.pool.ProxyConnection   : HikariPool-1 - Connection org.postgresql.jdbc.PgConnection@106cd9c8 marked as broken because of SQLSTATE(08006), ErrorCode(0)
+2026-12-25T08:33:16.449955154Z 
+2026-12-25T08:33:16.449958414Z org.postgresql.util.PSQLException: An I/O error occurred while sending to the backend.
+2026-12-25T08:33:16.449960368Z 	at org.postgresql.core.v3.QueryExecutorImpl.execute(QueryExecutorImpl.java:495) ~[postgresql-42.7.15.jar:42.7.15]
+2026-12-25T08:33:16.449961753Z 	at org.postgresql.jdbc.PgStatement.executeInternal(PgStatement.java:533) ~[postgresql-42.7.15.jar:42.7.15]
+2026-12-25T08:33:16.449963025Z 	at org.postgresql.jdbc.PgStatement.execute(PgStatement.java:449) ~[postgresql-42.7.15.jar:42.7.15]
+2026-12-25T08:33:16.449964159Z 	at org.postgresql.jdbc.PgPreparedStatement.executeWithFlags(PgPreparedStatement.java:197) ~[postgresql-42.7.15.jar:42.7.15]
+2026-12-25T08:33:16.449965543Z 	at org.postgresql.jdbc.PgPreparedStatement.executeQuery(PgPreparedStatement.java:140) ~[postgresql-42.7.15.jar:42.7.15]
+2026-12-25T08:33:16.449978538Z 	at com.zaxxer.hikari.pool.ProxyPreparedStatement.executeQuery(ProxyPreparedStatement.java:52) ~[HikariCP-7.1.0.jar:na]
+2026-12-25T08:33:16.449979388Z 	at com.zaxxer.hikari.pool.HikariProxyPreparedStatement.executeQuery(HikariProxyPreparedStatement.java) ~[HikariCP-7.1.0.jar:na]
+2026-12-25T08:33:16.449980103Z 	at org.springframework.jdbc.core.JdbcTemplate.lambda$query$0(JdbcTemplate.java:727) ~[spring-jdbc-7.1.1.jar:7.1.1]
+2026-12-25T08:33:16.449980768Z 	at org.springframework.jdbc.core.JdbcTemplate.execute(JdbcTemplate.java:659) ~[spring-jdbc-7.1.1.jar:7.1.1]
+2026-12-25T08:33:16.449981448Z 	at org.springframework.jdbc.core.JdbcTemplate.query(JdbcTemplate.java:721) ~[spring-jdbc-7.1.1.jar:7.1.1]
+2026-12-25T08:33:16.449982113Z 	at org.springframework.jdbc.core.JdbcTemplate.query(JdbcTemplate.java:741) ~[spring-jdbc-7.1.1.jar:7.1.1]
+2026-12-25T08:33:16.449982780Z 	at org.springframework.jdbc.core.JdbcTemplate.query(JdbcTemplate.java:793) ~[spring-jdbc-7.1.1.jar:7.1.1]
+2026-12-25T08:33:16.449985084Z 	at org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate.query(NamedParameterJdbcTemplate.java:214) ~[spring-jdbc-7.1.1.jar:7.1.1]
+2026-12-25T08:33:16.449987076Z 	at org.springframework.jdbc.core.simple.DefaultJdbcClient$DefaultStatementSpec$NamedParamMappedQuerySpec.list(DefaultJdbcClient.java:643) ~[spring-jdbc-7.1.1.jar:7.1.1]
+2026-12-25T08:33:16.449987798Z 	at org.springframework.jdbc.core.simple.JdbcClient$MappedQuerySpec.single(JdbcClient.java:745) ~[spring-jdbc-7.1.1.jar:7.1.1]
+2026-12-25T08:33:16.449988484Z 	at io.github.gumwoo.defenseloop.response.PolicyRecords.add(PolicyRecords.java:154) ~[control-plane.jar:0.0.1-SNAPSHOT]
+2026-12-25T08:33:16.449989181Z 	at java.base/jdk.internal.reflect.DirectMethodHandleAccessor.invoke(Unknown Source) ~[na:na]
+2026-12-25T08:33:16.449990434Z 	at java.base/java.lang.reflect.Method.invoke(Unknown Source) ~[na:na]
+2026-12-25T08:33:16.449991156Z 	at org.springframework.aop.support.AopUtils.invokeJoinpointUsingReflection(AopUtils.java:352) ~[spring-aop-7.1.1.jar:7.1.1]
+2026-12-25T08:33:16.449991950Z 	at org.springframework.aop.framework.ReflectiveMethodInvocation.invokeJoinpoint(ReflectiveMethodInvocation.java:179) ~[spring-aop-7.1.1.jar:7.1.1]
+2026-12-25T08:33:16.449993594Z 	at org.springframework.aop.framework.ReflectiveMethodInvocation.proceed(ReflectiveMethodInvocation.java:147) ~[spring-aop-7.1.1.jar:7.1.1]
+2026-12-25T08:33:16.449994344Z 	at org.springframework.dao.support.PersistenceExceptionTranslationInterceptor.invoke(PersistenceExceptionTranslationInterceptor.java:124) ~[spring-tx-7.1.1.jar:7.1.1]
+2026-12-25T08:33:16.449995072Z 	at org.springframework.aop.framework.ReflectiveMethodInvocation.proceed(ReflectiveMethodInvocation.java:168) ~[spring-aop-7.1.1.jar:7.1.1]
+2026-12-25T08:33:16.449995756Z 	at org.springframework.aop.framework.CglibAopProxy$DynamicAdvisedInterceptor.intercept(CglibAopProxy.java:727) ~[spring-aop-7.1.1.jar:7.1.1]
+2026-12-25T08:33:16.449996455Z 	at io.github.gumwoo.defenseloop.response.PolicyRecords$$SpringCGLIB$$0.add(<generated>) ~[control-plane.jar:0.0.1-SNAPSHOT]
+2026-12-25T08:33:16.449997135Z 	at io.github.gumwoo.defenseloop.response.ResponseWorker.lambda$finishWrite$13(ResponseWorker.java:468) ~[control-plane.jar:0.0.1-SNAPSHOT]
+2026-12-25T08:33:16.449997838Z 	at org.springframework.transaction.support.TransactionOperations.lambda$executeWithoutResult$0(TransactionOperations.java:57) ~[spring-tx-7.1.1.jar:7.1.1]
+2026-12-25T08:33:16.449998504Z 	at org.springframework.transaction.support.TransactionTemplate.execute(TransactionTemplate.java:126) ~[spring-tx-7.1.1.jar:7.1.1]
+2026-12-25T08:33:16.449999169Z 	at org.springframework.transaction.support.TransactionOperations.executeWithoutResult(TransactionOperations.java:56) ~[spring-tx-7.1.1.jar:7.1.1]
+2026-12-25T08:33:16.450022518Z 	at io.github.gumwoo.defenseloop.response.ResponseWorker.finishWrite(ResponseWorker.java:464) ~[control-plane.jar:0.0.1-SNAPSHOT]
+2026-12-25T08:33:16.450023629Z 	at io.github.gumwoo.defenseloop.response.ResponseWorker.startConfirming(ResponseWorker.java:449) ~[control-plane.jar:0.0.1-SNAPSHOT]
+2026-12-25T08:33:16.450024342Z 	at io.github.gumwoo.defenseloop.response.ResponseWorker.changePolicy(ResponseWorker.java:325) ~[control-plane.jar:0.0.1-SNAPSHOT]
+2026-12-25T08:33:16.450025141Z 	at io.github.gumwoo.defenseloop.response.ResponseWorker.runNext(ResponseWorker.java:150) ~[control-plane.jar:0.0.1-SNAPSHOT]
+2026-12-25T08:33:16.450025889Z 	at io.github.gumwoo.defenseloop.response.ResponseWorker.poll(ResponseWorker.java:133) ~[control-plane.jar:0.0.1-SNAPSHOT]
+2026-12-25T08:33:16.450026592Z 	at java.base/jdk.internal.reflect.DirectMethodHandleAccessor.invoke(Unknown Source) ~[na:na]
+2026-12-25T08:33:16.450027300Z 	at java.base/java.lang.reflect.Method.invoke(Unknown Source) ~[na:na]
+2026-12-25T08:33:16.450028019Z 	at org.springframework.scheduling.support.ScheduledMethodRunnable.runInternal(ScheduledMethodRunnable.java:117) ~[spring-context-7.1.1.jar:7.1.1]
+2026-12-25T08:33:16.450028710Z 	at org.springframework.scheduling.support.ScheduledMethodRunnable.lambda$run$1(ScheduledMethodRunnable.java:111) ~[spring-context-7.1.1.jar:7.1.1]
+2026-12-25T08:33:16.450029437Z 	at io.micrometer.observation.Observation.observe(Observation.java:570) ~[micrometer-observation-1.18.1.jar:1.18.1]
+2026-12-25T08:33:16.450030121Z 	at org.springframework.scheduling.support.ScheduledMethodRunnable.run(ScheduledMethodRunnable.java:111) ~[spring-context-7.1.1.jar:7.1.1]
+2026-12-25T08:33:16.450031051Z 	at org.springframework.scheduling.config.Task$OutcomeTrackingRunnable.run(Task.java:77) ~[spring-context-7.1.1.jar:7.1.1]
+2026-12-25T08:33:16.450031722Z 	at org.springframework.scheduling.support.DelegatingErrorHandlingRunnable.run(DelegatingErrorHandlingRunnable.java:43) ~[spring-context-7.1.1.jar:7.1.1]
+2026-12-25T08:33:16.450032462Z 	at java.base/java.util.concurrent.Executors$RunnableAdapter.call(Unknown Source) ~[na:na]
+2026-12-25T08:33:16.450033162Z 	at java.base/java.util.concurrent.FutureTask.runAndReset(Unknown Source) ~[na:na]
+2026-12-25T08:33:16.450033893Z 	at java.base/java.util.concurrent.ScheduledThreadPoolExecutor$ScheduledFutureTask.run(Unknown Source) ~[na:na]
+2026-12-25T08:33:16.450034596Z 	at java.base/java.util.concurrent.ThreadPoolExecutor.runWorker(Unknown Source) ~[na:na]
+2026-12-25T08:33:16.450035289Z 	at java.base/java.util.concurrent.ThreadPoolExecutor$Worker.run(Unknown Source) ~[na:na]
+2026-12-25T08:33:16.450036587Z 	at java.base/java.lang.Thread.run(Unknown Source) ~[na:na]
+2026-12-25T08:33:16.450037288Z Caused by: java.net.SocketTimeoutException: Read timed out
+2026-12-25T08:33:16.450038013Z 	at java.base/sun.nio.ch.NioSocketImpl.timedRead(Unknown Source) ~[na:na]
+2026-12-25T08:33:16.450038710Z 	at java.base/sun.nio.ch.NioSocketImpl.implRead(Unknown Source) ~[na:na]
+2026-12-25T08:33:16.450039397Z 	at java.base/sun.nio.ch.NioSocketImpl.read(Unknown Source) ~[na:na]
+2026-12-25T08:33:16.450040077Z 	at java.base/sun.nio.ch.NioSocketImpl$1.read(Unknown Source) ~[na:na]
+2026-12-25T08:33:16.450040732Z 	at java.base/java.net.Socket$SocketInputStream.read(Unknown Source) ~[na:na]
+2026-12-25T08:33:16.450041429Z 	at org.postgresql.core.VisibleBufferedInputStream.readMore(VisibleBufferedInputStream.java:192) ~[postgresql-42.7.15.jar:42.7.15]
+2026-12-25T08:33:16.450042138Z 	at org.postgresql.core.VisibleBufferedInputStream.ensureBytes(VisibleBufferedInputStream.java:159) ~[postgresql-42.7.15.jar:42.7.15]
+2026-12-25T08:33:16.450042842Z 	at org.postgresql.core.VisibleBufferedInputStream.ensureBytes(VisibleBufferedInputStream.java:144) ~[postgresql-42.7.15.jar:42.7.15]
+2026-12-25T08:33:16.450045116Z 	at org.postgresql.core.VisibleBufferedInputStream.read(VisibleBufferedInputStream.java:76) ~[postgresql-42.7.15.jar:42.7.15]
+2026-12-25T08:33:16.450045870Z 	at org.postgresql.core.PGStream.receiveChar(PGStream.java:480) ~[postgresql-42.7.15.jar:42.7.15]
+2026-12-25T08:33:16.450046639Z 	at org.postgresql.core.v3.QueryExecutorImpl.processResults(QueryExecutorImpl.java:2436) ~[postgresql-42.7.15.jar:42.7.15]
+2026-12-25T08:33:16.450047335Z 	at org.postgresql.core.v3.QueryExecutorImpl.execute(QueryExecutorImpl.java:467) ~[postgresql-42.7.15.jar:42.7.15]
+2026-12-25T08:33:16.450048426Z 	... 47 common frames omitted
+2026-12-25T08:33:16.450049132Z 
+2026-12-25T08:33:16.457740285Z 2026-12-25T08:33:16.456Z ERROR 1 --- [control-plane] [   scheduling-1] o.s.t.support.TransactionTemplate        : Application exception overridden by rollback exception
+2026-12-25T08:33:16.457762948Z 
+2026-12-25T08:33:16.457768322Z org.springframework.dao.DataAccessResourceFailureException: PreparedStatementCallback; SQL [INSERT INTO policy_revision (asset_id, incident_id, kind, spec, spec_sha256, lock_token)
+2026-12-25T08:33:16.457769620Z VALUES (?, ?, ?, CAST(? AS jsonb), ?, ?)
+2026-12-25T08:33:16.457770644Z RETURNING id
+2026-12-25T08:33:16.457771786Z ]; An I/O error occurred while sending to the backend.
+2026-12-25T08:33:16.457773038Z 	at org.springframework.jdbc.support.SQLStateSQLExceptionTranslator.doTranslate(SQLStateSQLExceptionTranslator.java:145) ~[spring-jdbc-7.1.1.jar:7.1.1]
+2026-12-25T08:33:16.457773813Z 	at org.springframework.jdbc.support.AbstractFallbackSQLExceptionTranslator.translate(AbstractFallbackSQLExceptionTranslator.java:91) ~[spring-jdbc-7.1.1.jar:7.1.1]
+2026-12-25T08:33:16.457774578Z 	at org.springframework.jdbc.support.AbstractFallbackSQLExceptionTranslator.translate(AbstractFallbackSQLExceptionTranslator.java:100) ~[spring-jdbc-7.1.1.jar:7.1.1]
+2026-12-25T08:33:16.457775642Z 	at org.springframework.jdbc.core.JdbcTemplate.translateException(JdbcTemplate.java:1539) ~[spring-jdbc-7.1.1.jar:7.1.1]
+2026-12-25T08:33:16.457778667Z 	at org.springframework.jdbc.core.JdbcTemplate.execute(JdbcTemplate.java:678) ~[spring-jdbc-7.1.1.jar:7.1.1]
+2026-12-25T08:33:16.457779444Z 	at org.springframework.jdbc.core.JdbcTemplate.query(JdbcTemplate.java:721) ~[spring-jdbc-7.1.1.jar:7.1.1]
+2026-12-25T08:33:16.457780154Z 	at org.springframework.jdbc.core.JdbcTemplate.query(JdbcTemplate.java:741) ~[spring-jdbc-7.1.1.jar:7.1.1]
+2026-12-25T08:33:16.457780945Z 	at org.springframework.jdbc.core.JdbcTemplate.query(JdbcTemplate.java:793) ~[spring-jdbc-7.1.1.jar:7.1.1]
+2026-12-25T08:33:16.457781767Z 	at org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate.query(NamedParameterJdbcTemplate.java:214) ~[spring-jdbc-7.1.1.jar:7.1.1]
+2026-12-25T08:33:16.457782479Z 	at org.springframework.jdbc.core.simple.DefaultJdbcClient$DefaultStatementSpec$NamedParamMappedQuerySpec.list(DefaultJdbcClient.java:643) ~[spring-jdbc-7.1.1.jar:7.1.1]
+2026-12-25T08:33:16.457783173Z 	at org.springframework.jdbc.core.simple.JdbcClient$MappedQuerySpec.single(JdbcClient.java:745) ~[spring-jdbc-7.1.1.jar:7.1.1]
+2026-12-25T08:33:16.457783841Z 	at io.github.gumwoo.defenseloop.response.PolicyRecords.add(PolicyRecords.java:154) ~[control-plane.jar:0.0.1-SNAPSHOT]
+2026-12-25T08:33:16.457784915Z 	at java.base/jdk.internal.reflect.DirectMethodHandleAccessor.invoke(Unknown Source) ~[na:na]
+2026-12-25T08:33:16.457785796Z 	at java.base/java.lang.reflect.Method.invoke(Unknown Source) ~[na:na]
+2026-12-25T08:33:16.457786464Z 	at org.springframework.aop.support.AopUtils.invokeJoinpointUsingReflection(AopUtils.java:352) ~[spring-aop-7.1.1.jar:7.1.1]
+2026-12-25T08:33:16.457787173Z 	at org.springframework.aop.framework.ReflectiveMethodInvocation.invokeJoinpoint(ReflectiveMethodInvocation.java:179) ~[spring-aop-7.1.1.jar:7.1.1]
+2026-12-25T08:33:16.457798612Z 	at org.springframework.aop.framework.ReflectiveMethodInvocation.proceed(ReflectiveMethodInvocation.java:147) ~[spring-aop-7.1.1.jar:7.1.1]
+2026-12-25T08:33:16.457799379Z 	at org.springframework.dao.support.PersistenceExceptionTranslationInterceptor.invoke(PersistenceExceptionTranslationInterceptor.java:124) ~[spring-tx-7.1.1.jar:7.1.1]
+2026-12-25T08:33:16.457800086Z 	at org.springframework.aop.framework.ReflectiveMethodInvocation.proceed(ReflectiveMethodInvocation.java:168) ~[spring-aop-7.1.1.jar:7.1.1]
+2026-12-25T08:33:16.457800806Z 	at org.springframework.aop.framework.CglibAopProxy$DynamicAdvisedInterceptor.intercept(CglibAopProxy.java:727) ~[spring-aop-7.1.1.jar:7.1.1]
+2026-12-25T08:33:16.457801495Z 	at io.github.gumwoo.defenseloop.response.PolicyRecords$$SpringCGLIB$$0.add(<generated>) ~[control-plane.jar:0.0.1-SNAPSHOT]
+2026-12-25T08:33:16.457802207Z 	at io.github.gumwoo.defenseloop.response.ResponseWorker.lambda$finishWrite$13(ResponseWorker.java:468) ~[control-plane.jar:0.0.1-SNAPSHOT]
+2026-12-25T08:33:16.457802904Z 	at org.springframework.transaction.support.TransactionOperations.lambda$executeWithoutResult$0(TransactionOperations.java:57) ~[spring-tx-7.1.1.jar:7.1.1]
+2026-12-25T08:33:16.457803616Z 	at org.springframework.transaction.support.TransactionTemplate.execute(TransactionTemplate.java:126) ~[spring-tx-7.1.1.jar:7.1.1]
+2026-12-25T08:33:16.457804292Z 	at org.springframework.transaction.support.TransactionOperations.executeWithoutResult(TransactionOperations.java:56) ~[spring-tx-7.1.1.jar:7.1.1]
+2026-12-25T08:33:16.457804959Z 	at io.github.gumwoo.defenseloop.response.ResponseWorker.finishWrite(ResponseWorker.java:464) ~[control-plane.jar:0.0.1-SNAPSHOT]
+2026-12-25T08:33:16.457805628Z 	at io.github.gumwoo.defenseloop.response.ResponseWorker.startConfirming(ResponseWorker.java:449) ~[control-plane.jar:0.0.1-SNAPSHOT]
+2026-12-25T08:33:16.457820696Z 	at io.github.gumwoo.defenseloop.response.ResponseWorker.changePolicy(ResponseWorker.java:325) ~[control-plane.jar:0.0.1-SNAPSHOT]
+2026-12-25T08:33:16.457821769Z 	at io.github.gumwoo.defenseloop.response.ResponseWorker.runNext(ResponseWorker.java:150) ~[control-plane.jar:0.0.1-SNAPSHOT]
+2026-12-25T08:33:16.457822783Z 	at io.github.gumwoo.defenseloop.response.ResponseWorker.poll(ResponseWorker.java:133) ~[control-plane.jar:0.0.1-SNAPSHOT]
+2026-12-25T08:33:16.457823523Z 	at java.base/jdk.internal.reflect.DirectMethodHandleAccessor.invoke(Unknown Source) ~[na:na]
+2026-12-25T08:33:16.457824199Z 	at java.base/java.lang.reflect.Method.invoke(Unknown Source) ~[na:na]
+2026-12-25T08:33:16.457824921Z 	at org.springframework.scheduling.support.ScheduledMethodRunnable.runInternal(ScheduledMethodRunnable.java:117) ~[spring-context-7.1.1.jar:7.1.1]
+2026-12-25T08:33:16.457825586Z 	at org.springframework.scheduling.support.ScheduledMethodRunnable.lambda$run$1(ScheduledMethodRunnable.java:111) ~[spring-context-7.1.1.jar:7.1.1]
+2026-12-25T08:33:16.457826274Z 	at io.micrometer.observation.Observation.observe(Observation.java:570) ~[micrometer-observation-1.18.1.jar:1.18.1]
+2026-12-25T08:33:16.457827005Z 	at org.springframework.scheduling.support.ScheduledMethodRunnable.run(ScheduledMethodRunnable.java:111) ~[spring-context-7.1.1.jar:7.1.1]
+2026-12-25T08:33:16.457827730Z 	at org.springframework.scheduling.config.Task$OutcomeTrackingRunnable.run(Task.java:77) ~[spring-context-7.1.1.jar:7.1.1]
+2026-12-25T08:33:16.457828411Z 	at org.springframework.scheduling.support.DelegatingErrorHandlingRunnable.run(DelegatingErrorHandlingRunnable.java:43) ~[spring-context-7.1.1.jar:7.1.1]
+2026-12-25T08:33:16.457829098Z 	at java.base/java.util.concurrent.Executors$RunnableAdapter.call(Unknown Source) ~[na:na]
+2026-12-25T08:33:16.457829868Z 	at java.base/java.util.concurrent.FutureTask.runAndReset(Unknown Source) ~[na:na]
+2026-12-25T08:33:16.457832710Z 	at java.base/java.util.concurrent.ScheduledThreadPoolExecutor$ScheduledFutureTask.run(Unknown Source) ~[na:na]
+2026-12-25T08:33:16.457833483Z 	at java.base/java.util.concurrent.ThreadPoolExecutor.runWorker(Unknown Source) ~[na:na]
+2026-12-25T08:33:16.457834180Z 	at java.base/java.util.concurrent.ThreadPoolExecutor$Worker.run(Unknown Source) ~[na:na]
+2026-12-25T08:33:16.457834870Z 	at java.base/java.lang.Thread.run(Unknown Source) ~[na:na]
+2026-12-25T08:33:16.457835622Z Caused by: org.postgresql.util.PSQLException: An I/O error occurred while sending to the backend.
+2026-12-25T08:33:16.457836334Z 	at org.postgresql.core.v3.QueryExecutorImpl.execute(QueryExecutorImpl.java:495) ~[postgresql-42.7.15.jar:42.7.15]
+2026-12-25T08:33:16.457837016Z 	at org.postgresql.jdbc.PgStatement.executeInternal(PgStatement.java:533) ~[postgresql-42.7.15.jar:42.7.15]
+2026-12-25T08:33:16.457837700Z 	at org.postgresql.jdbc.PgStatement.execute(PgStatement.java:449) ~[postgresql-42.7.15.jar:42.7.15]
+2026-12-25T08:33:16.457838395Z 	at org.postgresql.jdbc.PgPreparedStatement.executeWithFlags(PgPreparedStatement.java:197) ~[postgresql-42.7.15.jar:42.7.15]
+2026-12-25T08:33:16.457839081Z 	at org.postgresql.jdbc.PgPreparedStatement.executeQuery(PgPreparedStatement.java:140) ~[postgresql-42.7.15.jar:42.7.15]
+2026-12-25T08:33:16.457839747Z 	at com.zaxxer.hikari.pool.ProxyPreparedStatement.executeQuery(ProxyPreparedStatement.java:52) ~[HikariCP-7.1.0.jar:na]
+2026-12-25T08:33:16.457840440Z 	at com.zaxxer.hikari.pool.HikariProxyPreparedStatement.executeQuery(HikariProxyPreparedStatement.java) ~[HikariCP-7.1.0.jar:na]
+2026-12-25T08:33:16.457841113Z 	at org.springframework.jdbc.core.JdbcTemplate.lambda$query$0(JdbcTemplate.java:727) ~[spring-jdbc-7.1.1.jar:7.1.1]
+2026-12-25T08:33:16.457843265Z 	at org.springframework.jdbc.core.JdbcTemplate.execute(JdbcTemplate.java:659) ~[spring-jdbc-7.1.1.jar:7.1.1]
+2026-12-25T08:33:16.457844344Z 	... 39 common frames omitted
+2026-12-25T08:33:16.457845076Z Caused by: java.net.SocketTimeoutException: Read timed out
+2026-12-25T08:33:16.457845777Z 	at java.base/sun.nio.ch.NioSocketImpl.timedRead(Unknown Source) ~[na:na]
+2026-12-25T08:33:16.457846465Z 	at java.base/sun.nio.ch.NioSocketImpl.implRead(Unknown Source) ~[na:na]
+2026-12-25T08:33:16.457847129Z 	at java.base/sun.nio.ch.NioSocketImpl.read(Unknown Source) ~[na:na]
+2026-12-25T08:33:16.457847797Z 	at java.base/sun.nio.ch.NioSocketImpl$1.read(Unknown Source) ~[na:na]
+2026-12-25T08:33:16.457848467Z 	at java.base/java.net.Socket$SocketInputStream.read(Unknown Source) ~[na:na]
+2026-12-25T08:33:16.457849153Z 	at org.postgresql.core.VisibleBufferedInputStream.readMore(VisibleBufferedInputStream.java:192) ~[postgresql-42.7.15.jar:42.7.15]
+2026-12-25T08:33:16.457849863Z 	at org.postgresql.core.VisibleBufferedInputStream.ensureBytes(VisibleBufferedInputStream.java:159) ~[postgresql-42.7.15.jar:42.7.15]
+2026-12-25T08:33:16.457850566Z 	at org.postgresql.core.VisibleBufferedInputStream.ensureBytes(VisibleBufferedInputStream.java:144) ~[postgresql-42.7.15.jar:42.7.15]
+2026-12-25T08:33:16.457851246Z 	at org.postgresql.core.VisibleBufferedInputStream.read(VisibleBufferedInputStream.java:76) ~[postgresql-42.7.15.jar:42.7.15]
+2026-12-25T08:33:16.457866961Z 	at org.postgresql.core.PGStream.receiveChar(PGStream.java:480) ~[postgresql-42.7.15.jar:42.7.15]
+2026-12-25T08:33:16.457868098Z 	at org.postgresql.core.v3.QueryExecutorImpl.processResults(QueryExecutorImpl.java:2436) ~[postgresql-42.7.15.jar:42.7.15]
+2026-12-25T08:33:16.457868845Z 	at org.postgresql.core.v3.QueryExecutorImpl.execute(QueryExecutorImpl.java:467) ~[postgresql-42.7.15.jar:42.7.15]
+2026-12-25T08:33:16.457869631Z 	... 47 common frames omitted
+2026-12-25T08:33:16.457870302Z 
+2026-12-25T08:33:16.459039904Z 2026-12-25T08:33:16.458Z ERROR 1 --- [control-plane] [   scheduling-1] o.s.s.s.TaskUtils$LoggingErrorHandler    : Unexpected error occurred in scheduled task
+2026-12-25T08:33:16.459056130Z 
+2026-12-25T08:33:16.459057616Z org.springframework.transaction.TransactionSystemException: JDBC rollback failed
+2026-12-25T08:33:16.459058538Z 	at org.springframework.jdbc.datasource.DataSourceTransactionManager.translateException(DataSourceTransactionManager.java:466) ~[spring-jdbc-7.1.1.jar:7.1.1]
+2026-12-25T08:33:16.459059567Z 	at org.springframework.jdbc.support.JdbcTransactionManager.translateException(JdbcTransactionManager.java:172) ~[spring-jdbc-7.1.1.jar:7.1.1]
+2026-12-25T08:33:16.459060259Z 	at org.springframework.jdbc.datasource.DataSourceTransactionManager.doRollback(DataSourceTransactionManager.java:350) ~[spring-jdbc-7.1.1.jar:7.1.1]
+2026-12-25T08:33:16.459061309Z 	at org.springframework.transaction.support.AbstractPlatformTransactionManager.processRollback(AbstractPlatformTransactionManager.java:885) ~[spring-tx-7.1.1.jar:7.1.1]
+2026-12-25T08:33:16.459061995Z 	at org.springframework.transaction.support.AbstractPlatformTransactionManager.rollback(AbstractPlatformTransactionManager.java:854) ~[spring-tx-7.1.1.jar:7.1.1]
+2026-12-25T08:33:16.459062717Z 	at org.springframework.transaction.support.TransactionTemplate.rollbackOnException(TransactionTemplate.java:154) ~[spring-tx-7.1.1.jar:7.1.1]
+2026-12-25T08:33:16.459063433Z 	at org.springframework.transaction.support.TransactionTemplate.execute(TransactionTemplate.java:130) ~[spring-tx-7.1.1.jar:7.1.1]
+2026-12-25T08:33:16.459065455Z 	at org.springframework.transaction.support.TransactionOperations.executeWithoutResult(TransactionOperations.java:56) ~[spring-tx-7.1.1.jar:7.1.1]
+2026-12-25T08:33:16.459066417Z 	at io.github.gumwoo.defenseloop.response.ResponseWorker.finishWrite(ResponseWorker.java:464) ~[control-plane.jar:0.0.1-SNAPSHOT]
+2026-12-25T08:33:16.459067105Z 	at io.github.gumwoo.defenseloop.response.ResponseWorker.startConfirming(ResponseWorker.java:449) ~[control-plane.jar:0.0.1-SNAPSHOT]
+2026-12-25T08:33:16.459067777Z 	at io.github.gumwoo.defenseloop.response.ResponseWorker.changePolicy(ResponseWorker.java:325) ~[control-plane.jar:0.0.1-SNAPSHOT]
+2026-12-25T08:33:16.459070115Z 	at io.github.gumwoo.defenseloop.response.ResponseWorker.runNext(ResponseWorker.java:150) ~[control-plane.jar:0.0.1-SNAPSHOT]
+2026-12-25T08:33:16.459070870Z 	at io.github.gumwoo.defenseloop.response.ResponseWorker.poll(ResponseWorker.java:133) ~[control-plane.jar:0.0.1-SNAPSHOT]
+2026-12-25T08:33:16.459072573Z 	at java.base/jdk.internal.reflect.DirectMethodHandleAccessor.invoke(Unknown Source) ~[na:na]
+2026-12-25T08:33:16.459073353Z 	at java.base/java.lang.reflect.Method.invoke(Unknown Source) ~[na:na]
+2026-12-25T08:33:16.459074078Z 	at org.springframework.scheduling.support.ScheduledMethodRunnable.runInternal(ScheduledMethodRunnable.java:117) ~[spring-context-7.1.1.jar:7.1.1]
+2026-12-25T08:33:16.459074781Z 	at org.springframework.scheduling.support.ScheduledMethodRunnable.lambda$run$1(ScheduledMethodRunnable.java:111) ~[spring-context-7.1.1.jar:7.1.1]
+2026-12-25T08:33:16.459075482Z 	at io.micrometer.observation.Observation.observe(Observation.java:570) ~[micrometer-observation-1.18.1.jar:1.18.1]
+2026-12-25T08:33:16.459076156Z 	at org.springframework.scheduling.support.ScheduledMethodRunnable.run(ScheduledMethodRunnable.java:111) ~[spring-context-7.1.1.jar:7.1.1]
+2026-12-25T08:33:16.459076837Z 	at org.springframework.scheduling.config.Task$OutcomeTrackingRunnable.run(Task.java:77) ~[spring-context-7.1.1.jar:7.1.1]
+2026-12-25T08:33:16.459077502Z 	at org.springframework.scheduling.support.DelegatingErrorHandlingRunnable.run(DelegatingErrorHandlingRunnable.java:43) ~[spring-context-7.1.1.jar:7.1.1]
+2026-12-25T08:33:16.459078209Z 	at java.base/java.util.concurrent.Executors$RunnableAdapter.call(Unknown Source) ~[na:na]
+2026-12-25T08:33:16.459084717Z 	at java.base/java.util.concurrent.FutureTask.runAndReset(Unknown Source) ~[na:na]
+2026-12-25T08:33:16.459085806Z 	at java.base/java.util.concurrent.ScheduledThreadPoolExecutor$ScheduledFutureTask.run(Unknown Source) ~[na:na]
+2026-12-25T08:33:16.459086512Z 	at java.base/java.util.concurrent.ThreadPoolExecutor.runWorker(Unknown Source) ~[na:na]
+2026-12-25T08:33:16.459087210Z 	at java.base/java.util.concurrent.ThreadPoolExecutor$Worker.run(Unknown Source) ~[na:na]
+2026-12-25T08:33:16.459088323Z 	at java.base/java.lang.Thread.run(Unknown Source) ~[na:na]
+2026-12-25T08:33:16.459089003Z Caused by: java.sql.SQLException: Connection is closed
+2026-12-25T08:33:16.459089716Z 	at com.zaxxer.hikari.pool.ProxyConnection$ClosedConnection.lambda$getClosedConnection$0(ProxyConnection.java:559) ~[HikariCP-7.1.0.jar:na]
+2026-12-25T08:33:16.459090461Z 	at jdk.proxy3/jdk.proxy3.$Proxy98.rollback(Unknown Source) ~[na:na]
+2026-12-25T08:33:16.459091158Z 	at com.zaxxer.hikari.pool.ProxyConnection.rollback(ProxyConnection.java:386) ~[HikariCP-7.1.0.jar:na]
+2026-12-25T08:33:16.459091869Z 	at com.zaxxer.hikari.pool.HikariProxyConnection.rollback(HikariProxyConnection.java) ~[HikariCP-7.1.0.jar:na]
+2026-12-25T08:33:16.459096812Z 	at org.springframework.jdbc.datasource.DataSourceTransactionManager.doRollback(DataSourceTransactionManager.java:347) ~[spring-jdbc-7.1.1.jar:7.1.1]
+2026-12-25T08:33:16.459097843Z 	... 24 common frames omitted
+2026-12-25T08:33:16.459098549Z 
+2026-12-25T08:33:16.541932183Z 2026-12-25T08:33:16.541Z  WARN 1 --- [control-plane] [l-1:housekeeper] com.zaxxer.hikari.pool.PoolBase          : HikariPool-1 - Failed to validate connection org.postgresql.jdbc.PgConnection@7f083880 (This connection has been closed.). Possibly consider using a shorter maxLifetime value.

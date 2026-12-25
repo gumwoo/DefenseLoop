@@ -1,0 +1,12 @@
+# WAF 정책 ConfigMap을 누가 언제 읽고 썼는지만 남긴다. 본문은 남기지 않는다.
+apiVersion: audit.k8s.io/v1
+kind: Policy
+omitStages: [RequestReceived]
+rules:
+  - level: Metadata
+    resources:
+      - group: ""
+        resources: [configmaps]
+        resourceNames: [coraza-policy]
+    namespaces: [lab]
+  - level: None

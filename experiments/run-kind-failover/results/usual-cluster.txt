@@ -1,0 +1,85 @@
+평소 쓰는 kind(defenseloop)를 멈추기 전에 읽은 값. 읽기만 했다.
+읽은 때: 2026-12-25T14:41:50+09:00
+
+== 버전
+kind v0.33.0 go1.26.7 windows/amd64
+docker 29.4.3
+NAME                        VERSION   CREATED
+defenseloop-control-plane   v1.37.0   2026-12-18T08:40:50Z
+
+== Docker VM의 메모리(바이트)
+8214622208
+
+== 노드의 메모리: docker stats
+defenseloop-control-plane 2.15GiB / 7.65GiB
+
+== 노드의 메모리: cgroup memory.current(MiB)
+/ 2415
+/kubelet.slice 1995
+/system.slice/containerd.service 332
+/kubelet.slice/kubelet-kubepods.slice 1901
+
+== 노드 프로세스의 RSS(MiB)
+kubelet 81
+containerd 64
+kindnetd 18
+kube-proxy 20
+
+== 컨테이너의 메모리: crictl stats
+CONTAINER           NAME                      CPU %               MEM                 DISK                INODES              SWAP
+2a45dbc4dc0e2       etcd                      1.38                56.55MB             24.58kB             9                   0B
+2aeb7b391a2a4       coraza                    0.83                65.12MB             2.642MB             44                  0B
+3a789cd661867       kube-controller-manager   1.33                72.99MB             73.73kB             21                  0B
+3e8fb9f99caf9       kube-proxy                0.03                23MB                69.63kB             25                  0B
+654f0d69e5000       app                       0.62                304.9MB             32.77kB             8                   0B
+71c8973ff4e0b       local-path-provisioner    0.00                13.43MB             40.96kB             12                  0B
+7e0f40dafc10e       kube-scheduler            0.41                38.22MB             16.38kB             8                   0B
+976e3d92157be       app                       0.09                310.7MB             32.77kB             8                   0B
+a94ccc032a63d       postgres                  0.72                104.2MB             28.67kB             8                   0B
+b46114e17c99d       kube-apiserver            3.38                323.4MB             53.25kB             15                  0B
+b92128ed92615       agent                     0.14                56.55MB             12.29kB             4                   0B
+df954430eb5a7       coredns                   0.11                18.64MB             40.96kB             12                  0B
+e44300df3bf71       coredns                   0.17                19.51MB             40.96kB             12                  0B
+e70f7b82abe64       kindnet-cni               0.11                20.28MB             73.73kB             26                  0B
+eabbf68147e46       juice-shop                3.14                123.6MB             10.49MB             71                  0B
+f92c2c45802d6       app                       0.11                320MB               16.38kB             4                   0B
+
+== 노드의 /var
+bind /lib/modules
+volume /var
+2026-12-23T03:54:23.896568173Z
+
+== 노드의 TCP 설정
+net.ipv4.tcp_retries2 = 15
+net.ipv4.tcp_keepalive_time = 7200
+net.ipv4.tcp_keepalive_intvl = 75
+net.ipv4.tcp_keepalive_probes = 9
+
+== PostgreSQL의 연결 설정
+                name                 | setting | unit 
+-------------------------------------+---------+------
+ client_connection_check_interval    | 0       | ms
+ idle_in_transaction_session_timeout | 0       | ms
+ tcp_keepalives_idle                 | 0       | s
+ tcp_user_timeout                    | 0       | ms
+(4 rows)
+
+== 지우면 잃는 DB의 행
+      table      | count 
+-----------------+-------
+ audit_log       |    99
+ evidence        |   394
+ incident        |    30
+ knowledge_chunk |   360
+ model_call      |    33
+ policy_revision |     4
+ waf_event       |  1032
+(7 rows)
+
+  db   
+-------
+ 14 MB
+(1 row)
+
+== DB 스키마를 처음 만든 때(flyway_schema_history의 min(installed_on), UTC. 15시쯤 따로 읽음)
+2026-12-24 12:59:44.448601

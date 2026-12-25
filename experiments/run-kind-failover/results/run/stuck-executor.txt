@@ -1,0 +1,96 @@
+# node-cut이 끝나고 통신이 돌아온 뒤에도 끊겼던 실행기가 일하지 않는 이유. 2026-12-25 08:20:57(UTC)에 읽었다.
+# Pod는 waf-executor-798c6dfdd6-n5jc8(worker, 10.244.2.2). JVM에 SIGQUIT을 보내 스레드 덤프를 받았다(프로세스는 끝나지 않는다).
+# 08:15:41에 통신을 끊었고, 08:17:41에 DB에서 이 Pod의 세션을 끊었고, 08:17:42에 통신을 되살렸다.
+
+$ ss -tnoi dport = :5432  (실행기 쪽. lastrcv는 마지막으로 받은 뒤 지난 밀리초)
+ESTAB 0      0      [::ffff:10.244.2.2]:60816 [::ffff:10.96.50.247]:5432
+  lastsnd:318336 lastrcv:318336 lastack:318292
+
+$ ss -tno sport = :5432  (postgres 쪽)
+10.244.2.2에서 온 연결 9개. 60816번은 없다. 실행기 쪽은 10개다.
+
+"scheduling-1" #48 [50] prio=5 os_prio=0 cpu=843.21ms elapsed=538.47s tid=0x00007c29d193c420 nid=50 runnable  [0x00007c29781fc000]
+   java.lang.Thread.State: RUNNABLE
+	at sun.nio.ch.Net.poll(java.base@21.0.13.1/Native Method)
+	at sun.nio.ch.NioSocketImpl.park(java.base@21.0.13.1/Unknown Source)
+	at sun.nio.ch.NioSocketImpl.park(java.base@21.0.13.1/Unknown Source)
+	at sun.nio.ch.NioSocketImpl.implRead(java.base@21.0.13.1/Unknown Source)
+	at sun.nio.ch.NioSocketImpl.read(java.base@21.0.13.1/Unknown Source)
+	at sun.nio.ch.NioSocketImpl$1.read(java.base@21.0.13.1/Unknown Source)
+	at java.net.Socket$SocketInputStream.read(java.base@21.0.13.1/Unknown Source)
+	at org.postgresql.core.VisibleBufferedInputStream.readMore(VisibleBufferedInputStream.java:192)
+	at org.postgresql.core.VisibleBufferedInputStream.ensureBytes(VisibleBufferedInputStream.java:159)
+	at org.postgresql.core.VisibleBufferedInputStream.ensureBytes(VisibleBufferedInputStream.java:144)
+	at org.postgresql.core.VisibleBufferedInputStream.read(VisibleBufferedInputStream.java:76)
+	at org.postgresql.core.PGStream.receiveChar(PGStream.java:480)
+	at org.postgresql.core.v3.QueryExecutorImpl.processResults(QueryExecutorImpl.java:2436)
+	at org.postgresql.core.v3.QueryExecutorImpl.execute(QueryExecutorImpl.java:467)
+	at org.postgresql.jdbc.PgStatement.executeInternal(PgStatement.java:533)
+	at org.postgresql.jdbc.PgStatement.execute(PgStatement.java:449)
+	at org.postgresql.jdbc.PgPreparedStatement.executeWithFlags(PgPreparedStatement.java:197)
+	at org.postgresql.jdbc.PgPreparedStatement.executeQuery(PgPreparedStatement.java:140)
+	at com.zaxxer.hikari.pool.ProxyPreparedStatement.executeQuery(ProxyPreparedStatement.java:52)
+	at com.zaxxer.hikari.pool.HikariProxyPreparedStatement.executeQuery(HikariProxyPreparedStatement.java)
+	at org.springframework.jdbc.core.JdbcTemplate.lambda$query$0(JdbcTemplate.java:727)
+	at org.springframework.jdbc.core.JdbcTemplate$$Lambda/0x00007c297a50b7b0.doInPreparedStatement(Unknown Source)
+	at org.springframework.jdbc.core.JdbcTemplate.execute(JdbcTemplate.java:659)
+	at org.springframework.jdbc.core.JdbcTemplate.query(JdbcTemplate.java:721)
+	at org.springframework.jdbc.core.JdbcTemplate.query(JdbcTemplate.java:741)
+	at org.springframework.jdbc.core.JdbcTemplate.query(JdbcTemplate.java:793)
+	at org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate.query(NamedParameterJdbcTemplate.java:214)
+	at org.springframework.jdbc.core.simple.DefaultJdbcClient$DefaultStatementSpec$NamedParamMappedQuerySpec.list(DefaultJdbcClient.java:643)
+	at org.springframework.jdbc.core.simple.JdbcClient$MappedQuerySpec.single(JdbcClient.java:745)
+	at io.github.gumwoo.defenseloop.response.PolicyRecords.add(PolicyRecords.java:154)
+	at java.lang.invoke.LambdaForm$DMH/0x00007c297a40c000.invokeVirtual(java.base@21.0.13.1/LambdaForm$DMH)
+	at java.lang.invoke.LambdaForm$MH/0x00007c297a89a000.invoke(java.base@21.0.13.1/LambdaForm$MH)
+	at java.lang.invoke.Invokers$Holder.invokeExact_MT(java.base@21.0.13.1/Invokers$Holder)
+	at jdk.internal.reflect.DirectMethodHandleAccessor.invokeImpl(java.base@21.0.13.1/Unknown Source)
+	at jdk.internal.reflect.DirectMethodHandleAccessor.invoke(java.base@21.0.13.1/Unknown Source)
+	at java.lang.reflect.Method.invoke(java.base@21.0.13.1/Unknown Source)
+	at org.springframework.aop.support.AopUtils.invokeJoinpointUsingReflection(AopUtils.java:352)
+	at org.springframework.aop.framework.ReflectiveMethodInvocation.invokeJoinpoint(ReflectiveMethodInvocation.java:179)
+	at org.springframework.aop.framework.ReflectiveMethodInvocation.proceed(ReflectiveMethodInvocation.java:147)
+	at org.springframework.dao.support.PersistenceExceptionTranslationInterceptor.invoke(PersistenceExceptionTranslationInterceptor.java:124)
+	at org.springframework.aop.framework.ReflectiveMethodInvocation.proceed(ReflectiveMethodInvocation.java:168)
+	at org.springframework.aop.framework.CglibAopProxy$DynamicAdvisedInterceptor.intercept(CglibAopProxy.java:727)
+	at io.github.gumwoo.defenseloop.response.PolicyRecords$$SpringCGLIB$$0.add(<generated>)
+	at io.github.gumwoo.defenseloop.response.ResponseWorker.lambda$finishWrite$13(ResponseWorker.java:468)
+	at io.github.gumwoo.defenseloop.response.ResponseWorker$$Lambda/0x00007c297a894c10.accept(Unknown Source)
+	at org.springframework.transaction.support.TransactionOperations.lambda$executeWithoutResult$0(TransactionOperations.java:57)
+	at org.springframework.transaction.support.TransactionOperations$$Lambda/0x00007c297a894e48.doInTransaction(Unknown Source)
+	at org.springframework.transaction.support.TransactionTemplate.execute(TransactionTemplate.java:126)
+	at org.springframework.transaction.support.TransactionOperations.executeWithoutResult(TransactionOperations.java:56)
+	at io.github.gumwoo.defenseloop.response.ResponseWorker.finishWrite(ResponseWorker.java:464)
+	at io.github.gumwoo.defenseloop.response.ResponseWorker.startConfirming(ResponseWorker.java:449)
+	at io.github.gumwoo.defenseloop.response.ResponseWorker.changePolicy(ResponseWorker.java:325)
+	at io.github.gumwoo.defenseloop.response.ResponseWorker.runNext(ResponseWorker.java:150)
+	at io.github.gumwoo.defenseloop.response.ResponseWorker.poll(ResponseWorker.java:133)
+	at java.lang.invoke.LambdaForm$DMH/0x00007c297a52c000.invokeVirtual(java.base@21.0.13.1/LambdaForm$DMH)
+	at java.lang.invoke.LambdaForm$MH/0x00007c297a8a5800.invoke(java.base@21.0.13.1/LambdaForm$MH)
+	at java.lang.invoke.Invokers$Holder.invokeExact_MT(java.base@21.0.13.1/Invokers$Holder)
+	at jdk.internal.reflect.DirectMethodHandleAccessor.invokeImpl(java.base@21.0.13.1/Unknown Source)
+	at jdk.internal.reflect.DirectMethodHandleAccessor.invoke(java.base@21.0.13.1/Unknown Source)
+	at java.lang.reflect.Method.invoke(java.base@21.0.13.1/Unknown Source)
+	at org.springframework.scheduling.support.ScheduledMethodRunnable.runInternal(ScheduledMethodRunnable.java:117)
+	at org.springframework.scheduling.support.ScheduledMethodRunnable.lambda$run$1(ScheduledMethodRunnable.java:111)
+	at org.springframework.scheduling.support.ScheduledMethodRunnable$$Lambda/0x00007c297a78f780.run(Unknown Source)
+	at io.micrometer.observation.Observation.observe(Observation.java:570)
+	at org.springframework.scheduling.support.ScheduledMethodRunnable.run(ScheduledMethodRunnable.java:111)
+	at org.springframework.scheduling.config.Task$OutcomeTrackingRunnable.run(Task.java:77)
+	at org.springframework.scheduling.support.DelegatingErrorHandlingRunnable.run(DelegatingErrorHandlingRunnable.java:43)
+	at java.util.concurrent.Executors$RunnableAdapter.call(java.base@21.0.13.1/Unknown Source)
+	at java.util.concurrent.FutureTask.runAndReset(java.base@21.0.13.1/Unknown Source)
+	at java.util.concurrent.ScheduledThreadPoolExecutor$ScheduledFutureTask.run(java.base@21.0.13.1/Unknown Source)
+	at java.util.concurrent.ThreadPoolExecutor.runWorker(java.base@21.0.13.1/Unknown Source)
+	at java.util.concurrent.ThreadPoolExecutor$Worker.run(java.base@21.0.13.1/Unknown Source)
+	at java.lang.Thread.runWith(java.base@21.0.13.1/Unknown Source)
+	at java.lang.Thread.run(java.base@21.0.13.1/Unknown Source)
+
+# 08:22 이후에도 그대로인지 다시 봤다. 읽은 때: 08:23:43(UTC). 이 뒤에 프로세스를 SIGKILL로 끝내 다시 띄웠다.
+$ kubectl get pod(노드, Ready, 재시작 횟수)
+defenseloop-failover-worker True 3
+$ 60816번 연결에서 마지막으로 받은 뒤 지난 밀리초
+lastrcv:483620
+$ 실행기별로 작업을 마지막으로 물은 때(pg_stat_activity). 살아 있는 쪽만 계속 묻는다.
+10.244.1.2|2026-12-25 08:23:43.286693+00|2026-12-25 08:23:44.105775+00
+10.244.2.2||2026-12-25 08:23:44.105783+00

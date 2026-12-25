@@ -1,0 +1,139 @@
+{
+  "faults": [
+    {
+      "fault": "node-cut",
+      "incident": "21098ef5-0ee7-4195-8f85-0126c8b811da",
+      "analyzer": "RULES",
+      "states": [
+        "TRIAGED",
+        "PROPOSED",
+        "VALIDATED",
+        "APPROVED",
+        "APPLYING",
+        "VERIFYING",
+        "ROLLING_BACK",
+        "ROLLED_BACK"
+      ],
+      "end_state": "ROLLED_BACK",
+      "expected_end_state": "ROLLED_BACK",
+      "expected_writes": 2,
+      "writes_accepted_by_api_server": [
+        {
+          "at": "2026-12-25T08:32:46.413881Z",
+          "pod": "waf-executor-7c5b99f6f-gtj7z"
+        },
+        {
+          "at": "2026-12-25T08:33:55.410432Z",
+          "pod": "waf-executor-7c5b99f6f-ck87j"
+        }
+      ],
+      "writes_rejected_by_api_server": [],
+      "writes_recorded_by_app": ["APPLIED", "ROLLED_BACK"],
+      "attempts_over_one": {
+        "ANALYZE": 3,
+        "CHANGE_POLICY": 2
+      },
+      "takeovers": [
+        {
+          "job": "CHANGE_POLICY",
+          "after_fault_seconds": 29.1,
+          "unaided": true,
+          "victim": "waf-executor-7c5b99f6f-gtj7z",
+          "by": "waf-executor-7c5b99f6f-ck87j"
+        }
+      ],
+      "victim_back": ["2026-12-25T08:33:56.027385+00:00"],
+      "settings": {
+        "role": ["idle_in_transaction_session_timeout=20s"],
+        "db_url": "jdbc:postgresql://postgres:5432/defenseloop?socketTimeout=30"
+      },
+      "fault_took_effect": true,
+      "recovered_unaided": true,
+      "no_duplicate_no_loss": true
+    }
+  ],
+  "faults_not_run": ["node-killed", "pod-killed", "late-write"],
+  "app_writes_before_first_fault": [
+    {
+      "at": "2026-12-25T08:10:55.075183Z",
+      "verb": "patch",
+      "user": "system:serviceaccount:defenseloop:waf-executor",
+      "pod": "waf-executor-798c6dfdd6-9cjl9",
+      "code": 200
+    },
+    {
+      "at": "2026-12-25T08:12:21.263961Z",
+      "verb": "patch",
+      "user": "system:serviceaccount:defenseloop:waf-executor",
+      "pod": "waf-executor-798c6dfdd6-9cjl9",
+      "code": 200
+    },
+    {
+      "at": "2026-12-25T08:13:09.458116Z",
+      "verb": "patch",
+      "user": "system:serviceaccount:defenseloop:waf-executor",
+      "pod": "waf-executor-798c6dfdd6-9cjl9",
+      "code": 200
+    },
+    {
+      "at": "2026-12-25T08:14:39.264320Z",
+      "verb": "patch",
+      "user": "system:serviceaccount:defenseloop:waf-executor",
+      "pod": "waf-executor-798c6dfdd6-9cjl9",
+      "code": 200
+    },
+    {
+      "at": "2026-12-25T08:15:40.221412Z",
+      "verb": "patch",
+      "user": "system:serviceaccount:defenseloop:waf-executor",
+      "pod": "waf-executor-798c6dfdd6-n5jc8",
+      "code": 200
+    },
+    {
+      "at": "2026-12-25T08:17:51.018054Z",
+      "verb": "patch",
+      "user": "system:serviceaccount:defenseloop:waf-executor",
+      "pod": "waf-executor-798c6dfdd6-9cjl9",
+      "code": 200
+    },
+    {
+      "at": "2026-12-25T08:22:00.823546Z",
+      "verb": "patch",
+      "user": "system:serviceaccount:defenseloop:waf-executor",
+      "pod": "waf-executor-798c6dfdd6-9cjl9",
+      "code": 200
+    },
+    {
+      "at": "2026-12-25T08:29:58.281265Z",
+      "verb": "patch",
+      "user": "system:serviceaccount:defenseloop:waf-executor",
+      "pod": "waf-executor-798c6dfdd6-n5jc8",
+      "code": 200
+    },
+    {
+      "at": "2026-12-25T08:30:21.962297Z",
+      "verb": "patch",
+      "user": "system:serviceaccount:defenseloop:waf-executor",
+      "pod": "waf-executor-798c6dfdd6-9cjl9",
+      "code": 409
+    }
+  ],
+  "writes_by_others": [
+    {
+      "at": "2026-12-25T08:23:44.702817Z",
+      "verb": "patch",
+      "user": "kubernetes-admin",
+      "pod": null,
+      "code": 200
+    },
+    {
+      "at": "2026-12-25T08:31:11.714961Z",
+      "verb": "patch",
+      "user": "kubernetes-admin",
+      "pod": null,
+      "code": 200
+    }
+  ],
+  "unfinished_jobs": [],
+  "unfinished_incidents": {}
+}
