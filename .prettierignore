@@ -6,6 +6,7 @@ package-lock.json
 # 생성기가 만든 요청 세트. 생성기 출력 그대로 둔다.
 waf/requests/generated/
 waf/requests/eval-v1/
+waf/requests/train-v1/
 apps/console/.next/
 apps/console/out/
 apps/console/src/generated/
