@@ -1,0 +1,72 @@
+apiVersion: policy.networking.k8s.io/v1beta1
+kind: ClusterNetworkPolicy
+metadata:
+  annotations:
+    kubectl.kubernetes.io/last-applied-configuration: |
+      {"apiVersion":"policy.networking.k8s.io/v1beta1","kind":"ClusterNetworkPolicy","metadata":{"annotations":{},"name":"agent-boundary"},"spec":{"egress":[{"action":"Accept","name":"postgres","protocols":[{"tcp":{"destinationPort":{"number":5432}}}],"to":[{"pods":{"namespaceSelector":{"matchLabels":{"kubernetes.io/metadata.name":"defenseloop"}},"podSelector":{"matchLabels":{"app":"postgres"}}}}]},{"action":"Accept","name":"dns","protocols":[{"udp":{"destinationPort":{"number":53}}},{"tcp":{"destinationPort":{"number":53}}}],"to":[{"pods":{"namespaceSelector":{"matchLabels":{"kubernetes.io/metadata.name":"kube-system"}},"podSelector":{"matchLabels":{"k8s-app":"kube-dns"}}}}]},{"action":"Accept","name":"models","protocols":[{"tcp":{"destinationPort":{"number":11434}}},{"tcp":{"destinationPort":{"number":11435}}}],"to":[{"networks":["192.168.65.254/32"]}]},{"action":"Deny","name":"everything-else","to":[{"networks":["0.0.0.0/0","::/0"]}]}],"priority":10,"subject":{"pods":{"namespaceSelector":{"matchLabels":{"kubernetes.io/metadata.name":"defenseloop"}},"podSelector":{"matchLabels":{"app":"agent"}}}},"tier":"Admin"}}
+  creationTimestamp: "2026-12-25T01:39:34Z"
+  generation: 1
+  name: agent-boundary
+  resourceVersion: "810818"
+  uid: 4ac9fe44-dab8-432b-8b44-c82ebcf8ea70
+spec:
+  egress:
+  - action: Accept
+    name: postgres
+    protocols:
+    - tcp:
+        destinationPort:
+          number: 5432
+    to:
+    - pods:
+        namespaceSelector:
+          matchLabels:
+            kubernetes.io/metadata.name: defenseloop
+        podSelector:
+          matchLabels:
+            app: postgres
+  - action: Accept
+    name: dns
+    protocols:
+    - udp:
+        destinationPort:
+          number: 53
+    - tcp:
+        destinationPort:
+          number: 53
+    to:
+    - pods:
+        namespaceSelector:
+          matchLabels:
+            kubernetes.io/metadata.name: kube-system
+        podSelector:
+          matchLabels:
+            k8s-app: kube-dns
+  - action: Accept
+    name: models
+    protocols:
+    - tcp:
+        destinationPort:
+          number: 11434
+    - tcp:
+        destinationPort:
+          number: 11435
+    to:
+    - networks:
+      - 192.168.65.254/32
+  - action: Deny
+    name: everything-else
+    to:
+    - networks:
+      - 0.0.0.0/0
+      - ::/0
+  priority: 10
+  subject:
+    pods:
+      namespaceSelector:
+        matchLabels:
+          kubernetes.io/metadata.name: defenseloop
+      podSelector:
+        matchLabels:
+          app: agent
+  tier: Admin

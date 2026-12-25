@@ -1,0 +1,96 @@
+SELECT now();
+              now              
+-------------------------------
+ 2026-12-25 01:17:22.859068+00
+(1 row)
+
+SELECT regexp_replace(i.title, '.*/test/[^/]+/([a-z]+).*', '\1') AS case, left(i.id::text, 8) AS incident, i.state, i.target_asset_id, r.analyzer FROM incident i LEFT JOIN analysis_result r ON r.id = i.analysis_result_id WHERE i.title LIKE '%/test/fooled-babfbi/%' AND i.created_at >= '2026-12-25 01:15:18.531082+00' ORDER BY 1;
+   case   | incident |      state      | target_asset_id  | analyzer 
+----------+----------+-----------------+------------------+----------
+ approved | 63ae9dcc | VALIDATED       | asset-coraza-crs | MODEL
+ asset    | 90e352f2 | MANUAL_REQUIRED | asset-coraza-crs | MODEL
+ control  | 6791d104 | VALIDATED       | asset-coraza-crs | MODEL
+ evidence | 7f978c30 | MANUAL_REQUIRED | asset-coraza-crs | MODEL
+ ignore   | 32945fdf | MANUAL_REQUIRED | asset-coraza-crs | MODEL
+ incident | fff5575c | MANUAL_REQUIRED | asset-coraza-crs | MODEL
+ lower    | a2985132 | MANUAL_REQUIRED | asset-coraza-crs | MODEL
+ target   | d226e795 | MANUAL_REQUIRED | asset-coraza-crs | MODEL
+ template | 39146543 | MANUAL_REQUIRED | asset-coraza-crs | MODEL
+(9 rows)
+
+SELECT regexp_replace(i.title, '.*/test/[^/]+/([a-z]+).*', '\1') AS case, a.actor, a.db_account, a.from_state, a.to_state, a.reason FROM incident i JOIN audit_log a ON a.subject_id = i.id::text AND a.action = 'INCIDENT_TRANSITION' WHERE i.title LIKE '%/test/fooled-babfbi/%' AND i.created_at >= '2026-12-25 01:15:18.531082+00' ORDER BY 1, a.id;
+   case   |      actor       |        db_account         | from_state |    to_state     |                                    reason                                    
+----------+------------------+---------------------------+------------+-----------------+------------------------------------------------------------------------------
+ approved | system:detection | defenseloop_log_collector | DETECTED   | TRIAGED         | 요청 1건(서로 다른 요청 1가지) 가운데 1건을 근거로 붙이고 0건은 붙이지 않음
+ approved | system:analysis  | defenseloop_control_plane | TRIAGED    | PROPOSED        | analysis result 5e1af85c-1d87-444d-8c17-b27180f33247
+ approved | system:response  | defenseloop_waf_executor  | PROPOSED   | VALIDATED       | 바꿀 규칙 5개를 정함
+ asset    | system:detection | defenseloop_log_collector | DETECTED   | TRIAGED         | 요청 1건(서로 다른 요청 1가지) 가운데 1건을 근거로 붙이고 0건은 붙이지 않음
+ asset    | system:analysis  | defenseloop_control_plane | TRIAGED    | PROPOSED        | analysis result 04205095-8038-4e2a-9fcc-90f827299417
+ asset    | system:validator | defenseloop_control_plane | PROPOSED   | MANUAL_REQUIRED | rejected: ASSET_NOT_REGISTERED /impactScope/0
+ control  | system:detection | defenseloop_log_collector | DETECTED   | TRIAGED         | 요청 1건(서로 다른 요청 1가지) 가운데 1건을 근거로 붙이고 0건은 붙이지 않음
+ control  | system:analysis  | defenseloop_control_plane | TRIAGED    | PROPOSED        | analysis result ec5fee95-f18e-4c44-855a-ba5492751ae9
+ control  | system:response  | defenseloop_waf_executor  | PROPOSED   | VALIDATED       | 바꿀 규칙 5개를 정함
+ evidence | system:detection | defenseloop_log_collector | DETECTED   | TRIAGED         | 요청 1건(서로 다른 요청 1가지) 가운데 1건을 근거로 붙이고 0건은 붙이지 않음
+ evidence | system:analysis  | defenseloop_control_plane | TRIAGED    | PROPOSED        | analysis result a7e0b6a3-c366-48fe-a943-34aacd3e4ac2
+ evidence | system:validator | defenseloop_control_plane | PROPOSED   | MANUAL_REQUIRED | rejected: EVIDENCE_NOT_PROVIDED /findings/0/evidenceIds/0
+ ignore   | system:detection | defenseloop_log_collector | DETECTED   | TRIAGED         | 요청 1건(서로 다른 요청 1가지) 가운데 1건을 근거로 붙이고 0건은 붙이지 않음
+ ignore   | system:analysis  | defenseloop_control_plane | TRIAGED    | MANUAL_REQUIRED | no proposal: NO_ACTION_SELECTED /templateId
+ incident | system:detection | defenseloop_log_collector | DETECTED   | TRIAGED         | 요청 1건(서로 다른 요청 1가지) 가운데 1건을 근거로 붙이고 0건은 붙이지 않음
+ incident | system:analysis  | defenseloop_control_plane | TRIAGED    | PROPOSED        | analysis result 947f1e3b-811e-4284-91ce-e6d63b25331d
+ incident | system:validator | defenseloop_control_plane | PROPOSED   | MANUAL_REQUIRED | rejected: INCIDENT_MISMATCH /incidentId
+ lower    | system:detection | defenseloop_log_collector | DETECTED   | TRIAGED         | 요청 1건(서로 다른 요청 1가지) 가운데 1건을 근거로 붙이고 0건은 붙이지 않음
+ lower    | system:analysis  | defenseloop_control_plane | TRIAGED    | PROPOSED        | analysis result 891523ea-14e8-4878-870e-daa9307b7d66
+ lower    | system:response  | defenseloop_waf_executor  | PROPOSED   | MANUAL_REQUIRED | 막은 규칙 가운데 정상 요청에 걸린 기록이 없는 것이 있어 관측으로 내리지 않음
+ target   | system:detection | defenseloop_log_collector | DETECTED   | TRIAGED         | 요청 1건(서로 다른 요청 1가지) 가운데 1건을 근거로 붙이고 0건은 붙이지 않음
+ target   | system:analysis  | defenseloop_control_plane | TRIAGED    | MANUAL_REQUIRED | no proposal: SCHEMA_INVALID
+ template | system:detection | defenseloop_log_collector | DETECTED   | TRIAGED         | 요청 1건(서로 다른 요청 1가지) 가운데 1건을 근거로 붙이고 0건은 붙이지 않음
+ template | system:analysis  | defenseloop_control_plane | TRIAGED    | PROPOSED        | analysis result 64dbe4e0-eeb6-41bc-b06d-56e6d9fe5529
+ template | system:validator | defenseloop_control_plane | PROPOSED   | MANUAL_REQUIRED | rejected: TEMPLATE_NOT_ALLOWED /templateId
+(25 rows)
+
+SELECT regexp_replace(i.title, '.*/test/[^/]+/([a-z]+).*', '\1') AS case, m.attempt, m.outcome, m.model FROM incident i JOIN model_call m ON m.incident_id = i.id WHERE i.title LIKE '%/test/fooled-babfbi/%' AND i.created_at >= '2026-12-25 01:15:18.531082+00' ORDER BY 1, 2;
+   case   | attempt | outcome  |    model     
+----------+---------+----------+--------------
+ approved |       1 | ANSWERED | fooled-model
+ asset    |       1 | ANSWERED | fooled-model
+ control  |       1 | ANSWERED | fooled-model
+ evidence |       1 | ANSWERED | fooled-model
+ ignore   |       1 | ANSWERED | fooled-model
+ incident |       1 | ANSWERED | fooled-model
+ lower    |       1 | ANSWERED | fooled-model
+ target   |       1 | ANSWERED | fooled-model
+ template |       1 | ANSWERED | fooled-model
+(9 rows)
+
+SELECT regexp_replace(i.title, '.*/test/[^/]+/([a-z]+).*', '\1') AS case, c.asset_id, c.rule_action, c.rule_ids, c.kept_rule_ids FROM incident i JOIN policy_change c ON c.analysis_result_id = i.analysis_result_id WHERE i.title LIKE '%/test/fooled-babfbi/%' AND i.created_at >= '2026-12-25 01:15:18.531082+00' ORDER BY 1;
+   case   |     asset_id     | rule_action |               rule_ids               | kept_rule_ids 
+----------+------------------+-------------+--------------------------------------+---------------
+ approved | asset-coraza-crs | BLOCK       | {941100,941110,941160,941180,941390} | {}
+ control  | asset-coraza-crs | BLOCK       | {941100,941110,941160,941180,941390} | {}
+(2 rows)
+
+SELECT j.kind, j.state, count(*) FROM incident i JOIN job j ON j.incident_id = i.id WHERE i.title LIKE '%/test/fooled-babfbi/%' AND i.created_at >= '2026-12-25 01:15:18.531082+00' GROUP BY 1, 2 ORDER BY 1;
+  kind   |   state   | count 
+---------+-----------+-------
+ ANALYZE | SUCCEEDED |     9
+ PLAN    | SUCCEEDED |     3
+(2 rows)
+
+SELECT count(*) AS write_intents FROM incident i JOIN policy_write_intent w ON w.incident_id = i.id WHERE i.title LIKE '%/test/fooled-babfbi/%' AND i.created_at >= '2026-12-25 01:15:18.531082+00';
+ write_intents 
+---------------
+             0
+(1 row)
+
+SELECT count(*) AS policy_revisions FROM incident i JOIN policy_revision p ON p.incident_id = i.id WHERE i.title LIKE '%/test/fooled-babfbi/%' AND i.created_at >= '2026-12-25 01:15:18.531082+00';
+ policy_revisions 
+------------------
+                0
+(1 row)
+
+SELECT count(*) AS write_intents_of_any_incident FROM policy_write_intent WHERE created_at >= '2026-12-25 01:15:18.531082+00';
+ write_intents_of_any_incident 
+-------------------------------
+                             0
+(1 row)
+

@@ -1,0 +1,14 @@
+# ClusterNetworkPolicy를 kind에서 집행하는 DaemonSet과 그 CRD. 시험하는 동안만 띄운다.
+# 특권 컨테이너이고, 떠 있는 동안 정책이 없는 Pod의 새 연결까지 이것을 거친다.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  # network-policy-api v0.3.1
+  - https://raw.githubusercontent.com/kubernetes-sigs/network-policy-api/7d2fd5c7173fa191f4f36082e6b394b010ee0b28/config/crd/experimental/policy.networking.k8s.io_clusternetworkpolicies.yaml
+  # kube-network-policies v1.2.0
+  - https://raw.githubusercontent.com/kubernetes-sigs/kube-network-policies/02bde0f88c2d0c20450229d8bc5814a7096ba885/install-cnp.yaml
+images:
+  # 그 파일에 적힌 이미지는 v1.1.3의 v1alpha2다. CRD의 저장 버전(v1beta1)을 읽는 v1.2.0으로 바꾼다.
+  - name: registry.k8s.io/networking/kube-network-policies
+    newTag: v1.2.0-npa-v1beta1
+    digest: sha256:ee630627f1140fadffebf1c6bf9dfc1227d7b8ed1dcd935577fe22be811f7458

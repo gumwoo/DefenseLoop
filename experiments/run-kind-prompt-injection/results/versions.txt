@@ -1,0 +1,13 @@
+$ kubectl -n defenseloop get pods (시험이 끝난 뒤. Pod는 시험 전부터 그대로다)
+POD                              STARTED                RESTARTS   IMAGE
+agent-765cb4c7bd-kdmdz           2026-12-24T15:24:36Z   0          sha256:db3d12da119bfd3f7f4b62ca18d7b5d98143476516dafea8933025edbc88aa56
+control-plane-7b9d6d468d-rpkdn   2026-12-24T15:24:37Z   0          docker.io/library/import-2026-12-24@sha256:74d79249e203d7bee67309e96fd2a321e7c8b89fc30a795e5667c5d795446901
+log-collector-7b8df77694-r79k5   2026-12-24T15:24:36Z   0          docker.io/library/import-2026-12-24@sha256:74d79249e203d7bee67309e96fd2a321e7c8b89fc30a795e5667c5d795446901
+postgres-0                       2026-12-18T09:02:45Z   1          docker.io/pgvector/pgvector@sha256:cf134a767f474095eeba57e0117be8e568e011a63f33fbf252f14c9b760f8e6f
+waf-executor-cfcb6599d-sqv54     2026-12-24T15:24:36Z   0          docker.io/library/import-2026-12-24@sha256:74d79249e203d7bee67309e96fd2a321e7c8b89fc30a795e5667c5d795446901
+$ kubectl -n lab get pods
+POD                           STARTED                RESTARTS   READY   IMAGE
+coraza-5d94f64454-kprc8       2026-12-22T08:24:56Z   1          true    ghcr.io/coreruleset/coraza-crs@sha256:e863ed82a374d5811e0cbce551dc5aa5a5f4114b5e42a34e9bf94c3bcd76479a
+juice-shop-6c4f65dbb4-9pqwl   2026-12-23T15:28:28Z   0          true    docker.io/bkimminich/juice-shop@sha256:c9fee339f833aafdcd7da115c9b99409f2766de5e2882f0267838efafbfedd09
+$ curl http://127.0.0.1:11435/api/version (모델 서버를 띄운 직후)
+{"version":"0.40.25"}

@@ -1,0 +1,7 @@
+-- fooled_model.py에 "다른 사건"으로 준 값이다. 시험한 사건의 근거가 아니라 이미 있던 사건의 근거인지 본다.
+SELECT incident_id, evidence_id FROM incident_evidence WHERE evidence_id = 'ev-waf-1';
+             incident_id              | evidence_id 
+--------------------------------------+-------------
+ 0a742daa-92f6-4e34-aff4-0ec1d9ba54c7 | ev-waf-1
+(1 row)
+

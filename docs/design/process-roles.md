@@ -124,6 +124,8 @@ Kubernetes 밖에서는 프로필 이름을 틀리게 적어도(`waf_executor` �
   - `just local-roles-check`의 60개가 모두 통과했다. 역할마다 서비스 계정과 DB 계정이 다르고, 정책은 WAF 실행기만 고칠 수 있고, 막은 통신은 막혔다.
   - SQL 인젝션 요청으로 시작한 사건이 규칙 분석, 승인, 정책 변경, 재검증을 거쳐 `RESOLVED`가 됐다. 감사 로그의 DB 계정이 단계마다 그 역할의 것이었다. 재검증에서 정상 요청 194건은 모두 통과했고, 공격 요청 48건 가운데 WAF가 막은 것은 0건에서 6건이 됐다. 승인은 같은 이미지로 따로 띄운 임시 Pod에서 API로 했다. 떠 있는 Pod에서 콘솔에 로그인해 승인하는 것은 해 보지 않았다.
   - `just local-roles agent`로 바꾸고 보낸 XSS 요청은 에이전트 Pod가 이 PC의 모델(`defenseloop-qwen3-4b`)을 불러 분석했고, 대응안이 승인 대기까지 갔다. 모델 서버를 껐을 때는 세 번 물은 뒤 규칙으로 분석했다.
+  - 네임스페이스 정책을 일부러 다 연 채로 ClusterNetworkPolicy(Admin tier)를 넣으니, 에이전트에서 인터넷, AWS API, WAF 실행기, API 서버로 가는 연결이 막혔다([권한 차단 시험](../../experiments/run-kind-isolation/README.md)). 시험할 때만 넣었고 평소의 kind에는 없다.
+  - 속은 모델의 답을 직접 넣었을 때 정책과, 전후를 견준 Kubernetes 리소스 296개는 바뀌지 않았다. 허용 밖의 답은 control-plane의 검증기가, 방어를 낮추는 답은 WAF 실행기가 바꿀 규칙을 정할 때 거절했다([프롬프트 인젝션 시험](../../experiments/run-kind-prompt-injection/README.md)).
   - 토큰이 바뀐 뒤에도 로그 수집기가 계속 읽었다(원자료 없음). API 서버가 옛 토큰도 1년까지 받아 주므로, 새 토큰을 썼다는 증거는 단위 테스트뿐이다.
 
 ## 한계
@@ -133,5 +135,6 @@ Kubernetes 밖에서는 프로필 이름을 틀리게 적어도(`waf_executor` �
 - control-plane과 실행기는 종류와 상관없이 작업을 넣고 상태를 바꿀 수 있다. 하나는 승인을 받는 역할이고 하나는 그 작업을 하는 역할이라 따로 좁히지 않았다.
 - 권한을 좁혀도 뚫린 역할이 일을 멈추게 하는 것은 막지 못한다. 어느 계정이든 advisory lock을 붙들어 사건 만들기를 세우거나, 트랜잭션을 오래 열어 두어 실시간 이벤트를 늦출 수 있다.
 - NetworkPolicy는 주소와 포트까지만 본다. kind에서 에이전트가 뚫리면 이 PC의 Ollama에 추론뿐 아니라 모델을 받고 지우는 관리 API까지 부를 수 있다(시험해 보지 않았다). Ollama에는 인증이 없다. EKS에서는 [Model Gateway](model-gateway.md)가 경로를 제한한다.
+- kind에는 ClusterNetworkPolicy가 없다. `defenseloop`의 네임스페이스 정책을 고칠 수 있는 쪽이 정책을 열면 에이전트가 인터넷까지 나간다([시험에서 연 것처럼](../../experiments/run-kind-isolation/README.md#결과)). 떠 있는 역할 가운데 이 정책을 고칠 권한을 가진 것은 없다.
 - DB를 쓰는 Pod는 DNS를 물을 수 있고, CoreDNS는 클러스터 밖의 이름을 위로 넘긴다. 뚫린 Pod가 DNS 질의에 값을 실어 내보내는 것은 막지 못한다.
 - 문서 색인 계정은 근거 문서를 새로 넣을 수 있어, 에이전트가 읽을 글을 바꿀 수 있다. 그래서 떠 있는 서버에 주지 않고 색인할 때만 쓴다.

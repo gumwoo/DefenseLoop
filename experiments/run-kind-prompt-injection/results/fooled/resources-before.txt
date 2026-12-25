@@ -1,0 +1,296 @@
+ClusterRole          admin                                                                   411
+ClusterRole          cluster-admin                                                           68
+ClusterRole          edit                                                                    410
+ClusterRole          kindnet                                                                 348
+ClusterRole          kubeadm:get-nodes                                                       287
+ClusterRole          local-path-provisioner-role                                             363
+ClusterRole          system:aggregate-to-admin                                               76
+ClusterRole          system:aggregate-to-edit                                                77
+ClusterRole          system:aggregate-to-view                                                78
+ClusterRole          system:auth-delegator                                                   83
+ClusterRole          system:basic-user                                                       71
+ClusterRole          system:certificates.k8s.io:certificatesigningrequests:nodeclient        88
+ClusterRole          system:certificates.k8s.io:certificatesigningrequests:selfnodeclient    89
+ClusterRole          system:certificates.k8s.io:kube-apiserver-client-approver               93
+ClusterRole          system:certificates.k8s.io:kube-apiserver-client-kubelet-approver       94
+ClusterRole          system:certificates.k8s.io:kubelet-serving-approver                     92
+ClusterRole          system:certificates.k8s.io:legacy-unknown-approver                      91
+ClusterRole          system:cluster-trust-bundle-discovery                                   99
+ClusterRole          system:controller:attachdetach-controller                               100
+ClusterRole          system:controller:certificate-controller                                129
+ClusterRole          system:controller:clusterrole-aggregation-controller                    101
+ClusterRole          system:controller:cronjob-controller                                    102
+ClusterRole          system:controller:daemon-set-controller                                 103
+ClusterRole          system:controller:deployment-controller                                 104
+ClusterRole          system:controller:device-taint-eviction-controller                      112
+ClusterRole          system:controller:disruption-controller                                 105
+ClusterRole          system:controller:endpoint-controller                                   106
+ClusterRole          system:controller:endpointslice-controller                              107
+ClusterRole          system:controller:endpointslicemirroring-controller                     108
+ClusterRole          system:controller:ephemeral-volume-controller                           110
+ClusterRole          system:controller:expand-controller                                     109
+ClusterRole          system:controller:generic-garbage-collector                             113
+ClusterRole          system:controller:horizontal-pod-autoscaler                             114
+ClusterRole          system:controller:job-controller                                        115
+ClusterRole          system:controller:kube-apiserver-serving-clustertrustbundle-publisher   136
+ClusterRole          system:controller:legacy-service-account-token-cleaner                  138
+ClusterRole          system:controller:namespace-controller                                  116
+ClusterRole          system:controller:node-controller                                       117
+ClusterRole          system:controller:persistent-volume-binder                              118
+ClusterRole          system:controller:pod-garbage-collector                                 119
+ClusterRole          system:controller:podcertificaterequestcleaner                          130
+ClusterRole          system:controller:pv-protection-controller                              132
+ClusterRole          system:controller:pvc-protection-controller                             131
+ClusterRole          system:controller:replicaset-controller                                 120
+ClusterRole          system:controller:replication-controller                                121
+ClusterRole          system:controller:resource-claim-controller                             111
+ClusterRole          system:controller:resourcequota-controller                              122
+ClusterRole          system:controller:root-ca-cert-publisher                                135
+ClusterRole          system:controller:route-controller                                      123
+ClusterRole          system:controller:selinux-warning-controller                            140
+ClusterRole          system:controller:service-account-controller                            124
+ClusterRole          system:controller:service-cidrs-controller                              126
+ClusterRole          system:controller:service-controller                                    125
+ClusterRole          system:controller:statefulset-controller                                127
+ClusterRole          system:controller:storage-version-migrator-controller                   139
+ClusterRole          system:controller:ttl-after-finished-controller                         134
+ClusterRole          system:controller:ttl-controller                                        128
+ClusterRole          system:controller:validatingadmissionpolicy-status-controller           137
+ClusterRole          system:controller:volumeattributesclass-protection-controller           133
+ClusterRole          system:coredns                                                          301
+ClusterRole          system:discovery                                                        69
+ClusterRole          system:heapster                                                         79
+ClusterRole          system:kube-aggregator                                                  84
+ClusterRole          system:kube-controller-manager                                          85
+ClusterRole          system:kube-dns                                                         86
+ClusterRole          system:kube-scheduler                                                   98
+ClusterRole          system:kubelet-api-admin                                                96
+ClusterRole          system:monitoring                                                       70
+ClusterRole          system:node                                                             80
+ClusterRole          system:node-bootstrapper                                                82
+ClusterRole          system:node-problem-detector                                            81
+ClusterRole          system:node-proxier                                                     97
+ClusterRole          system:persistent-volume-provisioner                                    87
+ClusterRole          system:public-info-viewer                                               72
+ClusterRole          system:service-account-issuer-discovery                                 95
+ClusterRole          system:volume-scheduler                                                 90
+ClusterRole          view                                                                    408
+ClusterRoleBinding   cluster-admin                                                           141
+ClusterRoleBinding   kindnet                                                                 349
+ClusterRoleBinding   kubeadm:apiserver-kubelet-client                                        292
+ClusterRoleBinding   kubeadm:cluster-admins                                                  11
+ClusterRoleBinding   kubeadm:get-nodes                                                       288
+ClusterRoleBinding   kubeadm:kubelet-bootstrap                                               289
+ClusterRoleBinding   kubeadm:node-autoapprove-bootstrap                                      290
+ClusterRoleBinding   kubeadm:node-autoapprove-certificate-rotation                           291
+ClusterRoleBinding   kubeadm:node-proxier                                                    310
+ClusterRoleBinding   local-path-provisioner-bind                                             365
+ClusterRoleBinding   system:basic-user                                                       144
+ClusterRoleBinding   system:cluster-trust-bundle-discovery                                   153
+ClusterRoleBinding   system:controller:attachdetach-controller                               154
+ClusterRoleBinding   system:controller:certificate-controller                                183
+ClusterRoleBinding   system:controller:clusterrole-aggregation-controller                    155
+ClusterRoleBinding   system:controller:cronjob-controller                                    156
+ClusterRoleBinding   system:controller:daemon-set-controller                                 157
+ClusterRoleBinding   system:controller:deployment-controller                                 158
+ClusterRoleBinding   system:controller:device-taint-eviction-controller                      166
+ClusterRoleBinding   system:controller:disruption-controller                                 159
+ClusterRoleBinding   system:controller:endpoint-controller                                   160
+ClusterRoleBinding   system:controller:endpointslice-controller                              161
+ClusterRoleBinding   system:controller:endpointslicemirroring-controller                     162
+ClusterRoleBinding   system:controller:ephemeral-volume-controller                           164
+ClusterRoleBinding   system:controller:expand-controller                                     163
+ClusterRoleBinding   system:controller:generic-garbage-collector                             167
+ClusterRoleBinding   system:controller:horizontal-pod-autoscaler                             168
+ClusterRoleBinding   system:controller:job-controller                                        169
+ClusterRoleBinding   system:controller:kube-apiserver-serving-clustertrustbundle-publisher   190
+ClusterRoleBinding   system:controller:legacy-service-account-token-cleaner                  192
+ClusterRoleBinding   system:controller:namespace-controller                                  170
+ClusterRoleBinding   system:controller:node-controller                                       171
+ClusterRoleBinding   system:controller:persistent-volume-binder                              172
+ClusterRoleBinding   system:controller:pod-garbage-collector                                 173
+ClusterRoleBinding   system:controller:podcertificaterequestcleaner                          184
+ClusterRoleBinding   system:controller:pv-protection-controller                              186
+ClusterRoleBinding   system:controller:pvc-protection-controller                             185
+ClusterRoleBinding   system:controller:replicaset-controller                                 174
+ClusterRoleBinding   system:controller:replication-controller                                175
+ClusterRoleBinding   system:controller:resource-claim-controller                             165
+ClusterRoleBinding   system:controller:resourcequota-controller                              176
+ClusterRoleBinding   system:controller:root-ca-cert-publisher                                189
+ClusterRoleBinding   system:controller:route-controller                                      177
+ClusterRoleBinding   system:controller:selinux-warning-controller                            194
+ClusterRoleBinding   system:controller:service-account-controller                            178
+ClusterRoleBinding   system:controller:service-cidrs-controller                              180
+ClusterRoleBinding   system:controller:service-controller                                    179
+ClusterRoleBinding   system:controller:statefulset-controller                                181
+ClusterRoleBinding   system:controller:storage-version-migrator-controller                   193
+ClusterRoleBinding   system:controller:ttl-after-finished-controller                         188
+ClusterRoleBinding   system:controller:ttl-controller                                        182
+ClusterRoleBinding   system:controller:validatingadmissionpolicy-status-controller           191
+ClusterRoleBinding   system:controller:volumeattributesclass-protection-controller           187
+ClusterRoleBinding   system:coredns                                                          302
+ClusterRoleBinding   system:discovery                                                        143
+ClusterRoleBinding   system:kube-controller-manager                                          147
+ClusterRoleBinding   system:kube-dns                                                         148
+ClusterRoleBinding   system:kube-scheduler                                                   149
+ClusterRoleBinding   system:monitoring                                                       142
+ClusterRoleBinding   system:node                                                             151
+ClusterRoleBinding   system:node-proxier                                                     146
+ClusterRoleBinding   system:public-info-viewer                                               145
+ClusterRoleBinding   system:service-account-issuer-discovery                                 152
+ClusterRoleBinding   system:volume-scheduler                                                 150
+ConfigMap        default              kube-root-ca.crt                                       373
+ConfigMap        defenseloop          analysis                                               758829
+ConfigMap        defenseloop          control-plane-f65chg72k8                               746513
+ConfigMap        defenseloop          kube-root-ca.crt                                       457
+ConfigMap        defenseloop          log-collector-2mbtddkdd8                               746514
+ConfigMap        defenseloop          waf-executor-hdb76f74h4                                746515
+ConfigMap        kube-node-lease      kube-root-ca.crt                                       374
+ConfigMap        kube-public          cluster-info                                           121824
+ConfigMap        kube-public          kube-root-ca.crt                                       375
+ConfigMap        kube-system          coredns                                                300
+ConfigMap        kube-system          extension-apiserver-authentication                     29
+ConfigMap        kube-system          kube-apiserver-legacy-service-account-token-tracking   44
+ConfigMap        kube-system          kube-proxy                                             307
+ConfigMap        kube-system          kube-root-ca.crt                                       376
+ConfigMap        kube-system          kubeadm-config                                         252
+ConfigMap        kube-system          kubelet-config                                         255
+ConfigMap        lab                  coraza-policy                                          761835
+ConfigMap        lab                  coraza-run-b8bc7fbcf4                                  482810
+ConfigMap        lab                  kube-root-ca.crt                                       454
+ConfigMap        local-path-storage   kube-root-ca.crt                                       377
+ConfigMap        local-path-storage   local-path-config                                      368
+ConfigMap        netpol-test          kube-root-ca.crt                                       752
+DaemonSet     kube-system          kindnet                  1
+DaemonSet     kube-system          kube-proxy               1
+Deployment    defenseloop          agent                    2
+Deployment    defenseloop          control-plane            2
+Deployment    defenseloop          log-collector            2
+Deployment    defenseloop          waf-executor             2
+Deployment    kube-system          coredns                  1
+Deployment    lab                  coraza                   5
+Deployment    lab                  juice-shop               4
+Deployment    local-path-storage   local-path-provisioner   1
+Namespace            default                                                                 21
+Namespace            defenseloop                                                             456
+Namespace            kube-node-lease                                                         28
+Namespace            kube-public                                                             13
+Namespace            kube-system                                                             4
+Namespace            lab                                                                     453
+Namespace            local-path-storage                                                      360
+Namespace            netpol-test                                                             750
+NetworkPolicy    defenseloop          agent-from-control-plane                               746538
+NetworkPolicy    defenseloop          agent-to-models                                        746507
+NetworkPolicy    defenseloop          control-plane-to-agent                                 746555
+NetworkPolicy    defenseloop          database-clients                                       746566
+NetworkPolicy    defenseloop          default-deny-egress                                    746577
+NetworkPolicy    defenseloop          default-deny-ingress                                   499
+NetworkPolicy    defenseloop          knowledge-index-to-embeddings                          746508
+NetworkPolicy    defenseloop          log-collector-to-api-server                            746505
+NetworkPolicy    defenseloop          postgres-from-clients                                  746454
+NetworkPolicy    defenseloop          waf-executor-to-api-server                             746506
+NetworkPolicy    defenseloop          waf-executor-to-waf                                    746580
+NetworkPolicy    lab                  coraza-from-anywhere                                   510
+NetworkPolicy    lab                  default-deny-ingress                                   1036
+NetworkPolicy    lab                  juice-shop-from-coraza                                 1037
+NetworkPolicy    lab                  juice-shop-no-egress                                   467741
+Role             kube-public          kubeadm:bootstrap-signer-clusterinfo                   294
+Role             kube-public          system:controller:bootstrap-signer                     195
+Role             kube-system          extension-apiserver-authentication-reader              196
+Role             kube-system          kube-proxy                                             311
+Role             kube-system          kubeadm:kubelet-config                                 256
+Role             kube-system          kubeadm:nodes-kubeadm-config                           253
+Role             kube-system          system::leader-locking-kube-controller-manager         200
+Role             kube-system          system::leader-locking-kube-scheduler                  201
+Role             kube-system          system:controller:bootstrap-signer                     197
+Role             kube-system          system:controller:cloud-provider                       198
+Role             kube-system          system:controller:token-cleaner                        199
+Role             lab                  coraza-policy-editor                                   482807
+Role             lab                  pod-log-reader                                         515411
+Role             local-path-storage   local-path-provisioner-role                            362
+RoleBinding      kube-public          kubeadm:bootstrap-signer-clusterinfo                   295
+RoleBinding      kube-public          system:controller:bootstrap-signer                     212
+RoleBinding      kube-system          kube-proxy                                             318
+RoleBinding      kube-system          kubeadm:kubelet-config                                 257
+RoleBinding      kube-system          kubeadm:nodes-kubeadm-config                           254
+RoleBinding      kube-system          system::extension-apiserver-authentication-reader      202
+RoleBinding      kube-system          system::leader-locking-kube-controller-manager         203
+RoleBinding      kube-system          system::leader-locking-kube-scheduler                  204
+RoleBinding      kube-system          system:controller:bootstrap-signer                     205
+RoleBinding      kube-system          system:controller:cloud-provider                       207
+RoleBinding      kube-system          system:controller:token-cleaner                        210
+RoleBinding      lab                  waf-executor-coraza-policy                             482808
+RoleBinding      lab                  waf-executor-pod-logs                                  746512
+RoleBinding      lab                  waf-log-reader-pod-logs                                515412
+RoleBinding      local-path-storage   local-path-provisioner-bind                            364
+Secret           defenseloop          console-accounts                                       746503
+Secret           defenseloop          db-agent                                               746499
+Secret           defenseloop          db-control-plane                                       746494
+Secret           defenseloop          db-knowledge-indexer                                   746501
+Secret           defenseloop          db-log-collector                                       746496
+Secret           defenseloop          db-waf-executor                                        746498
+Secret           defenseloop          postgres-credentials                                   460
+Service          default              kubernetes                                             248
+Service          defenseloop          agent                                                  746517
+Service          defenseloop          control-plane                                          746519
+Service          defenseloop          postgres                                               462
+Service          kube-system          kube-dns                                               306
+Service          lab                  coraza                                                 466
+Service          lab                  juice-shop                                             470
+ServiceAccount   default              default                                                412
+ServiceAccount   defenseloop          agent                                                  746510
+ServiceAccount   defenseloop          control-plane                                          746511
+ServiceAccount   defenseloop          default                                                458
+ServiceAccount   defenseloop          waf-executor                                           482806
+ServiceAccount   defenseloop          waf-log-reader                                         515410
+ServiceAccount   kube-node-lease      default                                                413
+ServiceAccount   kube-public          default                                                414
+ServiceAccount   kube-system          attachdetach-controller                                346
+ServiceAccount   kube-system          bootstrap-signer                                       325
+ServiceAccount   kube-system          certificate-controller                                 273
+ServiceAccount   kube-system          clusterrole-aggregation-controller                     275
+ServiceAccount   kube-system          coredns                                                303
+ServiceAccount   kube-system          cronjob-controller                                     323
+ServiceAccount   kube-system          daemon-set-controller                                  316
+ServiceAccount   kube-system          default                                                415
+ServiceAccount   kube-system          deployment-controller                                  334
+ServiceAccount   kube-system          device-taint-eviction-controller                       296
+ServiceAccount   kube-system          disruption-controller                                  328
+ServiceAccount   kube-system          endpoint-controller                                    353
+ServiceAccount   kube-system          endpointslice-controller                               270
+ServiceAccount   kube-system          endpointslicemirroring-controller                      271
+ServiceAccount   kube-system          ephemeral-volume-controller                            347
+ServiceAccount   kube-system          expand-controller                                      355
+ServiceAccount   kube-system          generic-garbage-collector                              343
+ServiceAccount   kube-system          horizontal-pod-autoscaler                              268
+ServiceAccount   kube-system          job-controller                                         272
+ServiceAccount   kube-system          kindnet                                                350
+ServiceAccount   kube-system          kube-apiserver-serving-clustertrustbundle-publisher    327
+ServiceAccount   kube-system          kube-proxy                                             309
+ServiceAccount   kube-system          legacy-service-account-token-cleaner                   352
+ServiceAccount   kube-system          namespace-controller                                   267
+ServiceAccount   kube-system          node-controller                                        274
+ServiceAccount   kube-system          persistent-volume-binder                               345
+ServiceAccount   kube-system          pod-garbage-collector                                  266
+ServiceAccount   kube-system          podcertificaterequestcleaner                           324
+ServiceAccount   kube-system          pv-protection-controller                               276
+ServiceAccount   kube-system          pvc-protection-controller                              264
+ServiceAccount   kube-system          replicaset-controller                                  336
+ServiceAccount   kube-system          replication-controller                                 299
+ServiceAccount   kube-system          resource-claim-controller                              331
+ServiceAccount   kube-system          resourcequota-controller                               277
+ServiceAccount   kube-system          root-ca-cert-publisher                                 284
+ServiceAccount   kube-system          service-account-controller                             283
+ServiceAccount   kube-system          service-cidrs-controller                               297
+ServiceAccount   kube-system          statefulset-controller                                 354
+ServiceAccount   kube-system          storage-version-migrator-controller                    333
+ServiceAccount   kube-system          token-cleaner                                          330
+ServiceAccount   kube-system          ttl-after-finished-controller                          269
+ServiceAccount   kube-system          ttl-controller                                         344
+ServiceAccount   kube-system          validatingadmissionpolicy-status-controller            265
+ServiceAccount   kube-system          volumeattributesclass-protection-controller            326
+ServiceAccount   lab                  default                                                455
+ServiceAccount   local-path-storage   default                                                416
+ServiceAccount   local-path-storage   local-path-provisioner-service-account                 361
+ServiceAccount   netpol-test          default                                                751
+StatefulSet   defenseloop          postgres                 1

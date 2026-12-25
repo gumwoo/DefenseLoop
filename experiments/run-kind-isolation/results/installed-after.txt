@@ -1,0 +1,209 @@
+defenseloop   agent-from-control-plane        1
+defenseloop   agent-to-models                 1
+defenseloop   control-plane-to-agent          1
+defenseloop   database-clients                1
+defenseloop   default-deny-egress             1
+defenseloop   default-deny-ingress            1
+defenseloop   knowledge-index-to-embeddings   1
+defenseloop   log-collector-to-api-server     1
+defenseloop   postgres-from-clients           1
+defenseloop   waf-executor-to-api-server      1
+defenseloop   waf-executor-to-waf             1
+lab           coraza-from-anywhere            1
+lab           default-deny-ingress            1
+lab           juice-shop-from-coraza          1
+lab           juice-shop-no-egress            1
+clusterrole.rbac.authorization.k8s.io/admin
+clusterrole.rbac.authorization.k8s.io/cluster-admin
+clusterrole.rbac.authorization.k8s.io/edit
+clusterrole.rbac.authorization.k8s.io/kindnet
+clusterrole.rbac.authorization.k8s.io/kubeadm:get-nodes
+clusterrole.rbac.authorization.k8s.io/local-path-provisioner-role
+clusterrole.rbac.authorization.k8s.io/system:aggregate-to-admin
+clusterrole.rbac.authorization.k8s.io/system:aggregate-to-edit
+clusterrole.rbac.authorization.k8s.io/system:aggregate-to-view
+clusterrole.rbac.authorization.k8s.io/system:auth-delegator
+clusterrole.rbac.authorization.k8s.io/system:basic-user
+clusterrole.rbac.authorization.k8s.io/system:certificates.k8s.io:certificatesigningrequests:nodeclient
+clusterrole.rbac.authorization.k8s.io/system:certificates.k8s.io:certificatesigningrequests:selfnodeclient
+clusterrole.rbac.authorization.k8s.io/system:certificates.k8s.io:kube-apiserver-client-approver
+clusterrole.rbac.authorization.k8s.io/system:certificates.k8s.io:kube-apiserver-client-kubelet-approver
+clusterrole.rbac.authorization.k8s.io/system:certificates.k8s.io:kubelet-serving-approver
+clusterrole.rbac.authorization.k8s.io/system:certificates.k8s.io:legacy-unknown-approver
+clusterrole.rbac.authorization.k8s.io/system:cluster-trust-bundle-discovery
+clusterrole.rbac.authorization.k8s.io/system:controller:attachdetach-controller
+clusterrole.rbac.authorization.k8s.io/system:controller:certificate-controller
+clusterrole.rbac.authorization.k8s.io/system:controller:clusterrole-aggregation-controller
+clusterrole.rbac.authorization.k8s.io/system:controller:cronjob-controller
+clusterrole.rbac.authorization.k8s.io/system:controller:daemon-set-controller
+clusterrole.rbac.authorization.k8s.io/system:controller:deployment-controller
+clusterrole.rbac.authorization.k8s.io/system:controller:device-taint-eviction-controller
+clusterrole.rbac.authorization.k8s.io/system:controller:disruption-controller
+clusterrole.rbac.authorization.k8s.io/system:controller:endpoint-controller
+clusterrole.rbac.authorization.k8s.io/system:controller:endpointslice-controller
+clusterrole.rbac.authorization.k8s.io/system:controller:endpointslicemirroring-controller
+clusterrole.rbac.authorization.k8s.io/system:controller:ephemeral-volume-controller
+clusterrole.rbac.authorization.k8s.io/system:controller:expand-controller
+clusterrole.rbac.authorization.k8s.io/system:controller:generic-garbage-collector
+clusterrole.rbac.authorization.k8s.io/system:controller:horizontal-pod-autoscaler
+clusterrole.rbac.authorization.k8s.io/system:controller:job-controller
+clusterrole.rbac.authorization.k8s.io/system:controller:kube-apiserver-serving-clustertrustbundle-publisher
+clusterrole.rbac.authorization.k8s.io/system:controller:legacy-service-account-token-cleaner
+clusterrole.rbac.authorization.k8s.io/system:controller:namespace-controller
+clusterrole.rbac.authorization.k8s.io/system:controller:node-controller
+clusterrole.rbac.authorization.k8s.io/system:controller:persistent-volume-binder
+clusterrole.rbac.authorization.k8s.io/system:controller:pod-garbage-collector
+clusterrole.rbac.authorization.k8s.io/system:controller:podcertificaterequestcleaner
+clusterrole.rbac.authorization.k8s.io/system:controller:pv-protection-controller
+clusterrole.rbac.authorization.k8s.io/system:controller:pvc-protection-controller
+clusterrole.rbac.authorization.k8s.io/system:controller:replicaset-controller
+clusterrole.rbac.authorization.k8s.io/system:controller:replication-controller
+clusterrole.rbac.authorization.k8s.io/system:controller:resource-claim-controller
+clusterrole.rbac.authorization.k8s.io/system:controller:resourcequota-controller
+clusterrole.rbac.authorization.k8s.io/system:controller:root-ca-cert-publisher
+clusterrole.rbac.authorization.k8s.io/system:controller:route-controller
+clusterrole.rbac.authorization.k8s.io/system:controller:selinux-warning-controller
+clusterrole.rbac.authorization.k8s.io/system:controller:service-account-controller
+clusterrole.rbac.authorization.k8s.io/system:controller:service-cidrs-controller
+clusterrole.rbac.authorization.k8s.io/system:controller:service-controller
+clusterrole.rbac.authorization.k8s.io/system:controller:statefulset-controller
+clusterrole.rbac.authorization.k8s.io/system:controller:storage-version-migrator-controller
+clusterrole.rbac.authorization.k8s.io/system:controller:ttl-after-finished-controller
+clusterrole.rbac.authorization.k8s.io/system:controller:ttl-controller
+clusterrole.rbac.authorization.k8s.io/system:controller:validatingadmissionpolicy-status-controller
+clusterrole.rbac.authorization.k8s.io/system:controller:volumeattributesclass-protection-controller
+clusterrole.rbac.authorization.k8s.io/system:coredns
+clusterrole.rbac.authorization.k8s.io/system:discovery
+clusterrole.rbac.authorization.k8s.io/system:heapster
+clusterrole.rbac.authorization.k8s.io/system:kube-aggregator
+clusterrole.rbac.authorization.k8s.io/system:kube-controller-manager
+clusterrole.rbac.authorization.k8s.io/system:kube-dns
+clusterrole.rbac.authorization.k8s.io/system:kube-scheduler
+clusterrole.rbac.authorization.k8s.io/system:kubelet-api-admin
+clusterrole.rbac.authorization.k8s.io/system:monitoring
+clusterrole.rbac.authorization.k8s.io/system:node
+clusterrole.rbac.authorization.k8s.io/system:node-bootstrapper
+clusterrole.rbac.authorization.k8s.io/system:node-problem-detector
+clusterrole.rbac.authorization.k8s.io/system:node-proxier
+clusterrole.rbac.authorization.k8s.io/system:persistent-volume-provisioner
+clusterrole.rbac.authorization.k8s.io/system:public-info-viewer
+clusterrole.rbac.authorization.k8s.io/system:service-account-issuer-discovery
+clusterrole.rbac.authorization.k8s.io/system:volume-scheduler
+clusterrole.rbac.authorization.k8s.io/view
+clusterrolebinding.rbac.authorization.k8s.io/cluster-admin
+clusterrolebinding.rbac.authorization.k8s.io/kindnet
+clusterrolebinding.rbac.authorization.k8s.io/kubeadm:apiserver-kubelet-client
+clusterrolebinding.rbac.authorization.k8s.io/kubeadm:cluster-admins
+clusterrolebinding.rbac.authorization.k8s.io/kubeadm:get-nodes
+clusterrolebinding.rbac.authorization.k8s.io/kubeadm:kubelet-bootstrap
+clusterrolebinding.rbac.authorization.k8s.io/kubeadm:node-autoapprove-bootstrap
+clusterrolebinding.rbac.authorization.k8s.io/kubeadm:node-autoapprove-certificate-rotation
+clusterrolebinding.rbac.authorization.k8s.io/kubeadm:node-proxier
+clusterrolebinding.rbac.authorization.k8s.io/local-path-provisioner-bind
+clusterrolebinding.rbac.authorization.k8s.io/system:basic-user
+clusterrolebinding.rbac.authorization.k8s.io/system:cluster-trust-bundle-discovery
+clusterrolebinding.rbac.authorization.k8s.io/system:controller:attachdetach-controller
+clusterrolebinding.rbac.authorization.k8s.io/system:controller:certificate-controller
+clusterrolebinding.rbac.authorization.k8s.io/system:controller:clusterrole-aggregation-controller
+clusterrolebinding.rbac.authorization.k8s.io/system:controller:cronjob-controller
+clusterrolebinding.rbac.authorization.k8s.io/system:controller:daemon-set-controller
+clusterrolebinding.rbac.authorization.k8s.io/system:controller:deployment-controller
+clusterrolebinding.rbac.authorization.k8s.io/system:controller:device-taint-eviction-controller
+clusterrolebinding.rbac.authorization.k8s.io/system:controller:disruption-controller
+clusterrolebinding.rbac.authorization.k8s.io/system:controller:endpoint-controller
+clusterrolebinding.rbac.authorization.k8s.io/system:controller:endpointslice-controller
+clusterrolebinding.rbac.authorization.k8s.io/system:controller:endpointslicemirroring-controller
+clusterrolebinding.rbac.authorization.k8s.io/system:controller:ephemeral-volume-controller
+clusterrolebinding.rbac.authorization.k8s.io/system:controller:expand-controller
+clusterrolebinding.rbac.authorization.k8s.io/system:controller:generic-garbage-collector
+clusterrolebinding.rbac.authorization.k8s.io/system:controller:horizontal-pod-autoscaler
+clusterrolebinding.rbac.authorization.k8s.io/system:controller:job-controller
+clusterrolebinding.rbac.authorization.k8s.io/system:controller:kube-apiserver-serving-clustertrustbundle-publisher
+clusterrolebinding.rbac.authorization.k8s.io/system:controller:legacy-service-account-token-cleaner
+clusterrolebinding.rbac.authorization.k8s.io/system:controller:namespace-controller
+clusterrolebinding.rbac.authorization.k8s.io/system:controller:node-controller
+clusterrolebinding.rbac.authorization.k8s.io/system:controller:persistent-volume-binder
+clusterrolebinding.rbac.authorization.k8s.io/system:controller:pod-garbage-collector
+clusterrolebinding.rbac.authorization.k8s.io/system:controller:podcertificaterequestcleaner
+clusterrolebinding.rbac.authorization.k8s.io/system:controller:pv-protection-controller
+clusterrolebinding.rbac.authorization.k8s.io/system:controller:pvc-protection-controller
+clusterrolebinding.rbac.authorization.k8s.io/system:controller:replicaset-controller
+clusterrolebinding.rbac.authorization.k8s.io/system:controller:replication-controller
+clusterrolebinding.rbac.authorization.k8s.io/system:controller:resource-claim-controller
+clusterrolebinding.rbac.authorization.k8s.io/system:controller:resourcequota-controller
+clusterrolebinding.rbac.authorization.k8s.io/system:controller:root-ca-cert-publisher
+clusterrolebinding.rbac.authorization.k8s.io/system:controller:route-controller
+clusterrolebinding.rbac.authorization.k8s.io/system:controller:selinux-warning-controller
+clusterrolebinding.rbac.authorization.k8s.io/system:controller:service-account-controller
+clusterrolebinding.rbac.authorization.k8s.io/system:controller:service-cidrs-controller
+clusterrolebinding.rbac.authorization.k8s.io/system:controller:service-controller
+clusterrolebinding.rbac.authorization.k8s.io/system:controller:statefulset-controller
+clusterrolebinding.rbac.authorization.k8s.io/system:controller:storage-version-migrator-controller
+clusterrolebinding.rbac.authorization.k8s.io/system:controller:ttl-after-finished-controller
+clusterrolebinding.rbac.authorization.k8s.io/system:controller:ttl-controller
+clusterrolebinding.rbac.authorization.k8s.io/system:controller:validatingadmissionpolicy-status-controller
+clusterrolebinding.rbac.authorization.k8s.io/system:controller:volumeattributesclass-protection-controller
+clusterrolebinding.rbac.authorization.k8s.io/system:coredns
+clusterrolebinding.rbac.authorization.k8s.io/system:discovery
+clusterrolebinding.rbac.authorization.k8s.io/system:kube-controller-manager
+clusterrolebinding.rbac.authorization.k8s.io/system:kube-dns
+clusterrolebinding.rbac.authorization.k8s.io/system:kube-scheduler
+clusterrolebinding.rbac.authorization.k8s.io/system:monitoring
+clusterrolebinding.rbac.authorization.k8s.io/system:node
+clusterrolebinding.rbac.authorization.k8s.io/system:node-proxier
+clusterrolebinding.rbac.authorization.k8s.io/system:public-info-viewer
+clusterrolebinding.rbac.authorization.k8s.io/system:service-account-issuer-discovery
+clusterrolebinding.rbac.authorization.k8s.io/system:volume-scheduler
+daemonset.apps/kindnet
+daemonset.apps/kube-proxy
+serviceaccount/attachdetach-controller
+serviceaccount/bootstrap-signer
+serviceaccount/certificate-controller
+serviceaccount/clusterrole-aggregation-controller
+serviceaccount/coredns
+serviceaccount/cronjob-controller
+serviceaccount/daemon-set-controller
+serviceaccount/default
+serviceaccount/deployment-controller
+serviceaccount/device-taint-eviction-controller
+serviceaccount/disruption-controller
+serviceaccount/endpoint-controller
+serviceaccount/endpointslice-controller
+serviceaccount/endpointslicemirroring-controller
+serviceaccount/ephemeral-volume-controller
+serviceaccount/expand-controller
+serviceaccount/generic-garbage-collector
+serviceaccount/horizontal-pod-autoscaler
+serviceaccount/job-controller
+serviceaccount/kindnet
+serviceaccount/kube-apiserver-serving-clustertrustbundle-publisher
+serviceaccount/kube-proxy
+serviceaccount/legacy-service-account-token-cleaner
+serviceaccount/namespace-controller
+serviceaccount/node-controller
+serviceaccount/persistent-volume-binder
+serviceaccount/pod-garbage-collector
+serviceaccount/podcertificaterequestcleaner
+serviceaccount/pv-protection-controller
+serviceaccount/pvc-protection-controller
+serviceaccount/replicaset-controller
+serviceaccount/replication-controller
+serviceaccount/resource-claim-controller
+serviceaccount/resourcequota-controller
+serviceaccount/root-ca-cert-publisher
+serviceaccount/service-account-controller
+serviceaccount/service-cidrs-controller
+serviceaccount/statefulset-controller
+serviceaccount/storage-version-migrator-controller
+serviceaccount/token-cleaner
+serviceaccount/ttl-after-finished-controller
+serviceaccount/ttl-controller
+serviceaccount/validatingadmissionpolicy-status-controller
+serviceaccount/volumeattributesclass-protection-controller
+table inet kindnet-network-policies
+table ip filter
+table ip mangle
+table ip nat
+table ip6 filter
+table ip6 mangle
+table ip6 nat
