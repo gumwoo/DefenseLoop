@@ -1,0 +1,39 @@
+table inet kube-network-policies-dnscache {
+	chain postrouting {
+		type filter hook postrouting priority 2147483647; policy accept;
+		udp sport 53 counter packets 6 bytes 1049 queue flags bypass to 90
+	}
+}
+table inet kube-network-policies {
+	chain ct-labels {
+		ct label set 28
+	}
+
+	chain postrouting {
+		type filter hook postrouting priority srcnat - 5; policy accept;
+		udp dport 53 accept
+		icmpv6 type nd-router-solicit accept
+		icmpv6 type nd-router-advert accept
+		icmpv6 type nd-neighbor-solicit accept
+		icmpv6 type nd-neighbor-advert accept
+		icmpv6 type nd-redirect accept
+		meta skuid 0 ct direction original ct label set 28 counter packets 3456 bytes 725511 accept
+		meta skuid 0 counter packets 3542 bytes 2671847 accept
+		ct state related ct direction reply counter packets 0 bytes 0 accept
+		ct label 28 ct state established,related counter packets 553 bytes 46958 accept
+		queue flags bypass to 89
+	}
+
+	chain input {
+		type filter hook input priority srcnat + 1; policy accept;
+		iifname "lo" accept
+		ct state new queue flags bypass to 89
+	}
+
+	chain prerouting {
+		type filter hook prerouting priority dstnat + 5; policy accept;
+		meta l4proto != udp accept
+		udp dport != 53 accept
+		queue flags bypass to 89
+	}
+}

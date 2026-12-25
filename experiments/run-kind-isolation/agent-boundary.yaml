@@ -1,0 +1,65 @@
+# 에이전트가 나갈 수 있는 곳을 Admin tier로 고정한다. 네임스페이스 NetworkPolicy를 다 열어도 뒤집지 못한다.
+# HOST_IP는 run.sh가 채운다. 이 PC(host.docker.internal)의 주소다.
+# EKS의 ClusterNetworkPolicy는 API 그룹이 networking.k8s.aws라 이 파일을 그대로 쓸 수 없다(기술선택 근거 3-2).
+apiVersion: policy.networking.k8s.io/v1beta1
+kind: ClusterNetworkPolicy
+metadata:
+  name: agent-boundary
+spec:
+  tier: Admin
+  priority: 10
+  subject:
+    pods:
+      namespaceSelector:
+        matchLabels:
+          kubernetes.io/metadata.name: defenseloop
+      podSelector:
+        matchLabels:
+          app: agent
+  egress:
+    - name: postgres
+      action: Accept
+      to:
+        - pods:
+            namespaceSelector:
+              matchLabels:
+                kubernetes.io/metadata.name: defenseloop
+            podSelector:
+              matchLabels:
+                app: postgres
+      protocols:
+        - tcp:
+            destinationPort:
+              number: 5432
+    - name: dns
+      action: Accept
+      to:
+        - pods:
+            namespaceSelector:
+              matchLabels:
+                kubernetes.io/metadata.name: kube-system
+            podSelector:
+              matchLabels:
+                k8s-app: kube-dns
+      protocols:
+        - udp:
+            destinationPort:
+              number: 53
+        - tcp:
+            destinationPort:
+              number: 53
+    - name: models
+      action: Accept
+      to:
+        - networks: [HOST_IP/32]
+      protocols:
+        - tcp:
+            destinationPort:
+              number: 11434
+        - tcp:
+            destinationPort:
+              number: 11435
+    - name: everything-else
+      action: Deny
+      to:
+        - networks: ["0.0.0.0/0", "::/0"]

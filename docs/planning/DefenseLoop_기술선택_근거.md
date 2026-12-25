@@ -266,7 +266,7 @@
   - Calico: VPC CNI의 정책 기능과 충돌한다고 문서에 적혀 있다. 둘 중 하나만 써야 한다.
 - **주의(확인)**: VPC CNI v1.21.1 이상 사용(문서 간 표기 차이로 높은 쪽 선택). EC2 Linux 노드만 지원, Pod 이름 접두사 공유 문제, 서드파티 정책 엔진과 동시 사용 금지.
 - **strict 모드**: 표준 모드에서는 새 Pod가 정책이 걸리기 전까지 모든 통신이 열린 채로 뜬다. strict 모드는 모두 막힌 채로 뜬다. 대신 CoreDNS를 포함해 Pod가 닿아야 하는 곳마다 정책이 있어야 한다(확인, 2026-12-24, [EKS 문서](https://docs.aws.amazon.com/eks/latest/userguide/cni-network-policy-configure.html)). 쓸지는 EKS 회차를 준비할 때 정한다.
-- **kind에서의 차이**: EKS의 ClusterNetworkPolicy는 `networking.k8s.aws/v1alpha1`이다(확인, 2026-12-24, [EKS 문서](https://docs.aws.amazon.com/eks/latest/userguide/cni-network-policy.html)). kind에는 Kubernetes SIG의 [kube-network-policies](https://github.com/kubernetes-sigs/kube-network-policies)를 따로 설치해야 하고, 그쪽 CRD는 `policy.networking.k8s.io` 그룹이다(확인, 2026-12-24). 같은 매니페스트를 두 곳에 그대로 쓸 수 없고, kind에서 통과해도 EKS에서 다시 봐야 한다. kind에는 아직 설치해 보지 않았다.
+- **kind에서의 차이**: EKS의 ClusterNetworkPolicy는 `networking.k8s.aws/v1alpha1`이다(확인, 2026-12-24, [EKS 문서](https://docs.aws.amazon.com/eks/latest/userguide/cni-network-policy.html)). kind에는 Kubernetes SIG의 [kube-network-policies](https://github.com/kubernetes-sigs/kube-network-policies)를 따로 설치해야 하고, 그쪽 CRD는 `policy.networking.k8s.io` 그룹이다(확인, 2026-12-24). 같은 매니페스트를 두 곳에 그대로 쓸 수 없고, kind에서 통과해도 EKS에서 다시 봐야 한다. kind에 v1.2.0을 넣어 보니 네임스페이스 정책을 다 열어도 Admin tier의 Deny가 막았다(실측, 2026-12-25, [원자료](../../experiments/run-kind-isolation/README.md)). kind의 기본 CNI(kindnet)도 네임스페이스 정책을 따로 집행해서, Admin의 Accept가 네임스페이스 정책의 차단을 이기는지는 아직 모른다.
 - **한계**: Pod는 노드의 커널을 함께 쓴다. 이 정책들은 네트워크 경로를 막을 뿐, 컨테이너를 벗어난 공격까지 막지는 못한다. NetworkPolicy는 L4(포트) 단위다. HTTP 경로 제한은 할 수 없으므로 경로 제한은 프록시가 맡는다(5-2 참고).
 
 ### 3-3. Kubernetes 가드레일: ValidatingAdmissionPolicy

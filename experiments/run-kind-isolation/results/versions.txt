@@ -1,0 +1,4 @@
+Client Version: v1.34.1
+Kustomize Version: v5.7.1
+Server Version: v1.37.0
+kindnet: docker.io/kindest/kindnetd:v20260820-69b56db7

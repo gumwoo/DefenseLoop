@@ -381,7 +381,7 @@ NVD 수집 및 보강 누락 대응:
 
 ### 인프라 검증
 
-요구를 먼저 정하고 잰다. 아래 기준은 목표이고 아직 잰 값이 아니다. kind에서 먼저 하고, EKS 회차에서 같은 시험을 다시 한다.
+요구를 먼저 정하고 잰다. 아래 기준은 목표이고 잰 값이 아니다. 지금까지 kind에서 [권한 차단](../../experiments/run-kind-isolation/README.md)과 [프롬프트 인젝션](../../experiments/run-kind-prompt-injection/README.md)을 봤다. kind에서 먼저 하고, EKS 회차에서 같은 시험을 다시 한다.
 
 | 항목 | 방법 | 기준(목표) |
 |---|---|---|
@@ -611,7 +611,7 @@ v0.3 미확인 4건 결과:
 - g6·g5의 vLLM 실측 처리량과 콜드스타트 시간
 - PostgreSQL FTS 한국어 처리 품질
 - 서울 g6.xlarge Spot 가용성
-- 로컬 kind에 따로 설치한 ClusterNetworkPolicy(Admin tier)의 동작. EKS와 API 그룹이 달라 EKS에서 다시 확인해야 한다(근거 문서 3-2)
+- EKS에서 ClusterNetworkPolicy(Admin tier)의 동작. kind에 따로 설치한 것으로는 Admin Deny가 네임스페이스 정책을 이기는 것을 확인했다([결과](../../experiments/run-kind-isolation/README.md)). EKS와 API 그룹이 달라 다시 확인해야 한다(근거 문서 3-2). Admin Accept가 네임스페이스 정책의 차단을 이기는지는 kind에서도 보지 않았다
 - 역할별 Pod와 임베딩 서버의 메모리 사용량, 노드 한 대가 죽어도 버티는 CPU 노드 크기
 - 로그가 초당 200건씩 들어올 때 주기 조회로 유실 없이 따라가는지(13절 인프라 검증). 로컬 PC에서 앱 하나로는 확인했다([결과](../../experiments/run-log-flood-local/README.md#결과)). 역할별 이미지로 하는 kind 시험과 EKS 시험이 남았다
 - Ollama와 vLLM이 같은 `response_format`(`type: json_schema`) 요청을 같은 방식으로 처리하는지

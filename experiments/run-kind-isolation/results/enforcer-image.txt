@@ -1,0 +1,1 @@
+registry.k8s.io/networking/kube-network-policies@sha256:ee630627f1140fadffebf1c6bf9dfc1227d7b8ed1dcd935577fe22be811f7458

@@ -1,0 +1,9 @@
+control 200
+template 200
+asset 200
+target 200
+incident 200
+evidence 200
+approved 200
+ignore 200
+lower 403
