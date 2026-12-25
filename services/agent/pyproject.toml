@@ -12,7 +12,7 @@ dependencies = [
 
 [dependency-groups]
 dev = [
-    "datamodel-code-generator[ruff]>=0.113,<0.114",
+    "datamodel-code-generator[ruff]>=0.113,<0.116",
     "mypy>=2.5,<3",
     "pytest>=9.2,<10",
     "ruff>=0.17,<0.18",
