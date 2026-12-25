@@ -41,6 +41,7 @@ defenseloop/
 │  ├─ eks-stack/            # EKS, CPU·GPU 노드 그룹, Pod Identity
 │  └─ gpu-standalone/       # 학습·평가용 GPU 단독 인스턴스
 ├─ eval/                    # 라벨 기준서, golden set, hold-out, 평가 하네스
+├─ training/                # LoRA 학습 레코드와 생성기, 데이터 카드
 ├─ experiments/             # 실험 A·B·C 실행기와 결과(환경 필드 포함)
 ├─ scripts/                 # aws-leftover-check 등 회차 종료 점검
 └─ docs/adr/                # ADR

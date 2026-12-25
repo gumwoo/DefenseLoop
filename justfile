@@ -152,6 +152,33 @@ eval-check:
     uv run --project {{agent}} pytest -q -p no:cacheprovider eval
     uv run --project {{agent}} python eval/build_golden.py --check
 
+# 학습할 사건마다 에이전트와 같은 방법으로 문서를 찾는다. Docker가 떠 있어야 하고 Ollama에 bge-m3가 있어야 한다
+training-documents:
+    uv run --project {{agent}} python training/build_records.py prepare
+
+# 로그와 확정한 정답으로 LoRA 학습 레코드를 다시 만든다
+training-records:
+    uv run --project {{agent}} python training/build_records.py build
+
+# 학습 레코드로 TRL이 읽는 파일을 만든다. 지시문이나 문서가 바뀌었으면 멈춘다. 예: just training-export <새 파일>
+training-export path:
+    uv run --project {{agent}} python training/build_records.py export "{{path}}"
+
+# 학습 레코드 생성기 검사와, 커밋된 레코드가 만든 결과와 같은지 검사
+training-check:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    cfg={{agent}}/pyproject.toml
+    uv run --project {{agent}} ruff format --check --config "$cfg" training
+    uv run --project {{agent}} ruff check --config "$cfg" training
+    # 생성기가 가져다 쓰는 파일도 함께 준다. 폴더가 나뉘어 있어 이름만으로는 찾지 못한다.
+    uv run --project {{agent}} mypy --strict training/build_records.py training/test_build_records.py \
+      eval/app_impact.py eval/golden.py eval/build_golden.py {{agent}}/tests/postgres.py \
+      waf/requests/generate.py waf/requests/eval_v1.py waf/requests/eval_v1_values.py \
+      waf/requests/train_v1.py waf/requests/train_v1_values.py
+    uv run --project {{agent}} pytest -q -p no:cacheprovider training
+    uv run --project {{agent}} python training/build_records.py build --check
+
 # 로그 폭주 시험에 쓸 가짜 CloudWatch Logs 서버를 띄운다. 예: just flood-server <새 폴더> --start-in 120
 flood-server folder *options:
     uv run --project {{agent}} python experiments/run-log-flood-local/log_server.py "{{folder}}" {{options}}
@@ -403,4 +430,4 @@ aws-leftover-check:
     uv run --project {{agent}} python scripts/aws-leftover-check.py
 
 # CI 필수 검사와 같은 내용
-check: fmt-check lint test gen-check reqset-check eval-check flood-check probe-check tf-check dup
+check: fmt-check lint test gen-check reqset-check eval-check training-check flood-check probe-check tf-check dup
