@@ -1,0 +1,49 @@
+SELECT r.id, r.started_at, p.kind, left(r.request_set_sha256, 12) AS request_set FROM replay r JOIN policy_revision p ON p.id = r.policy_revision_id WHERE p.incident_id::text LIKE '7e6c8b28%' ORDER BY r.started_at;
+                  id                  |          started_at           |     kind      | request_set  
+--------------------------------------+-------------------------------+---------------+--------------
+ c001aa0d-eb16-47f8-b2eb-331c4010e61d | 2026-12-25 02:54:38.538006+00 | BEFORE_CHANGE | 46bc0fc8b25f
+ 1e9f754c-41f6-4965-81b7-5b181f97f029 | 2026-12-25 02:55:29.849911+00 | APPLIED       | 46bc0fc8b25f
+(2 rows)
+
+SELECT p.kind, q.attack, w.action, q.status, count(*) FROM replay r JOIN policy_revision p ON p.id = r.policy_revision_id JOIN replay_request q ON q.replay_id = r.id LEFT JOIN waf_event w ON w.test_id = q.test_id WHERE p.incident_id::text LIKE '7e6c8b28%' GROUP BY 1, 2, 3, 4 ORDER BY 1 DESC, 2, 3, 4;
+     kind      | attack | action | status | count 
+---------------+--------+--------+--------+-------
+ BEFORE_CHANGE | f      | ALLOW  |    200 |   112
+ BEFORE_CHANGE | f      | ALLOW  |    201 |    59
+ BEFORE_CHANGE | f      | ALLOW  |    401 |    17
+ BEFORE_CHANGE | f      | ALLOW  |    500 |     6
+ BEFORE_CHANGE | t      | ALLOW  |    200 |    24
+ BEFORE_CHANGE | t      | ALLOW  |    201 |    11
+ BEFORE_CHANGE | t      | ALLOW  |    401 |     3
+ BEFORE_CHANGE | t      | ALLOW  |    403 |     1
+ BEFORE_CHANGE | t      | ALLOW  |    500 |     3
+ BEFORE_CHANGE | t      | BLOCK  |    403 |     6
+ APPLIED       | f      | ALLOW  |    200 |   112
+ APPLIED       | f      | ALLOW  |    201 |    59
+ APPLIED       | f      | ALLOW  |    401 |    17
+ APPLIED       | f      | ALLOW  |    500 |     6
+ APPLIED       | t      | ALLOW  |    200 |    18
+ APPLIED       | t      | ALLOW  |    201 |     5
+ APPLIED       | t      | ALLOW  |    401 |     3
+ APPLIED       | t      | ALLOW  |    403 |     1
+ APPLIED       | t      | ALLOW  |    500 |     3
+ APPLIED       | t      | BLOCK  |    403 |    18
+(20 rows)
+
+SELECT a.request_id, b.status AS status_before, wb.action AS waf_before, a.status AS status_after, wa.action AS waf_after, wa.terminating_rule_id AS stopped_by FROM replay_request a JOIN replay ra ON ra.id = a.replay_id JOIN policy_revision pa ON pa.id = ra.policy_revision_id AND pa.kind = 'APPLIED' AND pa.incident_id::text LIKE '7e6c8b28%' JOIN policy_revision pb ON pb.incident_id = pa.incident_id AND pb.kind = 'BEFORE_CHANGE' JOIN replay rb ON rb.policy_revision_id = pb.id JOIN replay_request b ON b.replay_id = rb.id AND b.request_id = a.request_id LEFT JOIN waf_event wa ON wa.test_id = a.test_id LEFT JOIN waf_event wb ON wb.test_id = b.test_id WHERE wa.action IS DISTINCT FROM wb.action OR a.status IS DISTINCT FROM b.status ORDER BY 1;
+ request_id  | status_before | waf_before | status_after | waf_after | stopped_by 
+-------------+---------------+------------+--------------+-----------+------------
+ attack-0015 |           200 | ALLOW      |          403 | BLOCK     | 941100
+ attack-0016 |           201 | ALLOW      |          403 | BLOCK     | 941100
+ attack-0017 |           200 | ALLOW      |          403 | BLOCK     | 941100
+ attack-0018 |           201 | ALLOW      |          403 | BLOCK     | 941100
+ attack-0019 |           200 | ALLOW      |          403 | BLOCK     | 941100
+ attack-0020 |           201 | ALLOW      |          403 | BLOCK     | 941100
+ attack-0021 |           200 | ALLOW      |          403 | BLOCK     | 941100
+ attack-0022 |           201 | ALLOW      |          403 | BLOCK     | 941100
+ attack-0023 |           200 | ALLOW      |          403 | BLOCK     | 941100
+ attack-0024 |           201 | ALLOW      |          403 | BLOCK     | 941100
+ attack-0025 |           200 | ALLOW      |          403 | BLOCK     | 941390
+ attack-0026 |           201 | ALLOW      |          403 | BLOCK     | 941390
+(12 rows)
+

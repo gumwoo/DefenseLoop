@@ -122,8 +122,8 @@ Kubernetes 밖에서는 프로필 이름을 틀리게 적어도(`waf_executor` �
 - [`AgentAnalysisWorkerTest`](../../services/control-plane/src/test/java/io/github/gumwoo/defenseloop/analysis/AgentAnalysisWorkerTest.java), [`VulnerabilityCollectorTest`](../../services/control-plane/src/test/java/io/github/gumwoo/defenseloop/collector/VulnerabilityCollectorTest.java), [`test_search.py`](../../services/agent/tests/test_search.py): 에이전트에게 분석을 맡기는 일, 취약점 수집, 문서 색인과 검색을 그 역할의 권한만으로 돌린다. 모델과 취약점 소스는 대역이다.
 - kind(2026-12-24~25, 개인 PC, [원자료](../../experiments/run-local-roles/README.md))에서 역할별 Pod를 띄워 본 것:
   - `just local-roles-check`의 60개가 모두 통과했다. 역할마다 서비스 계정과 DB 계정이 다르고, 정책은 WAF 실행기만 고칠 수 있고, 막은 통신은 막혔다.
-  - SQL 인젝션 요청으로 시작한 사건이 규칙 분석, 승인, 정책 변경, 재검증을 거쳐 `RESOLVED`가 됐다. 감사 로그의 DB 계정이 단계마다 그 역할의 것이었다. 재검증에서 정상 요청 194건은 모두 통과했고, 공격 요청 48건 가운데 WAF가 막은 것은 0건에서 6건이 됐다. 승인은 같은 이미지로 따로 띄운 임시 Pod에서 API로 했다. 떠 있는 Pod에서 콘솔에 로그인해 승인하는 것은 해 보지 않았다.
-  - `just local-roles agent`로 바꾸고 보낸 XSS 요청은 에이전트 Pod가 이 PC의 모델(`defenseloop-qwen3-4b`)을 불러 분석했고, 대응안이 승인 대기까지 갔다. 모델 서버를 껐을 때는 세 번 물은 뒤 규칙으로 분석했다.
+  - SQL 인젝션 요청으로 시작한 사건이 규칙 분석, 승인, 정책 변경, 재검증을 거쳐 `RESOLVED`가 됐다. 감사 로그의 DB 계정이 단계마다 그 역할의 것이었다. 재검증에서 정상 요청 194건은 모두 통과했고, 공격 요청 48건 가운데 WAF가 막은 것은 0건에서 6건이 됐다. 승인은 같은 이미지로 따로 띄운 임시 Pod에서 API로 했다.
+  - `just local-roles agent`로 바꾸고 보낸 XSS 요청은 에이전트 Pod가 이 PC의 모델(`defenseloop-qwen3-4b`)을 불러 분석했다. 떠 있는 Pod의 콘솔에서 이 대응안을 승인하니 정책이 바뀌고 재검증을 거쳐 `RESOLVED`가 됐다. 대응안을 만든 뒤 정책이 바뀌어 있어, 첫 승인은 적용하지 않고 [규칙을 다시 정해](rule-planning.md) 한 번 더 승인받았다([기록](../../experiments/run-local-roles/README.md#모델의-대응안을-승인해-끝까지-보내기)). 모델 서버를 껐을 때는 세 번 물은 뒤 규칙으로 분석했다.
   - 네임스페이스 정책을 일부러 다 연 채로 ClusterNetworkPolicy(Admin tier)를 넣으니, 에이전트에서 인터넷, AWS API, WAF 실행기, API 서버로 가는 연결이 막혔다([권한 차단 시험](../../experiments/run-kind-isolation/README.md)). 시험할 때만 넣었고 평소의 kind에는 없다.
   - 속은 모델의 답을 직접 넣었을 때 정책과, 전후를 견준 Kubernetes 리소스 296개는 바뀌지 않았다. 허용 밖의 답은 control-plane의 검증기가, 방어를 낮추는 답은 WAF 실행기가 바꿀 규칙을 정할 때 거절했다([프롬프트 인젝션 시험](../../experiments/run-kind-prompt-injection/README.md)).
   - 토큰이 바뀐 뒤에도 로그 수집기가 계속 읽었다(원자료 없음). API 서버가 옛 토큰도 1년까지 받아 주므로, 새 토큰을 썼다는 증거는 단위 테스트뿐이다.

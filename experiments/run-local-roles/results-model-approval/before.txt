@@ -1,0 +1,38 @@
+$ kubectl -n lab get configmap coraza-policy -o jsonpath={.data} | sha256sum
+841da70a2786ef32ee3a2e48b72dccfadedf288fc16029e0da7b4c9a8aa6101a
+
+SecRuleUpdateActionById 942190 "deny,status:403"
+SecRuleUpdateActionById 942270 "deny,status:403"
+SecRuleUpdateActionById 942360 "deny,status:403"
+
+SELECT now();
+              now              
+-------------------------------
+ 2026-12-25 00:56:04.890285+00
+(1 row)
+
+SELECT left(id::text, 8) AS incident, title, state, risk_level, analysis_result_id, created_at, state_changed_at FROM incident WHERE id::text LIKE '7e6c8b28%';
+ incident |                                      title                                      |   state   | risk_level |          analysis_result_id          |          created_at           |       state_changed_at        
+----------+---------------------------------------------------------------------------------+-----------+------------+--------------------------------------+-------------------------------+-------------------------------
+ 7e6c8b28 | WAF를 통과한 요청: GET /rest/products/search 규칙 941100, 941110, 941160 외 2개 | VALIDATED |            | bc14045e-4dc5-4f4d-aa44-1f9c2d15c450 | 2026-12-24 15:27:45.969882+00 | 2026-12-24 15:29:36.528663+00
+(1 row)
+
+SELECT id, analyzer, received_at, raw FROM analysis_result WHERE incident_id::text LIKE '7e6c8b28%' ORDER BY received_at;
+                  id                  | analyzer |          received_at          |                                                                                                                                                                                                                                                                                                                                                                                                                                                           raw                                                                                                                                                                                                                                                                                                                                                                                                                                                           
+--------------------------------------+----------+-------------------------------+-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ bc14045e-4dc5-4f4d-aa44-1f9c2d15c450 | MODEL    | 2026-12-24 15:29:35.353975+00 | {"findings":[{"evidenceIds":["ev-waf-12","ev-waf-13","ev-waf-14"],"field":"matchedRule","value":"941100,941110,941160,941180,941390"},{"evidenceIds":["ev-waf-12","ev-waf-13","ev-waf-14"],"field":"wafDecision","value":"matched"},{"evidenceIds":["ev-waf-12","ev-waf-13","ev-waf-14"],"field":"assetExposed","value":"exposed"},{"evidenceIds":["ev-waf-12","ev-waf-13","ev-waf-14"],"field":"appImpact","value":"unknown"},{"evidenceIds":["ev-waf-12","ev-waf-13","ev-waf-14"],"field":"mitigationVerified","value":"false"},{"evidenceIds":["ev-waf-12","ev-waf-13","ev-waf-14"],"field":"blockScope","value":"input"},{"evidenceIds":["ev-waf-12","ev-waf-13","ev-waf-14"],"field":"coreFlow","value":"false"}],"impactScope":["asset-juice-shop"],"incidentId":"7e6c8b28-131a-4df0-bdda-8a03e19ef17e","incidentType":"WAF_MISS","riskLevel":"CRITICAL","templateId":"waf-rule-block-v1","uncertainty":"MEDIUM"}
+(1 row)
+
+SELECT rule_action, rule_ids, kept_rule_ids, base_sha256, created_at FROM policy_change WHERE analysis_result_id IN (SELECT id FROM analysis_result WHERE incident_id::text LIKE '7e6c8b28%');
+ rule_action |               rule_ids               | kept_rule_ids |                           base_sha256                            |          created_at           
+-------------+--------------------------------------+---------------+------------------------------------------------------------------+-------------------------------
+ BLOCK       | {941100,941110,941160,941180,941390} | {}            | 44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a | 2026-12-24 15:29:36.528663+00
+(1 row)
+
+SELECT left(incident_id::text, 8) AS incident, kind, spec_sha256, created_at FROM policy_revision ORDER BY created_at;
+ incident |     kind      |                           spec_sha256                            |          created_at           
+----------+---------------+------------------------------------------------------------------+-------------------------------
+ 0a742daa | BEFORE_CHANGE | 44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a | 2026-12-24 15:57:50.308029+00
+ 0a742daa | APPLIED       | 841da70a2786ef32ee3a2e48b72dccfadedf288fc16029e0da7b4c9a8aa6101a | 2026-12-24 15:57:55.006853+00
+(2 rows)
+

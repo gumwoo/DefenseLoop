@@ -1,0 +1,7 @@
+# 사건 상태를 2~5초마다 DB에서 읽은 것. 앞의 시각은 UTC다. 잠금은 이 PC에서 무거운 일을 한 번에 하나만 돌리려고 쓰는 폴더의 주인이고, 그 안의 시각은 한국 시각이다.
+2026-12-25T00:56:27Z VALIDATED bc14045e
+2026-12-25T02:54:05Z VALIDATED dbd8b2ed
+2026-12-25T02:54:35Z VALIDATED dbd8b2ed | 잠금: s3-network-policy / PR 1 Gradle 밖 검사 / 2026-12-25 11:52:44
+2026-12-25T02:54:40Z APPLYING dbd8b2ed | 잠금: s3-network-policy / PR 1 Gradle 밖 검사 / 2026-12-25 11:52:44
+2026-12-25T02:54:45Z VERIFYING dbd8b2ed | 잠금: s3-network-policy / PR 1 Gradle 밖 검사 / 2026-12-25 11:52:44
+2026-12-25T02:55:34Z RESOLVED dbd8b2ed | 잠금: 없음
