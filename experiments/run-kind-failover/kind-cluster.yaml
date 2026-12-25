@@ -1,0 +1,36 @@
+# 장애 복구 시험에만 쓰는 kind. 평소 쓰는 defenseloop와 이름이 달라 그 클러스터의 데이터를 건드리지 않는다. 저장소 루트에서 만든다.
+# 실행기는 worker 두 개에 하나씩 놓는다. 어느 쪽이 작업을 가져가도 그 노드를 죽일 수 있고, DB와 WAF는 control-plane 노드에 남는다.
+kind: Cluster
+apiVersion: kind.x-k8s.io/v1alpha4
+name: defenseloop-failover
+nodes:
+  - role: control-plane
+    extraMounts:
+      - hostPath: experiments/run-kind-failover/audit-policy.yaml
+        containerPath: /etc/kubernetes/policies/audit-policy.yaml
+        readOnly: true
+  - role: worker
+  - role: worker
+# 정책을 몇 번 썼는지는 앱의 기록이 아니라 API 서버의 감사 로그로 센다(https://kind.sigs.k8s.io/docs/user/auditing/).
+# kind는 Kubernetes 1.36부터 kubeadm 설정을 v1beta4로 쓴다(https://github.com/kubernetes-sigs/kind/releases/tag/v0.32.0).
+kubeadmConfigPatches:
+  - |
+    apiVersion: kubeadm.k8s.io/v1beta4
+    kind: ClusterConfiguration
+    apiServer:
+      extraArgs:
+        - name: audit-log-path
+          value: /var/log/kubernetes/kube-apiserver-audit.log
+        - name: audit-policy-file
+          value: /etc/kubernetes/policies/audit-policy.yaml
+      extraVolumes:
+        - name: audit-policies
+          hostPath: /etc/kubernetes/policies
+          mountPath: /etc/kubernetes/policies
+          readOnly: true
+          pathType: DirectoryOrCreate
+        - name: audit-logs
+          hostPath: /var/log/kubernetes
+          mountPath: /var/log/kubernetes
+          readOnly: false
+          pathType: DirectoryOrCreate

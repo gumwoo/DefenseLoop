@@ -1,0 +1,66 @@
+# 배포용 역할별 매니페스트에서 둘을 바꾼다. WAF 실행기는 두 개를 서로 다른 worker에 놓고 정상 요청 규칙 목록을 시험용으로 쓴다. 에이전트는 문서 검색을 끈다.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - ../../deploy/overlays/local/roles
+configMapGenerator:
+  - name: waf-executor
+    namespace: defenseloop
+    behavior: merge
+    files:
+      - application-failover.yaml
+      - normal-request-rules.json
+patches:
+  - target:
+      kind: Deployment
+      name: waf-executor
+    patch: |
+      apiVersion: apps/v1
+      kind: Deployment
+      metadata:
+        name: waf-executor
+      spec:
+        replicas: 2
+        # 하나를 먼저 내려야 새것이 들어갈 노드가 생긴다. 노드가 두 개뿐이다.
+        strategy:
+          rollingUpdate:
+            maxSurge: 0
+            maxUnavailable: 1
+        template:
+          spec:
+            nodeSelector:
+              defenseloop/executor: "true"
+            # up.sh가 worker에 건 taint. 다른 Pod는 이 때문에 control-plane 노드에만 놓인다.
+            tolerations:
+              - key: defenseloop/executor
+                operator: Exists
+                effect: NoSchedule
+            affinity:
+              podAntiAffinity:
+                requiredDuringSchedulingIgnoredDuringExecution:
+                  - labelSelector:
+                      matchLabels:
+                        app: waf-executor
+                    topologyKey: kubernetes.io/hostname
+            containers:
+              - name: app
+                env:
+                  - name: SPRING_PROFILES_ACTIVE
+                    value: waf-executor,failover
+  # 새 DB에는 문서 색인이 없다. 검색을 켜 두면 모델을 부르기 전에 검색에서 실패해, 모델이 꺼져서 넘어간 것인지 알 수 없다.
+  - target:
+      kind: Deployment
+      name: agent
+    patch: |
+      apiVersion: apps/v1
+      kind: Deployment
+      metadata:
+        name: agent
+      spec:
+        template:
+          spec:
+            containers:
+              - name: agent
+                env:
+                  - name: KNOWLEDGE_SEARCH
+                    value: "off"

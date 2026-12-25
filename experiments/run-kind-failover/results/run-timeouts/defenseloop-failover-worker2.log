@@ -1,0 +1,29 @@
+2026-12-25T08:31:21.007007973Z 
+2026-12-25T08:31:21.007071583Z   .   ____          _            __ _ _
+2026-12-25T08:31:21.007077383Z  /\\ / ___'_ __ _ _(_)_ __  __ _ \ \ \ \
+2026-12-25T08:31:21.007078870Z ( ( )\___ | '_ | '_| | '_ \/ _` | \ \ \ \
+2026-12-25T08:31:21.007080246Z  \\/  ___)| |_)| | | | | || (_| |  ) ) ) )
+2026-12-25T08:31:21.007081505Z   '  |____| .__|_| |_|_| |_\__, | / / / /
+2026-12-25T08:31:21.007082838Z  =========|_|==============|___/=/_/_/_/
+2026-12-25T08:31:21.007084018Z 
+2026-12-25T08:31:21.007108249Z  :: Spring Boot ::                (v4.2.1)
+2026-12-25T08:31:21.007119942Z 
+2026-12-25T08:31:21.051957443Z 2026-12-25T08:31:21.048Z  INFO 1 --- [control-plane] [           main] i.g.g.d.ControlPlaneApplication          : Starting ControlPlaneApplication v0.0.1-SNAPSHOT using Java 21.0.13.1 with PID 1 (/app/control-plane.jar started by ? in /app)
+2026-12-25T08:31:21.052846999Z 2026-12-25T08:31:21.052Z  INFO 1 --- [control-plane] [           main] i.g.g.d.ControlPlaneApplication          : The following 2 profiles are active: "waf-executor", "failover"
+2026-12-25T08:31:22.199263274Z 2026-12-25T08:31:22.198Z  INFO 1 --- [control-plane] [           main] o.s.boot.tomcat.TomcatWebServer          : Tomcat initialized with port 8080 (http)
+2026-12-25T08:31:22.209411436Z 2026-12-25T08:31:22.209Z  INFO 1 --- [control-plane] [           main] o.apache.catalina.core.StandardService   : Starting service [Tomcat]
+2026-12-25T08:31:22.209506974Z 2026-12-25T08:31:22.209Z  INFO 1 --- [control-plane] [           main] o.apache.catalina.core.StandardEngine    : Starting Servlet engine: [Apache Tomcat/11.0.30]
+2026-12-25T08:31:22.236549798Z 2026-12-25T08:31:22.236Z  INFO 1 --- [control-plane] [           main] b.w.c.s.WebApplicationContextInitializer : Root WebApplicationContext: initialization completed in 1145 ms
+2026-12-25T08:31:22.575482985Z 2026-12-25T08:31:22.574Z  INFO 1 --- [control-plane] [           main] com.zaxxer.hikari.HikariDataSource       : HikariPool-1 - Starting...
+2026-12-25T08:31:22.740319642Z 2026-12-25T08:31:22.739Z  INFO 1 --- [control-plane] [           main] com.zaxxer.hikari.pool.HikariPool        : HikariPool-1 - Added connection org.postgresql.jdbc.PgConnection@106cd9c8
+2026-12-25T08:31:22.741392163Z 2026-12-25T08:31:22.741Z  INFO 1 --- [control-plane] [           main] com.zaxxer.hikari.HikariDataSource       : HikariPool-1 - Start completed.
+2026-12-25T08:31:22.771647245Z 2026-12-25T08:31:22.771Z  INFO 1 --- [control-plane] [           main] org.flywaydb.core.FlywayExecutor         : Database: jdbc:postgresql://postgres:5432/defenseloop?socketTimeout=30 (PostgreSQL 17.11)
+2026-12-25T08:31:22.861741352Z 2026-12-25T08:31:22.861Z  INFO 1 --- [control-plane] [           main] org.flywaydb.core.FlywayExecutor         : Database: jdbc:postgresql://postgres:5432/defenseloop?socketTimeout=30 (PostgreSQL 17.11)
+2026-12-25T08:31:22.880220602Z 2026-12-25T08:31:22.879Z  INFO 1 --- [control-plane] [           main] o.f.core.internal.command.DbValidate     : Successfully validated 15 migrations (execution time 00:00.010s)
+2026-12-25T08:31:23.450682944Z 2026-12-25T08:31:23.450Z  INFO 1 --- [control-plane] [           main] itializeUserDetailsBeanManagerConfigurer : Global AuthenticationManager configured with UserDetailsService bean with name accounts
+2026-12-25T08:31:23.976266703Z 2026-12-25T08:31:23.975Z  INFO 1 --- [control-plane] [           main] o.s.b.a.e.web.EndpointLinksResolver      : Exposing 2 endpoints beneath base path '/actuator'
+2026-12-25T08:31:24.032970100Z 2026-12-25T08:31:24.032Z  INFO 1 --- [control-plane] [           main] o.s.boot.tomcat.TomcatWebServer          : Tomcat started on port 8080 (http) with context path '/'
+2026-12-25T08:31:24.048635640Z 2026-12-25T08:31:24.048Z  INFO 1 --- [control-plane] [           main] i.g.g.d.ControlPlaneApplication          : Started ControlPlaneApplication in 3.436 seconds (process running for 3.713)
+2026-12-25T08:31:25.096497392Z 2026-12-25T08:31:25.096Z  INFO 1 --- [control-plane] [nio-8080-exec-2] o.a.c.c.C.[Tomcat].[localhost].[/]       : Initializing Spring DispatcherServlet 'dispatcherServlet'
+2026-12-25T08:31:25.096554697Z 2026-12-25T08:31:25.096Z  INFO 1 --- [control-plane] [nio-8080-exec-2] o.s.web.servlet.DispatcherServlet        : Initializing Servlet 'dispatcherServlet'
+2026-12-25T08:31:25.098204420Z 2026-12-25T08:31:25.097Z  INFO 1 --- [control-plane] [nio-8080-exec-2] o.s.web.servlet.DispatcherServlet        : Completed initialization in 1 ms

@@ -1,0 +1,656 @@
+2026-12-25T08:11:54.592281313Z 
+2026-12-25T08:11:54.592350854Z   .   ____          _            __ _ _
+2026-12-25T08:11:54.592357211Z  /\\ / ___'_ __ _ _(_)_ __  __ _ \ \ \ \
+2026-12-25T08:11:54.592358804Z ( ( )\___ | '_ | '_| | '_ \/ _` | \ \ \ \
+2026-12-25T08:11:54.592360271Z  \\/  ___)| |_)| | | | | || (_| |  ) ) ) )
+2026-12-25T08:11:54.592361491Z   '  |____| .__|_| |_|_| |_\__, | / / / /
+2026-12-25T08:11:54.592362758Z  =========|_|==============|___/=/_/_/_/
+2026-12-25T08:11:54.592363887Z 
+2026-12-25T08:11:54.592827434Z  :: Spring Boot ::                (v4.2.1)
+2026-12-25T08:11:54.592850437Z 
+2026-12-25T08:11:54.660315192Z 2026-12-25T08:11:54.655Z  INFO 1 --- [control-plane] [           main] i.g.g.d.ControlPlaneApplication          : Starting ControlPlaneApplication v0.0.1-SNAPSHOT using Java 21.0.13.1 with PID 1 (/app/control-plane.jar started by ? in /app)
+2026-12-25T08:11:54.661651850Z 2026-12-25T08:11:54.661Z  INFO 1 --- [control-plane] [           main] i.g.g.d.ControlPlaneApplication          : The following 2 profiles are active: "waf-executor", "failover"
+2026-12-25T08:11:56.078899487Z 2026-12-25T08:11:56.078Z  INFO 1 --- [control-plane] [           main] o.s.boot.tomcat.TomcatWebServer          : Tomcat initialized with port 8080 (http)
+2026-12-25T08:11:56.092162835Z 2026-12-25T08:11:56.091Z  INFO 1 --- [control-plane] [           main] o.apache.catalina.core.StandardService   : Starting service [Tomcat]
+2026-12-25T08:11:56.092338746Z 2026-12-25T08:11:56.092Z  INFO 1 --- [control-plane] [           main] o.apache.catalina.core.StandardEngine    : Starting Servlet engine: [Apache Tomcat/11.0.30]
+2026-12-25T08:11:56.127055823Z 2026-12-25T08:11:56.126Z  INFO 1 --- [control-plane] [           main] b.w.c.s.WebApplicationContextInitializer : Root WebApplicationContext: initialization completed in 1412 ms
+2026-12-25T08:11:56.460868092Z 2026-12-25T08:11:56.459Z  INFO 1 --- [control-plane] [           main] com.zaxxer.hikari.HikariDataSource       : HikariPool-1 - Starting...
+2026-12-25T08:11:56.656812602Z 2026-12-25T08:11:56.656Z  INFO 1 --- [control-plane] [           main] com.zaxxer.hikari.pool.HikariPool        : HikariPool-1 - Added connection org.postgresql.jdbc.PgConnection@106cd9c8
+2026-12-25T08:11:56.658115677Z 2026-12-25T08:11:56.657Z  INFO 1 --- [control-plane] [           main] com.zaxxer.hikari.HikariDataSource       : HikariPool-1 - Start completed.
+2026-12-25T08:11:56.695867154Z 2026-12-25T08:11:56.695Z  INFO 1 --- [control-plane] [           main] org.flywaydb.core.FlywayExecutor         : Database: jdbc:postgresql://postgres:5432/defenseloop (PostgreSQL 17.11)
+2026-12-25T08:11:56.814606557Z 2026-12-25T08:11:56.814Z  INFO 1 --- [control-plane] [           main] org.flywaydb.core.FlywayExecutor         : Database: jdbc:postgresql://postgres:5432/defenseloop (PostgreSQL 17.11)
+2026-12-25T08:11:56.845068495Z 2026-12-25T08:11:56.844Z  INFO 1 --- [control-plane] [           main] o.f.core.internal.command.DbValidate     : Successfully validated 15 migrations (execution time 00:00.015s)
+2026-12-25T08:11:57.647580742Z 2026-12-25T08:11:57.647Z  INFO 1 --- [control-plane] [           main] itializeUserDetailsBeanManagerConfigurer : Global AuthenticationManager configured with UserDetailsService bean with name accounts
+2026-12-25T08:11:58.221763461Z 2026-12-25T08:11:58.221Z  INFO 1 --- [control-plane] [           main] o.s.b.a.e.web.EndpointLinksResolver      : Exposing 2 endpoints beneath base path '/actuator'
+2026-12-25T08:11:58.292148090Z 2026-12-25T08:11:58.291Z  INFO 1 --- [control-plane] [           main] o.s.boot.tomcat.TomcatWebServer          : Tomcat started on port 8080 (http) with context path '/'
+2026-12-25T08:11:58.310666757Z 2026-12-25T08:11:58.310Z  INFO 1 --- [control-plane] [           main] i.g.g.d.ControlPlaneApplication          : Started ControlPlaneApplication in 4.254 seconds (process running for 4.909)
+2026-12-25T08:11:59.524031068Z 2026-12-25T08:11:59.523Z  INFO 1 --- [control-plane] [nio-8080-exec-1] o.a.c.c.C.[Tomcat].[localhost].[/]       : Initializing Spring DispatcherServlet 'dispatcherServlet'
+2026-12-25T08:11:59.524137496Z 2026-12-25T08:11:59.523Z  INFO 1 --- [control-plane] [nio-8080-exec-1] o.s.web.servlet.DispatcherServlet        : Initializing Servlet 'dispatcherServlet'
+2026-12-25T08:11:59.525961107Z 2026-12-25T08:11:59.525Z  INFO 1 --- [control-plane] [nio-8080-exec-1] o.s.web.servlet.DispatcherServlet        : Completed initialization in 1 ms
+2026-12-25T08:15:55.038990455Z 2026-12-25T08:15:55.038Z  WARN 1 --- [control-plane] [  job-heartbeat] com.zaxxer.hikari.pool.PoolBase          : HikariPool-1 - Failed to validate connection org.postgresql.jdbc.PgConnection@7f5baa93 (This connection has been closed.). Possibly consider using a shorter maxLifetime value.
+2026-12-25T08:15:56.147847461Z 2026-12-25T08:15:56.147Z  WARN 1 --- [control-plane] [l-1:housekeeper] com.zaxxer.hikari.pool.PoolBase          : HikariPool-1 - Failed to validate connection org.postgresql.jdbc.PgConnection@3e3532bb (This connection has been closed.). Possibly consider using a shorter maxLifetime value.
+2026-12-25T08:16:00.045619557Z 2026-12-25T08:16:00.045Z  WARN 1 --- [control-plane] [  job-heartbeat] com.zaxxer.hikari.pool.PoolBase          : HikariPool-1 - Failed to validate connection org.postgresql.jdbc.PgConnection@2e02bdde (This connection has been closed.). Possibly consider using a shorter maxLifetime value.
+2026-12-25T08:16:01.153567512Z 2026-12-25T08:16:01.153Z  WARN 1 --- [control-plane] [l-1:housekeeper] com.zaxxer.hikari.pool.PoolBase          : HikariPool-1 - Failed to validate connection org.postgresql.jdbc.PgConnection@3a0ab1a5 (This connection has been closed.). Possibly consider using a shorter maxLifetime value.
+2026-12-25T08:16:05.052960884Z 2026-12-25T08:16:05.051Z  WARN 1 --- [control-plane] [  job-heartbeat] com.zaxxer.hikari.pool.PoolBase          : HikariPool-1 - Failed to validate connection org.postgresql.jdbc.PgConnection@c2f95bf (This connection has been closed.). Possibly consider using a shorter maxLifetime value.
+2026-12-25T08:16:10.058402226Z 2026-12-25T08:16:10.057Z  WARN 1 --- [control-plane] [  job-heartbeat] com.zaxxer.hikari.pool.PoolBase          : HikariPool-1 - Failed to validate connection org.postgresql.jdbc.PgConnection@583c2f12 (This connection has been closed.). Possibly consider using a shorter maxLifetime value.
+2026-12-25T08:16:15.064792062Z 2026-12-25T08:16:15.064Z  WARN 1 --- [control-plane] [  job-heartbeat] com.zaxxer.hikari.pool.PoolBase          : HikariPool-1 - Failed to validate connection org.postgresql.jdbc.PgConnection@1de14f1a (This connection has been closed.). Possibly consider using a shorter maxLifetime value.
+2026-12-25T08:16:20.070950984Z 2026-12-25T08:16:20.070Z  WARN 1 --- [control-plane] [  job-heartbeat] com.zaxxer.hikari.pool.PoolBase          : HikariPool-1 - Failed to validate connection org.postgresql.jdbc.PgConnection@54ee456b (This connection has been closed.). Possibly consider using a shorter maxLifetime value.
+2026-12-25T08:16:20.077660696Z 2026-12-25T08:16:20.073Z  WARN 1 --- [control-plane] [  job-heartbeat] i.g.g.defenseloop.jobs.JobHeartbeat      : 작업의 lease를 늘리지 못했다. 다음 주기에 다시 한다. 작업 432a4754-a4c5-4ca5-b40f-aeadc7157c46
+2026-12-25T08:16:20.077684414Z 
+2026-12-25T08:16:20.077686722Z org.springframework.jdbc.CannotGetJdbcConnectionException: Failed to obtain JDBC Connection
+2026-12-25T08:16:20.077688461Z 	at org.springframework.jdbc.datasource.DataSourceUtils.getConnection(DataSourceUtils.java:73) ~[spring-jdbc-7.1.1.jar:7.1.1]
+2026-12-25T08:16:20.077692988Z 	at org.springframework.jdbc.core.JdbcTemplate.execute(JdbcTemplate.java:654) ~[spring-jdbc-7.1.1.jar:7.1.1]
+2026-12-25T08:16:20.077694658Z 	at org.springframework.jdbc.core.JdbcTemplate.update(JdbcTemplate.java:955) ~[spring-jdbc-7.1.1.jar:7.1.1]
+2026-12-25T08:16:20.077742724Z 	at org.springframework.jdbc.core.JdbcTemplate.update(JdbcTemplate.java:976) ~[spring-jdbc-7.1.1.jar:7.1.1]
+2026-12-25T08:16:20.077744465Z 	at org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate.update(NamedParameterJdbcTemplate.java:329) ~[spring-jdbc-7.1.1.jar:7.1.1]
+2026-12-25T08:16:20.077745211Z 	at org.springframework.jdbc.core.simple.DefaultJdbcClient$DefaultStatementSpec.update(DefaultJdbcClient.java:264) ~[spring-jdbc-7.1.1.jar:7.1.1]
+2026-12-25T08:16:20.077745902Z 	at io.github.gumwoo.defenseloop.jobs.JobQueue.extend(JobQueue.java:164) ~[control-plane.jar:0.0.1-SNAPSHOT]
+2026-12-25T08:16:20.077746683Z 	at io.github.gumwoo.defenseloop.jobs.JobHeartbeat.extend(JobHeartbeat.java:58) ~[control-plane.jar:0.0.1-SNAPSHOT]
+2026-12-25T08:16:20.077747366Z 	at io.github.gumwoo.defenseloop.jobs.JobHeartbeat.run(JobHeartbeat.java:46) ~[control-plane.jar:0.0.1-SNAPSHOT]
+2026-12-25T08:16:20.077748586Z 	at java.base/java.lang.Thread.run(Unknown Source) ~[na:na]
+2026-12-25T08:16:20.077749850Z Caused by: java.sql.SQLTransientConnectionException: HikariPool-1 - Connection is not available, request timed out after 30042ms (total=2, active=1, idle=1, waiting=0)
+2026-12-25T08:16:20.077750604Z 	at com.zaxxer.hikari.pool.HikariPool.createTimeoutException(HikariPool.java:714) ~[HikariCP-7.1.0.jar:na]
+2026-12-25T08:16:20.077751281Z 	at com.zaxxer.hikari.pool.HikariPool.getConnection(HikariPool.java:184) ~[HikariCP-7.1.0.jar:na]
+2026-12-25T08:16:20.077751940Z 	at com.zaxxer.hikari.pool.HikariPool.getConnection(HikariPool.java:142) ~[HikariCP-7.1.0.jar:na]
+2026-12-25T08:16:20.077752625Z 	at com.zaxxer.hikari.HikariDataSource.getConnection(HikariDataSource.java:127) ~[HikariCP-7.1.0.jar:na]
+2026-12-25T08:16:20.077753338Z 	at org.springframework.jdbc.datasource.DataSourceUtils.fetchConnection(DataSourceUtils.java:149) ~[spring-jdbc-7.1.1.jar:7.1.1]
+2026-12-25T08:16:20.077754024Z 	at org.springframework.jdbc.datasource.DataSourceUtils.doGetConnection(DataSourceUtils.java:107) ~[spring-jdbc-7.1.1.jar:7.1.1]
+2026-12-25T08:16:20.077754683Z 	at org.springframework.jdbc.datasource.DataSourceUtils.getConnection(DataSourceUtils.java:70) ~[spring-jdbc-7.1.1.jar:7.1.1]
+2026-12-25T08:16:20.077755607Z 	... 9 common frames omitted
+2026-12-25T08:16:20.077756741Z Caused by: org.postgresql.util.PSQLException: This connection has been closed.
+2026-12-25T08:16:20.077757441Z 	at org.postgresql.jdbc.PgConnection.checkClosed(PgConnection.java:1050) ~[postgresql-42.7.15.jar:42.7.15]
+2026-12-25T08:16:20.077758245Z 	at org.postgresql.jdbc.PgConnection.setNetworkTimeout(PgConnection.java:1791) ~[postgresql-42.7.15.jar:42.7.15]
+2026-12-25T08:16:20.077758937Z 	at com.zaxxer.hikari.pool.PoolBase.setNetworkTimeout(PoolBase.java:585) ~[HikariCP-7.1.0.jar:na]
+2026-12-25T08:16:20.077759589Z 	at com.zaxxer.hikari.pool.PoolBase.isConnectionDead(PoolBase.java:177) ~[HikariCP-7.1.0.jar:na]
+2026-12-25T08:16:20.077760243Z 	at com.zaxxer.hikari.pool.HikariPool.getConnection(HikariPool.java:166) ~[HikariCP-7.1.0.jar:na]
+2026-12-25T08:16:20.077760956Z 	... 14 common frames omitted
+2026-12-25T08:16:20.077761598Z 
+2026-12-25T08:16:35.081521074Z 2026-12-25T08:16:35.080Z  WARN 1 --- [control-plane] [  job-heartbeat] com.zaxxer.hikari.pool.PoolBase          : HikariPool-1 - Failed to validate connection org.postgresql.jdbc.PgConnection@2ad27f32 (This connection has been closed.). Possibly consider using a shorter maxLifetime value.
+2026-12-25T08:17:00.075825479Z 2026-12-25T08:17:00.074Z  WARN 1 --- [control-plane] [  job-heartbeat] i.g.g.defenseloop.jobs.JobHeartbeat      : 작업의 lease를 늘리지 못했다. 다음 주기에 다시 한다. 작업 432a4754-a4c5-4ca5-b40f-aeadc7157c46
+2026-12-25T08:17:00.075849113Z 
+2026-12-25T08:17:00.075861714Z org.springframework.jdbc.CannotGetJdbcConnectionException: Failed to obtain JDBC Connection
+2026-12-25T08:17:00.075862937Z 	at org.springframework.jdbc.datasource.DataSourceUtils.getConnection(DataSourceUtils.java:73) ~[spring-jdbc-7.1.1.jar:7.1.1]
+2026-12-25T08:17:00.075864494Z 	at org.springframework.jdbc.core.JdbcTemplate.execute(JdbcTemplate.java:654) ~[spring-jdbc-7.1.1.jar:7.1.1]
+2026-12-25T08:17:00.075865190Z 	at org.springframework.jdbc.core.JdbcTemplate.update(JdbcTemplate.java:955) ~[spring-jdbc-7.1.1.jar:7.1.1]
+2026-12-25T08:17:00.075865872Z 	at org.springframework.jdbc.core.JdbcTemplate.update(JdbcTemplate.java:976) ~[spring-jdbc-7.1.1.jar:7.1.1]
+2026-12-25T08:17:00.075866796Z 	at org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate.update(NamedParameterJdbcTemplate.java:329) ~[spring-jdbc-7.1.1.jar:7.1.1]
+2026-12-25T08:17:00.075867488Z 	at org.springframework.jdbc.core.simple.DefaultJdbcClient$DefaultStatementSpec.update(DefaultJdbcClient.java:264) ~[spring-jdbc-7.1.1.jar:7.1.1]
+2026-12-25T08:17:00.075868171Z 	at io.github.gumwoo.defenseloop.jobs.JobQueue.extend(JobQueue.java:164) ~[control-plane.jar:0.0.1-SNAPSHOT]
+2026-12-25T08:17:00.075868852Z 	at io.github.gumwoo.defenseloop.jobs.JobHeartbeat.extend(JobHeartbeat.java:58) ~[control-plane.jar:0.0.1-SNAPSHOT]
+2026-12-25T08:17:00.075869720Z 	at io.github.gumwoo.defenseloop.jobs.JobHeartbeat.run(JobHeartbeat.java:46) ~[control-plane.jar:0.0.1-SNAPSHOT]
+2026-12-25T08:17:00.075870724Z 	at java.base/java.lang.Thread.run(Unknown Source) ~[na:na]
+2026-12-25T08:17:00.075872056Z Caused by: java.sql.SQLTransientConnectionException: HikariPool-1 - Connection is not available, request timed out after 30000ms (total=1, active=1, idle=0, waiting=0)
+2026-12-25T08:17:00.075872754Z 	at com.zaxxer.hikari.pool.HikariPool.createTimeoutException(HikariPool.java:714) ~[HikariCP-7.1.0.jar:na]
+2026-12-25T08:17:00.075873418Z 	at com.zaxxer.hikari.pool.HikariPool.getConnection(HikariPool.java:184) ~[HikariCP-7.1.0.jar:na]
+2026-12-25T08:17:00.075874067Z 	at com.zaxxer.hikari.pool.HikariPool.getConnection(HikariPool.java:142) ~[HikariCP-7.1.0.jar:na]
+2026-12-25T08:17:00.075874712Z 	at com.zaxxer.hikari.HikariDataSource.getConnection(HikariDataSource.java:127) ~[HikariCP-7.1.0.jar:na]
+2026-12-25T08:17:00.075875401Z 	at org.springframework.jdbc.datasource.DataSourceUtils.fetchConnection(DataSourceUtils.java:149) ~[spring-jdbc-7.1.1.jar:7.1.1]
+2026-12-25T08:17:00.075876095Z 	at org.springframework.jdbc.datasource.DataSourceUtils.doGetConnection(DataSourceUtils.java:107) ~[spring-jdbc-7.1.1.jar:7.1.1]
+2026-12-25T08:17:00.075876765Z 	at org.springframework.jdbc.datasource.DataSourceUtils.getConnection(DataSourceUtils.java:70) ~[spring-jdbc-7.1.1.jar:7.1.1]
+2026-12-25T08:17:00.075877937Z 	... 9 common frames omitted
+2026-12-25T08:17:00.075878891Z Caused by: org.postgresql.util.PSQLException: The connection attempt failed.
+2026-12-25T08:17:00.075879870Z 	at org.postgresql.core.v3.ConnectionFactoryImpl.openConnectionImpl(ConnectionFactoryImpl.java:446) ~[postgresql-42.7.15.jar:42.7.15]
+2026-12-25T08:17:00.075880584Z 	at org.postgresql.core.ConnectionFactory.openConnection(ConnectionFactory.java:52) ~[postgresql-42.7.15.jar:42.7.15]
+2026-12-25T08:17:00.075884058Z 	at org.postgresql.jdbc.PgConnection.<init>(PgConnection.java:295) ~[postgresql-42.7.15.jar:42.7.15]
+2026-12-25T08:17:00.075884803Z 	at org.postgresql.Driver.makeConnection(Driver.java:437) ~[postgresql-42.7.15.jar:42.7.15]
+2026-12-25T08:17:00.075885583Z 	at org.postgresql.Driver.connect(Driver.java:305) ~[postgresql-42.7.15.jar:42.7.15]
+2026-12-25T08:17:00.075886292Z 	at com.zaxxer.hikari.util.DriverDataSource.getConnection(DriverDataSource.java:144) ~[HikariCP-7.1.0.jar:na]
+2026-12-25T08:17:00.075887017Z 	at com.zaxxer.hikari.pool.PoolBase.newConnection(PoolBase.java:373) ~[HikariCP-7.1.0.jar:na]
+2026-12-25T08:17:00.075889547Z 	at com.zaxxer.hikari.pool.PoolBase.newPoolEntry(PoolBase.java:210) ~[HikariCP-7.1.0.jar:na]
+2026-12-25T08:17:00.075890250Z 	at com.zaxxer.hikari.pool.HikariPool.createPoolEntry(HikariPool.java:488) ~[HikariCP-7.1.0.jar:na]
+2026-12-25T08:17:00.075890937Z 	at com.zaxxer.hikari.pool.HikariPool$PoolEntryCreator.call(HikariPool.java:752) ~[HikariCP-7.1.0.jar:na]
+2026-12-25T08:17:00.075891629Z 	at com.zaxxer.hikari.pool.HikariPool$PoolEntryCreator.call(HikariPool.java:731) ~[HikariCP-7.1.0.jar:na]
+2026-12-25T08:17:00.075892335Z 	at java.base/java.util.concurrent.FutureTask.run(Unknown Source) ~[na:na]
+2026-12-25T08:17:00.075893020Z 	at java.base/java.util.concurrent.ThreadPoolExecutor.runWorker(Unknown Source) ~[na:na]
+2026-12-25T08:17:00.075893707Z 	at java.base/java.util.concurrent.ThreadPoolExecutor$Worker.run(Unknown Source) ~[na:na]
+2026-12-25T08:17:00.075894413Z 	... 1 common frames omitted
+2026-12-25T08:17:00.075895133Z Caused by: java.net.UnknownHostException: postgres
+2026-12-25T08:17:00.075895825Z 	at java.base/sun.nio.ch.NioSocketImpl.connect(Unknown Source) ~[na:na]
+2026-12-25T08:17:00.075898815Z 	at java.base/java.net.SocksSocketImpl.connect(Unknown Source) ~[na:na]
+2026-12-25T08:17:00.075899553Z 	at java.base/java.net.Socket.connect(Unknown Source) ~[na:na]
+2026-12-25T08:17:00.075900228Z 	at org.postgresql.core.PGStream.createSocket(PGStream.java:270) ~[postgresql-42.7.15.jar:42.7.15]
+2026-12-25T08:17:00.075900933Z 	at org.postgresql.core.PGStream.<init>(PGStream.java:131) ~[postgresql-42.7.15.jar:42.7.15]
+2026-12-25T08:17:00.075901606Z 	at org.postgresql.core.v3.ConnectionFactoryImpl.tryConnect(ConnectionFactoryImpl.java:228) ~[postgresql-42.7.15.jar:42.7.15]
+2026-12-25T08:17:00.075902391Z 	at org.postgresql.core.v3.ConnectionFactoryImpl.openConnectionImpl(ConnectionFactoryImpl.java:374) ~[postgresql-42.7.15.jar:42.7.15]
+2026-12-25T08:17:00.075903112Z 	... 14 common frames omitted
+2026-12-25T08:17:00.075903759Z 
+2026-12-25T08:17:40.073636081Z 2026-12-25T08:17:40.072Z  WARN 1 --- [control-plane] [  job-heartbeat] i.g.g.defenseloop.jobs.JobHeartbeat      : 작업의 lease를 늘리지 못했다. 다음 주기에 다시 한다. 작업 432a4754-a4c5-4ca5-b40f-aeadc7157c46
+2026-12-25T08:17:40.073660135Z 
+2026-12-25T08:17:40.073662260Z org.springframework.jdbc.CannotGetJdbcConnectionException: Failed to obtain JDBC Connection
+2026-12-25T08:17:40.073663897Z 	at org.springframework.jdbc.datasource.DataSourceUtils.getConnection(DataSourceUtils.java:73) ~[spring-jdbc-7.1.1.jar:7.1.1]
+2026-12-25T08:17:40.073665226Z 	at org.springframework.jdbc.core.JdbcTemplate.execute(JdbcTemplate.java:654) ~[spring-jdbc-7.1.1.jar:7.1.1]
+2026-12-25T08:17:40.073666549Z 	at org.springframework.jdbc.core.JdbcTemplate.update(JdbcTemplate.java:955) ~[spring-jdbc-7.1.1.jar:7.1.1]
+2026-12-25T08:17:40.073667562Z 	at org.springframework.jdbc.core.JdbcTemplate.update(JdbcTemplate.java:976) ~[spring-jdbc-7.1.1.jar:7.1.1]
+2026-12-25T08:17:40.073668967Z 	at org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate.update(NamedParameterJdbcTemplate.java:329) ~[spring-jdbc-7.1.1.jar:7.1.1]
+2026-12-25T08:17:40.073670004Z 	at org.springframework.jdbc.core.simple.DefaultJdbcClient$DefaultStatementSpec.update(DefaultJdbcClient.java:264) ~[spring-jdbc-7.1.1.jar:7.1.1]
+2026-12-25T08:17:40.073671016Z 	at io.github.gumwoo.defenseloop.jobs.JobQueue.extend(JobQueue.java:164) ~[control-plane.jar:0.0.1-SNAPSHOT]
+2026-12-25T08:17:40.073672018Z 	at io.github.gumwoo.defenseloop.jobs.JobHeartbeat.extend(JobHeartbeat.java:58) ~[control-plane.jar:0.0.1-SNAPSHOT]
+2026-12-25T08:17:40.073673021Z 	at io.github.gumwoo.defenseloop.jobs.JobHeartbeat.run(JobHeartbeat.java:46) ~[control-plane.jar:0.0.1-SNAPSHOT]
+2026-12-25T08:17:40.073674492Z 	at java.base/java.lang.Thread.run(Unknown Source) ~[na:na]
+2026-12-25T08:17:40.073686297Z Caused by: java.sql.SQLTransientConnectionException: HikariPool-1 - Connection is not available, request timed out after 30000ms (total=1, active=1, idle=0, waiting=0)
+2026-12-25T08:17:40.073686946Z 	at com.zaxxer.hikari.pool.HikariPool.createTimeoutException(HikariPool.java:714) ~[HikariCP-7.1.0.jar:na]
+2026-12-25T08:17:40.073687556Z 	at com.zaxxer.hikari.pool.HikariPool.getConnection(HikariPool.java:184) ~[HikariCP-7.1.0.jar:na]
+2026-12-25T08:17:40.073688159Z 	at com.zaxxer.hikari.pool.HikariPool.getConnection(HikariPool.java:142) ~[HikariCP-7.1.0.jar:na]
+2026-12-25T08:17:40.073688758Z 	at com.zaxxer.hikari.HikariDataSource.getConnection(HikariDataSource.java:127) ~[HikariCP-7.1.0.jar:na]
+2026-12-25T08:17:40.073689410Z 	at org.springframework.jdbc.datasource.DataSourceUtils.fetchConnection(DataSourceUtils.java:149) ~[spring-jdbc-7.1.1.jar:7.1.1]
+2026-12-25T08:17:40.073690025Z 	at org.springframework.jdbc.datasource.DataSourceUtils.doGetConnection(DataSourceUtils.java:107) ~[spring-jdbc-7.1.1.jar:7.1.1]
+2026-12-25T08:17:40.073690652Z 	at org.springframework.jdbc.datasource.DataSourceUtils.getConnection(DataSourceUtils.java:70) ~[spring-jdbc-7.1.1.jar:7.1.1]
+2026-12-25T08:17:40.073691558Z 	... 9 common frames omitted
+2026-12-25T08:17:40.073692483Z Caused by: org.postgresql.util.PSQLException: The connection attempt failed.
+2026-12-25T08:17:40.073693468Z 	at org.postgresql.core.v3.ConnectionFactoryImpl.openConnectionImpl(ConnectionFactoryImpl.java:446) ~[postgresql-42.7.15.jar:42.7.15]
+2026-12-25T08:17:40.073694114Z 	at org.postgresql.core.ConnectionFactory.openConnection(ConnectionFactory.java:52) ~[postgresql-42.7.15.jar:42.7.15]
+2026-12-25T08:17:40.073694726Z 	at org.postgresql.jdbc.PgConnection.<init>(PgConnection.java:295) ~[postgresql-42.7.15.jar:42.7.15]
+2026-12-25T08:17:40.073695351Z 	at org.postgresql.Driver.makeConnection(Driver.java:437) ~[postgresql-42.7.15.jar:42.7.15]
+2026-12-25T08:17:40.073696174Z 	at org.postgresql.Driver.connect(Driver.java:305) ~[postgresql-42.7.15.jar:42.7.15]
+2026-12-25T08:17:40.073696767Z 	at com.zaxxer.hikari.util.DriverDataSource.getConnection(DriverDataSource.java:144) ~[HikariCP-7.1.0.jar:na]
+2026-12-25T08:17:40.073697394Z 	at com.zaxxer.hikari.pool.PoolBase.newConnection(PoolBase.java:373) ~[HikariCP-7.1.0.jar:na]
+2026-12-25T08:17:40.073698013Z 	at com.zaxxer.hikari.pool.PoolBase.newPoolEntry(PoolBase.java:210) ~[HikariCP-7.1.0.jar:na]
+2026-12-25T08:17:40.073698617Z 	at com.zaxxer.hikari.pool.HikariPool.createPoolEntry(HikariPool.java:488) ~[HikariCP-7.1.0.jar:na]
+2026-12-25T08:17:40.073699208Z 	at com.zaxxer.hikari.pool.HikariPool$PoolEntryCreator.call(HikariPool.java:752) ~[HikariCP-7.1.0.jar:na]
+2026-12-25T08:17:40.073699797Z 	at com.zaxxer.hikari.pool.HikariPool$PoolEntryCreator.call(HikariPool.java:731) ~[HikariCP-7.1.0.jar:na]
+2026-12-25T08:17:40.073700416Z 	at java.base/java.util.concurrent.FutureTask.run(Unknown Source) ~[na:na]
+2026-12-25T08:17:40.073701024Z 	at java.base/java.util.concurrent.ThreadPoolExecutor.runWorker(Unknown Source) ~[na:na]
+2026-12-25T08:17:40.073701628Z 	at java.base/java.util.concurrent.ThreadPoolExecutor$Worker.run(Unknown Source) ~[na:na]
+2026-12-25T08:17:40.073702229Z 	... 1 common frames omitted
+2026-12-25T08:17:40.073702862Z Caused by: java.net.UnknownHostException: postgres
+2026-12-25T08:17:40.073703497Z 	at java.base/sun.nio.ch.NioSocketImpl.connect(Unknown Source) ~[na:na]
+2026-12-25T08:17:40.073718919Z 	at java.base/java.net.SocksSocketImpl.connect(Unknown Source) ~[na:na]
+2026-12-25T08:17:40.073726498Z 	at java.base/java.net.Socket.connect(Unknown Source) ~[na:na]
+2026-12-25T08:17:40.073727674Z 	at org.postgresql.core.PGStream.createSocket(PGStream.java:270) ~[postgresql-42.7.15.jar:42.7.15]
+2026-12-25T08:17:40.073736229Z 	at org.postgresql.core.PGStream.<init>(PGStream.java:131) ~[postgresql-42.7.15.jar:42.7.15]
+2026-12-25T08:17:40.073737334Z 	at org.postgresql.core.v3.ConnectionFactoryImpl.tryConnect(ConnectionFactoryImpl.java:228) ~[postgresql-42.7.15.jar:42.7.15]
+2026-12-25T08:17:40.073738335Z 	at org.postgresql.core.v3.ConnectionFactoryImpl.openConnectionImpl(ConnectionFactoryImpl.java:374) ~[postgresql-42.7.15.jar:42.7.15]
+2026-12-25T08:17:40.073739294Z 	... 14 common frames omitted
+2026-12-25T08:17:40.073739861Z 
+2026-12-25T08:20:56.731067399Z 2026-12-25 08:20:56
+2026-12-25T08:20:56.731157922Z Full thread dump OpenJDK 64-Bit Server VM (21.0.13.1+2-LTS mixed mode, sharing)
+2026-12-25T08:20:56.731161548Z                  JDK version: OpenJDK Runtime Environment Temurin-21.0.13.1+2 (21.0.13.1+2) (build 21.0.13.1+2-LTS)
+2026-12-25T08:20:56.731162820Z 
+2026-12-25T08:20:56.731164056Z Threads class SMR info:
+2026-12-25T08:20:56.731165906Z _java_thread_list=0x00007c28bc005800, length=32, elements={
+2026-12-25T08:20:56.731167090Z 0x00007c29d0071db0, 0x00007c29d00732f0, 0x00007c29d0074a50, 0x00007c29d0076060,
+2026-12-25T08:20:56.731168216Z 0x00007c29d00775d0, 0x00007c29d0079160, 0x00007c29d007a7f0, 0x00007c29d0083cf0,
+2026-12-25T08:20:56.731169387Z 0x00007c29d00863a0, 0x00007c29d10b71f0, 0x00007c29340243e0, 0x00007c29d108f090,
+2026-12-25T08:20:56.731170917Z 0x00007c29d1313c60, 0x00007c29d1324030, 0x00007c29d165ffb0, 0x00007c29d1657820,
+2026-12-25T08:20:56.731172084Z 0x00007c29d16c5e50, 0x00007c29d191d550, 0x00007c29d191e660, 0x00007c29d191f7c0,
+2026-12-25T08:20:56.731173240Z 0x00007c29d1920920, 0x00007c29d1921a90, 0x00007c29d1923850, 0x00007c29d19244f0,
+2026-12-25T08:20:56.731174358Z 0x00007c29d1925650, 0x00007c29d1926a90, 0x00007c29d1927ed0, 0x00007c29d192a280,
+2026-12-25T08:20:56.731175454Z 0x00007c29d192c000, 0x00007c29d193c420, 0x00007c29d002a9c0, 0x00007c28e40b2b30
+2026-12-25T08:20:56.731176686Z }
+2026-12-25T08:20:56.731177719Z 
+2026-12-25T08:20:56.731443413Z "Reference Handler" #4 [14] daemon prio=10 os_prio=0 cpu=2.97ms elapsed=543.17s tid=0x00007c29d0071db0 nid=14 waiting on condition  [0x00007c29d45cf000]
+2026-12-25T08:20:56.731455661Z    java.lang.Thread.State: RUNNABLE
+2026-12-25T08:20:56.731894610Z 	at java.lang.ref.Reference.waitForReferencePendingList(java.base@21.0.13.1/Native Method)
+2026-12-25T08:20:56.731904508Z 	at java.lang.ref.Reference.processPendingReferences(java.base@21.0.13.1/Unknown Source)
+2026-12-25T08:20:56.731905906Z 	at java.lang.ref.Reference$ReferenceHandler.run(java.base@21.0.13.1/Unknown Source)
+2026-12-25T08:20:56.731907039Z 
+2026-12-25T08:20:56.731921421Z "Finalizer" #5 [15] daemon prio=8 os_prio=0 cpu=0.23ms elapsed=543.17s tid=0x00007c29d00732f0 nid=15 in Object.wait()  [0x00007c29d44cf000]
+2026-12-25T08:20:56.731931744Z    java.lang.Thread.State: WAITING (on object monitor)
+2026-12-25T08:20:56.731933275Z 	at java.lang.Object.wait0(java.base@21.0.13.1/Native Method)
+2026-12-25T08:20:56.731934829Z 	- waiting on <0x00000000f34c07b8> (a java.lang.ref.NativeReferenceQueue$Lock)
+2026-12-25T08:20:56.731936031Z 	at java.lang.Object.wait(java.base@21.0.13.1/Unknown Source)
+2026-12-25T08:20:56.731937133Z 	at java.lang.Object.wait(java.base@21.0.13.1/Unknown Source)
+2026-12-25T08:20:56.731938274Z 	at java.lang.ref.NativeReferenceQueue.await(java.base@21.0.13.1/Unknown Source)
+2026-12-25T08:20:56.731939460Z 	at java.lang.ref.ReferenceQueue.remove0(java.base@21.0.13.1/Unknown Source)
+2026-12-25T08:20:56.731941079Z 	at java.lang.ref.NativeReferenceQueue.remove(java.base@21.0.13.1/Unknown Source)
+2026-12-25T08:20:56.731942252Z 	- locked <0x00000000f34c07b8> (a java.lang.ref.NativeReferenceQueue$Lock)
+2026-12-25T08:20:56.732021860Z 	at java.lang.ref.Finalizer$FinalizerThread.run(java.base@21.0.13.1/Unknown Source)
+2026-12-25T08:20:56.732073857Z 
+2026-12-25T08:20:56.732075760Z "Signal Dispatcher" #6 [16] daemon prio=9 os_prio=0 cpu=3.08ms elapsed=543.17s tid=0x00007c29d0074a50 nid=16 waiting on condition  [0x0000000000000000]
+2026-12-25T08:20:56.732077063Z    java.lang.Thread.State: RUNNABLE
+2026-12-25T08:20:56.732077700Z 
+2026-12-25T08:20:56.732078889Z "Service Thread" #7 [17] daemon prio=9 os_prio=0 cpu=9.33ms elapsed=543.17s tid=0x00007c29d0076060 nid=17 runnable  [0x0000000000000000]
+2026-12-25T08:20:56.732079641Z    java.lang.Thread.State: RUNNABLE
+2026-12-25T08:20:56.732080264Z 
+2026-12-25T08:20:56.732080931Z "Monitor Deflation Thread" #8 [18] daemon prio=9 os_prio=0 cpu=62.49ms elapsed=543.17s tid=0x00007c29d00775d0 nid=18 runnable  [0x0000000000000000]
+2026-12-25T08:20:56.732081687Z    java.lang.Thread.State: RUNNABLE
+2026-12-25T08:20:56.732082333Z 
+2026-12-25T08:20:56.732098194Z "C2 CompilerThread0" #9 [19] daemon prio=9 os_prio=0 cpu=4858.56ms elapsed=543.17s tid=0x00007c29d0079160 nid=19 waiting on condition  [0x0000000000000000]
+2026-12-25T08:20:56.732099366Z    java.lang.Thread.State: RUNNABLE
+2026-12-25T08:20:56.732100603Z    No compile task
+2026-12-25T08:20:56.732101277Z 
+2026-12-25T08:20:56.732102088Z "C1 CompilerThread0" #17 [20] daemon prio=9 os_prio=0 cpu=1311.33ms elapsed=543.17s tid=0x00007c29d007a7f0 nid=20 waiting on condition  [0x0000000000000000]
+2026-12-25T08:20:56.732103100Z    java.lang.Thread.State: RUNNABLE
+2026-12-25T08:20:56.732103869Z    No compile task
+2026-12-25T08:20:56.732104504Z 
+2026-12-25T08:20:56.732105229Z "Notification Thread" #21 [21] daemon prio=9 os_prio=0 cpu=16.75ms elapsed=543.17s tid=0x00007c29d0083cf0 nid=21 runnable  [0x0000000000000000]
+2026-12-25T08:20:56.732105954Z    java.lang.Thread.State: RUNNABLE
+2026-12-25T08:20:56.732106569Z 
+2026-12-25T08:20:56.732119368Z "Common-Cleaner" #22 [22] daemon prio=8 os_prio=0 cpu=1.68ms elapsed=543.17s tid=0x00007c29d00863a0 nid=22 waiting on condition  [0x00007c29bac66000]
+2026-12-25T08:20:56.732120607Z    java.lang.Thread.State: TIMED_WAITING (parking)
+2026-12-25T08:20:56.732121859Z 	at jdk.internal.misc.Unsafe.park(java.base@21.0.13.1/Native Method)
+2026-12-25T08:20:56.732123035Z 	- parking to wait for  <0x00000000f34c08e0> (a java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionObject)
+2026-12-25T08:20:56.732123913Z 	at java.util.concurrent.locks.LockSupport.parkNanos(java.base@21.0.13.1/Unknown Source)
+2026-12-25T08:20:56.732124628Z 	at java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionObject.await(java.base@21.0.13.1/Unknown Source)
+2026-12-25T08:20:56.732125325Z 	at java.lang.ref.ReferenceQueue.await(java.base@21.0.13.1/Unknown Source)
+2026-12-25T08:20:56.732125983Z 	at java.lang.ref.ReferenceQueue.remove0(java.base@21.0.13.1/Unknown Source)
+2026-12-25T08:20:56.732126677Z 	at java.lang.ref.ReferenceQueue.remove(java.base@21.0.13.1/Unknown Source)
+2026-12-25T08:20:56.732185712Z 	at jdk.internal.ref.CleanerImpl.run(java.base@21.0.13.1/Unknown Source)
+2026-12-25T08:20:56.732188781Z 	at java.lang.Thread.runWith(java.base@21.0.13.1/Unknown Source)
+2026-12-25T08:20:56.732189720Z 	at java.lang.Thread.run(java.base@21.0.13.1/Unknown Source)
+2026-12-25T08:20:56.732190636Z 	at jdk.internal.misc.InnocuousThread.run(java.base@21.0.13.1/Unknown Source)
+2026-12-25T08:20:56.732191338Z 
+2026-12-25T08:20:56.732192458Z "Catalina-utility-1" #27 [29] prio=1 os_prio=0 cpu=62.83ms elapsed=540.53s tid=0x00007c29d10b71f0 nid=29 waiting on condition  [0x00007c29ba625000]
+2026-12-25T08:20:56.732193599Z    java.lang.Thread.State: WAITING (parking)
+2026-12-25T08:20:56.732194494Z 	at jdk.internal.misc.Unsafe.park(java.base@21.0.13.1/Native Method)
+2026-12-25T08:20:56.732201599Z 	- parking to wait for  <0x00000000f444a3d0> (a java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionObject)
+2026-12-25T08:20:56.732202722Z 	at java.util.concurrent.locks.LockSupport.park(java.base@21.0.13.1/Unknown Source)
+2026-12-25T08:20:56.732203486Z 	at java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionNode.block(java.base@21.0.13.1/Unknown Source)
+2026-12-25T08:20:56.732206149Z 	at java.util.concurrent.ForkJoinPool.unmanagedBlock(java.base@21.0.13.1/Unknown Source)
+2026-12-25T08:20:56.732206865Z 	at java.util.concurrent.ForkJoinPool.managedBlock(java.base@21.0.13.1/Unknown Source)
+2026-12-25T08:20:56.732207555Z 	at java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionObject.await(java.base@21.0.13.1/Unknown Source)
+2026-12-25T08:20:56.732208575Z 	at java.util.concurrent.ScheduledThreadPoolExecutor$DelayedWorkQueue.take(java.base@21.0.13.1/Unknown Source)
+2026-12-25T08:20:56.732209300Z 	at java.util.concurrent.ScheduledThreadPoolExecutor$DelayedWorkQueue.take(java.base@21.0.13.1/Unknown Source)
+2026-12-25T08:20:56.732254704Z 	at java.util.concurrent.ThreadPoolExecutor.getTask(java.base@21.0.13.1/Unknown Source)
+2026-12-25T08:20:56.732257257Z 	at java.util.concurrent.ThreadPoolExecutor.runWorker(java.base@21.0.13.1/Unknown Source)
+2026-12-25T08:20:56.732257995Z 	at java.util.concurrent.ThreadPoolExecutor$Worker.run(java.base@21.0.13.1/Unknown Source)
+2026-12-25T08:20:56.732258754Z 	at org.apache.tomcat.util.threads.TaskThread$WrappingRunnable.run(TaskThread.java:74)
+2026-12-25T08:20:56.732261648Z 	at java.lang.Thread.runWith(java.base@21.0.13.1/Unknown Source)
+2026-12-25T08:20:56.732262398Z 	at java.lang.Thread.run(java.base@21.0.13.1/Unknown Source)
+2026-12-25T08:20:56.732263060Z 
+2026-12-25T08:20:56.732264052Z "Catalina-utility-2" #28 [30] prio=1 os_prio=0 cpu=62.21ms elapsed=540.53s tid=0x00007c29340243e0 nid=30 waiting on condition  [0x00007c29ba725000]
+2026-12-25T08:20:56.732264812Z    java.lang.Thread.State: TIMED_WAITING (parking)
+2026-12-25T08:20:56.732265651Z 	at jdk.internal.misc.Unsafe.park(java.base@21.0.13.1/Native Method)
+2026-12-25T08:20:56.732266466Z 	- parking to wait for  <0x00000000f444a3d0> (a java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionObject)
+2026-12-25T08:20:56.732267152Z 	at java.util.concurrent.locks.LockSupport.parkNanos(java.base@21.0.13.1/Unknown Source)
+2026-12-25T08:20:56.732267839Z 	at java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionObject.awaitNanos(java.base@21.0.13.1/Unknown Source)
+2026-12-25T08:20:56.732268671Z 	at java.util.concurrent.ScheduledThreadPoolExecutor$DelayedWorkQueue.take(java.base@21.0.13.1/Unknown Source)
+2026-12-25T08:20:56.732269354Z 	at java.util.concurrent.ScheduledThreadPoolExecutor$DelayedWorkQueue.take(java.base@21.0.13.1/Unknown Source)
+2026-12-25T08:20:56.732270244Z 	at java.util.concurrent.ThreadPoolExecutor.getTask(java.base@21.0.13.1/Unknown Source)
+2026-12-25T08:20:56.732272500Z 	at java.util.concurrent.ThreadPoolExecutor.runWorker(java.base@21.0.13.1/Unknown Source)
+2026-12-25T08:20:56.732273283Z 	at java.util.concurrent.ThreadPoolExecutor$Worker.run(java.base@21.0.13.1/Unknown Source)
+2026-12-25T08:20:56.732274048Z 	at org.apache.tomcat.util.threads.TaskThread$WrappingRunnable.run(TaskThread.java:74)
+2026-12-25T08:20:56.732275032Z 	at java.lang.Thread.runWith(java.base@21.0.13.1/Unknown Source)
+2026-12-25T08:20:56.732275734Z 	at java.lang.Thread.run(java.base@21.0.13.1/Unknown Source)
+2026-12-25T08:20:56.732276386Z 
+2026-12-25T08:20:56.732301133Z "container-0" #29 [31] prio=5 os_prio=0 cpu=2.57ms elapsed=540.52s tid=0x00007c29d108f090 nid=31 waiting on condition  [0x00007c29ba517000]
+2026-12-25T08:20:56.732305651Z    java.lang.Thread.State: TIMED_WAITING (sleeping)
+2026-12-25T08:20:56.732314274Z 	at java.lang.Thread.sleep0(java.base@21.0.13.1/Native Method)
+2026-12-25T08:20:56.732315262Z 	at java.lang.Thread.sleep(java.base@21.0.13.1/Unknown Source)
+2026-12-25T08:20:56.732351507Z 	at org.apache.catalina.core.StandardServer.await(StandardServer.java:524)
+2026-12-25T08:20:56.732357882Z 	at org.springframework.boot.tomcat.TomcatWebServer$1.run(TomcatWebServer.java:205)
+2026-12-25T08:20:56.732358963Z 
+2026-12-25T08:20:56.732360364Z "Cleaner-0" #30 [32] daemon prio=8 os_prio=0 cpu=1.03ms elapsed=540.17s tid=0x00007c29d1313c60 nid=32 waiting on condition  [0x00007c29ba413000]
+2026-12-25T08:20:56.732361445Z    java.lang.Thread.State: TIMED_WAITING (parking)
+2026-12-25T08:20:56.732362826Z 	at jdk.internal.misc.Unsafe.park(java.base@21.0.13.1/Native Method)
+2026-12-25T08:20:56.732363793Z 	- parking to wait for  <0x00000000f46a9108> (a java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionObject)
+2026-12-25T08:20:56.732364525Z 	at java.util.concurrent.locks.LockSupport.parkNanos(java.base@21.0.13.1/Unknown Source)
+2026-12-25T08:20:56.732365253Z 	at java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionObject.await(java.base@21.0.13.1/Unknown Source)
+2026-12-25T08:20:56.732365980Z 	at java.lang.ref.ReferenceQueue.await(java.base@21.0.13.1/Unknown Source)
+2026-12-25T08:20:56.732366756Z 	at java.lang.ref.ReferenceQueue.remove0(java.base@21.0.13.1/Unknown Source)
+2026-12-25T08:20:56.732367522Z 	at java.lang.ref.ReferenceQueue.remove(java.base@21.0.13.1/Unknown Source)
+2026-12-25T08:20:56.732368199Z 	at jdk.internal.ref.CleanerImpl.run(java.base@21.0.13.1/Unknown Source)
+2026-12-25T08:20:56.732369008Z 	at java.lang.Thread.runWith(java.base@21.0.13.1/Unknown Source)
+2026-12-25T08:20:56.732369738Z 	at java.lang.Thread.run(java.base@21.0.13.1/Unknown Source)
+2026-12-25T08:20:56.732370426Z 	at jdk.internal.misc.InnocuousThread.run(java.base@21.0.13.1/Unknown Source)
+2026-12-25T08:20:56.732371034Z 
+2026-12-25T08:20:56.732375240Z "HikariPool-1:housekeeper" #31 [33] daemon prio=5 os_prio=0 cpu=17.81ms elapsed=540.12s tid=0x00007c29d1324030 nid=33 waiting on condition  [0x00007c29ba313000]
+2026-12-25T08:20:56.732376027Z    java.lang.Thread.State: TIMED_WAITING (parking)
+2026-12-25T08:20:56.732376774Z 	at jdk.internal.misc.Unsafe.park(java.base@21.0.13.1/Native Method)
+2026-12-25T08:20:56.732377513Z 	- parking to wait for  <0x00000000f46395f0> (a java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionObject)
+2026-12-25T08:20:56.732378203Z 	at java.util.concurrent.locks.LockSupport.parkNanos(java.base@21.0.13.1/Unknown Source)
+2026-12-25T08:20:56.732378952Z 	at java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionObject.awaitNanos(java.base@21.0.13.1/Unknown Source)
+2026-12-25T08:20:56.732380076Z 	at java.util.concurrent.ScheduledThreadPoolExecutor$DelayedWorkQueue.take(java.base@21.0.13.1/Unknown Source)
+2026-12-25T08:20:56.732380753Z 	at java.util.concurrent.ScheduledThreadPoolExecutor$DelayedWorkQueue.take(java.base@21.0.13.1/Unknown Source)
+2026-12-25T08:20:56.732381451Z 	at java.util.concurrent.ThreadPoolExecutor.getTask(java.base@21.0.13.1/Unknown Source)
+2026-12-25T08:20:56.732382126Z 	at java.util.concurrent.ThreadPoolExecutor.runWorker(java.base@21.0.13.1/Unknown Source)
+2026-12-25T08:20:56.732382918Z 	at java.util.concurrent.ThreadPoolExecutor$Worker.run(java.base@21.0.13.1/Unknown Source)
+2026-12-25T08:20:56.732383649Z 	at java.lang.Thread.runWith(java.base@21.0.13.1/Unknown Source)
+2026-12-25T08:20:56.732384421Z 	at java.lang.Thread.run(java.base@21.0.13.1/Unknown Source)
+2026-12-25T08:20:56.732385088Z 
+2026-12-25T08:20:56.732387169Z "HttpClient-1-SelectorManager" #33 [35] daemon prio=5 os_prio=0 cpu=31.01ms elapsed=539.46s tid=0x00007c29d165ffb0 nid=35 runnable  [0x00007c29ba113000]
+2026-12-25T08:20:56.732394282Z    java.lang.Thread.State: RUNNABLE
+2026-12-25T08:20:56.732449030Z 	at sun.nio.ch.EPoll.wait(java.base@21.0.13.1/Native Method)
+2026-12-25T08:20:56.732452768Z 	at sun.nio.ch.EPollSelectorImpl.doSelect(java.base@21.0.13.1/Unknown Source)
+2026-12-25T08:20:56.732453638Z 	at sun.nio.ch.SelectorImpl.lockAndDoSelect(java.base@21.0.13.1/Unknown Source)
+2026-12-25T08:20:56.732454369Z 	- locked <0x00000000f4860fa0> (a sun.nio.ch.Util$2)
+2026-12-25T08:20:56.732455108Z 	- locked <0x00000000f4860f50> (a sun.nio.ch.EPollSelectorImpl)
+2026-12-25T08:20:56.732455790Z 	at sun.nio.ch.SelectorImpl.select(java.base@21.0.13.1/Unknown Source)
+2026-12-25T08:20:56.732456739Z 	at jdk.internal.net.http.HttpClientImpl$SelectorManager.run(java.net.http@21.0.13.1/Unknown Source)
+2026-12-25T08:20:56.732457495Z 
+2026-12-25T08:20:56.732458348Z "HttpClient-2-SelectorManager" #34 [36] daemon prio=5 os_prio=0 cpu=31.03ms elapsed=539.40s tid=0x00007c29d1657820 nid=36 runnable  [0x00007c2978ffe000]
+2026-12-25T08:20:56.732459300Z    java.lang.Thread.State: RUNNABLE
+2026-12-25T08:20:56.732460038Z 	at sun.nio.ch.EPoll.wait(java.base@21.0.13.1/Native Method)
+2026-12-25T08:20:56.732464232Z 	at sun.nio.ch.EPollSelectorImpl.doSelect(java.base@21.0.13.1/Unknown Source)
+2026-12-25T08:20:56.732465056Z 	at sun.nio.ch.SelectorImpl.lockAndDoSelect(java.base@21.0.13.1/Unknown Source)
+2026-12-25T08:20:56.732466234Z 	- locked <0x00000000f49807b0> (a sun.nio.ch.Util$2)
+2026-12-25T08:20:56.732466977Z 	- locked <0x00000000f4980760> (a sun.nio.ch.EPollSelectorImpl)
+2026-12-25T08:20:56.732467708Z 	at sun.nio.ch.SelectorImpl.select(java.base@21.0.13.1/Unknown Source)
+2026-12-25T08:20:56.732468404Z 	at jdk.internal.net.http.HttpClientImpl$SelectorManager.run(java.net.http@21.0.13.1/Unknown Source)
+2026-12-25T08:20:56.732469020Z 
+2026-12-25T08:20:56.732469828Z "HttpClient-3-SelectorManager" #35 [37] daemon prio=5 os_prio=0 cpu=22.39ms elapsed=539.25s tid=0x00007c29d16c5e50 nid=37 runnable  [0x00007c2978efe000]
+2026-12-25T08:20:56.732470530Z    java.lang.Thread.State: RUNNABLE
+2026-12-25T08:20:56.732471243Z 	at sun.nio.ch.EPoll.wait(java.base@21.0.13.1/Native Method)
+2026-12-25T08:20:56.732471970Z 	at sun.nio.ch.EPollSelectorImpl.doSelect(java.base@21.0.13.1/Unknown Source)
+2026-12-25T08:20:56.732472653Z 	at sun.nio.ch.SelectorImpl.lockAndDoSelect(java.base@21.0.13.1/Unknown Source)
+2026-12-25T08:20:56.732473345Z 	- locked <0x00000000f4aa57d0> (a sun.nio.ch.Util$2)
+2026-12-25T08:20:56.732474042Z 	- locked <0x00000000f4aa5780> (a sun.nio.ch.EPollSelectorImpl)
+2026-12-25T08:20:56.732474755Z 	at sun.nio.ch.SelectorImpl.select(java.base@21.0.13.1/Unknown Source)
+2026-12-25T08:20:56.732475480Z 	at jdk.internal.net.http.HttpClientImpl$SelectorManager.run(java.net.http@21.0.13.1/Unknown Source)
+2026-12-25T08:20:56.732476161Z 
+2026-12-25T08:20:56.732502615Z "http-nio-8080-exec-1" #36 [38] daemon prio=5 os_prio=0 cpu=162.34ms elapsed=538.49s tid=0x00007c29d191d550 nid=38 waiting on condition  [0x00007c2978dfe000]
+2026-12-25T08:20:56.732503636Z    java.lang.Thread.State: WAITING (parking)
+2026-12-25T08:20:56.732504445Z 	at jdk.internal.misc.Unsafe.park(java.base@21.0.13.1/Native Method)
+2026-12-25T08:20:56.732505446Z 	- parking to wait for  <0x00000000f4e4cd30> (a java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionObject)
+2026-12-25T08:20:56.732506300Z 	at java.util.concurrent.locks.LockSupport.park(java.base@21.0.13.1/Unknown Source)
+2026-12-25T08:20:56.732507016Z 	at java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionNode.block(java.base@21.0.13.1/Unknown Source)
+2026-12-25T08:20:56.732507750Z 	at java.util.concurrent.ForkJoinPool.unmanagedBlock(java.base@21.0.13.1/Unknown Source)
+2026-12-25T08:20:56.732514168Z 	at java.util.concurrent.ForkJoinPool.managedBlock(java.base@21.0.13.1/Unknown Source)
+2026-12-25T08:20:56.732514904Z 	at java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionObject.await(java.base@21.0.13.1/Unknown Source)
+2026-12-25T08:20:56.732515621Z 	at java.util.concurrent.LinkedBlockingQueue.take(java.base@21.0.13.1/Unknown Source)
+2026-12-25T08:20:56.732603052Z 	at org.apache.tomcat.util.threads.TaskQueue.take(TaskQueue.java:155)
+2026-12-25T08:20:56.732607836Z 	at org.apache.tomcat.util.threads.TaskQueue.take(TaskQueue.java:34)
+2026-12-25T08:20:56.732608926Z 	at org.apache.tomcat.util.threads.ThreadPoolExecutor.getTask(ThreadPoolExecutor.java:927)
+2026-12-25T08:20:56.732609669Z 	at org.apache.tomcat.util.threads.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:974)
+2026-12-25T08:20:56.732610391Z 	at org.apache.tomcat.util.threads.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:481)
+2026-12-25T08:20:56.732611105Z 	at org.apache.tomcat.util.threads.TaskThread$WrappingRunnable.run(TaskThread.java:74)
+2026-12-25T08:20:56.732611948Z 	at java.lang.Thread.runWith(java.base@21.0.13.1/Unknown Source)
+2026-12-25T08:20:56.732612696Z 	at java.lang.Thread.run(java.base@21.0.13.1/Unknown Source)
+2026-12-25T08:20:56.732613319Z 
+2026-12-25T08:20:56.732614415Z "http-nio-8080-exec-2" #37 [39] daemon prio=5 os_prio=0 cpu=65.12ms elapsed=538.49s tid=0x00007c29d191e660 nid=39 waiting on condition  [0x00007c2978cfe000]
+2026-12-25T08:20:56.732615667Z    java.lang.Thread.State: WAITING (parking)
+2026-12-25T08:20:56.732616428Z 	at jdk.internal.misc.Unsafe.park(java.base@21.0.13.1/Native Method)
+2026-12-25T08:20:56.732617957Z 	- parking to wait for  <0x00000000f4e4cd30> (a java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionObject)
+2026-12-25T08:20:56.732618646Z 	at java.util.concurrent.locks.LockSupport.park(java.base@21.0.13.1/Unknown Source)
+2026-12-25T08:20:56.732619319Z 	at java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionNode.block(java.base@21.0.13.1/Unknown Source)
+2026-12-25T08:20:56.732620006Z 	at java.util.concurrent.ForkJoinPool.unmanagedBlock(java.base@21.0.13.1/Unknown Source)
+2026-12-25T08:20:56.732620715Z 	at java.util.concurrent.ForkJoinPool.managedBlock(java.base@21.0.13.1/Unknown Source)
+2026-12-25T08:20:56.732621425Z 	at java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionObject.await(java.base@21.0.13.1/Unknown Source)
+2026-12-25T08:20:56.732622123Z 	at java.util.concurrent.LinkedBlockingQueue.take(java.base@21.0.13.1/Unknown Source)
+2026-12-25T08:20:56.732622785Z 	at org.apache.tomcat.util.threads.TaskQueue.take(TaskQueue.java:155)
+2026-12-25T08:20:56.732623447Z 	at org.apache.tomcat.util.threads.TaskQueue.take(TaskQueue.java:34)
+2026-12-25T08:20:56.732624112Z 	at org.apache.tomcat.util.threads.ThreadPoolExecutor.getTask(ThreadPoolExecutor.java:927)
+2026-12-25T08:20:56.732624788Z 	at org.apache.tomcat.util.threads.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:974)
+2026-12-25T08:20:56.732625449Z 	at org.apache.tomcat.util.threads.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:481)
+2026-12-25T08:20:56.732626111Z 	at org.apache.tomcat.util.threads.TaskThread$WrappingRunnable.run(TaskThread.java:74)
+2026-12-25T08:20:56.732626777Z 	at java.lang.Thread.runWith(java.base@21.0.13.1/Unknown Source)
+2026-12-25T08:20:56.732627593Z 	at java.lang.Thread.run(java.base@21.0.13.1/Unknown Source)
+2026-12-25T08:20:56.732628210Z 
+2026-12-25T08:20:56.732628980Z "http-nio-8080-exec-3" #38 [40] daemon prio=5 os_prio=0 cpu=59.85ms elapsed=538.49s tid=0x00007c29d191f7c0 nid=40 waiting on condition  [0x00007c2978bfe000]
+2026-12-25T08:20:56.732629750Z    java.lang.Thread.State: WAITING (parking)
+2026-12-25T08:20:56.732630475Z 	at jdk.internal.misc.Unsafe.park(java.base@21.0.13.1/Native Method)
+2026-12-25T08:20:56.732636664Z 	- parking to wait for  <0x00000000f4e4cd30> (a java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionObject)
+2026-12-25T08:20:56.732637400Z 	at java.util.concurrent.locks.LockSupport.park(java.base@21.0.13.1/Unknown Source)
+2026-12-25T08:20:56.732638175Z 	at java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionNode.block(java.base@21.0.13.1/Unknown Source)
+2026-12-25T08:20:56.732638873Z 	at java.util.concurrent.ForkJoinPool.unmanagedBlock(java.base@21.0.13.1/Unknown Source)
+2026-12-25T08:20:56.732639560Z 	at java.util.concurrent.ForkJoinPool.managedBlock(java.base@21.0.13.1/Unknown Source)
+2026-12-25T08:20:56.732640291Z 	at java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionObject.await(java.base@21.0.13.1/Unknown Source)
+2026-12-25T08:20:56.732640985Z 	at java.util.concurrent.LinkedBlockingQueue.take(java.base@21.0.13.1/Unknown Source)
+2026-12-25T08:20:56.732641642Z 	at org.apache.tomcat.util.threads.TaskQueue.take(TaskQueue.java:155)
+2026-12-25T08:20:56.732642342Z 	at org.apache.tomcat.util.threads.TaskQueue.take(TaskQueue.java:34)
+2026-12-25T08:20:56.732645363Z 	at org.apache.tomcat.util.threads.ThreadPoolExecutor.getTask(ThreadPoolExecutor.java:927)
+2026-12-25T08:20:56.732646086Z 	at org.apache.tomcat.util.threads.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:974)
+2026-12-25T08:20:56.732646749Z 	at org.apache.tomcat.util.threads.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:481)
+2026-12-25T08:20:56.732647433Z 	at org.apache.tomcat.util.threads.TaskThread$WrappingRunnable.run(TaskThread.java:74)
+2026-12-25T08:20:56.732648134Z 	at java.lang.Thread.runWith(java.base@21.0.13.1/Unknown Source)
+2026-12-25T08:20:56.732648876Z 	at java.lang.Thread.run(java.base@21.0.13.1/Unknown Source)
+2026-12-25T08:20:56.732649493Z 
+2026-12-25T08:20:56.732650294Z "http-nio-8080-exec-4" #39 [41] daemon prio=5 os_prio=0 cpu=66.89ms elapsed=538.49s tid=0x00007c29d1920920 nid=41 waiting on condition  [0x00007c2978afe000]
+2026-12-25T08:20:56.732651051Z    java.lang.Thread.State: WAITING (parking)
+2026-12-25T08:20:56.732651836Z 	at jdk.internal.misc.Unsafe.park(java.base@21.0.13.1/Native Method)
+2026-12-25T08:20:56.732652523Z 	- parking to wait for  <0x00000000f4e4cd30> (a java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionObject)
+2026-12-25T08:20:56.732653192Z 	at java.util.concurrent.locks.LockSupport.park(java.base@21.0.13.1/Unknown Source)
+2026-12-25T08:20:56.732653867Z 	at java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionNode.block(java.base@21.0.13.1/Unknown Source)
+2026-12-25T08:20:56.732654543Z 	at java.util.concurrent.ForkJoinPool.unmanagedBlock(java.base@21.0.13.1/Unknown Source)
+2026-12-25T08:20:56.732655210Z 	at java.util.concurrent.ForkJoinPool.managedBlock(java.base@21.0.13.1/Unknown Source)
+2026-12-25T08:20:56.732655923Z 	at java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionObject.await(java.base@21.0.13.1/Unknown Source)
+2026-12-25T08:20:56.732656601Z 	at java.util.concurrent.LinkedBlockingQueue.take(java.base@21.0.13.1/Unknown Source)
+2026-12-25T08:20:56.732657330Z 	at org.apache.tomcat.util.threads.TaskQueue.take(TaskQueue.java:155)
+2026-12-25T08:20:56.732657995Z 	at org.apache.tomcat.util.threads.TaskQueue.take(TaskQueue.java:34)
+2026-12-25T08:20:56.732658653Z 	at org.apache.tomcat.util.threads.ThreadPoolExecutor.getTask(ThreadPoolExecutor.java:927)
+2026-12-25T08:20:56.732659316Z 	at org.apache.tomcat.util.threads.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:974)
+2026-12-25T08:20:56.732659975Z 	at org.apache.tomcat.util.threads.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:481)
+2026-12-25T08:20:56.732660655Z 	at org.apache.tomcat.util.threads.TaskThread$WrappingRunnable.run(TaskThread.java:74)
+2026-12-25T08:20:56.732663101Z 	at java.lang.Thread.runWith(java.base@21.0.13.1/Unknown Source)
+2026-12-25T08:20:56.732663921Z 	at java.lang.Thread.run(java.base@21.0.13.1/Unknown Source)
+2026-12-25T08:20:56.732664546Z 
+2026-12-25T08:20:56.732666800Z "http-nio-8080-exec-5" #40 [42] daemon prio=5 os_prio=0 cpu=54.86ms elapsed=538.49s tid=0x00007c29d1921a90 nid=42 waiting on condition  [0x00007c29789fe000]
+2026-12-25T08:20:56.732667610Z    java.lang.Thread.State: WAITING (parking)
+2026-12-25T08:20:56.732668395Z 	at jdk.internal.misc.Unsafe.park(java.base@21.0.13.1/Native Method)
+2026-12-25T08:20:56.732669124Z 	- parking to wait for  <0x00000000f4e4cd30> (a java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionObject)
+2026-12-25T08:20:56.732669815Z 	at java.util.concurrent.locks.LockSupport.park(java.base@21.0.13.1/Unknown Source)
+2026-12-25T08:20:56.732670511Z 	at java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionNode.block(java.base@21.0.13.1/Unknown Source)
+2026-12-25T08:20:56.732671188Z 	at java.util.concurrent.ForkJoinPool.unmanagedBlock(java.base@21.0.13.1/Unknown Source)
+2026-12-25T08:20:56.732671867Z 	at java.util.concurrent.ForkJoinPool.managedBlock(java.base@21.0.13.1/Unknown Source)
+2026-12-25T08:20:56.732672576Z 	at java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionObject.await(java.base@21.0.13.1/Unknown Source)
+2026-12-25T08:20:56.732673239Z 	at java.util.concurrent.LinkedBlockingQueue.take(java.base@21.0.13.1/Unknown Source)
+2026-12-25T08:20:56.732673884Z 	at org.apache.tomcat.util.threads.TaskQueue.take(TaskQueue.java:155)
+2026-12-25T08:20:56.732674550Z 	at org.apache.tomcat.util.threads.TaskQueue.take(TaskQueue.java:34)
+2026-12-25T08:20:56.732675245Z 	at org.apache.tomcat.util.threads.ThreadPoolExecutor.getTask(ThreadPoolExecutor.java:927)
+2026-12-25T08:20:56.732675905Z 	at org.apache.tomcat.util.threads.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:974)
+2026-12-25T08:20:56.732676605Z 	at org.apache.tomcat.util.threads.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:481)
+2026-12-25T08:20:56.732678849Z 	at org.apache.tomcat.util.threads.TaskThread$WrappingRunnable.run(TaskThread.java:74)
+2026-12-25T08:20:56.732679576Z 	at java.lang.Thread.runWith(java.base@21.0.13.1/Unknown Source)
+2026-12-25T08:20:56.732680299Z 	at java.lang.Thread.run(java.base@21.0.13.1/Unknown Source)
+2026-12-25T08:20:56.732680923Z 
+2026-12-25T08:20:56.732694355Z "http-nio-8080-exec-6" #41 [43] daemon prio=5 os_prio=0 cpu=55.43ms elapsed=538.49s tid=0x00007c29d1923850 nid=43 waiting on condition  [0x00007c29788fe000]
+2026-12-25T08:20:56.732695509Z    java.lang.Thread.State: WAITING (parking)
+2026-12-25T08:20:56.732696316Z 	at jdk.internal.misc.Unsafe.park(java.base@21.0.13.1/Native Method)
+2026-12-25T08:20:56.732699116Z 	- parking to wait for  <0x00000000f4e4cd30> (a java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionObject)
+2026-12-25T08:20:56.732699937Z 	at java.util.concurrent.locks.LockSupport.park(java.base@21.0.13.1/Unknown Source)
+2026-12-25T08:20:56.732700720Z 	at java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionNode.block(java.base@21.0.13.1/Unknown Source)
+2026-12-25T08:20:56.732701445Z 	at java.util.concurrent.ForkJoinPool.unmanagedBlock(java.base@21.0.13.1/Unknown Source)
+2026-12-25T08:20:56.732702151Z 	at java.util.concurrent.ForkJoinPool.managedBlock(java.base@21.0.13.1/Unknown Source)
+2026-12-25T08:20:56.732702847Z 	at java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionObject.await(java.base@21.0.13.1/Unknown Source)
+2026-12-25T08:20:56.732703509Z 	at java.util.concurrent.LinkedBlockingQueue.take(java.base@21.0.13.1/Unknown Source)
+2026-12-25T08:20:56.732704166Z 	at org.apache.tomcat.util.threads.TaskQueue.take(TaskQueue.java:155)
+2026-12-25T08:20:56.732706412Z 	at org.apache.tomcat.util.threads.TaskQueue.take(TaskQueue.java:34)
+2026-12-25T08:20:56.732707105Z 	at org.apache.tomcat.util.threads.ThreadPoolExecutor.getTask(ThreadPoolExecutor.java:927)
+2026-12-25T08:20:56.732707781Z 	at org.apache.tomcat.util.threads.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:974)
+2026-12-25T08:20:56.732708453Z 	at org.apache.tomcat.util.threads.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:481)
+2026-12-25T08:20:56.732709159Z 	at org.apache.tomcat.util.threads.TaskThread$WrappingRunnable.run(TaskThread.java:74)
+2026-12-25T08:20:56.732711138Z 	at java.lang.Thread.runWith(java.base@21.0.13.1/Unknown Source)
+2026-12-25T08:20:56.732711890Z 	at java.lang.Thread.run(java.base@21.0.13.1/Unknown Source)
+2026-12-25T08:20:56.732712549Z 
+2026-12-25T08:20:56.732760035Z "http-nio-8080-exec-7" #42 [44] daemon prio=5 os_prio=0 cpu=55.47ms elapsed=538.49s tid=0x00007c29d19244f0 nid=44 waiting on condition  [0x00007c29787fe000]
+2026-12-25T08:20:56.732763015Z    java.lang.Thread.State: WAITING (parking)
+2026-12-25T08:20:56.732763954Z 	at jdk.internal.misc.Unsafe.park(java.base@21.0.13.1/Native Method)
+2026-12-25T08:20:56.732765027Z 	- parking to wait for  <0x00000000f4e4cd30> (a java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionObject)
+2026-12-25T08:20:56.732765871Z 	at java.util.concurrent.locks.LockSupport.park(java.base@21.0.13.1/Unknown Source)
+2026-12-25T08:20:56.732766622Z 	at java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionNode.block(java.base@21.0.13.1/Unknown Source)
+2026-12-25T08:20:56.732767356Z 	at java.util.concurrent.ForkJoinPool.unmanagedBlock(java.base@21.0.13.1/Unknown Source)
+2026-12-25T08:20:56.732768042Z 	at java.util.concurrent.ForkJoinPool.managedBlock(java.base@21.0.13.1/Unknown Source)
+2026-12-25T08:20:56.732768726Z 	at java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionObject.await(java.base@21.0.13.1/Unknown Source)
+2026-12-25T08:20:56.732769399Z 	at java.util.concurrent.LinkedBlockingQueue.take(java.base@21.0.13.1/Unknown Source)
+2026-12-25T08:20:56.732770070Z 	at org.apache.tomcat.util.threads.TaskQueue.take(TaskQueue.java:155)
+2026-12-25T08:20:56.732770749Z 	at org.apache.tomcat.util.threads.TaskQueue.take(TaskQueue.java:34)
+2026-12-25T08:20:56.732771411Z 	at org.apache.tomcat.util.threads.ThreadPoolExecutor.getTask(ThreadPoolExecutor.java:927)
+2026-12-25T08:20:56.732772076Z 	at org.apache.tomcat.util.threads.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:974)
+2026-12-25T08:20:56.732772776Z 	at org.apache.tomcat.util.threads.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:481)
+2026-12-25T08:20:56.732773448Z 	at org.apache.tomcat.util.threads.TaskThread$WrappingRunnable.run(TaskThread.java:74)
+2026-12-25T08:20:56.732774228Z 	at java.lang.Thread.runWith(java.base@21.0.13.1/Unknown Source)
+2026-12-25T08:20:56.732774932Z 	at java.lang.Thread.run(java.base@21.0.13.1/Unknown Source)
+2026-12-25T08:20:56.732775570Z 
+2026-12-25T08:20:56.732778327Z "http-nio-8080-exec-8" #43 [45] daemon prio=5 os_prio=0 cpu=52.40ms elapsed=538.49s tid=0x00007c29d1925650 nid=45 waiting on condition  [0x00007c29786fe000]
+2026-12-25T08:20:56.732779106Z    java.lang.Thread.State: WAITING (parking)
+2026-12-25T08:20:56.732779879Z 	at jdk.internal.misc.Unsafe.park(java.base@21.0.13.1/Native Method)
+2026-12-25T08:20:56.732780793Z 	- parking to wait for  <0x00000000f4e4cd30> (a java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionObject)
+2026-12-25T08:20:56.732781538Z 	at java.util.concurrent.locks.LockSupport.park(java.base@21.0.13.1/Unknown Source)
+2026-12-25T08:20:56.732782272Z 	at java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionNode.block(java.base@21.0.13.1/Unknown Source)
+2026-12-25T08:20:56.732783081Z 	at java.util.concurrent.ForkJoinPool.unmanagedBlock(java.base@21.0.13.1/Unknown Source)
+2026-12-25T08:20:56.732787520Z 	at java.util.concurrent.ForkJoinPool.managedBlock(java.base@21.0.13.1/Unknown Source)
+2026-12-25T08:20:56.732788256Z 	at java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionObject.await(java.base@21.0.13.1/Unknown Source)
+2026-12-25T08:20:56.732788944Z 	at java.util.concurrent.LinkedBlockingQueue.take(java.base@21.0.13.1/Unknown Source)
+2026-12-25T08:20:56.732789607Z 	at org.apache.tomcat.util.threads.TaskQueue.take(TaskQueue.java:155)
+2026-12-25T08:20:56.732790316Z 	at org.apache.tomcat.util.threads.TaskQueue.take(TaskQueue.java:34)
+2026-12-25T08:20:56.732792370Z 	at org.apache.tomcat.util.threads.ThreadPoolExecutor.getTask(ThreadPoolExecutor.java:927)
+2026-12-25T08:20:56.732793078Z 	at org.apache.tomcat.util.threads.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:974)
+2026-12-25T08:20:56.732796531Z 	at org.apache.tomcat.util.threads.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:481)
+2026-12-25T08:20:56.732797321Z 	at org.apache.tomcat.util.threads.TaskThread$WrappingRunnable.run(TaskThread.java:74)
+2026-12-25T08:20:56.732797999Z 	at java.lang.Thread.runWith(java.base@21.0.13.1/Unknown Source)
+2026-12-25T08:20:56.732798695Z 	at java.lang.Thread.run(java.base@21.0.13.1/Unknown Source)
+2026-12-25T08:20:56.732799326Z 
+2026-12-25T08:20:56.732842089Z "http-nio-8080-exec-9" #44 [46] daemon prio=5 os_prio=0 cpu=61.62ms elapsed=538.49s tid=0x00007c29d1926a90 nid=46 waiting on condition  [0x00007c29785fe000]
+2026-12-25T08:20:56.732843219Z    java.lang.Thread.State: WAITING (parking)
+2026-12-25T08:20:56.732844079Z 	at jdk.internal.misc.Unsafe.park(java.base@21.0.13.1/Native Method)
+2026-12-25T08:20:56.732844936Z 	- parking to wait for  <0x00000000f4e4cd30> (a java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionObject)
+2026-12-25T08:20:56.732845675Z 	at java.util.concurrent.locks.LockSupport.park(java.base@21.0.13.1/Unknown Source)
+2026-12-25T08:20:56.732846423Z 	at java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionNode.block(java.base@21.0.13.1/Unknown Source)
+2026-12-25T08:20:56.732847368Z 	at java.util.concurrent.ForkJoinPool.unmanagedBlock(java.base@21.0.13.1/Unknown Source)
+2026-12-25T08:20:56.732848091Z 	at java.util.concurrent.ForkJoinPool.managedBlock(java.base@21.0.13.1/Unknown Source)
+2026-12-25T08:20:56.732848832Z 	at java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionObject.await(java.base@21.0.13.1/Unknown Source)
+2026-12-25T08:20:56.732849548Z 	at java.util.concurrent.LinkedBlockingQueue.take(java.base@21.0.13.1/Unknown Source)
+2026-12-25T08:20:56.732850233Z 	at org.apache.tomcat.util.threads.TaskQueue.take(TaskQueue.java:155)
+2026-12-25T08:20:56.732850908Z 	at org.apache.tomcat.util.threads.TaskQueue.take(TaskQueue.java:34)
+2026-12-25T08:20:56.732851589Z 	at org.apache.tomcat.util.threads.ThreadPoolExecutor.getTask(ThreadPoolExecutor.java:927)
+2026-12-25T08:20:56.732852262Z 	at org.apache.tomcat.util.threads.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:974)
+2026-12-25T08:20:56.732852930Z 	at org.apache.tomcat.util.threads.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:481)
+2026-12-25T08:20:56.732853628Z 	at org.apache.tomcat.util.threads.TaskThread$WrappingRunnable.run(TaskThread.java:74)
+2026-12-25T08:20:56.732854306Z 	at java.lang.Thread.runWith(java.base@21.0.13.1/Unknown Source)
+2026-12-25T08:20:56.732855025Z 	at java.lang.Thread.run(java.base@21.0.13.1/Unknown Source)
+2026-12-25T08:20:56.732855645Z 
+2026-12-25T08:20:56.732856383Z "http-nio-8080-exec-10" #45 [47] daemon prio=5 os_prio=0 cpu=57.15ms elapsed=538.49s tid=0x00007c29d1927ed0 nid=47 waiting on condition  [0x00007c29784fe000]
+2026-12-25T08:20:56.732857232Z    java.lang.Thread.State: WAITING (parking)
+2026-12-25T08:20:56.732859813Z 	at jdk.internal.misc.Unsafe.park(java.base@21.0.13.1/Native Method)
+2026-12-25T08:20:56.732860596Z 	- parking to wait for  <0x00000000f4e4cd30> (a java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionObject)
+2026-12-25T08:20:56.732874558Z 	at java.util.concurrent.locks.LockSupport.park(java.base@21.0.13.1/Unknown Source)
+2026-12-25T08:20:56.732879437Z 	at java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionNode.block(java.base@21.0.13.1/Unknown Source)
+2026-12-25T08:20:56.732880322Z 	at java.util.concurrent.ForkJoinPool.unmanagedBlock(java.base@21.0.13.1/Unknown Source)
+2026-12-25T08:20:56.732881038Z 	at java.util.concurrent.ForkJoinPool.managedBlock(java.base@21.0.13.1/Unknown Source)
+2026-12-25T08:20:56.732881774Z 	at java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionObject.await(java.base@21.0.13.1/Unknown Source)
+2026-12-25T08:20:56.732882476Z 	at java.util.concurrent.LinkedBlockingQueue.take(java.base@21.0.13.1/Unknown Source)
+2026-12-25T08:20:56.732883275Z 	at org.apache.tomcat.util.threads.TaskQueue.take(TaskQueue.java:155)
+2026-12-25T08:20:56.732884105Z 	at org.apache.tomcat.util.threads.TaskQueue.take(TaskQueue.java:34)
+2026-12-25T08:20:56.732884793Z 	at org.apache.tomcat.util.threads.ThreadPoolExecutor.getTask(ThreadPoolExecutor.java:927)
+2026-12-25T08:20:56.732885462Z 	at org.apache.tomcat.util.threads.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:974)
+2026-12-25T08:20:56.732886121Z 	at org.apache.tomcat.util.threads.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:481)
+2026-12-25T08:20:56.732886791Z 	at org.apache.tomcat.util.threads.TaskThread$WrappingRunnable.run(TaskThread.java:74)
+2026-12-25T08:20:56.732887520Z 	at java.lang.Thread.runWith(java.base@21.0.13.1/Unknown Source)
+2026-12-25T08:20:56.732888229Z 	at java.lang.Thread.run(java.base@21.0.13.1/Unknown Source)
+2026-12-25T08:20:56.732888873Z 
+2026-12-25T08:20:56.732889672Z "http-nio-8080-Poller" #46 [48] daemon prio=5 os_prio=0 cpu=72.41ms elapsed=538.49s tid=0x00007c29d192a280 nid=48 runnable  [0x00007c29783fe000]
+2026-12-25T08:20:56.732890566Z    java.lang.Thread.State: RUNNABLE
+2026-12-25T08:20:56.732891286Z 	at sun.nio.ch.EPoll.wait(java.base@21.0.13.1/Native Method)
+2026-12-25T08:20:56.732894069Z 	at sun.nio.ch.EPollSelectorImpl.doSelect(java.base@21.0.13.1/Unknown Source)
+2026-12-25T08:20:56.732894833Z 	at sun.nio.ch.SelectorImpl.lockAndDoSelect(java.base@21.0.13.1/Unknown Source)
+2026-12-25T08:20:56.732895552Z 	- locked <0x00000000f4e4d5c0> (a sun.nio.ch.Util$2)
+2026-12-25T08:20:56.732896244Z 	- locked <0x00000000f4e4d570> (a sun.nio.ch.EPollSelectorImpl)
+2026-12-25T08:20:56.732896978Z 	at sun.nio.ch.SelectorImpl.select(java.base@21.0.13.1/Unknown Source)
+2026-12-25T08:20:56.732931544Z 	at org.apache.tomcat.util.net.NioEndpoint$Poller.run(NioEndpoint.java:1078)
+2026-12-25T08:20:56.732934932Z 	at java.lang.Thread.runWith(java.base@21.0.13.1/Unknown Source)
+2026-12-25T08:20:56.732935896Z 	at java.lang.Thread.run(java.base@21.0.13.1/Unknown Source)
+2026-12-25T08:20:56.732936616Z 
+2026-12-25T08:20:56.732937554Z "http-nio-8080-Acceptor" #47 [49] daemon prio=5 os_prio=0 cpu=63.69ms elapsed=538.48s tid=0x00007c29d192c000 nid=49 runnable  [0x00007c29782fe000]
+2026-12-25T08:20:56.732938538Z    java.lang.Thread.State: RUNNABLE
+2026-12-25T08:20:56.732939284Z 	at sun.nio.ch.Net.accept(java.base@21.0.13.1/Native Method)
+2026-12-25T08:20:56.732980672Z 	at sun.nio.ch.ServerSocketChannelImpl.implAccept(java.base@21.0.13.1/Unknown Source)
+2026-12-25T08:20:56.732982621Z 	at sun.nio.ch.ServerSocketChannelImpl.accept(java.base@21.0.13.1/Unknown Source)
+2026-12-25T08:20:56.732984007Z 	at org.apache.tomcat.util.net.NioEndpoint.serverSocketAccept(NioEndpoint.java:792)
+2026-12-25T08:20:56.732989841Z 	at org.apache.tomcat.util.net.NioEndpoint.serverSocketAccept(NioEndpoint.java:73)
+2026-12-25T08:20:56.732991014Z 	at org.apache.tomcat.util.net.Acceptor.run(Acceptor.java:145)
+2026-12-25T08:20:56.732992179Z 	at java.lang.Thread.runWith(java.base@21.0.13.1/Unknown Source)
+2026-12-25T08:20:56.732993189Z 	at java.lang.Thread.run(java.base@21.0.13.1/Unknown Source)
+2026-12-25T08:20:56.732994148Z 
+2026-12-25T08:20:56.732995565Z "scheduling-1" #48 [50] prio=5 os_prio=0 cpu=843.21ms elapsed=538.47s tid=0x00007c29d193c420 nid=50 runnable  [0x00007c29781fc000]
+2026-12-25T08:20:56.732996910Z    java.lang.Thread.State: RUNNABLE
+2026-12-25T08:20:56.732998388Z 	at sun.nio.ch.Net.poll(java.base@21.0.13.1/Native Method)
+2026-12-25T08:20:56.732999336Z 	at sun.nio.ch.NioSocketImpl.park(java.base@21.0.13.1/Unknown Source)
+2026-12-25T08:20:56.733000139Z 	at sun.nio.ch.NioSocketImpl.park(java.base@21.0.13.1/Unknown Source)
+2026-12-25T08:20:56.733000972Z 	at sun.nio.ch.NioSocketImpl.implRead(java.base@21.0.13.1/Unknown Source)
+2026-12-25T08:20:56.733001655Z 	at sun.nio.ch.NioSocketImpl.read(java.base@21.0.13.1/Unknown Source)
+2026-12-25T08:20:56.733009060Z 	at sun.nio.ch.NioSocketImpl$1.read(java.base@21.0.13.1/Unknown Source)
+2026-12-25T08:20:56.733012313Z 	at java.net.Socket$SocketInputStream.read(java.base@21.0.13.1/Unknown Source)
+2026-12-25T08:20:56.733013233Z 	at org.postgresql.core.VisibleBufferedInputStream.readMore(VisibleBufferedInputStream.java:192)
+2026-12-25T08:20:56.733014116Z 	at org.postgresql.core.VisibleBufferedInputStream.ensureBytes(VisibleBufferedInputStream.java:159)
+2026-12-25T08:20:56.733014815Z 	at org.postgresql.core.VisibleBufferedInputStream.ensureBytes(VisibleBufferedInputStream.java:144)
+2026-12-25T08:20:56.733015548Z 	at org.postgresql.core.VisibleBufferedInputStream.read(VisibleBufferedInputStream.java:76)
+2026-12-25T08:20:56.733081853Z 	at org.postgresql.core.PGStream.receiveChar(PGStream.java:480)
+2026-12-25T08:20:56.733083920Z 	at org.postgresql.core.v3.QueryExecutorImpl.processResults(QueryExecutorImpl.java:2436)
+2026-12-25T08:20:56.733084844Z 	at org.postgresql.core.v3.QueryExecutorImpl.execute(QueryExecutorImpl.java:467)
+2026-12-25T08:20:56.733085610Z 	at org.postgresql.jdbc.PgStatement.executeInternal(PgStatement.java:533)
+2026-12-25T08:20:56.733086340Z 	at org.postgresql.jdbc.PgStatement.execute(PgStatement.java:449)
+2026-12-25T08:20:56.733086997Z 	at org.postgresql.jdbc.PgPreparedStatement.executeWithFlags(PgPreparedStatement.java:197)
+2026-12-25T08:20:56.733087786Z 	at org.postgresql.jdbc.PgPreparedStatement.executeQuery(PgPreparedStatement.java:140)
+2026-12-25T08:20:56.733238638Z 	at com.zaxxer.hikari.pool.ProxyPreparedStatement.executeQuery(ProxyPreparedStatement.java:52)
+2026-12-25T08:20:56.733242909Z 	at com.zaxxer.hikari.pool.HikariProxyPreparedStatement.executeQuery(HikariProxyPreparedStatement.java)
+2026-12-25T08:20:56.733243806Z 	at org.springframework.jdbc.core.JdbcTemplate.lambda$query$0(JdbcTemplate.java:727)
+2026-12-25T08:20:56.733244608Z 	at org.springframework.jdbc.core.JdbcTemplate$$Lambda/0x00007c297a50b7b0.doInPreparedStatement(Unknown Source)
+2026-12-25T08:20:56.733245442Z 	at org.springframework.jdbc.core.JdbcTemplate.execute(JdbcTemplate.java:659)
+2026-12-25T08:20:56.733246141Z 	at org.springframework.jdbc.core.JdbcTemplate.query(JdbcTemplate.java:721)
+2026-12-25T08:20:56.733246807Z 	at org.springframework.jdbc.core.JdbcTemplate.query(JdbcTemplate.java:741)
+2026-12-25T08:20:56.733247460Z 	at org.springframework.jdbc.core.JdbcTemplate.query(JdbcTemplate.java:793)
+2026-12-25T08:20:56.733248218Z 	at org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate.query(NamedParameterJdbcTemplate.java:214)
+2026-12-25T08:20:56.733249372Z 	at org.springframework.jdbc.core.simple.DefaultJdbcClient$DefaultStatementSpec$NamedParamMappedQuerySpec.list(DefaultJdbcClient.java:643)
+2026-12-25T08:20:56.733254954Z 	at org.springframework.jdbc.core.simple.JdbcClient$MappedQuerySpec.single(JdbcClient.java:745)
+2026-12-25T08:20:56.733255744Z 	at io.github.gumwoo.defenseloop.response.PolicyRecords.add(PolicyRecords.java:154)
+2026-12-25T08:20:56.733256521Z 	at java.lang.invoke.LambdaForm$DMH/0x00007c297a40c000.invokeVirtual(java.base@21.0.13.1/LambdaForm$DMH)
+2026-12-25T08:20:56.733257195Z 	at java.lang.invoke.LambdaForm$MH/0x00007c297a89a000.invoke(java.base@21.0.13.1/LambdaForm$MH)
+2026-12-25T08:20:56.733257884Z 	at java.lang.invoke.Invokers$Holder.invokeExact_MT(java.base@21.0.13.1/Invokers$Holder)
+2026-12-25T08:20:56.733258591Z 	at jdk.internal.reflect.DirectMethodHandleAccessor.invokeImpl(java.base@21.0.13.1/Unknown Source)
+2026-12-25T08:20:56.733259284Z 	at jdk.internal.reflect.DirectMethodHandleAccessor.invoke(java.base@21.0.13.1/Unknown Source)
+2026-12-25T08:20:56.733259956Z 	at java.lang.reflect.Method.invoke(java.base@21.0.13.1/Unknown Source)
+2026-12-25T08:20:56.733260676Z 	at org.springframework.aop.support.AopUtils.invokeJoinpointUsingReflection(AopUtils.java:352)
+2026-12-25T08:20:56.733310315Z 	at org.springframework.aop.framework.ReflectiveMethodInvocation.invokeJoinpoint(ReflectiveMethodInvocation.java:179)
+2026-12-25T08:20:56.733311629Z 	at org.springframework.aop.framework.ReflectiveMethodInvocation.proceed(ReflectiveMethodInvocation.java:147)
+2026-12-25T08:20:56.733312544Z 	at org.springframework.dao.support.PersistenceExceptionTranslationInterceptor.invoke(PersistenceExceptionTranslationInterceptor.java:124)
+2026-12-25T08:20:56.733313317Z 	at org.springframework.aop.framework.ReflectiveMethodInvocation.proceed(ReflectiveMethodInvocation.java:168)
+2026-12-25T08:20:56.733314086Z 	at org.springframework.aop.framework.CglibAopProxy$DynamicAdvisedInterceptor.intercept(CglibAopProxy.java:727)
+2026-12-25T08:20:56.733314930Z 	at io.github.gumwoo.defenseloop.response.PolicyRecords$$SpringCGLIB$$0.add(<generated>)
+2026-12-25T08:20:56.733315690Z 	at io.github.gumwoo.defenseloop.response.ResponseWorker.lambda$finishWrite$13(ResponseWorker.java:468)
+2026-12-25T08:20:56.733317865Z 	at io.github.gumwoo.defenseloop.response.ResponseWorker$$Lambda/0x00007c297a894c10.accept(Unknown Source)
+2026-12-25T08:20:56.733395167Z 	at org.springframework.transaction.support.TransactionOperations.lambda$executeWithoutResult$0(TransactionOperations.java:57)
+2026-12-25T08:20:56.733399986Z 	at org.springframework.transaction.support.TransactionOperations$$Lambda/0x00007c297a894e48.doInTransaction(Unknown Source)
+2026-12-25T08:20:56.733400954Z 	at org.springframework.transaction.support.TransactionTemplate.execute(TransactionTemplate.java:126)
+2026-12-25T08:20:56.733401668Z 	at org.springframework.transaction.support.TransactionOperations.executeWithoutResult(TransactionOperations.java:56)
+2026-12-25T08:20:56.733402478Z 	at io.github.gumwoo.defenseloop.response.ResponseWorker.finishWrite(ResponseWorker.java:464)
+2026-12-25T08:20:56.733403178Z 	at io.github.gumwoo.defenseloop.response.ResponseWorker.startConfirming(ResponseWorker.java:449)
+2026-12-25T08:20:56.733403851Z 	at io.github.gumwoo.defenseloop.response.ResponseWorker.changePolicy(ResponseWorker.java:325)
+2026-12-25T08:20:56.733404506Z 	at io.github.gumwoo.defenseloop.response.ResponseWorker.runNext(ResponseWorker.java:150)
+2026-12-25T08:20:56.733405205Z 	at io.github.gumwoo.defenseloop.response.ResponseWorker.poll(ResponseWorker.java:133)
+2026-12-25T08:20:56.733429578Z 	at java.lang.invoke.LambdaForm$DMH/0x00007c297a52c000.invokeVirtual(java.base@21.0.13.1/LambdaForm$DMH)
+2026-12-25T08:20:56.733433829Z 	at java.lang.invoke.LambdaForm$MH/0x00007c297a8a5800.invoke(java.base@21.0.13.1/LambdaForm$MH)
+2026-12-25T08:20:56.733441620Z 	at java.lang.invoke.Invokers$Holder.invokeExact_MT(java.base@21.0.13.1/Invokers$Holder)
+2026-12-25T08:20:56.733442619Z 	at jdk.internal.reflect.DirectMethodHandleAccessor.invokeImpl(java.base@21.0.13.1/Unknown Source)
+2026-12-25T08:20:56.733443375Z 	at jdk.internal.reflect.DirectMethodHandleAccessor.invoke(java.base@21.0.13.1/Unknown Source)
+2026-12-25T08:20:56.733444225Z 	at java.lang.reflect.Method.invoke(java.base@21.0.13.1/Unknown Source)
+2026-12-25T08:20:56.733447552Z 	at org.springframework.scheduling.support.ScheduledMethodRunnable.runInternal(ScheduledMethodRunnable.java:117)
+2026-12-25T08:20:56.733448430Z 	at org.springframework.scheduling.support.ScheduledMethodRunnable.lambda$run$1(ScheduledMethodRunnable.java:111)
+2026-12-25T08:20:56.733449125Z 	at org.springframework.scheduling.support.ScheduledMethodRunnable$$Lambda/0x00007c297a78f780.run(Unknown Source)
+2026-12-25T08:20:56.733449793Z 	at io.micrometer.observation.Observation.observe(Observation.java:570)
+2026-12-25T08:20:56.733450494Z 	at org.springframework.scheduling.support.ScheduledMethodRunnable.run(ScheduledMethodRunnable.java:111)
+2026-12-25T08:20:56.733451170Z 	at org.springframework.scheduling.config.Task$OutcomeTrackingRunnable.run(Task.java:77)
+2026-12-25T08:20:56.733475508Z 	at org.springframework.scheduling.support.DelegatingErrorHandlingRunnable.run(DelegatingErrorHandlingRunnable.java:43)
+2026-12-25T08:20:56.733478641Z 	at java.util.concurrent.Executors$RunnableAdapter.call(java.base@21.0.13.1/Unknown Source)
+2026-12-25T08:20:56.733479502Z 	at java.util.concurrent.FutureTask.runAndReset(java.base@21.0.13.1/Unknown Source)
+2026-12-25T08:20:56.733480372Z 	at java.util.concurrent.ScheduledThreadPoolExecutor$ScheduledFutureTask.run(java.base@21.0.13.1/Unknown Source)
+2026-12-25T08:20:56.733481090Z 	at java.util.concurrent.ThreadPoolExecutor.runWorker(java.base@21.0.13.1/Unknown Source)
+2026-12-25T08:20:56.733481933Z 	at java.util.concurrent.ThreadPoolExecutor$Worker.run(java.base@21.0.13.1/Unknown Source)
+2026-12-25T08:20:56.733547223Z 	at java.lang.Thread.runWith(java.base@21.0.13.1/Unknown Source)
+2026-12-25T08:20:56.733549947Z 	at java.lang.Thread.run(java.base@21.0.13.1/Unknown Source)
+2026-12-25T08:20:56.733550656Z 
+2026-12-25T08:20:56.733551666Z "DestroyJavaVM" #49 [11] prio=5 os_prio=0 cpu=4592.12ms elapsed=538.38s tid=0x00007c29d002a9c0 nid=11 waiting on condition  [0x0000000000000000]
+2026-12-25T08:20:56.733552778Z    java.lang.Thread.State: RUNNABLE
+2026-12-25T08:20:56.733553406Z 
+2026-12-25T08:20:56.733576329Z "CompletableFutureDelayScheduler" #52 [57] daemon prio=5 os_prio=0 cpu=1.49ms elapsed=437.15s tid=0x00007c28e40b2b30 nid=57 waiting on condition  [0x00007c29ba925000]
+2026-12-25T08:20:56.733578385Z    java.lang.Thread.State: WAITING (parking)
+2026-12-25T08:20:56.733579343Z 	at jdk.internal.misc.Unsafe.park(java.base@21.0.13.1/Native Method)
+2026-12-25T08:20:56.733582768Z 	- parking to wait for  <0x00000000f4fd2460> (a java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionObject)
+2026-12-25T08:20:56.733583579Z 	at java.util.concurrent.locks.LockSupport.park(java.base@21.0.13.1/Unknown Source)
+2026-12-25T08:20:56.733584346Z 	at java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionNode.block(java.base@21.0.13.1/Unknown Source)
+2026-12-25T08:20:56.733585106Z 	at java.util.concurrent.ForkJoinPool.unmanagedBlock(java.base@21.0.13.1/Unknown Source)
+2026-12-25T08:20:56.733585808Z 	at java.util.concurrent.ForkJoinPool.managedBlock(java.base@21.0.13.1/Unknown Source)
+2026-12-25T08:20:56.733586599Z 	at java.util.concurrent.locks.AbstractQueuedSynchronizer$ConditionObject.await(java.base@21.0.13.1/Unknown Source)
+2026-12-25T08:20:56.733600210Z 	at java.util.concurrent.ScheduledThreadPoolExecutor$DelayedWorkQueue.take(java.base@21.0.13.1/Unknown Source)
+2026-12-25T08:20:56.733605089Z 	at java.util.concurrent.ScheduledThreadPoolExecutor$DelayedWorkQueue.take(java.base@21.0.13.1/Unknown Source)
+2026-12-25T08:20:56.733605940Z 	at java.util.concurrent.ThreadPoolExecutor.getTask(java.base@21.0.13.1/Unknown Source)
+2026-12-25T08:20:56.733606866Z 	at java.util.concurrent.ThreadPoolExecutor.runWorker(java.base@21.0.13.1/Unknown Source)
+2026-12-25T08:20:56.733607665Z 	at java.util.concurrent.ThreadPoolExecutor$Worker.run(java.base@21.0.13.1/Unknown Source)
+2026-12-25T08:20:56.733608471Z 	at java.lang.Thread.runWith(java.base@21.0.13.1/Unknown Source)
+2026-12-25T08:20:56.733609210Z 	at java.lang.Thread.run(java.base@21.0.13.1/Unknown Source)
+2026-12-25T08:20:56.733611511Z 
+2026-12-25T08:20:56.733613771Z "VM Thread" os_prio=0 cpu=375.94ms elapsed=543.18s tid=0x00007c29d0068d20 nid=13 runnable  
+2026-12-25T08:20:56.733614480Z 
+2026-12-25T08:20:56.733616351Z "VM Periodic Task Thread" os_prio=0 cpu=399.00ms elapsed=543.19s tid=0x00007c29d0057ee0 nid=12 waiting on condition  
+2026-12-25T08:20:56.733617019Z 
+2026-12-25T08:20:56.733741838Z JNI global refs: 27, weak refs: 0
+2026-12-25T08:20:56.733743987Z 
+2026-12-25T08:20:56.733823797Z Heap
+2026-12-25T08:20:56.733826835Z  def new generation   total 23616K, used 6195K [0x00000000ecc00000, 0x00000000ee590000, 0x00000000f32a0000)
+2026-12-25T08:20:56.733827998Z   eden space 21056K,  29% used [0x00000000ecc00000, 0x00000000ed20cc80, 0x00000000ee090000)
+2026-12-25T08:20:56.733829113Z   from space 2560K,   0% used [0x00000000ee090000, 0x00000000ee090000, 0x00000000ee310000)
+2026-12-25T08:20:56.733830401Z   to   space 2560K,   0% used [0x00000000ee310000, 0x00000000ee310000, 0x00000000ee590000)
+2026-12-25T08:20:56.733831753Z  tenured generation   total 52272K, used 31362K [0x00000000f32a0000, 0x00000000f65ac000, 0x0000000100000000)
+2026-12-25T08:20:56.733832756Z    the space 52272K,  59% used [0x00000000f32a0000, 0x00000000f5140b10, 0x00000000f5140c00, 0x00000000f65ac000)
+2026-12-25T08:20:56.733834134Z  Metaspace       used 65882K, committed 66880K, reserved 1114112K
+2026-12-25T08:20:56.733835113Z   class space    used 8564K, committed 9024K, reserved 1048576K
+2026-12-25T08:20:56.733835775Z 

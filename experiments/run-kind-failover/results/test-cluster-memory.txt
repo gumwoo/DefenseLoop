@@ -1,0 +1,21 @@
+# 시험용 kind(defenseloop-failover)의 메모리. 사건을 만드는 중에 읽었다. 2026-12-25T16:45:05+09:00
+$ docker stats --no-stream
+defenseloop-failover-worker 377.3MiB / 7.65GiB
+defenseloop-failover-worker2 541.6MiB / 7.65GiB
+defenseloop-failover-control-plane 1.915GiB / 7.65GiB
+$ docker exec defenseloop-failover-control-plane cat /sys/fs/cgroup/memory.current memory.stat(anon, file)
+memory.current 2844MiB
+anon 1338MiB
+file 1319MiB
+$ docker exec defenseloop-failover-worker cat /sys/fs/cgroup/memory.current memory.stat(anon, file)
+memory.current 388MiB
+anon 331MiB
+file 42MiB
+$ docker exec defenseloop-failover-worker2 cat /sys/fs/cgroup/memory.current memory.stat(anon, file)
+memory.current 940MiB
+anon 340MiB
+file 546MiB
+$ free -m (Docker VM)
+               total        used        free      shared  buff/cache   available
+Mem:            7834        3133          84          48        4855        4700
+Swap:           2048         107        1940
