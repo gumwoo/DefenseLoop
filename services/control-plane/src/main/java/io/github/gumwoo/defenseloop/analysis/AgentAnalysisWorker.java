@@ -164,6 +164,12 @@ class AgentAnalysisWorker implements AutoCloseable {
             handOverWithoutEvidence(job.incidentId());
             return Optional.empty();
         }
+        if (collected.stream().noneMatch(item -> item.source().equals("WAF_LOG"))) {
+            // 에이전트의 지시문은 웹 공격만 다룬다. 문서 검색을 끈 에이전트는 이런 사건도 거절하지 않고 모델에게 묻는다.
+            finish(jobs.succeed(job.lease()));
+            analyzeByRules(job, incident, "WAF 로그가 없는 사건이라 에이전트에게 묻지 않음");
+            return Optional.empty();
+        }
         AnalysisRequest request = new AnalysisRequest();
         request.setIncidentId(job.incidentId().toString());
         request.setAssets(incident.sourceAssetId() == null ? List.of() : List.of(incident.sourceAssetId()));

@@ -137,6 +137,7 @@ const findingFields: Record<string, string> = {
   matchedRule: "걸린 규칙",
   requestCount: "요청 수",
   wafDecision: "WAF 판정",
+  disallowedConnection: "허용되지 않은 통신",
   kevListed: "KEV 등재",
   affectedVersion: "영향받는 버전",
   assetExposed: "자산 노출",
@@ -149,6 +150,7 @@ export function findingLabel(field: string): string {
 // 값의 뜻은 eval/label-guide.md 2-2절의 판정표다.
 const findingValues: Record<string, Record<string, string>> = {
   matchedRule: { none: "없음", unknown: "알 수 없음" },
+  disallowedConnection: { none: "없음", unknown: "알 수 없음" },
   wafDecision: {
     content: "막힘(공격 탐지 규칙에 걸림)",
     policy: "막힘(요청 형태를 보는 규칙에 걸림)",

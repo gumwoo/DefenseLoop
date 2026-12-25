@@ -1,5 +1,6 @@
 package io.github.gumwoo.defenseloop.evidence;
 
+import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.Collection;
 import java.util.List;
@@ -86,23 +87,48 @@ public class IncidentEvidence {
     @Transactional(propagation = Propagation.MANDATORY)
     public void attach(UUID incidentId, List<WafLogFact> facts) {
         for (WafLogFact fact : facts) {
-            jdbc.sql("""
-                            WITH added AS (
-                                INSERT INTO evidence
-                                    (id, source, source_ref, content, content_sha256, collected_at, waf_event_id)
-                                VALUES (:id, 'WAF_LOG', :sourceRef, :content,
-                                        encode(sha256(convert_to(:content, 'UTF8')), 'hex'), :collectedAt, :wafEventId)
-                                RETURNING id
-                            )
-                            INSERT INTO incident_evidence (incident_id, evidence_id) SELECT :incidentId, id FROM added
-                            """)
-                    .param("id", "ev-waf-" + fact.wafEventId())
-                    .param("sourceRef", fact.sourceRef())
-                    .param("content", fact.content())
-                    .param("collectedAt", fact.collectedAt().atOffset(ZoneOffset.UTC))
-                    .param("wafEventId", fact.wafEventId())
-                    .param("incidentId", incidentId)
-                    .update();
+            attach(
+                    incidentId,
+                    new Item("ev-waf-" + fact.wafEventId(), "WAF_LOG", fact.content()),
+                    fact.sourceRef(),
+                    fact.collectedAt(),
+                    fact.wafEventId());
         }
+    }
+
+    /** 연결 시험의 결과를 근거로 넣고 사건에 붙인다. 근거 ID는 ev-net-&lt;시험 실행 ID&gt;-&lt;시험 이름&gt;이다. */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void attachConnectivity(UUID incidentId, List<ConnectivityFact> facts) {
+        for (ConnectivityFact fact : facts) {
+            String check = fact.runId() + "-" + fact.checkName();
+            attach(
+                    incidentId,
+                    new Item("ev-net-" + check, "CONNECTIVITY", fact.content()),
+                    check,
+                    fact.testedAt(),
+                    null);
+        }
+    }
+
+    private void attach(UUID incidentId, Item item, String sourceRef, Instant collectedAt, Long wafEventId) {
+        jdbc.sql("""
+                        WITH added AS (
+                            INSERT INTO evidence
+                                (id, source, source_ref, content, content_sha256, collected_at, waf_event_id)
+                            VALUES (:id, :source, :sourceRef, :content,
+                                    encode(sha256(convert_to(:content, 'UTF8')), 'hex'), :collectedAt,
+                                    CAST(:wafEventId AS bigint))
+                            RETURNING id
+                        )
+                        INSERT INTO incident_evidence (incident_id, evidence_id) SELECT :incidentId, id FROM added
+                        """)
+                .param("id", item.id())
+                .param("source", item.source())
+                .param("sourceRef", sourceRef)
+                .param("content", item.content())
+                .param("collectedAt", collectedAt.atOffset(ZoneOffset.UTC))
+                .param("wafEventId", wafEventId)
+                .param("incidentId", incidentId)
+                .update();
     }
 }

@@ -4,9 +4,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
-import io.github.gumwoo.defenseloop.evidence.IncidentEvidence;
-import io.github.gumwoo.defenseloop.incident.DetectedIncidents;
-import io.github.gumwoo.defenseloop.incident.IncidentTransitions;
 import io.github.gumwoo.defenseloop.waflog.IncidentRequests;
 import io.github.gumwoo.defenseloop.waflog.WafLogSource;
 import java.util.List;
@@ -15,8 +12,6 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.config.YamlPropertiesFactoryBean;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import org.springframework.core.io.ClassPathResource;
-import org.springframework.jdbc.core.simple.JdbcClient;
-import org.springframework.transaction.support.TransactionTemplate;
 
 class DetectionConfigurationTest {
 
@@ -24,14 +19,8 @@ class DetectionConfigurationTest {
         "defenseloop.detection.waf-asset-id=asset-coraza-crs", "defenseloop.detection.app-asset-id=asset-juice-shop"
     };
 
-    private final ApplicationContextRunner context = new ApplicationContextRunner()
-            .withUserConfiguration(DetectionConfiguration.class)
-            .withBean(IncidentRequests.class, () -> mock())
-            .withBean(IncidentEvidence.class, () -> mock())
-            .withBean(DetectedIncidents.class, () -> mock())
-            .withBean(IncidentTransitions.class, () -> mock())
-            .withBean(JdbcClient.class, () -> mock())
-            .withBean(TransactionTemplate.class, () -> mock());
+    private final ApplicationContextRunner context =
+            DetectionContext.with(DetectionConfiguration.class).withBean(IncidentRequests.class, () -> mock());
 
     private final ApplicationContextRunner enabled =
             context.withPropertyValues("defenseloop.detection.enabled=true").withPropertyValues(ASSETS);

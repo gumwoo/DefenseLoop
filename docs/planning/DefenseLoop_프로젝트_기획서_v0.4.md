@@ -52,7 +52,7 @@ flowchart TD
   subgraph MGMT[관리 VPC]
     subgraph EKS[EKS: 프라이빗 서브넷]
       API[control-plane: 콘솔 API·승인·결정적 검증]
-      COL[로그 수집기: 로그를 읽어 사건 생성]
+      COL[로그 수집기: 로그를 읽고 통신을 시험해 사건 생성]
       EXEC[WAF 실행기 ×2: 정책 변경·재검증·롤백]
       NPEXEC[NetworkPolicy 실행기 ×2]
       ORCH[Python 분석 에이전트]
@@ -127,7 +127,7 @@ flowchart TD
 | 역할 | AWS·Kubernetes | DB |
 |---|---|---|
 | control-plane | 없음 | 사건, 분석 결과, 승인, 작업 등록, 분석 작업(`ANALYZE`) 처리, 사건에 문서 근거 붙이기, 모델 호출 기록 |
-| 로그 수집기 | WAF 로그 읽기 | 로그와 읽은 위치, 사건, 사건에 붙는 근거 저장 |
+| 로그 수집기 | WAF 로그 읽기, 통신 시험 프로브 부르기 | 로그와 읽은 위치, 연결 시험의 결과, 사건, 사건에 붙는 근거 저장 |
 | WAF 실행기 | 지정한 Web ACL 조회·변경, WAF 로그 읽기(재검증이 로그를 직접 읽는다). Kubernetes 권한 없음 | 작업, 변경 기록, 재검증 기록과 그때 읽은 로그, 사건 상태, 다시 정한 대응안. 사건에 붙은 로그는 읽기만 |
 | 취약점 수집기 | 없음. 인터넷에서 받는다 | 취약점 근거와 수집 기록 |
 | NetworkPolicy 실행기(S3, 앞으로 만든다) | 정한 네임스페이스의 NetworkPolicy만 변경. AWS 권한 없음 | 작업, 변경 기록, 사건 상태 |
@@ -203,8 +203,8 @@ NetworkPolicy 실행기가 바꾸는 정책은 Argo CD가 관리하는 Git에 �
 
 ### S3 (최소 사례 필수). Kubernetes 내부 통신 정책
 - DefenseLoop가 NetworkPolicy를 직접 바꾸는 대응이고, EKS를 고른 첫째 이유다(근거 문서 2-1). 최소 사례는 아래 흐름을 통신 위반 하나로 끝까지 도는 것이다. 시험용 서비스는 EKS 안의 별도 네임스페이스에 둔다.
-- 실습 서비스 간 허용/금지 통신 매트릭스를 정의하고 실제 연결성 확인을 수행한다. 매트릭스는 netassert YAML(출발지·목적지·포트·기대 결과)로 관리하고, 시험은 전용 프로브 Deployment에서 실행한다(netassert가 주입하는 임시 컨테이너가 대상 Pod 스펙에 남는 문제 회피).
-- 필수 통신은 Admin tier ClusterNetworkPolicy의 Accept, 금지 통신은 Admin Deny로 고정하고, executor는 네임스페이스 NetworkPolicy만 만든다. 네임스페이스 정책은 Admin의 결정을 뒤집을 수 없으므로 executor가 필수 통신을 끊거나 금지 통신을 여는 것이 구조적으로 불가능하다. executor가 만드는 리소스에는 ValidatingAdmissionPolicy로 허용 네임스페이스·라벨 제한을 한 번 더 건다.
+- 실습 서비스 간 허용/금지 통신 매트릭스를 정의하고 실제 연결성 확인을 수행한다. 매트릭스는 netassert YAML(출발지·목적지·포트·기대 결과)로 관리하고, 판정에 쓰는 시험은 전용 프로브 Deployment가 직접 한다(2026-12-25 변경). netassert는 연결 거절과 시간 초과를 같은 결과로 내서 죽은 서비스를 "막힘"으로 세게 되고, Pod에 임시 컨테이너를 넣는 권한이 필요하다. netassert는 사람이 한 번 돌려 두 결과를 견준다(근거 문서 6-4).
+- 대응이 고칠 통신은 Admin tier ClusterNetworkPolicy로 고정하지 않는다(2026-12-25 변경). 금지 통신을 Admin Deny로 막아 두면 위반이 생길 수 없고, 필수 통신을 Admin Accept로 열어 두면 잘못된 대응을 되돌리는 것을 볼 수 없다. Admin 정책은 대응이 넘으면 안 되는 바깥 경계(다른 네임스페이스에서 데이터 저장소로 오는 통신)에 쓴다. executor는 네임스페이스 NetworkPolicy만 만들고, 네임스페이스 정책은 Admin의 결정을 뒤집을 수 없으므로 이 경계를 열 수 없다. executor가 만드는 리소스에는 ValidatingAdmissionPolicy로 허용 네임스페이스·라벨 제한을 한 번 더 건다.
 - 위반 또는 설정 드리프트에서 사건을 생성하고 정책 후보를 제시하여 승인 후 변경한다.
 - 연결성 매트릭스 전체를 다시 검증해 필수 서비스 통신이 깨질 경우 복구한다. NetworkPolicy 집행 지원 플러그인/설정을 사전에 확인한다.
 - EKS(Amazon VPC CNI) 제약: 정책은 EC2 Linux 노드에만 적용되고 Fargate·Windows 노드에는 적용되지 않는다. 네트워크 정책 에이전트는 Pod를 네임스페이스와 "이름의 마지막 하이픈 앞부분"으로 식별하므로, 같은 노드에서 이 부분이 같은 Pod(예: `app-a`, `app-b`)는 같은 규칙을 공유한다. 테스트용 Pod는 이 식별자가 겹치지 않게 이름을 짓는다. EKS 사용자 가이드는 일반 NetworkPolicy와 Admin 정책(ClusterNetworkPolicy) 모두 VPC CNI 1.21.0 이상을, What's New 공지는 ClusterNetworkPolicy에 1.21.1 이상을 적고 있어 1.21.1 이상을 사용한다.
@@ -341,7 +341,7 @@ NVD 수집 및 보강 누락 대응:
 | 기준 모델 | Qwen3-4B-Instruct-2507 (비교: Qwen3.5-4B, Gemma 4 E4B, Foundation-Sec-8B 기준선) |
 | RAG | PostgreSQL + pgvector + PostgreSQL FTS(RRF 결합), bge-m3 임베딩(HF TEI) |
 | Serving | vLLM + 같은 Pod 사이드카 프록시(Model Gateway), EKS GPU Managed Node Group(AL2023 NVIDIA AMI, device plugin, DCGM exporter) |
-| 보안 테스트/검사 | OWASP Juice Shop, go-ftw, GoTestWAF(기준선), ZAP Automation Framework, Trivy(+Grype 교차 검증), netassert |
+| 보안 테스트/검사 | OWASP Juice Shop, go-ftw, GoTestWAF(기준선), ZAP Automation Framework, Trivy(+Grype 교차 검증), 전용 연결 프로브(netassert는 견주는 용도) |
 | 취약점 데이터 | CISA KEV, FIRST EPSS, cvelistV5(CISA-ADP), NVD 2.0·OSV·GHSA(보조) |
 | Cloud Security | AWS WAF(Internal ALB), VPC, IAM, EKS Pod Identity, Kubernetes Secret, VPC CNI NetworkPolicy + ClusterNetworkPolicy, ValidatingAdmissionPolicy |
 | IaC/GitOps | Terraform, GitHub Actions(OIDC, Action은 커밋 SHA·이미지는 digest 고정), Infracost, Argo CD(S2에서만) |
@@ -458,7 +458,7 @@ NVD 수집 및 보강 누락 대응:
 | 학습 | QLoRA(Qwen3-4B-Instruct-2507), 파이프라인 확인용 | 클라우드 GPU에서 bf16 LoRA |
 | 시크릿·ID | 개발용 Kubernetes Secret | Pod Identity + Kubernetes Secret(회차를 시작할 때 사람이 만든다) |
 | GitOps(S2, 선택) | Argo CD | Argo CD(로컬에서 통과하면) |
-| 그 밖 | Spring Boot, Next.js 정적 export, Prometheus·Grafana, ZAP, Trivy, netassert는 동일 | 동일 |
+| 그 밖 | Spring Boot, Next.js 정적 export, Prometheus·Grafana, ZAP, Trivy, 연결 프로브는 동일 | 동일 |
 
 - 로컬 장비: Intel Core i9-13900H, NVIDIA RTX 4070 Laptop(VRAM 8GB), RAM 16GB.
   - VRAM 8GB에서는 4B bf16 LoRA 학습이 어렵다(Unsloth 기준 Qwen3.5-4B bf16 LoRA 약 10GB). 4B 4비트 QLoRA는 짧은 입력·배치 1·gradient checkpointing이면 가능할 것으로 보지만 실측이 필요하다(예측). Qwen3.5 계열은 QLoRA가 권장되지 않으므로 로컬 QLoRA는 2507 모델로만 한다.
@@ -602,7 +602,7 @@ v0.3 미확인 4건 결과:
 - NVD 선별 보강 기준: 확인(7절 반영)
 - Qwen3.5 호환성: vLLM LoRA 서빙 지원 확인, QLoRA 학습은 비권장(Unsloth)·`transformers v5` 필수 확인(8절 반영)
 - WAF + Internal ALB: AWS WAF FAQ에서 리전 리소스의 "internal resources" 보호 가능 확인. 실제 연결은 1주차 Terraform으로 실측
-- AWS 공식 GPU 요금: 확인(9절 반영). G·VT 쿼터 기본값 0 vCPU 확인. 실험 계정의 적용값도 0 vCPU(2026-12-20 조회), 8 vCPU 증가 요청은 거절됨(2026-12-22 답신)
+- AWS 공식 GPU 요금: 확인(9절 반영). G·VT 쿼터 기본값 0 vCPU 확인. 실험 계정의 적용값은 0 vCPU였다가(2026-12-20 조회) 증가 요청이 승인돼 8 vCPU(2026-12-25 조회)
 
 남은 미확인(구현 중 확인):
 - AWS WAF 로그 단가와 로그 전달 지연(판정 대기 시간 설정용)
