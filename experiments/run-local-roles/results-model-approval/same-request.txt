@@ -1,0 +1,3 @@
+보낸 때: 2026-12-25T02:56:16Z
+GET /rest/products/search?q=%3Cscript%3Ealert%28document.cookie%29%3C%2Fscript%3E 403
+GET /rest/products/search?q=apple 200

@@ -1,0 +1,16 @@
+SELECT left(i.id::text, 8) AS incident, w.source_event_id, w.occurred_at, w.http_method, w.path, w.query, w.action, w.terminating_rule_id FROM incident i JOIN waf_event w ON w.incident_id = i.id WHERE i.id::text LIKE '7e6c8b28%' OR i.created_at > '2026-12-25 02:54+00' ORDER BY w.occurred_at;
+ incident | source_event_id  |          occurred_at          | http_method |         path          |                          query                          | action | terminating_rule_id 
+----------+------------------+-------------------------------+-------------+-----------------------+---------------------------------------------------------+--------+---------------------
+ 7e6c8b28 | iUzpyIZDzlchAJNW | 2026-12-24 15:27:18.784983+00 | GET         | /rest/products/search | q=%3Cscript%3Ealert%28document.cookie%29%3C%2Fscript%3E | ALLOW  | 
+ 7e6c8b28 | DRgVwAPbJlcpLpmY | 2026-12-24 15:27:18.895535+00 | GET         | /rest/products/search | q=%3Cscript%3Ealert%28document.cookie%29%3C%2Fscript%3E | ALLOW  | 
+ 7e6c8b28 | qyAtLTrdVSaxlGnq | 2026-12-24 15:27:18.984294+00 | GET         | /rest/products/search | q=%3Cscript%3Ealert%28document.cookie%29%3C%2Fscript%3E | ALLOW  | 
+ 7e6c8b28 | taqojnFinIsUHCZb | 2026-12-24 15:58:57.939526+00 | GET         | /rest/products/search | q=%3Cscript%3Ealert%28document.cookie%29%3C%2Fscript%3E | ALLOW  | 
+ ddee6bb5 | vYXEWEBwmrrAHsSz | 2026-12-25 02:56:16.712187+00 | GET         | /rest/products/search | q=%3Cscript%3Ealert%28document.cookie%29%3C%2Fscript%3E | BLOCK  | 941100
+(5 rows)
+
+SELECT left(i.id::text, 8) AS incident, i.title, i.state, r.analyzer, i.created_at FROM incident i LEFT JOIN analysis_result r ON r.id = i.analysis_result_id WHERE i.created_at > '2026-12-25 02:54+00' ORDER BY i.created_at;
+ incident |                         title                          |      state      | analyzer |          created_at           
+----------+--------------------------------------------------------+-----------------+----------+-------------------------------
+ ddee6bb5 | WAF가 막은 요청: GET /rest/products/search 규칙 941100 | MANUAL_REQUIRED | RULES    | 2026-12-25 02:57:04.106112+00
+(1 row)
+

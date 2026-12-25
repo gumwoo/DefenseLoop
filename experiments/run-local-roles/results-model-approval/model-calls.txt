@@ -1,0 +1,6 @@
+SELECT left(i.id::text, 8) AS incident, m.attempt, m.outcome, m.model, m.prompt_version, m.seconds, m.recorded_at, left(m.analysis_result_id::text, 8) AS plan FROM incident i JOIN model_call m ON m.incident_id = i.id WHERE i.id::text LIKE '7e6c8b28%' ORDER BY m.recorded_at;
+ incident | attempt | outcome  |        model         |   prompt_version    | seconds |          recorded_at          |   plan   
+----------+---------+----------+----------------------+---------------------+---------+-------------------------------+----------
+ 7e6c8b28 |       1 | ANSWERED | defenseloop-qwen3-4b | prompt-2f6610f09796 |  46.419 | 2026-12-24 15:29:35.353975+00 | bc14045e
+(1 row)
+
