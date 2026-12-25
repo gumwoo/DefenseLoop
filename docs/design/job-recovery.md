@@ -2,7 +2,7 @@
 
 워커가 작업을 처리하다 죽거나 외부 호출의 결과를 모르게 됐을 때, 다른 시도가 이어받아 끝내는 규칙이다. 목표는 두 가지다. 정책을 두 번 바꾸지 않는다(중복 적용 0건). 승인된 대응이 끝나지 않은 채 멈춰 있지 않는다(유실 0건).
 
-- 큐 쪽 구현은 `jobs` 모듈의 [`JobQueue`](../../services/control-plane/src/main/java/io/github/gumwoo/defenseloop/jobs/JobQueue.java)와 [`JobHeartbeat`](../../services/control-plane/src/main/java/io/github/gumwoo/defenseloop/jobs/JobHeartbeat.java), 이어받는 쪽은 `response` 모듈의 [`ResponseWorker`](../../services/control-plane/src/main/java/io/github/gumwoo/defenseloop/response/ResponseWorker.java)와 [`PolicyRecords`](../../services/control-plane/src/main/java/io/github/gumwoo/defenseloop/response/PolicyRecords.java), 의도 기록 테이블은 [`V12__policy_write_intent.sql`](../../services/control-plane/src/main/resources/db/migration/V12__policy_write_intent.sql)이다.
+- 큐 쪽 구현은 `jobs` 모듈의 [`JobQueue`](../../services/control-plane/src/main/java/io/github/gumwoo/defenseloop/jobs/JobQueue.java)와 [`JobHeartbeat`](../../services/control-plane/src/main/java/io/github/gumwoo/defenseloop/jobs/JobHeartbeat.java), 이어받는 쪽은 `response` 모듈의 [`ResponseWorker`](../../services/control-plane/src/main/java/io/github/gumwoo/defenseloop/response/ResponseWorker.java)와 [`PolicyRecords`](../../services/control-plane/src/main/java/io/github/gumwoo/defenseloop/response/PolicyRecords.java)(지금 정책을 읽고 쓰는 것은 [`WafTarget`](../../services/control-plane/src/main/java/io/github/gumwoo/defenseloop/response/WafTarget.java)), 의도 기록 테이블은 [`V12__policy_write_intent.sql`](../../services/control-plane/src/main/resources/db/migration/V12__policy_write_intent.sql)이다.
 - 큐의 상태와 청구·완료 규칙은 [작업 큐](job-queue.md), 작업마다 하는 일은 [적용 워커](response-worker.md)에 있다. 배경은 기획서 v0.4 10절과 기술선택 근거 4-4절이다.
 
 ## 장치 네 가지

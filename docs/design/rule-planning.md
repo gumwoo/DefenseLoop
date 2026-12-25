@@ -2,7 +2,7 @@
 
 검증을 통과한 대응안이 WAF의 어느 규칙을 바꿀지 정하고, 승인하는 사람에게 보여 주는 규칙이다. 모델은 템플릿 ID까지만 고른다. 규칙 번호는 control-plane이 WAF 로그로 계산한다.
 
-- 구현은 `response` 모듈의 [`RulePlanner`](../../services/control-plane/src/main/java/io/github/gumwoo/defenseloop/response/RulePlanner.java)(고르는 규칙)와 [`ResponseWorker`](../../services/control-plane/src/main/java/io/github/gumwoo/defenseloop/response/ResponseWorker.java)의 `PLAN` 작업(읽고 저장하기), 테이블은 [`V6__rule_planning.sql`](../../services/control-plane/src/main/resources/db/migration/V6__rule_planning.sql)이다.
+- 구현은 `response` 모듈의 [`RulePlanner`](../../services/control-plane/src/main/java/io/github/gumwoo/defenseloop/response/RulePlanner.java)(고르는 규칙), [`WafTarget`](../../services/control-plane/src/main/java/io/github/gumwoo/defenseloop/response/WafTarget.java)의 `plan`(정책을 읽고 바꿀 내용 만들기), [`ResponseWorker`](../../services/control-plane/src/main/java/io/github/gumwoo/defenseloop/response/ResponseWorker.java)의 `PLAN` 작업(저장하고 사건 옮기기), 테이블은 [`V6__rule_planning.sql`](../../services/control-plane/src/main/resources/db/migration/V6__rule_planning.sql)이다.
 - 허용 템플릿은 [`policies/response-templates.yaml`](../../policies/response-templates.yaml), 정상 요청에 걸린 규칙은 [`policies/coraza-crs-normal-request-rules.json`](../../policies/coraza-crs-normal-request-rules.json)에 있다.
 - 템플릿이 무엇을 바꾸는지와 왜 규칙 단위인지는 [WAF 어댑터](waf-adapter.md), 정한 뒤 적용하는 일은 [적용 워커](response-worker.md)에 있다.
 
@@ -10,8 +10,8 @@
 
 1. `AnalysisIntake`가 검증을 통과한 대응안을 저장하고 사건을 `PROPOSED`로 옮기면서 `PlanProposed`를 발행한다. `response`가 같은 트랜잭션에서 받아 `PLAN` 작업을 넣는다. 등록이 실패하면 대응안 저장도 롤백된다.
 2. 워커가 사건을 잠그고 아직 이 대응안을 기다리는지 본다. 아니면 작업을 `FAILED`로 끝내고 사건은 건드리지 않는다.
-3. 트랜잭션 밖에서 WAF의 지금 정책을 읽는다.
-4. 사건을 다시 잠그고 2번을 한 번 더 확인한 뒤 바꿀 규칙을 고른다.
+3. 트랜잭션 밖에서 WAF의 지금 정책을 읽고 바꿀 규칙을 고른다.
+4. 사건을 다시 잠그고 2번을 한 번 더 확인한다. 이제 기다리지 않는 대응안이면 고른 것을 버린다.
 5. 고른 규칙을 `policy_change`에 넣고 사건을 `VALIDATED`로 옮긴다. 둘은 한 트랜잭션이라, 승인을 기다리는 대응안에는 늘 바꿀 규칙이 있다. 고를 규칙이 없으면 이유를 남기고 `MANUAL_REQUIRED`로 보낸다.
 
 별도 작업으로 나눈 이유는 둘이다. `AnalysisIntake`는 사건을 잠근 트랜잭션 안에서 돌아 외부 호출을 할 수 없다. 그리고 모델 출력을 받는 `analysis` 모듈은 WAF에 닿는 `execution`에 의존할 수 없다([ADR-001](../adr/ADR-001-response-module.md)).
