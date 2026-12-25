@@ -13,7 +13,7 @@ from pydantic import BaseModel, ValidationError
 
 from defenseloop_agent.embeddings import Embedder
 from defenseloop_agent.generated.analysis_request import AnalysisRequest, EvidenceItem
-from defenseloop_agent.generated.analysis_result import AnalysisResult
+from defenseloop_agent.generated.analysis_result import AnalysisResult, IncidentType
 from defenseloop_agent.model import Message, Model, ModelAnswer
 from defenseloop_agent.search import SOURCE, Connection, Request, SearchResult, incident_query, search
 
@@ -21,6 +21,13 @@ WAF_LOG = "WAF_LOG"
 INSTRUCTIONS = files("defenseloop_agent").joinpath("instructions.md").read_text(encoding="utf-8")
 # 웹 공격 사건(S1)에서 쓰는 판단 항목(eval/label-guide.md 5절)
 FIELDS = ("matchedRule", "wafDecision", "assetExposed", "appImpact", "mitigationVerified", "blockScope", "coreFlow")
+# 모델이 고를 수 있는 유형. 계약에 유형이 늘어도 여기 적지 않으면 모델이 받는 스키마는 그대로다.
+INCIDENT_TYPES = (
+    IncidentType.WEB_ATTACK_BLOCKED,
+    IncidentType.WAF_MISS,
+    IncidentType.WAF_FALSE_POSITIVE,
+    IncidentType.UNDETERMINED,
+)
 
 
 class UnreadableLog(ValueError):
@@ -81,6 +88,7 @@ def response_schema(asked: AnalysisRequest) -> dict[str, Any]:
         raise ValueError("근거가 없는 사건은 묻지 않는다")
     schema = AnalysisResult.model_json_schema()
     properties = schema["properties"]
+    schema["$defs"]["IncidentType"]["enum"] = [kind.value for kind in INCIDENT_TYPES]
     properties["incidentId"] = _one_of([asked.incidentId])
     properties["templateId"] = _one_of(asked.templates)
     properties["impactScope"] |= {"items": _one_of(asked.assets), "maxItems": len(asked.assets)}

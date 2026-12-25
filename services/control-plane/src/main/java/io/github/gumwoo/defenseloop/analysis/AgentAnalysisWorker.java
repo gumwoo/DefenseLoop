@@ -167,10 +167,19 @@ class AgentAnalysisWorker implements AutoCloseable {
         AnalysisRequest request = new AnalysisRequest();
         request.setIncidentId(job.incidentId().toString());
         request.setAssets(incident.sourceAssetId() == null ? List.of() : List.of(incident.sourceAssetId()));
-        request.setTemplates(validator.choices());
+        request.setTemplates(validator.choices(kindOf(incident.targetAssetId())));
         request.setEvidence(
                 collected.stream().map(AgentAnalysisWorker::evidenceItem).toList());
         return Optional.of(request);
+    }
+
+    /** @return 대상이 정해지지 않았으면 null */
+    private String kindOf(String assetId) {
+        return jdbc.sql("SELECT kind FROM asset WHERE id = :id")
+                .param("id", assetId)
+                .query(String.class)
+                .optional()
+                .orElse(null);
     }
 
     private static EvidenceItem evidenceItem(IncidentEvidence.Item item) {

@@ -7,6 +7,7 @@ import com.networknt.schema.SchemaRegistry;
 import com.networknt.schema.dialect.Dialects;
 import com.networknt.schema.path.NodePath;
 import io.github.gumwoo.defenseloop.contract.AnalysisResult;
+import io.github.gumwoo.defenseloop.contract.AnalysisResult.IncidentType;
 import io.github.gumwoo.defenseloop.contract.Finding;
 import io.github.gumwoo.defenseloop.validation.Violation.Code;
 import java.io.IOException;
@@ -34,6 +35,7 @@ import tools.jackson.databind.json.JsonMapper;
 public final class PlanValidator {
 
     private static final String SCHEMA_RESOURCE = "/contracts/analysis-result.schema.json";
+    private static final String NAMESPACE = "K8S_NAMESPACE";
 
     // 같은 키가 두 번 나오면 읽는 쪽마다 다른 값을 고를 수 있어 거절한다.
     private static final JsonMapper JSON = JsonMapper.builder()
@@ -42,21 +44,29 @@ public final class PlanValidator {
 
     private final Schema schema = loadSchema();
     private final Map<String, ResponseTemplate> templates;
-    private final List<String> choices;
+    private final List<ResponseTemplate> inOrder;
 
     /** @param allowedTemplates 허용된 템플릿. ID가 겹치면 예외를 던진다. */
     public PlanValidator(Collection<ResponseTemplate> allowedTemplates) {
         this.templates = allowedTemplates.stream()
                 .collect(Collectors.toUnmodifiableMap(ResponseTemplate::id, template -> template));
-        this.choices = Stream.concat(
-                        allowedTemplates.stream().map(ResponseTemplate::id),
-                        Stream.of(ResponseTemplate.NO_ACTION, ResponseTemplate.MANUAL_REQUIRED))
-                .toList();
+        this.inOrder = List.copyOf(allowedTemplates);
     }
 
-    /** 분석 결과의 templateId로 고를 수 있는 값. 설정에 적힌 순서이고, 순서가 바뀌면 모델의 프롬프트가 달라진다. */
-    public List<String> choices() {
-        return choices;
+    /**
+     * 분석 결과의 templateId로 고를 수 있는 값. 설정에 적힌 순서이고, 순서가 바뀌면 모델의 프롬프트가 달라진다.
+     *
+     * @param targetKind 대응을 적용할 자산의 종류. 이 종류에 적용할 수 있는 템플릿만 고른다. 대상이 정해지지 않았으면 null이고 거르지 않는다. 템플릿을
+     *     고르면 {@link Code#TARGET_MISSING}으로 거절되어 이유가 남는다
+     */
+    public List<String> choices(String targetKind) {
+        return Stream.concat(
+                        inOrder.stream()
+                                .filter(it -> targetKind == null
+                                        || it.targetAssetKinds().contains(targetKind))
+                                .map(ResponseTemplate::id),
+                        Stream.of(ResponseTemplate.NO_ACTION, ResponseTemplate.MANUAL_REQUIRED))
+                .toList();
     }
 
     public ValidationResult validate(String analysisJson, ValidationContext context) {
@@ -116,6 +126,12 @@ public final class PlanValidator {
             if (!context.registeredAssetIds().contains(impactScope.get(i))) {
                 violations.add(new Violation(Code.ASSET_NOT_REGISTERED, "/impactScope/" + i));
             }
+        }
+        // 모델에게는 주지 않는 유형이지만, 스키마를 지키지 않는 모델 서버라면 WAF 사건에도 이렇게 답할 수 있다.
+        if (result.getIncidentType() == IncidentType.NETWORK_POLICY_VIOLATION
+                && context.target() != null
+                && !context.target().kind().equals(NAMESPACE)) {
+            violations.add(new Violation(Code.INCIDENT_TYPE_MISMATCH, "/incidentType"));
         }
         if (ResponseTemplate.MANUAL_REQUIRED.equals(result.getTemplateId())) {
             violations.add(new Violation(Code.MANUAL_REQUIRED_SELECTED, "/templateId"));

@@ -214,7 +214,7 @@
           },
           "incidentType" : {
             "type" : "string",
-            "enum" : [ "WEB_ATTACK_BLOCKED", "WAF_MISS", "WAF_FALSE_POSITIVE", "UNDETERMINED" ]
+            "enum" : [ "WEB_ATTACK_BLOCKED", "WAF_MISS", "WAF_FALSE_POSITIVE", "UNDETERMINED", "NETWORK_POLICY_VIOLATION" ]
           },
           "riskLevel" : {
             "type" : "string",
