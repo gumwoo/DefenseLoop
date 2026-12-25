@@ -602,7 +602,7 @@ v0.3 미확인 4건 결과:
 - NVD 선별 보강 기준: 확인(7절 반영)
 - Qwen3.5 호환성: vLLM LoRA 서빙 지원 확인, QLoRA 학습은 비권장(Unsloth)·`transformers v5` 필수 확인(8절 반영)
 - WAF + Internal ALB: AWS WAF FAQ에서 리전 리소스의 "internal resources" 보호 가능 확인. 실제 연결은 1주차 Terraform으로 실측
-- AWS 공식 GPU 요금: 확인(9절 반영). G·VT 쿼터 기본값 0 vCPU 확인. 실험 계정의 적용값도 0 vCPU(2026-12-20 조회), 8 vCPU 증가 요청은 거절됨(2026-12-22 답신)
+- AWS 공식 GPU 요금: 확인(9절 반영). G·VT 쿼터 기본값 0 vCPU 확인. 실험 계정의 적용값은 0 vCPU였다가(2026-12-20 조회) 증가 요청이 승인돼 8 vCPU(2026-12-25 조회)
 
 남은 미확인(구현 중 확인):
 - AWS WAF 로그 단가와 로그 전달 지연(판정 대기 시간 설정용)

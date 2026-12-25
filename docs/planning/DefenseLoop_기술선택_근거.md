@@ -109,7 +109,7 @@
   - g4dn(T4 16GB): 가장 싸지만 bf16을 지원하지 않는 세대라 bf16 서빙·학습 비교가 어렵다(예측, 실험 전 확인 필요).
   - g6e(L40S 48GB): 4B 모델에는 과하고 시간당 2.3배 비싸다.
 - **성능 주의(예측)**: 디코딩은 메모리 대역폭에 크게 좌우된다. L4 300GB/s, A10G 계열 600GB/s(NVIDIA 공식, llm-stack.md 인용)라 g5가 시간당 비싸도 처리량이 높아 건당 비용이 비슷하거나 낮을 수 있다. 그래서 실험 C에서 두 인스턴스를 "성공한 분석 1건당 비용"으로 비교하고 고른다.
-- **쿼터**: EC2 "Running On-Demand G and VT instances" 기본값은 0 vCPU다(확인, EC2 문서). 실험 계정의 서울 리전 적용값도 0 vCPU였다(확인, 2026-12-20 Service Quotas 조회). 같은 날 요청한 8 vCPU 증가는 거절됐다(확인, 2026-12-22 AWS 답신). 사용 사례를 자세히 적어 케이스를 다시 열면 재검토한다고 했다.
+- **쿼터**: EC2 "Running On-Demand G and VT instances" 기본값은 0 vCPU다(확인, EC2 문서). 실험 계정의 서울 리전 적용값은 8 vCPU다(확인, 2026-12-25 Service Quotas 조회). 처음에는 0 vCPU였고(확인, 2026-12-20 조회), 그날 요청한 8 vCPU 증가는 한 번 거절됐다가(확인, 2026-12-22 AWS 답신) 사용 사례를 자세히 적어 케이스를 다시 연 뒤 2026-12-24에 승인됐다. `g6.xlarge`와 `g5.xlarge`는 한 대가 4 vCPU라(확인, 2026-12-25 EC2 API 조회) 합쳐서 두 대까지 함께 띄울 수 있다. Spot은 쿼터가 따로 있고 적용값이 0 vCPU다(확인, 2026-12-25 조회). 쿼터가 있어도 AWS에 남은 용량이 없으면 띄우지 못한다([EC2 문서](https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/troubleshooting-launch.html)). 서울에 용량이 있는지는 회차에서 띄워 봐야 안다.
 
 ### 2-3. GPU 노드 구성: AL2023 NVIDIA AMI + NVIDIA device plugin + DCGM exporter
 
@@ -559,7 +559,7 @@ GPU를 상시 켜면 g6.xlarge만 722.41 USD로 합계가 약 두 배가 된다(
 | NVD 선별 보강 기준 | 확인. KEV 등재 CVE(1영업일 내 목표), 연방정부 사용 소프트웨어, EO 14028 핵심 소프트웨어. 나머지는 Lowest Priority, 2026-03-01 이전 적체분은 Not Scheduled. CNA가 점수를 준 CVE에는 NIST 별도 점수를 더 이상 기본 제공하지 않음 | NIST 2026-04-15 공지 |
 | Qwen3.5 LoRA 호환성 | vLLM LoRA 서빙 지원 확인. 학습은 QLoRA 비권장(Unsloth), `transformers v5` 필수. bf16 LoRA 4B 10GB(Unsloth 수치) | vLLM 지원 모델 표, Unsloth Qwen3.5 가이드 |
 | WAF + Internal ALB | 문서상 가능 확인("internal resources" 보호 가능). 2026-12-23 미니 스택에서 실제로 연결해 확인(실측) | AWS WAF FAQ, 연결 가능 리소스 문서 |
-| AWS 공식 GPU 요금·쿼터 | 요금 확인(g6.xlarge 0.9896 USD/시간 등). G·VT 온디맨드 쿼터 기본값 0 vCPU 확인. 실험 계정 적용값도 0 vCPU 확인, 8 vCPU 증가 요청은 거절됨 | AWS 요금 데이터(2026-12-17 공시), EC2 쿼터 문서, Service Quotas 조회(2026-12-20), AWS 답신(2026-12-22) |
+| AWS 공식 GPU 요금·쿼터 | 요금 확인(g6.xlarge 0.9896 USD/시간 등). G·VT 온디맨드 쿼터 기본값 0 vCPU 확인. 실험 계정 적용값은 0 vCPU였다가 증가 요청이 승인돼 8 vCPU 확인(Spot은 0 vCPU) | AWS 요금 데이터(2026-12-17 공시), EC2 쿼터 문서, Service Quotas 조회(2026-12-20, 2026-12-25), AWS 답신(2026-12-22) |
 
 ## 9. 남은 미확인 (구현 중 확인)
 
