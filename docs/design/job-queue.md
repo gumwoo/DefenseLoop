@@ -3,7 +3,7 @@
 분석·적용·검증 같은 작업을 PostgreSQL `job` 테이블로 나눠 처리하는 규칙이다.
 
 - 구현은 [`JobQueue`](../../services/control-plane/src/main/java/io/github/gumwoo/defenseloop/jobs/JobQueue.java), 테이블은 [`V1__core_schema.sql`](../../services/control-plane/src/main/resources/db/migration/V1__core_schema.sql)의 `job`이다. 실행 시각(`run_after`)은 [`V5__policy_change.sql`](../../services/control-plane/src/main/resources/db/migration/V5__policy_change.sql)에서 더했다.
-- 이 큐를 쓰는 것은 [적용 워커](response-worker.md)와, 분석 에이전트를 부르는 [`ANALYZE` 워커](analysis-agent.md#워커가-지키는-것)다. 서로 다른 작업 종류만 가져간다.
+- 이 큐를 쓰는 것은 WAF와 [네트워크 정책](network-policy-response.md)의 [적용 워커](response-worker.md)와, 분석 에이전트를 부르는 [`ANALYZE` 워커](analysis-agent.md#워커가-지키는-것)다. 서로 다른 작업 종류만 가져간다.
 - 설계 배경(SKIP LOCKED만으로는 장애 복구가 안 되는 이유, lease·heartbeat·펜싱·reconcile)은 기획서 v0.4 10절과 기술선택 근거 4-4절에 있다. 이 문서는 지금 코드가 하는 일과 이 코드를 부르는 쪽이 지킬 규칙을 적는다. 워커가 죽었을 때 이어받는 규칙(heartbeat, 재청구, 의도 기록, 대조)과 정한 값은 [작업 복구](job-recovery.md)에 있다.
 
 ## 상태
@@ -34,7 +34,7 @@
 - `lease_expires_at`은 DB 시계(`now() + lease`)로 정하고, 지났는지도 DB 시계로 본다. 워커마다 시계가 달라도 상관없다.
 - 처리하는 동안에는 `startHeartbeat`가 띄운 스레드가 lease를 늘린다. 처리가 끝나면 예외가 났더라도 닫는다. 닫지 않으면 끝내지 못한 작업을 아무도 다시 가져가지 못한다.
 - `lease`는 1초 이상이어야 한다. DB interval은 마이크로초 단위라 그보다 아주 짧으면 길이가 0이 된다.
-- 워커는 자기가 처리할 `kind`만 청구한다. 모듈마다 자기 작업 종류를 가져가게 하려는 것이다. 어느 역할의 프로세스에서 어느 워커가 도는지는 [역할별로 나눠 띄우기](process-roles.md)에 있다.
+- 워커는 자기가 처리할 `kind`만 청구한다. 모듈마다 자기 작업 종류를 가져가게 하려는 것이다. 어느 역할의 프로세스에서 어느 워커가 도는지는 [역할별로 나눠 띄우기](process-roles.md)에 있다. 실행기 둘은 DB 계정으로도 나뉘어 서로의 작업을 보지 못한다([DB 계정](process-roles.md#db-계정)).
 
 ## 완료와 펜싱
 

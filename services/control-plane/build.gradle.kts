@@ -95,7 +95,7 @@ tasks.withType<Test> {
     environment("DEFENSELOOP_DETECTION_ENABLED", "false")
     environment("DEFENSELOOP_ANALYSIS_RULES_ENABLED", "false")
     environment("DEFENSELOOP_ANALYSIS_AGENT_URL", "false") // 주소 대신 false면 꺼진다.
-    // 설계 문서의 표, 계약 예시, 비밀번호 생성 스크립트, 콘솔 API 문서, 로컬 Coraza 설정, 통신 시험용 서비스, 허용 템플릿, 측정 기록, 평가 정답 세트를 쓰는 테스트가 있다. 그 파일만 바뀌어도 다시 돌린다.
+    // 설계 문서의 표, 계약 예시, 비밀번호 생성 스크립트, 콘솔 API 문서, 로컬 Coraza 설정, 통신 시험용 서비스, 네트워크 정책 실행기의 권한, 허용 템플릿, 측정 기록, 평가 정답 세트를 쓰는 테스트가 있다. 그 파일만 바뀌어도 다시 돌린다.
     inputs.dir("../../docs/design")
     inputs.dir("../../contracts")
     inputs.file("../../scripts/console-login.py")
@@ -103,6 +103,7 @@ tasks.withType<Test> {
     inputs.file("../../deploy/overlays/local/coraza.yaml")
     inputs.file("../../deploy/overlays/local/coraza-run.sh")
     inputs.dir("../../deploy/base/shop")
+    inputs.dir("../../deploy/base/network-policy-executor")
     inputs.dir("../../policies")
     inputs.dir("../../experiments/probe-coraza-policy-reload/results")
     inputs.file("../../experiments/probe-aws-waf-request-set/results/requests.jsonl")

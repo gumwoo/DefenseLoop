@@ -1,9 +1,11 @@
 # 적용 워커
 
+이 문서는 WAF 대응을 적는다. 네트워크 정책도 같은 워커가 처리하고, 다른 점은 [네트워크 정책 대응](network-policy-response.md)에 있다.
+
 승인된 대응을 WAF에 적용하고, 켜졌는지 확인하고, 재검증하고, 켜지지 않거나 나빠졌으면 되돌리는 규칙이다. 재검증에서 무엇을 보내고 어떻게 판정하는지는 [재검증](reverification.md)에 있다. 승인하기 전에 어느 규칙을 바꿀지 정하는 일(`PLAN`)도 이 워커가 하고, 그 규칙은 [바꿀 규칙 정하기](rule-planning.md)에 있다.
 
 - 구현은 `response` 모듈의 [`ResponseWorker`](../../services/control-plane/src/main/java/io/github/gumwoo/defenseloop/response/ResponseWorker.java)(쓰고 되돌리는 순서, 이어받기, 사건 전이), [`WafTarget`](../../services/control-plane/src/main/java/io/github/gumwoo/defenseloop/response/WafTarget.java)(WAF에서 무엇을 바꾸고 무엇으로 판정할지), [`PolicyRecords`](../../services/control-plane/src/main/java/io/github/gumwoo/defenseloop/response/PolicyRecords.java)(기록), 테이블은 [`V5__policy_change.sql`](../../services/control-plane/src/main/resources/db/migration/V5__policy_change.sql)이다.
-- 역할을 나눠 띄우면 이 워커는 WAF 실행기에서만 돈다. 대응안을 저장하거나 승인할 때 첫 작업을 넣는 것은 control-plane의 [`ResponseJobs`](../../services/control-plane/src/main/java/io/github/gumwoo/defenseloop/response/ResponseJobs.java)다([역할별로 나눠 띄우기](process-roles.md)).
+- 역할을 나눠 띄우면 WAF의 작업은 WAF 실행기에서만 돈다. 같은 워커가 네트워크 정책 실행기에서는 네트워크 정책의 작업을 돌린다([네트워크 정책 대응](network-policy-response.md)). 대응안을 저장하거나 승인할 때 첫 작업을 넣는 것은 control-plane의 [`ResponseJobs`](../../services/control-plane/src/main/java/io/github/gumwoo/defenseloop/response/ResponseJobs.java)다([역할별로 나눠 띄우기](process-roles.md)).
 - 모듈을 나눈 이유는 [ADR-001](../adr/ADR-001-response-module.md), 워커와 대상을 나눈 이유는 [ADR-012](../adr/ADR-012-response-target.md), WAF를 읽고 쓰는 규칙은 [WAF 어댑터](waf-adapter.md), 작업 청구와 완료는 [작업 큐](job-queue.md), 워커가 중간에 죽거나 쓴 결과를 모를 때 이어받는 규칙은 [작업 복구](job-recovery.md)에 있다.
 
 ## 흐름
@@ -93,6 +95,7 @@
 | `defenseloop.response.confirm-interval`               | 5초              | 반영과 WAF 로그를 다시 보는 간격                                                                                                       |
 | `defenseloop.response.max-propagation-wait`           | 5분              | 바꾼 정책이 이 시간 안에 켜지지 않으면 되돌린다. 바꾸기 전 정책이 켜진 것을 이 시간 안에 확인하지 못하면 적용하지 않고 사람에게 넘긴다 |
 | `defenseloop.response.max-log-wait`                   | 15분             | 세트를 보낸 뒤 이 시간이 지나도 WAF 로그가 다 오지 않으면 사람에게 넘긴다. 로그가 늦게 오는 AWS에 맞췄고 `kind` 프로필은 5분이다       |
+| `defenseloop.response.max-retest-wait`                | 10분             | [네트워크 정책 대응](network-policy-response.md#설정)에서만 쓴다                                                                       |
 | `defenseloop.response.busy-retry-interval`            | 30초             | 대상 자산이 사용 중일 때 다시 시도하는 간격                                                                                            |
 | `defenseloop.response.lease`                          | 30초             | 워커가 죽으면 이 시간이 지난 뒤 다른 시도가 이어받는다. 처리하는 동안에는 1/3마다 늘린다. 1초 이상                                     |
 | `defenseloop.response.poll-interval`                  | 1초              | 큐를 보는 간격                                                                                                                         |

@@ -32,11 +32,11 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.function.Consumer;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.scheduling.annotation.Scheduled;
-import org.springframework.stereotype.Component;
 import org.springframework.transaction.support.TransactionTemplate;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -48,11 +48,11 @@ import tools.jackson.databind.json.JsonMapper;
  * <p>정책을 읽고 쓰는 호출은 DB 트랜잭션 밖에서 한다. 호출 결과는 작업 완료, 사건 전이, 다음 작업 등록을 묶은 트랜잭션 하나로 반영한다. 예상하지 못한 예외가 나거나 프로세스가 죽으면 작업은
  * RUNNING, 사건은 그때 상태로 남고, lease가 지난 뒤 다음 시도가 이어받는다. 그 규칙은 docs/design/job-recovery.md를 따른다.
  *
- * <p>역할을 나눠 띄우면 WAF 실행기에서만 돈다. 첫 작업을 넣는 것은 {@link ResponseJobs}다.
+ * <p>대상마다 하나씩 있고({@link ResponseConfiguration}), 자기 대상의 작업만 가져간다. 첫 작업을 넣는 것은 {@link ResponseJobs}다.
  */
-@Component
-@ConditionalOnProperty(name = "defenseloop.role", havingValue = "waf-executor", matchIfMissing = true)
 class ResponseWorker {
+
+    // 작업 이름. 큐에는 앞에 대상의 접두사(ResponseTarget.jobPrefix)를 붙여 넣는다.
 
     static final String PLAN = "PLAN";
     static final String APPLY = "APPLY";
@@ -68,7 +68,6 @@ class ResponseWorker {
     private static final Logger log = LoggerFactory.getLogger(ResponseWorker.class);
     private static final JsonMapper JSON = JsonMapper.builder().build();
     private static final String ACTOR = "system:response";
-    private static final Set<String> KINDS = Set.of(PLAN, APPLY, BASELINE, CHANGE, CONFIRM, REVERIFY, ROLLBACK);
     private static final int MAX_APPLY_ATTEMPTS = 2;
     private static final String NO_ADAPTER = "대상 자산을 바꿀 실행기가 없음";
 
@@ -104,6 +103,7 @@ class ResponseWorker {
     private final ResponseTarget target;
     private final ResponseConfiguration.Properties properties;
     private final TransactionTemplate transaction;
+    private final Set<String> kinds;
 
     ResponseWorker(
             JobQueue jobs,
@@ -122,6 +122,9 @@ class ResponseWorker {
         this.target = target;
         this.properties = properties;
         this.transaction = transaction;
+        this.kinds = Stream.of(PLAN, APPLY, BASELINE, CHANGE, CONFIRM, REVERIFY, ROLLBACK)
+                .map(kind -> target.jobPrefix() + kind)
+                .collect(Collectors.toUnmodifiableSet());
     }
 
     /** 바꿀 대상이 하나도 설정되지 않았으면 작업을 가져가지 않는다. 사건은 PROPOSED나 APPROVED에 머문다. */
@@ -137,13 +140,13 @@ class ResponseWorker {
 
     /** @return 처리한 작업이 있으면 true */
     boolean runNext() {
-        Optional<ClaimedJob> claimed = jobs.claim(KINDS, owner, properties.lease());
+        Optional<ClaimedJob> claimed = jobs.claim(kinds, owner, properties.lease());
         if (claimed.isEmpty()) {
             return giveUpNext();
         }
         ClaimedJob job = claimed.get();
         try (JobHeartbeat heartbeat = jobs.startHeartbeat(job.lease(), properties.lease())) {
-            switch (job.kind()) {
+            switch (kindOf(job)) {
                 case PLAN -> plan(job);
                 case APPLY -> apply(job);
                 case BASELINE -> measureBaseline(job, heartbeat);
@@ -160,7 +163,7 @@ class ResponseWorker {
     // ---- 최대 시도를 다 쓴 작업
 
     private boolean giveUpNext() {
-        Optional<ClaimedJob> exhausted = jobs.findExhausted(KINDS);
+        Optional<ClaimedJob> exhausted = jobs.findExhausted(kinds);
         exhausted.ifPresent(job -> transaction.executeWithoutResult(status -> giveUp(job)));
         return exhausted.isPresent();
     }
@@ -177,7 +180,7 @@ class ResponseWorker {
 
     /** 끝내지 못한 작업이 정책을 어떻게 남겼는지 아는 만큼 적는다. */
     private String policyLeftBy(ClaimedJob job) {
-        return switch (job.kind()) {
+        return switch (kindOf(job)) {
             case CONFIRM, REVERIFY -> "바꾼 정책은 그대로 둠";
             case CHANGE ->
                 policies.intendedSha256(Write.APPLY, planOf(job)).isPresent()
@@ -430,7 +433,7 @@ class ResponseWorker {
                 transitions.transition(job.incidentId(), APPROVED, APPLYING, ACTOR, "적용 시작");
         if (result == IncidentTransitions.Result.TARGET_BUSY) {
             succeed(job);
-            jobs.enqueue(APPLY, job.incidentId(), null, job.payload(), properties.busyRetryInterval());
+            jobs.enqueue(job.kind(), job.incidentId(), null, job.payload(), properties.busyRetryInterval());
             return Optional.empty();
         }
         requireApplied(result);
@@ -441,7 +444,7 @@ class ResponseWorker {
     private void planAgain(ClaimedJob job, String changed) {
         UUID renewed = plans.renew(job.incidentId(), planOf(job));
         move(job, APPLYING, PROPOSED, "대응을 정한 뒤 " + changed + " 바뀌어 바꿀 규칙을 다시 정함");
-        ResponseJobs.enqueue(jobs, PLAN, job.incidentId(), renewed);
+        ResponseJobs.enqueue(jobs, target.jobPrefix() + PLAN, job.incidentId(), renewed);
     }
 
     private void startConfirming(
@@ -568,6 +571,11 @@ class ResponseWorker {
 
     // ---- 공통
 
+    /** 접두사를 뺀 작업 이름. */
+    private String kindOf(ClaimedJob job) {
+        return job.kind().substring(target.jobPrefix().length());
+    }
+
     /** PLAN과 APPLY의 payload에는 이 값만 있고, 그 뒤 작업의 payload에도 들어 있다. */
     private static UUID planOf(ClaimedJob job) {
         return UUID.fromString(JSON.readTree(job.payload()).path("planId").asString());
@@ -578,7 +586,7 @@ class ResponseWorker {
     }
 
     private void next(String kind, ClaimedJob job, Progress progress, Duration delay) {
-        jobs.enqueue(kind, job.incidentId(), null, JSON.writeValueAsString(progress), delay);
+        jobs.enqueue(target.jobPrefix() + kind, job.incidentId(), null, JSON.writeValueAsString(progress), delay);
     }
 
     /** APPLY가 자산을 잠글 때 있던 것이라 그 뒤 작업에는 늘 있다. */
@@ -593,8 +601,8 @@ class ResponseWorker {
      */
     private void conclude(ClaimedJob job, Progress progress, IncidentState state, Step step) {
         switch (step) {
-            case Step.Next next -> next(nextOf(job.kind()), job, next.progress(), Duration.ZERO);
-            case Step.Again again -> next(job.kind(), job, progress, properties.confirmInterval());
+            case Step.Next next -> next(nextOf(kindOf(job)), job, next.progress(), Duration.ZERO);
+            case Step.Again again -> next(kindOf(job), job, progress, properties.confirmInterval());
             case Step.PlanAgain outdated -> planAgain(job, outdated.changed());
             case Step.RollBack worse -> {
                 move(job, state, ROLLING_BACK, worse.reason());
@@ -625,8 +633,8 @@ class ResponseWorker {
         };
     }
 
-    private static boolean isWaitingFor(ClaimedJob job, ResponsePlans.LockedIncident incident) {
-        return waitingStates(job.kind()).contains(incident.state())
+    private boolean isWaitingFor(ClaimedJob job, ResponsePlans.LockedIncident incident) {
+        return waitingStates(kindOf(job)).contains(incident.state())
                 && planOf(job).equals(incident.planId());
     }
 

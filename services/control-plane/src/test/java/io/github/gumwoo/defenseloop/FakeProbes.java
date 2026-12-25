@@ -23,6 +23,7 @@ public final class FakeProbes implements AutoCloseable {
     private final Map<String, HttpServer> servers = new TreeMap<>();
     private final Map<String, Deque<String>> answers = new ConcurrentHashMap<>();
     private final Set<String> dead = ConcurrentHashMap.newKeySet();
+    private final Map<String, String> reviving = new ConcurrentHashMap<>();
 
     public FakeProbes() {
         for (String service : List.of("web", "orders", "ledger")) {
@@ -33,6 +34,7 @@ public final class FakeProbes implements AutoCloseable {
 
     public void reset() {
         dead.clear();
+        reviving.clear();
         answers.clear();
         answer("web", "orders:8080", OPEN);
         answer("web", "ledger:5432", TIMED_OUT);
@@ -45,7 +47,11 @@ public final class FakeProbes implements AutoCloseable {
         answers.put(source + " " + target, new ConcurrentLinkedDeque<>(List.of(bodies)));
     }
 
-    private String next(String connection) {
+    private String connect(String connection) {
+        String revived = reviving.remove(connection);
+        if (revived != null) {
+            dead.remove(revived);
+        }
         Deque<String> left = answers.get(connection);
         if (left == null) {
             return null;
@@ -56,6 +62,12 @@ public final class FakeProbes implements AutoCloseable {
     /** 이 서비스의 프로브가 503으로 답한다. */
     public void kill(String service) {
         dead.add(service);
+    }
+
+    /** 이 서비스의 프로브가 503으로 답하다가, source가 target에 연결해 보는 사이에 살아난다. */
+    public void killUntilTried(String service, String source, String target) {
+        dead.add(service);
+        reviving.put(source + " " + target, service);
     }
 
     /** defenseloop.connectivity.probes.* 설정. */
@@ -76,7 +88,7 @@ public final class FakeProbes implements AutoCloseable {
             String query = exchange.getRequestURI().getQuery();
             String body = switch (exchange.getRequestURI().getPath()) {
                 case "/health" -> "{}";
-                case "/connect" -> next(service + " " + query.substring("to=".length()));
+                case "/connect" -> connect(service + " " + query.substring("to=".length()));
                 default -> null;
             };
             byte[] bytes = (body == null ? "{}" : body).getBytes(StandardCharsets.UTF_8);

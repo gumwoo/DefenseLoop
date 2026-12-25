@@ -1,0 +1,5 @@
+# shop의 kustomization에 넣지 않는다. 거기 적은 namespace가 네임스페이스에 속하지 않는 승인 정책에도 붙는다.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - permissions.yaml

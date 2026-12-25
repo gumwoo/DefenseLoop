@@ -29,20 +29,29 @@ class RoleConfigurationTest {
     private static final String EXECUTION = "defenseloop.execution.coraza.asset-id=asset-coraza-crs";
     private static final String WAF_LOGS = "defenseloop.waflog.coraza.asset-id=asset-coraza-crs";
     private static final String CONNECTIVITY = "defenseloop.connectivity.asset-id=asset-shop";
+    private static final String NETWORK_POLICY = "defenseloop.network-policy.asset-id=asset-shop";
     private static final String PROBE = "defenseloop.connectivity.probes.web=http://web.shop:9090";
 
     private static final Map<String, List<String>> ALLOWED = Map.of(
             "control-plane", List.of(AGENT, RULES, ACCOUNT),
             "log-collector", List.of(DETECTION, WAF_LOGS),
             "vulnerability-collector", List.of(COLLECTOR),
-            "waf-executor", List.of(EXECUTION, WAF_LOGS));
+            "waf-executor", List.of(EXECUTION, WAF_LOGS),
+            "network-policy-executor", List.of(NETWORK_POLICY, CONNECTIVITY));
 
     private final ApplicationContextRunner context = new ApplicationContextRunner()
             .withInitializer(app -> app.getBeanFactory().setConversionService(new ApplicationConversionService()))
             .withUserConfiguration(RoleConfiguration.class);
 
     @ParameterizedTest
-    @ValueSource(strings = {"control-plane", "log-collector", "vulnerability-collector", "waf-executor"})
+    @ValueSource(
+            strings = {
+                "control-plane",
+                "log-collector",
+                "vulnerability-collector",
+                "waf-executor",
+                "network-policy-executor"
+            })
     void startsWithTheSettingsOfTheRole(String role) {
         with(role, ALLOWED.get(role))
                 .run(app -> assertThat(app).hasNotFailed().hasSingleBean(FlywayMigrationStrategy.class));
@@ -72,7 +81,19 @@ class RoleConfigurationTest {
                 Arguments.of("waf-executor", "defenseloop.analysis.rules.enabled", RULES),
                 Arguments.of("waf-executor", "defenseloop.auth.accounts", ACCOUNT),
                 Arguments.of("waf-executor", "defenseloop.collector.enabled", COLLECTOR),
-                Arguments.of("waf-executor", "defenseloop.connectivity", PROBE));
+                Arguments.of("waf-executor", "defenseloop.connectivity", PROBE),
+                Arguments.of("control-plane", "defenseloop.network-policy", NETWORK_POLICY),
+                Arguments.of("log-collector", "defenseloop.network-policy", NETWORK_POLICY),
+                Arguments.of("vulnerability-collector", "defenseloop.network-policy", NETWORK_POLICY),
+                Arguments.of(
+                        "waf-executor", "defenseloop.network-policy", "defenseloop.network-policy.token=test-token"),
+                Arguments.of("network-policy-executor", "defenseloop.execution", EXECUTION),
+                Arguments.of("network-policy-executor", "defenseloop.waflog", WAF_LOGS),
+                Arguments.of("network-policy-executor", "defenseloop.detection.enabled", DETECTION),
+                Arguments.of("network-policy-executor", "defenseloop.analysis.agent.url", AGENT),
+                Arguments.of("network-policy-executor", "defenseloop.analysis.rules.enabled", RULES),
+                Arguments.of("network-policy-executor", "defenseloop.auth.accounts", ACCOUNT),
+                Arguments.of("network-policy-executor", "defenseloop.collector.enabled", COLLECTOR));
     }
 
     @ParameterizedTest(name = "{0}: {1}")
@@ -142,10 +163,17 @@ class RoleConfigurationTest {
 
     /** 다른 테스트에서는 Gradle이 환경 변수로 탐지와 수집을 꺼서 프로필 파일의 값이 가려진다. 여기서는 환경 변수를 비우고 파일만 읽는다. */
     @ParameterizedTest
-    @ValueSource(strings = {"control-plane", "log-collector", "vulnerability-collector", "waf-executor"})
-    void profileOfTheRoleNeedsOnlyTheWaf(String role) {
-        String[] waf = ALLOWED.get(role).stream()
-                .filter(List.of(EXECUTION, WAF_LOGS)::contains)
+    @ValueSource(
+            strings = {
+                "control-plane",
+                "log-collector",
+                "vulnerability-collector",
+                "waf-executor",
+                "network-policy-executor"
+            })
+    void profileOfTheRoleNeedsOnlyItsTarget(String role) {
+        String[] target = ALLOWED.get(role).stream()
+                .filter(List.of(EXECUTION, WAF_LOGS, NETWORK_POLICY, CONNECTIVITY)::contains)
                 .map(setting -> "--" + setting)
                 .toArray(String[]::new);
         try (var app = new SpringApplicationBuilder(RoleConfiguration.class)
@@ -157,13 +185,13 @@ class RoleConfigurationTest {
                                 StandardEnvironment.SYSTEM_ENVIRONMENT_PROPERTY_SOURCE_NAME,
                                 new SystemEnvironmentPropertySource(
                                         StandardEnvironment.SYSTEM_ENVIRONMENT_PROPERTY_SOURCE_NAME, Map.of())))
-                .run(waf)) {
+                .run(target)) {
             assertThat(app.getEnvironment().getProperty("defenseloop.role")).isEqualTo(role);
         }
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"log-collector", "vulnerability-collector", "waf-executor"})
+    @ValueSource(strings = {"log-collector", "vulnerability-collector", "waf-executor", "network-policy-executor"})
     void doesNotStartWithoutTheSettingsItNeeds(String role) {
         for (String missing : ALLOWED.get(role)) {
             with(

@@ -40,10 +40,14 @@ class RoleConfiguration {
     private static final String EXECUTION = "defenseloop.execution";
     private static final String WAF_LOGS = "defenseloop.waflog";
     private static final String CONNECTIVITY = "defenseloop.connectivity";
+    private static final String NETWORK_POLICY = "defenseloop.network-policy";
 
-    /** 역할을 가르는 설정. EXECUTION, WAF_LOGS, ACCOUNTS, CONNECTIVITY는 묶음이라 아래에 값이 하나라도 있으면 있는 것으로 본다. 앞의 셋에는 토큰이나 비밀번호 해시가 들어 있다. */
+    /**
+     * 역할을 가르는 설정. EXECUTION, WAF_LOGS, ACCOUNTS, NETWORK_POLICY, CONNECTIVITY는 묶음이라 아래에 값이 하나라도 있으면 있는 것으로 본다. 앞의 넷에는
+     * 토큰이나 비밀번호 해시가 들어 있다.
+     */
     private static final Set<String> SETTINGS =
-            Set.of(AGENT, RULES, ACCOUNTS, COLLECTOR, DETECTION, EXECUTION, WAF_LOGS, CONNECTIVITY);
+            Set.of(AGENT, RULES, ACCOUNTS, COLLECTOR, DETECTION, EXECUTION, WAF_LOGS, CONNECTIVITY, NETWORK_POLICY);
 
     /**
      * @param required 없으면 할 일이 없어지는 설정
@@ -55,13 +59,15 @@ class RoleConfiguration {
     private static final Map<String, List<String>> ADAPTERS = Map.of(
             EXECUTION, List.of(EXECUTION + ".coraza.asset-id", EXECUTION + ".aws-waf.asset-id"),
             WAF_LOGS, List.of(WAF_LOGS + ".coraza.asset-id", WAF_LOGS + ".aws-waf.asset-id"),
-            CONNECTIVITY, List.of(CONNECTIVITY + ".asset-id"));
+            CONNECTIVITY, List.of(CONNECTIVITY + ".asset-id"),
+            NETWORK_POLICY, List.of(NETWORK_POLICY + ".asset-id"));
 
     private static final Map<String, Role> ROLES = Map.of(
             "control-plane", new Role(Set.of(), Set.of(AGENT, RULES, ACCOUNTS)),
             "log-collector", new Role(Set.of(DETECTION, WAF_LOGS), Set.of(CONNECTIVITY)),
             "vulnerability-collector", new Role(Set.of(COLLECTOR), Set.of()),
-            "waf-executor", new Role(Set.of(EXECUTION, WAF_LOGS), Set.of()));
+            "waf-executor", new Role(Set.of(EXECUTION, WAF_LOGS), Set.of()),
+            "network-policy-executor", new Role(Set.of(NETWORK_POLICY, CONNECTIVITY), Set.of()));
 
     /** 다른 빈을 만들기 전에 본다. DB에 붙거나 작업을 가져간 뒤에 멈추지 않게 한다. */
     @Bean

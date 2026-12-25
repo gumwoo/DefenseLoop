@@ -1,5 +1,6 @@
 package io.github.gumwoo.defenseloop.response;
 
+import io.github.gumwoo.defenseloop.execution.IngressChange;
 import io.github.gumwoo.defenseloop.execution.PolicySnapshot;
 import io.github.gumwoo.defenseloop.execution.RuleActionChange;
 import java.sql.Array;
@@ -12,7 +13,7 @@ import java.util.UUID;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 
-/** 대응안이 바꿀 것(policy_change), 쓰기 직전의 의도(policy_write_intent), 바꾸기 전후의 정책 사양(policy_revision)을 남기고 읽는다. */
+/** 대응안이 바꿀 것(policy_change, network_policy_change), 쓰기 직전의 의도(policy_write_intent), 바꾸기 전후의 정책 사양(policy_revision)을 남기고 읽는다. */
 @Repository
 class PolicyRecords {
 
@@ -22,7 +23,7 @@ class PolicyRecords {
         ROLLED_BACK
     }
 
-    /** WAF 정책을 쓰는 일. 대응안마다 하나씩만 한다. */
+    /** 정책을 쓰는 일. 대응안마다 하나씩만 한다. */
     enum Write {
         APPLY(Kind.APPLIED),
         ROLLBACK(Kind.ROLLED_BACK);
@@ -44,6 +45,13 @@ class PolicyRecords {
      * @param baseSha256 변경분을 정할 때의 정책 사양 해시. 적용할 때 정책이 이것과 다르면 쓰지 않는다
      */
     record PlannedChange(String assetId, RuleActionChange change, String baseSha256) {}
+
+    /**
+     * @param assetId 이 변경분을 정한 네임스페이스
+     * @param baseSha256 {@link PlannedChange}와 같다
+     * @param matrixSha256 변경분을 정할 때의 매트릭스. 적용할 때 다르면 쓰지 않는다
+     */
+    record PlannedIngress(String assetId, IngressChange change, String baseSha256, String matrixSha256) {}
 
     /** @param age 기록한 뒤 지난 시간. DB 시계로 잰다 */
     record Revision(String assetId, PolicySnapshot policy, Duration age) {}
@@ -90,8 +98,48 @@ class PolicyRecords {
                 .update();
     }
 
-    private static String[] sorted(Set<String> ruleIds) {
-        return ruleIds.stream().sorted().toArray(String[]::new);
+    Optional<PlannedIngress> ingressChangeOf(UUID planId) {
+        return jdbc.sql("""
+                        SELECT asset_id, destination, port, sources_after, base_sha256, matrix_sha256
+                        FROM network_policy_change
+                        WHERE analysis_result_id = :id
+                        """)
+                .param("id", planId)
+                .query((rs, row) -> new PlannedIngress(
+                        rs.getString("asset_id"),
+                        new IngressChange(rs.getString("destination"), rs.getInt("port"), Set.of((String[])
+                                rs.getArray("sources_after").getArray())),
+                        rs.getString("base_sha256"),
+                        rs.getString("matrix_sha256")))
+                .optional();
+    }
+
+    /**
+     * {@link #addChange}와 같다.
+     *
+     * @param sourcesBefore 지금 정책이 허용하는 출발지. 승인하는 사람이 무엇이 빠지는지 보게 남긴다
+     */
+    void addIngressChange(UUID planId, PlannedIngress planned, List<String> sourcesBefore) {
+        jdbc.sql("""
+                        INSERT INTO network_policy_change
+                            (analysis_result_id, asset_id, policy_name, destination, port, sources_before,
+                             sources_after, base_sha256, matrix_sha256)
+                        VALUES (:planId, :assetId, :policy, :destination, :port, :before, :after, :baseSha256, :matrix)
+                        """)
+                .param("planId", planId)
+                .param("assetId", planned.assetId())
+                .param("policy", planned.change().policy())
+                .param("destination", planned.change().destination())
+                .param("port", planned.change().port())
+                .param("before", sourcesBefore.toArray(String[]::new))
+                .param("after", sorted(planned.change().sources()))
+                .param("baseSha256", planned.baseSha256())
+                .param("matrix", planned.matrixSha256())
+                .update();
+    }
+
+    private static String[] sorted(Set<String> values) {
+        return values.stream().sorted().toArray(String[]::new);
     }
 
     /**

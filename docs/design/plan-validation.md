@@ -40,7 +40,7 @@
 
 ## 통과가 뜻하지 않는 것
 
-- 무엇을 바꿀지는 보지 않는다. 파라미터(바꿀 규칙 번호)는 계약에 없고 control-plane이 나중에 정한다. 변경 크기 상한(근거 4-5절)도 그때 본다([바꿀 규칙 정하기](rule-planning.md)).
+- 무엇을 바꿀지는 보지 않는다. 파라미터(바꿀 규칙 번호)는 계약에 없고 control-plane이 나중에 정한다. 변경 크기 상한(근거 4-5절)도 그때 본다([바꿀 규칙 정하기](rule-planning.md), [네트워크 정책](network-policy-response.md#무엇을-바꾸는가)).
 - 판단이 맞다는 뜻이 아니다. 근거 ID가 이 사건의 것인지만 보고, 인용한 근거가 `findings`의 값을 뒷받침하는지는 보지 않는다. 해석 정확도는 평가에서 잰다(기획서 13절).
 - `findings`끼리의 모순, `unknown`이나 빈 `value`, 영향 자산과 탐지 자산의 관계는 보지 않는다. 예를 들어 `appImpact`가 `unknown`인데 `uncertainty`가 `LOW`여도 통과한다. 이미지 하나에 CVE가 여럿이면 같은 `field`가 두 번 나올 수 있어, 단순한 모순 검사는 맞는 답을 거절한다.
 - `incidentType`이 고른 템플릿이나 `findings`와 맞는지는 보지 않는다. 예를 들어 `WAF_FALSE_POSITIVE`에 `waf-rule-block-v1`을 고른 답도 통과한다. 맞는지는 평가에서 재고(`eval/scoring.md`), 바꿀 규칙에서 정상 요청에 걸리는 규칙을 빼는 것과 사람의 승인이 그 뒤를 맡는다.

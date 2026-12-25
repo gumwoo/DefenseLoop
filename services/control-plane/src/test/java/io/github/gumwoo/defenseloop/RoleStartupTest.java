@@ -46,8 +46,11 @@ class RoleStartupTest {
     private static final String UNREACHABLE = "https://127.0.0.1:1";
     private static final List<String> RESPONSE_JOBS =
             List.of("PLAN", "APPLY", "BASELINE", "CHANGE_POLICY", "CONFIRM_PROPAGATION", "REVERIFY", "ROLLBACK");
-    private static final List<String> ALL_JOBS =
-            Stream.concat(RESPONSE_JOBS.stream(), Stream.of("ANALYZE")).toList();
+    private static final List<String> NETWORK_JOBS =
+            RESPONSE_JOBS.stream().map(kind -> "NETWORK_" + kind).toList();
+    private static final List<String> ALL_JOBS = Stream.of(RESPONSE_JOBS, NETWORK_JOBS, List.of("ANALYZE"))
+            .flatMap(List::stream)
+            .toList();
 
     private static RoleDatabase database;
 
@@ -88,8 +91,7 @@ class RoleStartupTest {
         void analyzesAndServesTheConsole() throws Exception {
             awaitHandled(List.of("ANALYZE"));
 
-            assertThat(untouchedJobs()).containsExactlyInAnyOrderElementsOf(RESPONSE_JOBS);
-            assertThat(unfinishedExhaustedJobs()).containsExactlyInAnyOrderElementsOf(RESPONSE_JOBS);
+            assertLeftAlone(allJobsExcept(List.of("ANALYZE")));
             assertThat(ownPaths())
                     .containsExactlyInAnyOrder(
                             "/api/session",
@@ -99,7 +101,7 @@ class RoleStartupTest {
                             "/api/incidents/{id}/close",
                             "/api/response-plans/{id}/approve",
                             "/api/response-plans/{id}/reject");
-            assertThat(app.containsBean(RESPONSE_WORKER)).isFalse();
+            assertThat(responseWorkers()).isEmpty();
         }
 
         /** 처리하는 것은 실행기지만 넣는 것은 여기다. 넣지 않으면 승인만 되고 작업이 없는 사건이 생긴다. */
@@ -181,10 +183,38 @@ class RoleStartupTest {
         void takesEveryResponseJobAndNothingElse() throws Exception {
             awaitHandled(RESPONSE_JOBS);
 
-            assertThat(untouchedJobs()).containsExactly("ANALYZE");
-            assertThat(unfinishedExhaustedJobs()).containsExactly("ANALYZE");
+            assertLeftAlone(allJobsExcept(RESPONSE_JOBS));
             assertThat(ownPaths()).isEmpty();
-            assertThat(app.containsBean(RESPONSE_WORKER)).isTrue();
+            assertThat(responseWorkers()).containsExactly("wafResponseWorker");
+        }
+    }
+
+    @Nested
+    @SpringBootTest(
+            properties = {
+                "spring.datasource.username=defenseloop_network_policy_executor",
+                "defenseloop.network-policy.asset-id=asset-shop",
+                "defenseloop.network-policy.kubernetes-url=" + UNREACHABLE,
+                "defenseloop.network-policy.ssl-bundle=kubernetes",
+                "defenseloop.network-policy.token=test-token",
+                "defenseloop.network-policy.namespace=shop",
+                "defenseloop.connectivity.asset-id=asset-shop",
+                "defenseloop.connectivity.probes.web=http://127.0.0.1:1",
+                "defenseloop.connectivity.probes.orders=http://127.0.0.1:1",
+                "defenseloop.connectivity.probes.ledger=http://127.0.0.1:1"
+            })
+    @AutoConfigureMockMvc
+    @ActiveProfiles("network-policy-executor")
+    @DirtiesContext
+    class NetworkPolicyExecutor extends StartedRole {
+
+        @Test
+        void takesOnlyTheNetworkJobs() throws Exception {
+            awaitHandled(NETWORK_JOBS);
+
+            assertLeftAlone(allJobsExcept(NETWORK_JOBS));
+            assertThat(ownPaths()).isEmpty();
+            assertThat(responseWorkers()).containsExactly("networkPolicyResponseWorker");
         }
     }
 
@@ -220,9 +250,6 @@ class RoleStartupTest {
 
         /** 이 역할이 가져가지 않는 작업을 그대로 두는지 볼 때 기다리는 시간. 작업을 찾는 간격(100ms나 1초)보다 길다. */
         static final Duration LONG_ENOUGH = Duration.ofSeconds(2);
-
-        /** WAF가 설정되지 않은 역할에서는 워커가 있어도 작업을 가져가지 않는다. 그래서 작업만 보지 않고 빈이 없는지도 본다. */
-        static final String RESPONSE_WORKER = "responseWorker";
 
         @Autowired
         ApplicationContext app;
@@ -285,10 +312,25 @@ class RoleStartupTest {
         void assertTakesNoJobAndServesNothing() throws Exception {
             Thread.sleep(LONG_ENOUGH);
 
-            assertThat(untouchedJobs()).containsExactlyInAnyOrderElementsOf(ALL_JOBS);
-            assertThat(unfinishedExhaustedJobs()).containsExactlyInAnyOrderElementsOf(ALL_JOBS);
+            assertLeftAlone(ALL_JOBS);
             assertThat(ownPaths()).isEmpty();
-            assertThat(app.containsBean(RESPONSE_WORKER)).isFalse();
+            assertThat(responseWorkers()).isEmpty();
+        }
+
+        void assertLeftAlone(List<String> kinds) {
+            assertThat(untouchedJobs()).containsExactlyInAnyOrderElementsOf(kinds);
+            assertThat(unfinishedExhaustedJobs()).containsExactlyInAnyOrderElementsOf(kinds);
+        }
+
+        static List<String> allJobsExcept(List<String> kinds) {
+            return ALL_JOBS.stream().filter(kind -> !kinds.contains(kind)).toList();
+        }
+
+        /** 대상이 설정되지 않은 역할에서는 워커가 있어도 작업을 가져가지 않는다. 그래서 작업만 보지 않고 빈이 없는지도 본다. 워커의 클래스는 모듈 밖에서 보이지 않는다. */
+        List<String> responseWorkers() {
+            return Stream.of(app.getBeanDefinitionNames())
+                    .filter(name -> name.endsWith("ResponseWorker"))
+                    .toList();
         }
 
         void await(BooleanSupplier done) throws Exception {

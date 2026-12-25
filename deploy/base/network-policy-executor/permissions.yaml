@@ -1,0 +1,79 @@
+# 네트워크 정책 실행기가 shop에서 할 수 있는 일. 서비스 둘의 들어오는 정책을 읽고, 들어오는 규칙만 고친다. 규칙은 docs/design/network-policy-response.md에 있다.
+# 서비스 계정은 실행기를 띄우는 쪽(deploy/overlays/local/roles)이 만든다.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: ingress-policy-editor
+  namespace: shop
+rules:
+  - apiGroups: ["networking.k8s.io"]
+    resources: ["networkpolicies"]
+    resourceNames: ["orders-ingress", "ledger-ingress"]
+    verbs: ["get", "patch"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: network-policy-executor-ingress-policy
+  namespace: shop
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: ingress-policy-editor
+subjects:
+  - kind: ServiceAccount
+    name: network-policy-executor
+    namespace: defenseloop
+---
+# RBAC은 어느 정책을 고칠지만 정하고 무엇으로 고칠지는 정하지 못한다. 그래서 실행기의 요청은 내용까지 본다.
+# 앱도 같은 모양만 다룬다(NetworkPolicyAdapter). 실행기가 뚫려도 네임스페이스 밖이나 다른 포트로는 열 수 없다.
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata:
+  name: defenseloop-network-policy-executor
+spec:
+  failurePolicy: Fail
+  matchConstraints:
+    resourceRules:
+      - apiGroups: ["networking.k8s.io"]
+        apiVersions: ["v1"]
+        operations: ["CREATE", "UPDATE", "DELETE"]
+        resources: ["networkpolicies"]
+  matchConditions:
+    - name: from-the-executor
+      expression: request.userInfo.username == 'system:serviceaccount:defenseloop:network-policy-executor'
+  validations:
+    - expression: request.operation == 'UPDATE'
+      message: 있는 정책을 고치는 것만 된다
+    - expression: namespaceObject.metadata.?labels['defenseloop.io/network-policy-response'].orValue('') == 'enabled'
+      message: 대응을 허용한 네임스페이스가 아니다
+    - expression: >-
+        object.spec.podSelector == oldObject.spec.podSelector
+        && object.spec.?policyTypes.orValue([]) == oldObject.spec.?policyTypes.orValue([])
+        && object.spec.?egress.orValue([]) == oldObject.spec.?egress.orValue([])
+        && object.metadata.?labels.orValue({}) == oldObject.metadata.?labels.orValue({})
+        && object.metadata.?annotations.orValue({}) == oldObject.metadata.?annotations.orValue({})
+        && object.metadata.?ownerReferences.orValue([]) == oldObject.metadata.?ownerReferences.orValue([])
+        && object.metadata.?finalizers.orValue([]) == oldObject.metadata.?finalizers.orValue([])
+      message: 들어오는 규칙(spec.ingress) 말고는 바꿀 수 없다
+    - expression: size(object.spec.?ingress.orValue([])) > 0
+      message: 들어오는 규칙이 하나 이상 있어야 한다
+    # from이 없으면 모두 연다는 뜻이다. 되돌릴 때 필요해서 podSelector {}(네임스페이스 안 모두)는 막지 않는다.
+    - expression: >-
+        object.spec.?ingress.orValue([]).all(rule,
+          size(rule.?from.orValue([])) > 0
+          && rule.from.all(peer, has(peer.podSelector) && !has(peer.namespaceSelector) && !has(peer.ipBlock)))
+      message: 출발지는 같은 네임스페이스의 Pod로만 적을 수 있다
+    # 전에 규칙이나 포트가 없었으면 식이 실패하고, failurePolicy에 따라 거절된다.
+    - expression: >-
+        object.spec.?ingress.orValue([]).all(rule,
+          size(rule.?ports.orValue([])) == 1 && rule.ports == oldObject.spec.ingress[0].ports)
+      message: 포트는 바꾸기 전과 같은 하나여야 한다
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicyBinding
+metadata:
+  name: defenseloop-network-policy-executor
+spec:
+  policyName: defenseloop-network-policy-executor
+  validationActions: ["Deny"]

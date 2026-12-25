@@ -50,21 +50,23 @@ class ShopManifestTest {
     /** 다른 정책이 하나라도 더 열면 매트릭스와 어긋난다. NetworkPolicy는 허용이 더해지기만 한다. */
     @Test
     void nothingElseOpensAServicePort() throws IOException {
-        assertThat(documents("network-policies.yaml"))
+        assertThat(documents(SHOP.resolve("network-policies.yaml")))
                 .extracting(it -> it.at("/metadata/name").asString())
                 .containsExactly("default-deny-ingress", "orders-ingress", "ledger-ingress", "probe-control");
         assertThat(find("network-policies.yaml", "NetworkPolicy", "default-deny-ingress")
                         .at("/spec")
                         .toString())
                 .isEqualTo("{\"podSelector\":{},\"policyTypes\":[\"Ingress\"]}");
-        // 프로브에 시험을 시킬 수 있는 것은 로그 수집기뿐이다.
+        // 프로브에 시험을 시킬 수 있는 것은 로그 수집기와 네트워크 정책 실행기뿐이다.
         assertThat(find("network-policies.yaml", "NetworkPolicy", "probe-control")
                         .at("/spec"))
                 .isEqualTo(JSON.readTree("""
                         {"podSelector": {}, "policyTypes": ["Ingress"], "ingress": [{
                           "from": [{
                             "namespaceSelector": {"matchLabels": {"kubernetes.io/metadata.name": "defenseloop"}},
-                            "podSelector": {"matchLabels": {"app": "log-collector"}}
+                            "podSelector": {"matchExpressions": [{
+                              "key": "app", "operator": "In", "values": ["log-collector", "network-policy-executor"]
+                            }]}
                           }],
                           "ports": [{"protocol": "TCP", "port": 9090}]
                         }]}"""));
@@ -106,7 +108,46 @@ class ShopManifestTest {
                         .isEqualTo(it.path("port").asInt()));
     }
 
+    /** 승인 정책의 식은 여기서 돌려 볼 수 없다. 거절해야 할 요청을 거절하는지는 클러스터에서 본다. */
+    @Test
+    void executorMayEditOnlyThePoliciesOfTheMatrix() throws IOException {
+        Path permissions = SHOP.resolveSibling("network-policy-executor").resolve("permissions.yaml");
+        JsonNode role = find(permissions, "Role", "ingress-policy-editor");
+        assertThat(role.at("/metadata/namespace").asString()).isEqualTo("shop");
+        assertThat(role.at("/rules")).hasSize(1);
+        assertThat(role.at("/rules/0/resourceNames").valueStream().map(JsonNode::asString))
+                .containsExactlyInAnyOrderElementsOf(matrix.stream()
+                        .map(it -> it.destination() + "-ingress")
+                        .distinct()
+                        .toList());
+        assertThat(role.at("/rules/0/verbs").toString()).isEqualTo("[\"get\",\"patch\"]");
+
+        // 권한을 받는 계정과 승인 정책이 보는 계정이 같아야 한다. 다르면 승인 정책이 아무것도 막지 않는다.
+        JsonNode account = find(permissions, "RoleBinding", "network-policy-executor-ingress-policy")
+                .at("/subjects/0");
+        JsonNode admission = find(permissions, "ValidatingAdmissionPolicy", "defenseloop-network-policy-executor");
+        assertThat(admission.at("/spec/matchConditions/0/expression").asString())
+                .isEqualTo("request.userInfo.username == 'system:serviceaccount:%s:%s'"
+                        .formatted(
+                                account.path("namespace").asString(),
+                                account.path("name").asString()));
+        assertThat(find(permissions, "ValidatingAdmissionPolicyBinding", "defenseloop-network-policy-executor")
+                        .path("spec"))
+                .isEqualTo(JSON.readTree("""
+                        {"policyName": "defenseloop-network-policy-executor", "validationActions": ["Deny"]}"""));
+        // 라벨이 없으면 승인 정책이 실행기의 수정을 모두 거절한다.
+        assertThat(find(SHOP.resolve("namespace.yaml"), "Namespace", "shop").at("/metadata/labels"))
+                .isEqualTo(JSON.readTree("{\"defenseloop.io/network-policy-response\": \"enabled\"}"));
+        assertThat(admission.at("/spec/validations/1/expression").asString())
+                .contains("labels['defenseloop.io/network-policy-response']")
+                .endsWith("== 'enabled'");
+    }
+
     private static JsonNode find(String file, String kind, String name) throws IOException {
+        return find(SHOP.resolve(file), kind, name);
+    }
+
+    private static JsonNode find(Path file, String kind, String name) throws IOException {
         return documents(file).stream()
                 .filter(it -> it.path("kind").asString().equals(kind)
                         && it.at("/metadata/name").asString().equals(name))
@@ -114,8 +155,8 @@ class ShopManifestTest {
                 .orElseThrow();
     }
 
-    private static List<JsonNode> documents(String file) throws IOException {
-        Iterable<Object> documents = new Yaml().loadAll(Files.readString(SHOP.resolve(file)));
+    private static List<JsonNode> documents(Path file) throws IOException {
+        Iterable<Object> documents = new Yaml().loadAll(Files.readString(file));
         return StreamSupport.stream(documents.spliterator(), false)
                 .map(it -> (JsonNode) JSON.valueToTree(it))
                 .toList();

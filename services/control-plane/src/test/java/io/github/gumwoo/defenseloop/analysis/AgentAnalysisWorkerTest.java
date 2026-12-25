@@ -178,10 +178,17 @@ class AgentAnalysisWorkerTest extends RoleAccountTest {
         assertThat(asked)
                 .extracting(it -> it.path("incidentId").asString(), it -> strings(it.path("templates")))
                 .containsExactly(
-                        tuple(namespace.toString(), List.of("NO_ACTION", "MANUAL_REQUIRED")),
+                        tuple(
+                                namespace.toString(),
+                                List.of("network-policy-restore-v1", "NO_ACTION", "MANUAL_REQUIRED")),
                         tuple(
                                 unknown.toString(),
-                                List.of("waf-rule-block-v1", "waf-rule-count-v1", "NO_ACTION", "MANUAL_REQUIRED")));
+                                List.of(
+                                        "waf-rule-block-v1",
+                                        "waf-rule-count-v1",
+                                        "network-policy-restore-v1",
+                                        "NO_ACTION",
+                                        "MANUAL_REQUIRED")));
         assertThat(reasonOf(unknown)).contains("TARGET_MISSING");
     }
 
@@ -208,9 +215,9 @@ class AgentAnalysisWorkerTest extends RoleAccountTest {
         assertThat(asked).isEmpty();
         assertThat(callsOf(incident)).isEmpty();
         assertThat(jobsOf(incident)).containsExactly("SUCCEEDED");
-        assertThat(stateOf(incident)).isEqualTo("MANUAL_REQUIRED");
+        assertThat(stateOf(incident)).isEqualTo("PROPOSED");
         assertThat(analyzerOf(planOf(incident))).isEqualTo("RULES");
-        assertThat(reasonOf(incident)).contains("허용되지 않은 내부 통신이 열려 있음", "WAF 로그가 없는 사건이라 에이전트에게 묻지 않음");
+        assertThat(reasonOf(incident)).contains("WAF 로그가 없는 사건이라 에이전트에게 묻지 않음");
     }
 
     @Test

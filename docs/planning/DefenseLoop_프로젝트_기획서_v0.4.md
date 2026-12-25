@@ -105,7 +105,7 @@ flowchart TD
 
 ### 인프라 구성
 
-미니 스택은 AWS에서 한 번 띄워 확인했고, 실행기 가운데 지금 코드에 있는 것은 WAF 실행기뿐이다. control-plane 앱은 설정으로 역할을 나눌 수 있지만([역할별로 나눠 띄우기](../design/process-roles.md)) 나눠 띄운 환경은 로컬 kind뿐이다. EKS·RDS·VPC 연결은 아직 만들지 않았다. vLLM과 Model Gateway의 매니페스트는 있지만 EKS에 띄워 보지 않았다. 그렇게 나눈 이유는 [기술 선택 근거](DefenseLoop_기술선택_근거.md) 2-9절에, 넣지 않은 것은 2-10절에 있다.
+미니 스택은 AWS에서 한 번 띄워 확인했고, 실행기 가운데 지금 코드에 있는 것은 WAF 실행기와 NetworkPolicy 실행기다. control-plane 앱은 설정으로 역할을 나눌 수 있지만([역할별로 나눠 띄우기](../design/process-roles.md)) 나눠 띄운 환경은 로컬 kind뿐이다. EKS·RDS·VPC 연결은 아직 만들지 않았다. vLLM과 Model Gateway의 매니페스트는 있지만 EKS에 띄워 보지 않았다. 그렇게 나눈 이유는 [기술 선택 근거](DefenseLoop_기술선택_근거.md) 2-9절에, 넣지 않은 것은 2-10절에 있다.
 
 - **미니 스택 VPC(공격받는 쪽)**: 내부 ALB + AWS WAF → Juice Shop. WAF 로그는 CloudWatch Logs로 간다. EKS 안에 두지 않는다.
 - **VPC 연결**: WAF 실행기가 보내는 재검증 요청과 표지 요청(정책이 켜졌는지 묻는 요청)만 내부 ALB로 지나간다.
@@ -130,7 +130,7 @@ flowchart TD
 | 로그 수집기 | WAF 로그 읽기, 통신 시험 프로브 부르기 | 로그와 읽은 위치, 연결 시험의 결과, 사건, 사건에 붙는 근거 저장 |
 | WAF 실행기 | 지정한 Web ACL 조회·변경, WAF 로그 읽기(재검증이 로그를 직접 읽는다). Kubernetes 권한 없음 | 작업, 변경 기록, 재검증 기록과 그때 읽은 로그, 사건 상태, 다시 정한 대응안. 사건에 붙은 로그는 읽기만 |
 | 취약점 수집기 | 없음. 인터넷에서 받는다 | 취약점 근거와 수집 기록 |
-| NetworkPolicy 실행기(S3, 앞으로 만든다) | 정한 네임스페이스의 NetworkPolicy만 변경. AWS 권한 없음 | 작업, 변경 기록, 사건 상태 |
+| NetworkPolicy 실행기(S3) | 정한 네임스페이스의 정해 둔 NetworkPolicy만 조회·변경, 통신 시험 프로브 부르기. AWS 권한 없음 | 작업, 변경 기록, 연결 시험의 결과, 사건 상태, 다시 정한 대응안 |
 | GitOps 실행기(S2, 앞으로 만든다) | 배포 저장소의 Git 쓰기만. AWS 권한과 Kubernetes 변경 권한 없음(배포는 Argo CD가 한다) | 작업, 변경 기록, 사건 상태 |
 | 에이전트 | 없음 | 근거 문서 읽기만 |
 | vLLM | 없음, 인터넷 차단 | 없음 |
@@ -146,7 +146,7 @@ flowchart TD
 
 - **AWS 권한**: Pod Identity로 역할마다 IAM 역할을 따로 주고, Pod가 노드 자격 증명(IMDS)에 닿지 못하게 한다.
 - **통신**: 네임스페이스 NetworkPolicy로 필요한 곳만 열고, 꼭 막아야 할 것은 ClusterNetworkPolicy(Admin tier)로 고정한다. VPC CNI의 strict 모드를 쓰면 CoreDNS까지 정책이 있어야 한다.
-- **리소스 변경**: NetworkPolicy 실행기가 바꿀 수 있는 네임스페이스와 라벨을 ValidatingAdmissionPolicy로 제한한다.
+- **리소스 변경**: NetworkPolicy 실행기가 바꿀 수 있는 정책은 RBAC으로, 바꿀 수 있는 네임스페이스와 내용(들어오는 규칙만, 같은 네임스페이스의 Pod와 같은 포트로만)은 ValidatingAdmissionPolicy로 제한한다([네트워크 정책 대응](../design/network-policy-response.md)).
 - **한계**: Pod는 노드의 커널을 함께 쓴다. 컨테이너를 벗어난 공격까지 막는 격리는 아니다.
 
 ### 정책 관리 주체
@@ -155,7 +155,7 @@ flowchart TD
 |---|---|---|
 | WAF 규칙 | Terraform(미니 스택). 만든 뒤에는 WAF 실행기가 바꾼 규칙을 건드리지 않는다(`ignore_changes`) | WAF 실행기 |
 | ClusterNetworkPolicy, 기본 차단 정책 | 초기 구성(Terraform이나 Git) | 없음 |
-| 네임스페이스 NetworkPolicy 가운데 대응 대상 | NetworkPolicy 실행기 | NetworkPolicy 실행기 |
+| 네임스페이스 NetworkPolicy 가운데 대응 대상 | 초기 구성. 실행기는 있는 정책의 들어오는 규칙만 고치고 만들거나 지우지 않는다 | NetworkPolicy 실행기 |
 
 NetworkPolicy 실행기가 바꾸는 정책은 Argo CD가 관리하는 Git에 넣지 않는다. 넣고 자동 복구를 켜면 Argo CD가 대응을 되돌릴 수 있다(근거 문서 2-9).
 
@@ -204,7 +204,7 @@ NetworkPolicy 실행기가 바꾸는 정책은 Argo CD가 관리하는 Git에 �
 ### S3 (최소 사례 필수). Kubernetes 내부 통신 정책
 - DefenseLoop가 NetworkPolicy를 직접 바꾸는 대응이고, EKS를 고른 첫째 이유다(근거 문서 2-1). 최소 사례는 아래 흐름을 통신 위반 하나로 끝까지 도는 것이다. 시험용 서비스는 EKS 안의 별도 네임스페이스에 둔다.
 - 실습 서비스 간 허용/금지 통신 매트릭스를 정의하고 실제 연결성 확인을 수행한다. 매트릭스는 netassert YAML(출발지·목적지·포트·기대 결과)로 관리하고, 판정에 쓰는 시험은 전용 프로브 Deployment가 직접 한다(2026-12-25 변경). netassert는 연결 거절과 시간 초과를 같은 결과로 내서 죽은 서비스를 "막힘"으로 세게 되고, Pod에 임시 컨테이너를 넣는 권한이 필요하다. netassert는 사람이 한 번 돌려 두 결과를 견준다(근거 문서 6-4).
-- 대응이 고칠 통신은 Admin tier ClusterNetworkPolicy로 고정하지 않는다(2026-12-25 변경). 금지 통신을 Admin Deny로 막아 두면 위반이 생길 수 없고, 필수 통신을 Admin Accept로 열어 두면 잘못된 대응을 되돌리는 것을 볼 수 없다. Admin 정책은 대응이 넘으면 안 되는 바깥 경계(다른 네임스페이스에서 데이터 저장소로 오는 통신)에 쓴다. executor는 네임스페이스 NetworkPolicy만 만들고, 네임스페이스 정책은 Admin의 결정을 뒤집을 수 없으므로 이 경계를 열 수 없다. executor가 만드는 리소스에는 ValidatingAdmissionPolicy로 허용 네임스페이스·라벨 제한을 한 번 더 건다.
+- 대응이 고칠 통신은 Admin tier ClusterNetworkPolicy로 고정하지 않는다(2026-12-25 변경). 금지 통신을 Admin Deny로 막아 두면 위반이 생길 수 없고, 필수 통신을 Admin Accept로 열어 두면 잘못된 대응을 되돌리는 것을 볼 수 없다. Admin 정책은 대응이 넘으면 안 되는 바깥 경계(다른 네임스페이스에서 데이터 저장소로 오는 통신)에 쓴다. executor는 네임스페이스 NetworkPolicy만 고치고, 네임스페이스 정책은 Admin의 결정을 뒤집을 수 없으므로 이 경계를 열 수 없다. executor가 고치는 정책에는 ValidatingAdmissionPolicy로 허용 네임스페이스와 바꿀 수 있는 내용의 제한을 한 번 더 건다([네트워크 정책 대응](../design/network-policy-response.md)).
 - 위반 또는 설정 드리프트에서 사건을 생성하고 정책 후보를 제시하여 승인 후 변경한다.
 - 연결성 매트릭스 전체를 다시 검증해 필수 서비스 통신이 깨질 경우 복구한다. NetworkPolicy 집행 지원 플러그인/설정을 사전에 확인한다.
 - EKS(Amazon VPC CNI) 제약: 정책은 EC2 Linux 노드에만 적용되고 Fargate·Windows 노드에는 적용되지 않는다. 네트워크 정책 에이전트는 Pod를 네임스페이스와 "이름의 마지막 하이픈 앞부분"으로 식별하므로, 같은 노드에서 이 부분이 같은 Pod(예: `app-a`, `app-b`)는 같은 규칙을 공유한다. 테스트용 Pod는 이 식별자가 겹치지 않게 이름을 짓는다. EKS 사용자 가이드는 일반 NetworkPolicy와 Admin 정책(ClusterNetworkPolicy) 모두 VPC CNI 1.21.0 이상을, What's New 공지는 ClusterNetworkPolicy에 1.21.1 이상을 적고 있어 1.21.1 이상을 사용한다.

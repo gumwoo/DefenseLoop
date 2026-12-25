@@ -2,7 +2,7 @@
 
 워커가 작업을 처리하다 죽거나 외부 호출의 결과를 모르게 됐을 때, 다른 시도가 이어받아 끝내는 규칙이다. 목표는 두 가지다. 정책을 두 번 바꾸지 않는다(중복 적용 0건). 승인된 대응이 끝나지 않은 채 멈춰 있지 않는다(유실 0건).
 
-- 큐 쪽 구현은 `jobs` 모듈의 [`JobQueue`](../../services/control-plane/src/main/java/io/github/gumwoo/defenseloop/jobs/JobQueue.java)와 [`JobHeartbeat`](../../services/control-plane/src/main/java/io/github/gumwoo/defenseloop/jobs/JobHeartbeat.java), 이어받는 쪽은 `response` 모듈의 [`ResponseWorker`](../../services/control-plane/src/main/java/io/github/gumwoo/defenseloop/response/ResponseWorker.java)와 [`PolicyRecords`](../../services/control-plane/src/main/java/io/github/gumwoo/defenseloop/response/PolicyRecords.java)(지금 정책을 읽고 쓰는 것은 [`WafTarget`](../../services/control-plane/src/main/java/io/github/gumwoo/defenseloop/response/WafTarget.java)), 의도 기록 테이블은 [`V12__policy_write_intent.sql`](../../services/control-plane/src/main/resources/db/migration/V12__policy_write_intent.sql)이다.
+- 큐 쪽 구현은 `jobs` 모듈의 [`JobQueue`](../../services/control-plane/src/main/java/io/github/gumwoo/defenseloop/jobs/JobQueue.java)와 [`JobHeartbeat`](../../services/control-plane/src/main/java/io/github/gumwoo/defenseloop/jobs/JobHeartbeat.java), 이어받는 쪽은 `response` 모듈의 [`ResponseWorker`](../../services/control-plane/src/main/java/io/github/gumwoo/defenseloop/response/ResponseWorker.java)와 [`PolicyRecords`](../../services/control-plane/src/main/java/io/github/gumwoo/defenseloop/response/PolicyRecords.java)(지금 정책을 읽고 쓰는 것은 [`WafTarget`](../../services/control-plane/src/main/java/io/github/gumwoo/defenseloop/response/WafTarget.java)과 [`NetworkPolicyTarget`](../../services/control-plane/src/main/java/io/github/gumwoo/defenseloop/response/NetworkPolicyTarget.java)), 의도 기록 테이블은 [`V12__policy_write_intent.sql`](../../services/control-plane/src/main/resources/db/migration/V12__policy_write_intent.sql)이다.
 - 큐의 상태와 청구·완료 규칙은 [작업 큐](job-queue.md), 작업마다 하는 일은 [적용 워커](response-worker.md)에 있다. 배경은 기획서 v0.4 10절과 기술선택 근거 4-4절이다.
 
 ## 장치 네 가지
@@ -116,6 +116,6 @@ DB는 실제 PostgreSQL이고 Kubernetes API와 WAF는 대역이다. 실제 kind
   - 15분(`max-log-wait`)을 넘겼으면 `CHANGE_POLICY`(의도를 남기기 전)와 `REVERIFY`는 로그를 한 번만 읽는다. 그 한 번에 로그를 다 받지 못하면 로그가 있어도 사람에게 넘어간다.
 - 대조해서 이어 갈 때 `APPLIED`는 대조한 때 남는다. 켜지기를 기다리는 5분을 그때부터 세고, 감사 로그(`POLICY_ACTIVE`)의 "정책을 바꾼 지 약 N초"도 그만큼 짧게 나온다. 처음 쓴 때부터 세면 오래 꺼졌다 뜬 앱이 첫 확인 한 번만 실패해도 되돌리게 된다.
 - 마지막 시도가 정책을 쓰고 죽으면 대조하지 않는다. 바뀐 정책이 재검증 없이 남고, 사유에 정책을 확인하라고 적어 사람에게 넘긴다.
-- Coraza는 409가 아닌 거절(401, 403, 422)도 결과를 모르는 쓰기로 본다. 세 번 시도한 뒤에 사람에게 넘어간다. AWS가 거절하면 이유를 적어 바로 넘긴다. 앞서 쓴 결과를 모르는 채 이어받은 시도만 다시 해 보고, 그때 거절한 이유는 앱 로그에만 남는다.
+- Coraza는 409가 아닌 거절(401, 403, 422)도 결과를 모르는 쓰기로 본다. 세 번 시도한 뒤에 사람에게 넘어간다. AWS가 거절하면 이유를 적어 바로 넘긴다. 앞서 쓴 결과를 모르는 채 이어받은 시도만 다시 해 보고, 그때 거절한 이유는 앱 로그에만 남는다. 네트워크 정책은 쓰기를 거절하면 AWS처럼 이유를 적어 바로 넘긴다. 쓰다가 받은 401과 429, 되돌리기 전에 정책을 읽지 못한 것은 Coraza처럼 다시 해 본다. 세 번 모두 실패하면 정책은 그대로인데도 바뀌었는지(되돌렸는지) 알 수 없다고 적는다.
 - 프로세스는 살아 있는데 워커 스레드만 끝나지 않는 호출에 묶이면 heartbeat가 lease를 계속 늘려 아무도 이어받지 못한다. WAF 호출과 재검증 요청에는 시간 제한이 있지만 DB 질의에는 두지 않았다. 앱을 다시 띄우면 풀린다. 다만 사건 행을 잠근 채 노드나 네트워크가 통째로 끊겼으면, PostgreSQL이 끊긴 연결을 알아챌 때까지 잠금이 남아 다시 띄운 앱도 기다린다(시험하지 않았다).
 - 정책을 바꾸는 작업은 시도가 왜 끝났는지가 앱 로그에만 있다(분석 작업은 [`model_call`](analysis-agent.md#호출-기록)에 남는다). 최대 시도를 넘겨 사람에게 넘어간 사건은 앱 로그를 함께 봐야 원인을 안다.

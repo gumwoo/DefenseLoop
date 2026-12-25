@@ -2,7 +2,7 @@ package io.github.gumwoo.defenseloop.execution;
 
 import java.util.function.Supplier;
 
-/** 되돌려도 되는지 정하는 규칙. 어느 WAF든 같다. */
+/** 되돌려도 되는지 정하는 규칙. 어느 정책이든 같다. */
 final class Rollback {
 
     private Rollback() {}
