@@ -67,6 +67,7 @@ jobs:
       - run: just gen-agent-check
       - run: just reqset-check
       - run: just eval-check
+      - run: just training-check
       - run: just flood-check
       - run: just probe-check
 

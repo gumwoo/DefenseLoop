@@ -4,6 +4,9 @@
 control_plane := "services/control-plane"
 agent := "services/agent"
 console := "apps/console"
+# 로컬 kind의 이름. 시험용 클러스터에 같은 레시피를 쓸 때만 바꾼다: just kind_cluster=<이름> local-up
+# local-check와 local-roles-check는 스크립트에 이름이 있어 늘 defenseloop를 본다.
+kind_cluster := "defenseloop"
 
 default:
     @just --list
@@ -152,6 +155,33 @@ eval-check:
     uv run --project {{agent}} pytest -q -p no:cacheprovider eval
     uv run --project {{agent}} python eval/build_golden.py --check
 
+# 학습할 사건마다 에이전트와 같은 방법으로 문서를 찾는다. Docker가 떠 있어야 하고 Ollama에 bge-m3가 있어야 한다
+training-documents:
+    uv run --project {{agent}} python training/build_records.py prepare
+
+# 로그와 확정한 정답으로 LoRA 학습 레코드를 다시 만든다
+training-records:
+    uv run --project {{agent}} python training/build_records.py build
+
+# 학습 레코드로 TRL이 읽는 파일을 만든다. 지시문이나 문서가 바뀌었으면 멈춘다. 예: just training-export <새 파일>
+training-export path:
+    uv run --project {{agent}} python training/build_records.py export "{{path}}"
+
+# 학습 레코드 생성기 검사와, 커밋된 레코드가 만든 결과와 같은지 검사
+training-check:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    cfg={{agent}}/pyproject.toml
+    uv run --project {{agent}} ruff format --check --config "$cfg" training
+    uv run --project {{agent}} ruff check --config "$cfg" training
+    # 생성기가 가져다 쓰는 파일도 함께 준다. 폴더가 나뉘어 있어 이름만으로는 찾지 못한다.
+    uv run --project {{agent}} mypy --strict training/build_records.py training/test_build_records.py \
+      eval/app_impact.py eval/golden.py eval/build_golden.py {{agent}}/tests/postgres.py \
+      waf/requests/generate.py waf/requests/eval_v1.py waf/requests/eval_v1_values.py \
+      waf/requests/train_v1.py waf/requests/train_v1_values.py
+    uv run --project {{agent}} pytest -q -p no:cacheprovider training
+    uv run --project {{agent}} python training/build_records.py build --check
+
 # 로그 폭주 시험에 쓸 가짜 CloudWatch Logs 서버를 띄운다. 예: just flood-server <새 폴더> --start-in 120
 flood-server folder *options:
     uv run --project {{agent}} python experiments/run-log-flood-local/log_server.py "{{folder}}" {{options}}
@@ -242,7 +272,7 @@ control-plane-run env=".env" profiles="local":
 control-plane-run-kind env=".env":
     #!/usr/bin/env bash
     set -euo pipefail
-    ctx=kind-defenseloop
+    ctx=kind-{{kind_cluster}}
     cluster() { kubectl config view --raw --minify --context $ctx -o jsonpath="{.clusters[0].cluster.$1}"; }
     CORAZA_KUBERNETES_URL=$(cluster server)
     CORAZA_KUBERNETES_CA=$(cluster certificate-authority-data)
@@ -259,14 +289,14 @@ control-plane-run-kind env=".env":
 
 # 로컬 Coraza의 정책을 처음 상태(모든 규칙이 관측)로 되돌린다. control-plane-run-kind로 바꾼 것을 치울 때 쓴다.
 local-policy-reset:
-    kubectl --context kind-defenseloop -n lab patch configmap coraza-policy --type=merge -p '{"data":{"defenseloop.conf":null}}'
+    kubectl --context kind-{{kind_cluster}} -n lab patch configmap coraza-policy --type=merge -p '{"data":{"defenseloop.conf":null}}'
 
 # 로컬 kind 환경을 만들고 매니페스트를 적용한다. 다른 클러스터를 건드리지 않도록 context를 고정한다.
 local-up:
     #!/usr/bin/env bash
     set -euo pipefail
-    ctx=kind-defenseloop
-    kind get clusters | grep -qx defenseloop || kind create cluster --config deploy/overlays/local/kind-cluster.yaml
+    ctx=kind-{{kind_cluster}}
+    kind get clusters | grep -qx {{kind_cluster}} || kind create cluster --name {{kind_cluster}} --config deploy/overlays/local/kind-cluster.yaml
     kubectl --context $ctx apply -f deploy/base/namespaces.yaml
     if ! kubectl --context $ctx -n defenseloop get secret postgres-credentials >/dev/null 2>&1; then
       kubectl --context $ctx -n defenseloop create secret generic postgres-credentials \
@@ -289,7 +319,7 @@ images:
 local-roles analysis="rules" env=".env":
     #!/usr/bin/env bash
     set -euo pipefail
-    k() { kubectl --context kind-defenseloop -n defenseloop "$@"; }
+    k() { kubectl --context kind-{{kind_cluster}} -n defenseloop "$@"; }
     sql() { k exec -i postgres-0 -- psql -q -v ON_ERROR_STOP=1 -U defenseloop -d defenseloop >/dev/null; }
     case "{{analysis}}" in
       rules) setting=DEFENSELOOP_ANALYSIS_RULES_ENABLED=true ;;
@@ -302,10 +332,10 @@ local-roles analysis="rules" env=".env":
     [ -n "$operator" ] && [ -n "$auditor" ] || { echo "{{env}}에 콘솔 계정 해시가 없다. just console-login으로 만든다." >&2; exit 1; }
     # NetworkPolicy에는 이름을 쓸 수 없어 지금 주소를 알아낸다. PC마다 다르다.
     node=$(k get nodes -o jsonpath='{.items[0].status.addresses[?(@.type=="InternalIP")].address}')
-    host=$(docker exec defenseloop-control-plane getent ahostsv4 host.docker.internal | awk 'NR == 1 { print $1 }' || true)
+    host=$(docker exec {{kind_cluster}}-control-plane getent ahostsv4 host.docker.internal | awk 'NR == 1 { print $1 }' || true)
     [ -n "$node" ] && [ -n "$host" ] || { echo "노드나 이 PC의 주소를 알아내지 못했다(host.docker.internal은 Docker Desktop에만 있다)." >&2; exit 1; }
 
-    kind load docker-image defenseloop/control-plane:local defenseloop/agent:local --name defenseloop
+    kind load docker-image defenseloop/control-plane:local defenseloop/agent:local --name {{kind_cluster}}
     for role in control-plane log-collector waf-executor agent knowledge-indexer; do
       if ! k get secret "db-$role" >/dev/null 2>&1; then
         k create secret generic "db-$role" --from-literal=password="$(head -c 24 /dev/urandom | base64 | tr -d '/+=')"
@@ -320,7 +350,7 @@ local-roles analysis="rules" env=".env":
     k create configmap analysis --from-literal="$setting" --dry-run=client -o yaml | k apply -f -
     sed -e "s/NODE_IP/$node/" -e "s/HOST_IP/$host/" deploy/overlays/local/roles/host-egress.yaml | k apply -f -
     running=$(k get deployment control-plane log-collector waf-executor agent -o name --ignore-not-found)
-    kubectl --context kind-defenseloop apply -k deploy/overlays/local/roles
+    kubectl --context kind-{{kind_cluster}} apply -k deploy/overlays/local/roles
     # 이미지 태그와 Secret 이름이 그대로라, 이미 떠 있던 것은 다시 띄워야 새 것을 쓴다.
     [ -z "$running" ] || k rollout restart $running
     # 스키마가 올라오는 대로 넣는다. 자산이 없을 때 생긴 사건은 사람에게 가고, 나중에 넣어도 풀리지 않는다.
@@ -336,7 +366,7 @@ local-roles analysis="rules" env=".env":
 
 # 역할별로 띄운 control-plane의 콘솔을 http://127.0.0.2:8080에 연다. 끄려면 Ctrl+C.
 local-console:
-    kubectl --context kind-defenseloop -n defenseloop port-forward --address 127.0.0.2 service/control-plane 8080:8080
+    kubectl --context kind-{{kind_cluster}} -n defenseloop port-forward --address 127.0.0.2 service/control-plane 8080:8080
 
 # 역할별 Pod의 통신, DB 권한, 토큰을 점검한다. just local-roles를 먼저 돌린다.
 local-roles-check:
@@ -347,7 +377,7 @@ local-roles-check:
 local-knowledge-index:
     #!/usr/bin/env bash
     set -euo pipefail
-    k() { kubectl --context kind-defenseloop -n defenseloop "$@"; }
+    k() { kubectl --context kind-{{kind_cluster}} -n defenseloop "$@"; }
     job=$(k create -f deploy/overlays/local/roles/knowledge-index.yaml -o name)
     until state=$(k get "$job" -o jsonpath='{.status.conditions[*].type}') && [[ "$state" =~ Complete|Failed ]]; do sleep 2; done
     k logs "$job" || true
@@ -363,7 +393,7 @@ model-gateway-check:
 
 # 로컬 kind 클러스터를 지운다(DB 데이터도 지워진다)
 local-down:
-    kind delete cluster --name defenseloop
+    kind delete cluster --name {{kind_cluster}}
 
 # Terraform 포맷과 문법 검사. 자격 증명 없이 돈다.
 tf-check:
@@ -403,4 +433,4 @@ aws-leftover-check:
     uv run --project {{agent}} python scripts/aws-leftover-check.py
 
 # CI 필수 검사와 같은 내용
-check: fmt-check lint test gen-check reqset-check eval-check flood-check probe-check tf-check dup
+check: fmt-check lint test gen-check reqset-check eval-check training-check flood-check probe-check tf-check dup

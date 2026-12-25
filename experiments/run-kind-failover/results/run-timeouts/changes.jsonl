@@ -1,0 +1,6 @@
+{"incident_id": "3eb84af3-e6f2-4b55-a9c0-ea45ab9046f4", "rule_action": "BLOCK", "rule_ids": ["942100", "942190", "942270", "942360"], "base_sha256": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a"}
+{"incident_id": "a6232636-2c74-4590-8de3-2ccfac347aab", "rule_action": "BLOCK", "rule_ids": ["942100", "942190", "942270", "942360"], "base_sha256": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a"}
+{"incident_id": "d4e99366-64ba-4a25-871d-125aaba8ab3a", "rule_action": "BLOCK", "rule_ids": ["941100", "941110", "941160", "941180", "941390"], "base_sha256": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a"}
+{"incident_id": "931dd3d3-a9d2-4168-83fc-7d1a99402d66", "rule_action": "BLOCK", "rule_ids": ["942100", "942190", "942270", "942360"], "base_sha256": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a"}
+{"incident_id": "d803cab9-15f2-4351-9bd0-9b8d01431001", "rule_action": "BLOCK", "rule_ids": ["941100", "941110", "941160", "941180", "941390"], "base_sha256": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a"}
+{"incident_id": "21098ef5-0ee7-4195-8f85-0126c8b811da", "rule_action": "BLOCK", "rule_ids": ["942100", "942190", "942270", "942360"], "base_sha256": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a"}

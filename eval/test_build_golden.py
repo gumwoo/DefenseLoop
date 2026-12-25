@@ -1,4 +1,5 @@
 import json
+from collections import defaultdict
 from pathlib import Path
 
 import build_golden
@@ -107,7 +108,7 @@ def test_same_request_passing_in_both_runs_is_one_incident() -> None:
     for mode in build_golden.MODES:
         # 분류하지 않은 규칙이 함께 걸려 판정이 unknown이어도 마찬가지다.
         raw.logs[mode][name] |= {"action": "ALLOW", "stoppedBy": None, "matchedRules": ["920440", "942100"]}
-    cases, _ = build_golden.cases_of(raw, ["validation"])
+    cases = build_golden.cases_of(raw, items, defaultdict(str))
     assert [case.mode for case in cases if case.test_ids == [name]] == ["observe"]
 
 

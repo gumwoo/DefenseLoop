@@ -1,0 +1,9 @@
+{"at": "2026-12-25T07:41:53.670296+00:00", "event": "시작", "executors": {"10.244.1.2": {"pod": "waf-executor-798c6dfdd6-9cjl9", "node": "defenseloop-failover-worker2", "container": "04420de561fec8b3de46b306b8b8b8257e686c851000be36bc36663e8ebbd578", "ready": true, "restarts": 0, "started": "2026-12-25T07:41:23Z"}, "10.244.2.2": {"pod": "waf-executor-798c6dfdd6-n5jc8", "node": "defenseloop-failover-worker", "container": "50e08d4342bdc306f1aec195f7609e7ace9eb95d452197d12e8178bb0e901cf5", "ready": true, "restarts": 0, "started": "2026-12-25T07:41:12Z"}}, "images": {"defenseloop/control-plane:local": "sha256:2a57a2c7ea94435bf3a06d30d5bef9b8220fd639f6921012530533ffa41b9df8 2026-12-25T07:37:19.311056183Z", "defenseloop/agent:local": "sha256:1b127e07144ffe56c3ddb0abdae3652a5dbae474f44ef7fafe6153ef78768f97 2026-12-25T07:37:23.752066156Z"}, "source": {"commit": "63b3697f8dd832735d5a66e5c53638ad1b93f304", "uncommitted": [" M justfile", "?? experiments/run-kind-failover/"]}}
+{"at": "2026-12-25T07:41:53.895293+00:00", "event": "잠금에 막힘", "session": {"pid": 438, "ip": null, "usename": "defenseloop", "xact_start": "2026-12-25T07:41:53.846514+00:00"}}
+{"at": "2026-12-25T07:41:54.228478+00:00", "event": "감사 로그", "calls": [{"at": "2026-12-25T07:41:54.014112Z", "verb": "get", "user": "kubernetes-admin", "pod": null, "code": 200}]}
+{"at": "2026-12-25T07:42:03.667121+00:00", "event": "SIGKILL 뒤 다시 Ready", "seconds": 9.4}
+{"at": "2026-12-25T07:42:03.894136+00:00", "event": "통신을 끊음", "node": "defenseloop-failover-worker"}
+{"at": "2026-12-25T07:42:46.191645+00:00", "event": "끊긴 뒤", "node_unready": true, "still_running": true}
+{"at": "2026-12-25T07:43:34.523105+00:00", "event": "얼린 30초 동안 API 서버 앞에서 버린 패킷", "dropped_before": 30, "dropped_while_frozen": 3}
+{"at": "2026-12-25T07:43:35.768375+00:00", "event": "노드를 죽인 뒤 DB 세션", "before": 2, "left": 0, "closed_after_seconds": 0.0}
+{"at": "2026-12-25T07:44:16.980857+00:00", "event": "노드를 다시 켠 뒤 Ready", "seconds": 40.9}

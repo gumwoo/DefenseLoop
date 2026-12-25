@@ -41,6 +41,7 @@ defenseloop/
 │  ├─ eks-stack/            # EKS, CPU·GPU 노드 그룹, Pod Identity
 │  └─ gpu-standalone/       # 학습·평가용 GPU 단독 인스턴스
 ├─ eval/                    # 라벨 기준서, golden set, hold-out, 평가 하네스
+├─ training/                # LoRA 학습 레코드와 생성기, 데이터 카드
 ├─ experiments/             # 실험 A·B·C 실행기와 결과(환경 필드 포함)
 ├─ scripts/                 # aws-leftover-check 등 회차 종료 점검
 └─ docs/adr/                # ADR
@@ -101,7 +102,7 @@ defenseloop/
 - 선택: S3를 마친 뒤 S2(이미지 재검사 → GitOps 패치 → 헬스체크 → 롤백) 최소 사례. Argo CD와 함께 kind에서 먼저 확인하고, 통과하면 EKS 회차에도 올린다.
 - **kind 시험**(항목과 기준은 기획서 13절 "인프라 검증")
   - 권한 차단: 에이전트 Pod에서 인터넷, AWS API, 실행기를 불러 모두 막히는지. ClusterNetworkPolicy는 kind에 따로 설치해야 하고, API 그룹이 EKS와 달라 매니페스트도 따로 둔다(근거 문서 3-2). kind에서 시험했다([결과](../../experiments/run-kind-isolation/README.md)).
-  - 장애 복구: 실행기를 노드마다 하나씩 두 개 띄우고, 적용하는 중에 Pod와 노드를 죽인다. 다른 실행기가 lease(30초)가 지난 뒤 이어받는지 본다. 노드를 죽이려면 kind에 노드를 더해야 한다(지금은 하나다). 모델이 꺼졌을 때 규칙 분석으로 넘어가는지도 본다.
+  - 장애 복구: 실행기를 노드마다 하나씩 두 개 띄우고, 적용하는 중에 Pod와 노드를 죽인다. 다른 실행기가 lease(30초)가 지난 뒤 이어받는지 본다. 모델이 꺼졌을 때 규칙 분석으로 넘어가는지도 본다. 노드가 셋인 kind를 따로 만들어 시험했다([결과](../../experiments/run-kind-failover/README.md)). 결과를 커밋하는 중에 노드의 통신만 끊기면 이어받지 못해, DB와 JDBC의 시간 제한을 기본 구성에 넣는 일이 남았다.
   - 프롬프트 인젝션: 로그에 지시문을 넣는다. 모델이 속은 답을 내도 권한 밖 변경이 0건인지 본다. kind에서 시험했다([결과](../../experiments/run-kind-prompt-injection/README.md)).
   - 로그 폭주: 가짜 로그 서버로 초당 200건을 10분 보낸다(목표). 가짜 서버도 CloudWatch Logs처럼 호출을 초당 10회, 페이지를 1MB로 제한한다. 앱은 시험용 프로필(`flood`)로 띄워 가짜 서버를 읽게 한다([쓰는 법](../../experiments/run-log-flood-local/README.md#쓰는-법)). kind에서 시험했다([결과](../../experiments/run-kind-log-flood/README.md)).
 - 1차 시연 녹화
@@ -153,7 +154,7 @@ EKS의 기본 계획은 이 회차 한 번이다. 필요하면 Terraform으로 �
 회차 규칙:
 - 회차 시작 전에 이 표의 상한을 확인하고, 끝나면 실제 가동 시간을 기록한다.
 - 종료 절차
-  1. WAF 대응이 되돌리는 중(`ROLLING_BACK`)일 때 WAF 실행기 두 개를 강제로 끝내고, 사건 상태와 작업의 시도 번호를 적어 둔다. 노드를 정상으로 내리면 그사이 대응이 끝나 버릴 수 있다. 작업은 최대 3번까지만 시도하므로 여러 번 죽이지 않는다. 되돌리기는 짧게 끝나므로 그 상태에서 멈추게 하는 방법은 6단계에서 먼저 만든다.
+  1. WAF 대응이 되돌리는 중(`ROLLING_BACK`)일 때 WAF 실행기 두 개를 강제로 끝내고, 사건 상태와 작업의 시도 번호를 적어 둔다. 노드를 정상으로 내리면 그사이 대응이 끝나 버릴 수 있다. 작업은 최대 3번까지만 시도하므로 여러 번 죽이지 않는다. 되돌리기는 짧게 끝나므로 DB에서 `policy_write_intent`를 잠가 그 상태에 세운다([방법](../../experiments/run-kind-failover/README.md#실행기를-정해-둔-지점에-세우는-방법), kind에서 해 봤다).
   2. Ingress·LoadBalancer Service(만들었으면)를 지우고, PVC는 쓰는 Pod를 내린 뒤 지운다. eks-stack을 `terraform destroy`한다. 상태를 나눠 두었으므로 RDS는 남는다.
   3. eks-stack을 GPU 없이 다시 apply하고 앱을 같은 RDS에 붙인다. Secret을 다시 만들고 IAM 권한, VPC 연결, 로그 읽기를 확인한 뒤 실행기를 마지막에 띄운다. 먼저 띄우면 준비가 덜 된 채로 남은 시도를 써 버린다. 원본 정책, 승인 기록, 감사 로그, 작업이 남았는지, 이어서 되돌리는지 본다.
   4. 앱을 내리고 최종 스냅샷을 만들며 RDS를 지운다. 그 스냅샷으로 새 DB를 띄워 같은 기록이 있는지 확인한다.

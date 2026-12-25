@@ -65,7 +65,7 @@ class GoldenAnswerTest {
     }
 
     /** 서버가 쓰는 허용 목록(policies/response-templates.yaml). */
-    private static List<ResponseTemplate> allowedTemplates() throws IOException {
+    static List<ResponseTemplate> allowedTemplates() throws IOException {
         var sources = new YamlPropertySourceLoader()
                 .load("templates", new ClassPathResource("policies/response-templates.yaml"));
         return new Binder(ConfigurationPropertySources.from(sources))

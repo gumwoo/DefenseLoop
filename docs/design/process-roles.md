@@ -134,6 +134,8 @@ Kubernetes 밖에서는 프로필 이름을 틀리게 적어도(`waf_executor` �
   - 네임스페이스 정책을 일부러 다 연 채로 ClusterNetworkPolicy(Admin tier)를 넣으니, 에이전트에서 인터넷, AWS API, WAF 실행기, API 서버로 가는 연결이 막혔다([권한 차단 시험](../../experiments/run-kind-isolation/README.md)). 시험할 때만 넣었고 평소의 kind에는 없다.
   - 속은 모델의 답을 직접 넣었을 때 정책과, 전후를 견준 Kubernetes 리소스 296개는 바뀌지 않았다. 허용 밖의 답은 control-plane의 검증기가, 방어를 낮추는 답은 WAF 실행기가 바꿀 규칙을 정할 때 거절했다([프롬프트 인젝션 시험](../../experiments/run-kind-prompt-injection/README.md)).
   - 로그 수집기를 시험용 DB에 붙여 가짜 CloudWatch 로그를 초당 200건씩 10분 읽히니 12만 건이 모두 들어왔다([로그 폭주 시험](../../experiments/run-kind-log-flood/README.md)).
+  - 노드가 셋인 시험용 kind에서 실행기를 노드마다 하나씩 띄우고, 정책을 쓴 직후 실행기와 노드를 죽였다. 약 30초 뒤 다른 노드의 실행기가 이어받았고 적용과 되돌리기는 한 번씩만 일어났다. 결과를 커밋하는 중에 노드의 통신만 끊겼을 때는 이어받지 못했다([장애 복구 시험](../../experiments/run-kind-failover/README.md)). 평소의 kind에는 노드와 실행기가 하나씩이다.
+  - 모델 서버를 켜지 않고 사건 여섯 건을 만들었다. 모두 모델 호출이 세 번 실패한 뒤 규칙이 분석해 승인 대기까지 갔다(같은 시험).
   - 토큰이 바뀐 뒤에도 로그 수집기가 계속 읽었다(원자료 없음). API 서버가 옛 토큰도 1년까지 받아 주므로, 새 토큰을 썼다는 증거는 단위 테스트뿐이다.
 
 ## 한계

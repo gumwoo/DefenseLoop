@@ -1,0 +1,5 @@
+# 정상 요청에 걸리는 942100을 일부러 뺀 목록. SQL 인젝션 대응이 재검증에서 정상 요청을 막아 되돌아가게 한다.
+defenseloop:
+  response:
+    normal-request-rules:
+      asset-coraza-crs: file:/app/config/normal-request-rules.json

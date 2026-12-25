@@ -1,0 +1,119 @@
+2026-12-25T08:13:37.787451249Z 
+2026-12-25T08:13:37.787520343Z   .   ____          _            __ _ _
+2026-12-25T08:13:37.787531694Z  /\\ / ___'_ __ _ _(_)_ __  __ _ \ \ \ \
+2026-12-25T08:13:37.787533372Z ( ( )\___ | '_ | '_| | '_ \/ _` | \ \ \ \
+2026-12-25T08:13:37.787534605Z  \\/  ___)| |_)| | | | | || (_| |  ) ) ) )
+2026-12-25T08:13:37.787538879Z   '  |____| .__|_| |_|_| |_\__, | / / / /
+2026-12-25T08:13:37.787540386Z  =========|_|==============|___/=/_/_/_/
+2026-12-25T08:13:37.787541555Z 
+2026-12-25T08:13:37.787572631Z  :: Spring Boot ::                (v4.2.1)
+2026-12-25T08:13:37.787575540Z 
+2026-12-25T08:13:37.839174179Z 2026-12-25T08:13:37.834Z  INFO 1 --- [control-plane] [           main] i.g.g.d.ControlPlaneApplication          : Starting ControlPlaneApplication v0.0.1-SNAPSHOT using Java 21.0.13.1 with PID 1 (/app/control-plane.jar started by ? in /app)
+2026-12-25T08:13:37.840124922Z 2026-12-25T08:13:37.839Z  INFO 1 --- [control-plane] [           main] i.g.g.d.ControlPlaneApplication          : The following 2 profiles are active: "waf-executor", "failover"
+2026-12-25T08:13:39.112532910Z 2026-12-25T08:13:39.111Z  INFO 1 --- [control-plane] [           main] o.s.boot.tomcat.TomcatWebServer          : Tomcat initialized with port 8080 (http)
+2026-12-25T08:13:39.123592749Z 2026-12-25T08:13:39.123Z  INFO 1 --- [control-plane] [           main] o.apache.catalina.core.StandardService   : Starting service [Tomcat]
+2026-12-25T08:13:39.123759963Z 2026-12-25T08:13:39.123Z  INFO 1 --- [control-plane] [           main] o.apache.catalina.core.StandardEngine    : Starting Servlet engine: [Apache Tomcat/11.0.30]
+2026-12-25T08:13:39.150739858Z 2026-12-25T08:13:39.150Z  INFO 1 --- [control-plane] [           main] b.w.c.s.WebApplicationContextInitializer : Root WebApplicationContext: initialization completed in 1266 ms
+2026-12-25T08:13:39.449442903Z 2026-12-25T08:13:39.448Z  INFO 1 --- [control-plane] [           main] com.zaxxer.hikari.HikariDataSource       : HikariPool-1 - Starting...
+2026-12-25T08:13:39.610175420Z 2026-12-25T08:13:39.609Z  INFO 1 --- [control-plane] [           main] com.zaxxer.hikari.pool.HikariPool        : HikariPool-1 - Added connection org.postgresql.jdbc.PgConnection@106cd9c8
+2026-12-25T08:13:39.611855080Z 2026-12-25T08:13:39.611Z  INFO 1 --- [control-plane] [           main] com.zaxxer.hikari.HikariDataSource       : HikariPool-1 - Start completed.
+2026-12-25T08:13:39.645458067Z 2026-12-25T08:13:39.644Z  INFO 1 --- [control-plane] [           main] org.flywaydb.core.FlywayExecutor         : Database: jdbc:postgresql://postgres:5432/defenseloop (PostgreSQL 17.11)
+2026-12-25T08:13:39.746992561Z 2026-12-25T08:13:39.746Z  INFO 1 --- [control-plane] [           main] org.flywaydb.core.FlywayExecutor         : Database: jdbc:postgresql://postgres:5432/defenseloop (PostgreSQL 17.11)
+2026-12-25T08:13:39.774201717Z 2026-12-25T08:13:39.773Z  INFO 1 --- [control-plane] [           main] o.f.core.internal.command.DbValidate     : Successfully validated 15 migrations (execution time 00:00.015s)
+2026-12-25T08:13:40.430501678Z 2026-12-25T08:13:40.430Z  INFO 1 --- [control-plane] [           main] itializeUserDetailsBeanManagerConfigurer : Global AuthenticationManager configured with UserDetailsService bean with name accounts
+2026-12-25T08:13:40.945984389Z 2026-12-25T08:13:40.945Z  INFO 1 --- [control-plane] [           main] o.s.b.a.e.web.EndpointLinksResolver      : Exposing 2 endpoints beneath base path '/actuator'
+2026-12-25T08:13:41.000730802Z 2026-12-25T08:13:41.000Z  INFO 1 --- [control-plane] [           main] o.s.boot.tomcat.TomcatWebServer          : Tomcat started on port 8080 (http) with context path '/'
+2026-12-25T08:13:41.016114382Z 2026-12-25T08:13:41.015Z  INFO 1 --- [control-plane] [           main] i.g.g.d.ControlPlaneApplication          : Started ControlPlaneApplication in 3.653 seconds (process running for 3.902)
+2026-12-25T08:13:43.210503050Z 2026-12-25T08:13:43.210Z  INFO 1 --- [control-plane] [nio-8080-exec-2] o.a.c.c.C.[Tomcat].[localhost].[/]       : Initializing Spring DispatcherServlet 'dispatcherServlet'
+2026-12-25T08:13:43.217542539Z 2026-12-25T08:13:43.210Z  INFO 1 --- [control-plane] [nio-8080-exec-2] o.s.web.servlet.DispatcherServlet        : Initializing Servlet 'dispatcherServlet'
+2026-12-25T08:13:43.218947313Z 2026-12-25T08:13:43.218Z  INFO 1 --- [control-plane] [nio-8080-exec-2] o.s.web.servlet.DispatcherServlet        : Completed initialization in 1 ms
+2026-12-25T08:21:25.674801621Z 2026-12-25T08:21:25.669Z  WARN 1 --- [control-plane] [l-1:housekeeper] com.zaxxer.hikari.pool.HikariPool        : HikariPool-1 - Thread starvation or clock leap detected (housekeeper delta=3m15s986ms199µs265ns).
+2026-12-25T08:21:25.685297158Z 2026-12-25T08:21:25.683Z  WARN 1 --- [control-plane] [l-1:housekeeper] com.zaxxer.hikari.pool.PoolBase          : HikariPool-1 - Failed to validate connection org.postgresql.jdbc.PgConnection@3c71b70c (This connection has been closed.). Possibly consider using a shorter maxLifetime value.
+2026-12-25T08:21:25.685352037Z 2026-12-25T08:21:25.683Z  WARN 1 --- [control-plane] [  job-heartbeat] com.zaxxer.hikari.pool.PoolBase          : HikariPool-1 - Failed to validate connection org.postgresql.jdbc.PgConnection@106cd9c8 (This connection has been closed.). Possibly consider using a shorter maxLifetime value.
+2026-12-25T08:21:25.686578129Z 2026-12-25T08:21:25.685Z  WARN 1 --- [control-plane] [  job-heartbeat] com.zaxxer.hikari.pool.PoolBase          : HikariPool-1 - Failed to validate connection org.postgresql.jdbc.PgConnection@3c70832f (This connection has been closed.). Possibly consider using a shorter maxLifetime value.
+2026-12-25T08:21:25.687069038Z 2026-12-25T08:21:25.685Z  WARN 1 --- [control-plane] [l-1:housekeeper] com.zaxxer.hikari.pool.PoolBase          : HikariPool-1 - Failed to validate connection org.postgresql.jdbc.PgConnection@7d4cbd37 (This connection has been closed.). Possibly consider using a shorter maxLifetime value.
+2026-12-25T08:21:25.688103520Z 2026-12-25T08:21:25.673Z  WARN 1 --- [control-plane] [   scheduling-1] i.g.g.d.response.ResponseWorker          : WAF 정책을 바꾼 결과를 모른다. lease가 지나면 다음 시도가 지금 정책과 대조한다. 사건 d4e99366-64ba-4a25-871d-125aaba8ab3a
+2026-12-25T08:21:25.688111229Z 
+2026-12-25T08:21:25.688115320Z org.springframework.web.client.ResourceAccessException: I/O error on PATCH request for "https://kubernetes.default.svc/api/v1/namespaces/lab/configmaps/coraza-policy": Request cancelled
+2026-12-25T08:21:25.688119278Z 	at org.springframework.web.client.DefaultRestClient$DefaultRequestBodyUriSpec.createResourceAccessException(DefaultRestClient.java:729) ~[spring-web-7.1.1.jar:7.1.1]
+2026-12-25T08:21:25.688121262Z 	at org.springframework.web.client.DefaultRestClient$DefaultRequestBodyUriSpec.exchangeInternal(DefaultRestClient.java:574) ~[spring-web-7.1.1.jar:7.1.1]
+2026-12-25T08:21:25.688122922Z 	at org.springframework.web.client.DefaultRestClient$DefaultRequestBodyUriSpec.exchange(DefaultRestClient.java:522) ~[spring-web-7.1.1.jar:7.1.1]
+2026-12-25T08:21:25.688124805Z 	at org.springframework.web.client.RestClient$RequestHeadersSpec.exchange(RestClient.java:748) ~[spring-web-7.1.1.jar:7.1.1]
+2026-12-25T08:21:25.688126584Z 	at org.springframework.web.client.DefaultRestClient$DefaultResponseSpec.executeAndExtract(DefaultRestClient.java:875) ~[spring-web-7.1.1.jar:7.1.1]
+2026-12-25T08:21:25.688129401Z 	at org.springframework.web.client.DefaultRestClient$DefaultResponseSpec.body(DefaultRestClient.java:784) ~[spring-web-7.1.1.jar:7.1.1]
+2026-12-25T08:21:25.688131050Z 	at io.github.gumwoo.defenseloop.execution.CorazaAdapter.write(CorazaAdapter.java:134) ~[control-plane.jar:0.0.1-SNAPSHOT]
+2026-12-25T08:21:25.688132789Z 	at io.github.gumwoo.defenseloop.execution.CorazaAdapter.lambda$apply$1(CorazaAdapter.java:90) ~[control-plane.jar:0.0.1-SNAPSHOT]
+2026-12-25T08:21:25.688145392Z 	at java.base/java.util.Optional.orElseGet(Unknown Source) ~[na:na]
+2026-12-25T08:21:25.688146253Z 	at io.github.gumwoo.defenseloop.execution.CorazaAdapter.apply(CorazaAdapter.java:90) ~[control-plane.jar:0.0.1-SNAPSHOT]
+2026-12-25T08:21:25.688146949Z 	at io.github.gumwoo.defenseloop.response.WafTarget$RuleChange.apply(WafTarget.java:131) ~[control-plane.jar:0.0.1-SNAPSHOT]
+2026-12-25T08:21:25.688147694Z 	at io.github.gumwoo.defenseloop.response.ResponseWorker.changePolicy(ResponseWorker.java:314) ~[control-plane.jar:0.0.1-SNAPSHOT]
+2026-12-25T08:21:25.688148453Z 	at io.github.gumwoo.defenseloop.response.ResponseWorker.runNext(ResponseWorker.java:150) ~[control-plane.jar:0.0.1-SNAPSHOT]
+2026-12-25T08:21:25.688149126Z 	at io.github.gumwoo.defenseloop.response.ResponseWorker.poll(ResponseWorker.java:133) ~[control-plane.jar:0.0.1-SNAPSHOT]
+2026-12-25T08:21:25.688151151Z 	at java.base/jdk.internal.reflect.DirectMethodHandleAccessor.invoke(Unknown Source) ~[na:na]
+2026-12-25T08:21:25.688152240Z 	at java.base/java.lang.reflect.Method.invoke(Unknown Source) ~[na:na]
+2026-12-25T08:21:25.688153180Z 	at org.springframework.scheduling.support.ScheduledMethodRunnable.runInternal(ScheduledMethodRunnable.java:117) ~[spring-context-7.1.1.jar:7.1.1]
+2026-12-25T08:21:25.688154273Z 	at org.springframework.scheduling.support.ScheduledMethodRunnable.lambda$run$1(ScheduledMethodRunnable.java:111) ~[spring-context-7.1.1.jar:7.1.1]
+2026-12-25T08:21:25.688155395Z 	at io.micrometer.observation.Observation.observe(Observation.java:570) ~[micrometer-observation-1.18.1.jar:1.18.1]
+2026-12-25T08:21:25.688156395Z 	at org.springframework.scheduling.support.ScheduledMethodRunnable.run(ScheduledMethodRunnable.java:111) ~[spring-context-7.1.1.jar:7.1.1]
+2026-12-25T08:21:25.688157363Z 	at org.springframework.scheduling.config.Task$OutcomeTrackingRunnable.run(Task.java:77) ~[spring-context-7.1.1.jar:7.1.1]
+2026-12-25T08:21:25.688158520Z 	at org.springframework.scheduling.support.DelegatingErrorHandlingRunnable.run(DelegatingErrorHandlingRunnable.java:43) ~[spring-context-7.1.1.jar:7.1.1]
+2026-12-25T08:21:25.688159519Z 	at java.base/java.util.concurrent.Executors$RunnableAdapter.call(Unknown Source) ~[na:na]
+2026-12-25T08:21:25.688160437Z 	at java.base/java.util.concurrent.FutureTask.runAndReset(Unknown Source) ~[na:na]
+2026-12-25T08:21:25.688162003Z 	at java.base/java.util.concurrent.ScheduledThreadPoolExecutor$ScheduledFutureTask.run(Unknown Source) ~[na:na]
+2026-12-25T08:21:25.688162901Z 	at java.base/java.util.concurrent.ThreadPoolExecutor.runWorker(Unknown Source) ~[na:na]
+2026-12-25T08:21:25.688163848Z 	at java.base/java.util.concurrent.ThreadPoolExecutor$Worker.run(Unknown Source) ~[na:na]
+2026-12-25T08:21:25.688165535Z 	at java.base/java.lang.Thread.run(Unknown Source) ~[na:na]
+2026-12-25T08:21:25.688168137Z Caused by: java.net.http.HttpTimeoutException: Request cancelled
+2026-12-25T08:21:25.688169262Z 	at org.springframework.http.client.JdkClientHttpRequest$TimeoutHandler.handleCancellationException(JdkClientHttpRequest.java:309) ~[spring-web-7.1.1.jar:7.1.1]
+2026-12-25T08:21:25.688192809Z 	at org.springframework.http.client.JdkClientHttpRequest.executeInternal(JdkClientHttpRequest.java:129) ~[spring-web-7.1.1.jar:7.1.1]
+2026-12-25T08:21:25.688200406Z 	at org.springframework.http.client.AbstractStreamingClientHttpRequest.executeInternal(AbstractStreamingClientHttpRequest.java:76) ~[spring-web-7.1.1.jar:7.1.1]
+2026-12-25T08:21:25.688201341Z 	at org.springframework.http.client.AbstractClientHttpRequest.execute(AbstractClientHttpRequest.java:69) ~[spring-web-7.1.1.jar:7.1.1]
+2026-12-25T08:21:25.688202093Z 	at org.springframework.web.client.DefaultRestClient$DefaultRequestBodyUriSpec.exchangeInternal(DefaultRestClient.java:564) ~[spring-web-7.1.1.jar:7.1.1]
+2026-12-25T08:21:25.688211307Z 	... 26 common frames omitted
+2026-12-25T08:21:25.688212153Z 
+2026-12-25T08:21:25.689164792Z 2026-12-25T08:21:25.688Z  WARN 1 --- [control-plane] [l-1:housekeeper] com.zaxxer.hikari.pool.PoolBase          : HikariPool-1 - Failed to validate connection org.postgresql.jdbc.PgConnection@7d0372ab (This connection has been closed.). Possibly consider using a shorter maxLifetime value.
+2026-12-25T08:21:25.689182657Z 2026-12-25T08:21:25.686Z  WARN 1 --- [control-plane] [  job-heartbeat] com.zaxxer.hikari.pool.PoolBase          : HikariPool-1 - Failed to validate connection org.postgresql.jdbc.PgConnection@2b8a96f5 (This connection has been closed.). Possibly consider using a shorter maxLifetime value.
+2026-12-25T08:21:25.689184155Z 2026-12-25T08:21:25.688Z  WARN 1 --- [control-plane] [   scheduling-1] com.zaxxer.hikari.pool.PoolBase          : HikariPool-1 - Failed to validate connection org.postgresql.jdbc.PgConnection@193f4cd8 (This connection has been closed.). Possibly consider using a shorter maxLifetime value.
+2026-12-25T08:21:25.689516075Z 2026-12-25T08:21:25.689Z  WARN 1 --- [control-plane] [  job-heartbeat] com.zaxxer.hikari.pool.PoolBase          : HikariPool-1 - Failed to validate connection org.postgresql.jdbc.PgConnection@2e67691b (This connection has been closed.). Possibly consider using a shorter maxLifetime value.
+2026-12-25T08:21:25.689758640Z 2026-12-25T08:21:25.689Z  WARN 1 --- [control-plane] [   scheduling-1] com.zaxxer.hikari.pool.PoolBase          : HikariPool-1 - Failed to validate connection org.postgresql.jdbc.PgConnection@4fbfa271 (This connection has been closed.). Possibly consider using a shorter maxLifetime value.
+2026-12-25T08:21:25.689989500Z 2026-12-25T08:21:25.689Z  WARN 1 --- [control-plane] [l-1:housekeeper] com.zaxxer.hikari.pool.PoolBase          : HikariPool-1 - Failed to validate connection org.postgresql.jdbc.PgConnection@4cfb63d0 (This connection has been closed.). Possibly consider using a shorter maxLifetime value.
+2026-12-25T08:30:23.786834370Z 2026-12-25T08:30:23.784Z  WARN 1 --- [control-plane] [l-1:housekeeper] com.zaxxer.hikari.pool.HikariPool        : HikariPool-1 - Thread starvation or clock leap detected (housekeeper delta=58s141ms756µs486ns).
+2026-12-25T08:30:23.790856579Z 2026-12-25T08:30:23.788Z  WARN 1 --- [control-plane] [   scheduling-1] i.g.g.d.response.ResponseWorker          : WAF 정책을 바꾼 결과를 모른다. lease가 지나면 다음 시도가 지금 정책과 대조한다. 사건 d803cab9-15f2-4351-9bd0-9b8d01431001
+2026-12-25T08:30:23.791789421Z 
+2026-12-25T08:30:23.791799878Z org.springframework.web.client.ResourceAccessException: I/O error on PATCH request for "https://kubernetes.default.svc/api/v1/namespaces/lab/configmaps/coraza-policy": null
+2026-12-25T08:30:23.791802257Z 	at org.springframework.web.client.DefaultRestClient$DefaultRequestBodyUriSpec.createResourceAccessException(DefaultRestClient.java:729) ~[spring-web-7.1.1.jar:7.1.1]
+2026-12-25T08:30:23.791804585Z 	at org.springframework.web.client.DefaultRestClient$DefaultRequestBodyUriSpec.exchangeInternal(DefaultRestClient.java:574) ~[spring-web-7.1.1.jar:7.1.1]
+2026-12-25T08:30:23.791806164Z 	at org.springframework.web.client.DefaultRestClient$DefaultRequestBodyUriSpec.exchange(DefaultRestClient.java:522) ~[spring-web-7.1.1.jar:7.1.1]
+2026-12-25T08:30:23.791808391Z 	at org.springframework.web.client.RestClient$RequestHeadersSpec.exchange(RestClient.java:748) ~[spring-web-7.1.1.jar:7.1.1]
+2026-12-25T08:30:23.791810096Z 	at org.springframework.web.client.DefaultRestClient$DefaultResponseSpec.executeAndExtract(DefaultRestClient.java:875) ~[spring-web-7.1.1.jar:7.1.1]
+2026-12-25T08:30:23.791812155Z 	at org.springframework.web.client.DefaultRestClient$DefaultResponseSpec.body(DefaultRestClient.java:784) ~[spring-web-7.1.1.jar:7.1.1]
+2026-12-25T08:30:23.791828735Z 	at io.github.gumwoo.defenseloop.execution.CorazaAdapter.write(CorazaAdapter.java:134) ~[control-plane.jar:0.0.1-SNAPSHOT]
+2026-12-25T08:30:23.791830093Z 	at io.github.gumwoo.defenseloop.execution.CorazaAdapter.lambda$apply$1(CorazaAdapter.java:90) ~[control-plane.jar:0.0.1-SNAPSHOT]
+2026-12-25T08:30:23.791831628Z 	at java.base/java.util.Optional.orElseGet(Unknown Source) ~[na:na]
+2026-12-25T08:30:23.791832753Z 	at io.github.gumwoo.defenseloop.execution.CorazaAdapter.apply(CorazaAdapter.java:90) ~[control-plane.jar:0.0.1-SNAPSHOT]
+2026-12-25T08:30:23.791833652Z 	at io.github.gumwoo.defenseloop.response.WafTarget$RuleChange.apply(WafTarget.java:131) ~[control-plane.jar:0.0.1-SNAPSHOT]
+2026-12-25T08:30:23.791834875Z 	at io.github.gumwoo.defenseloop.response.ResponseWorker.changePolicy(ResponseWorker.java:314) ~[control-plane.jar:0.0.1-SNAPSHOT]
+2026-12-25T08:30:23.791835941Z 	at io.github.gumwoo.defenseloop.response.ResponseWorker.runNext(ResponseWorker.java:150) ~[control-plane.jar:0.0.1-SNAPSHOT]
+2026-12-25T08:30:23.791836940Z 	at io.github.gumwoo.defenseloop.response.ResponseWorker.poll(ResponseWorker.java:133) ~[control-plane.jar:0.0.1-SNAPSHOT]
+2026-12-25T08:30:23.791838562Z 	at java.base/jdk.internal.reflect.DirectMethodHandleAccessor.invoke(Unknown Source) ~[na:na]
+2026-12-25T08:30:23.791839465Z 	at java.base/java.lang.reflect.Method.invoke(Unknown Source) ~[na:na]
+2026-12-25T08:30:23.791840424Z 	at org.springframework.scheduling.support.ScheduledMethodRunnable.runInternal(ScheduledMethodRunnable.java:117) ~[spring-context-7.1.1.jar:7.1.1]
+2026-12-25T08:30:23.791841657Z 	at org.springframework.scheduling.support.ScheduledMethodRunnable.lambda$run$1(ScheduledMethodRunnable.java:111) ~[spring-context-7.1.1.jar:7.1.1]
+2026-12-25T08:30:23.791843031Z 	at io.micrometer.observation.Observation.observe(Observation.java:570) ~[micrometer-observation-1.18.1.jar:1.18.1]
+2026-12-25T08:30:23.791844089Z 	at org.springframework.scheduling.support.ScheduledMethodRunnable.run(ScheduledMethodRunnable.java:111) ~[spring-context-7.1.1.jar:7.1.1]
+2026-12-25T08:30:23.791845146Z 	at org.springframework.scheduling.config.Task$OutcomeTrackingRunnable.run(Task.java:77) ~[spring-context-7.1.1.jar:7.1.1]
+2026-12-25T08:30:23.791845969Z 	at org.springframework.scheduling.support.DelegatingErrorHandlingRunnable.run(DelegatingErrorHandlingRunnable.java:43) ~[spring-context-7.1.1.jar:7.1.1]
+2026-12-25T08:30:23.791846876Z 	at java.base/java.util.concurrent.Executors$RunnableAdapter.call(Unknown Source) ~[na:na]
+2026-12-25T08:30:23.791847909Z 	at java.base/java.util.concurrent.FutureTask.runAndReset(Unknown Source) ~[na:na]
+2026-12-25T08:30:23.791849182Z 	at java.base/java.util.concurrent.ScheduledThreadPoolExecutor$ScheduledFutureTask.run(Unknown Source) ~[na:na]
+2026-12-25T08:30:23.791850086Z 	at java.base/java.util.concurrent.ThreadPoolExecutor.runWorker(Unknown Source) ~[na:na]
+2026-12-25T08:30:23.791851159Z 	at java.base/java.util.concurrent.ThreadPoolExecutor$Worker.run(Unknown Source) ~[na:na]
+2026-12-25T08:30:23.791852566Z 	at java.base/java.lang.Thread.run(Unknown Source) ~[na:na]
+2026-12-25T08:30:23.791853906Z Caused by: java.net.http.HttpTimeoutException
+2026-12-25T08:30:23.791854783Z 	at org.springframework.http.client.JdkClientHttpRequest$TimeoutHandler.handleCancellationException(JdkClientHttpRequest.java:309) ~[spring-web-7.1.1.jar:7.1.1]
+2026-12-25T08:30:23.791877268Z 	at org.springframework.http.client.JdkClientHttpRequest.executeInternal(JdkClientHttpRequest.java:149) ~[spring-web-7.1.1.jar:7.1.1]
+2026-12-25T08:30:23.791878703Z 	at org.springframework.http.client.AbstractStreamingClientHttpRequest.executeInternal(AbstractStreamingClientHttpRequest.java:76) ~[spring-web-7.1.1.jar:7.1.1]
+2026-12-25T08:30:23.791879762Z 	at org.springframework.http.client.AbstractClientHttpRequest.execute(AbstractClientHttpRequest.java:69) ~[spring-web-7.1.1.jar:7.1.1]
+2026-12-25T08:30:23.791884066Z 	at org.springframework.web.client.DefaultRestClient$DefaultRequestBodyUriSpec.exchangeInternal(DefaultRestClient.java:564) ~[spring-web-7.1.1.jar:7.1.1]
+2026-12-25T08:30:23.791885921Z 	... 26 common frames omitted
+2026-12-25T08:30:23.791886892Z 

@@ -1,0 +1,25 @@
+2026-12-25T07:39:24.726264073Z 2026-12-25 07:39:24.726 UTC [61] FATAL:  the database system is starting up
+2026-12-25T08:10:57.124524198Z 2026-12-25 08:10:57.124 UTC [449] LOG:  unexpected EOF on client connection with an open transaction
+2026-12-25T08:11:52.213209244Z 2026-12-25 08:11:52.213 UTC [646] LOG:  unexpected EOF on client connection with an open transaction
+2026-12-25T08:13:10.383474728Z 2026-12-25 08:13:10.383 UTC [3193] LOG:  unexpected EOF on client connection with an open transaction
+2026-12-25T08:17:41.300067898Z 2026-12-25 08:17:41.299 UTC [3172] FATAL:  terminating connection due to administrator command
+2026-12-25T08:17:41.300098253Z 2026-12-25 08:17:41.299 UTC [3171] FATAL:  terminating connection due to administrator command
+2026-12-25T08:17:41.300103286Z 2026-12-25 08:17:41.299 UTC [3177] FATAL:  terminating connection due to administrator command
+2026-12-25T08:17:41.300105067Z 2026-12-25 08:17:41.299 UTC [3175] FATAL:  terminating connection due to administrator command
+2026-12-25T08:17:41.300106654Z 2026-12-25 08:17:41.299 UTC [3174] FATAL:  terminating connection due to administrator command
+2026-12-25T08:17:41.300119057Z 2026-12-25 08:17:41.299 UTC [3169] FATAL:  terminating connection due to administrator command
+2026-12-25T08:17:41.300120079Z 2026-12-25 08:17:41.299 UTC [3173] FATAL:  terminating connection due to administrator command
+2026-12-25T08:17:41.300121351Z 2026-12-25 08:17:41.299 UTC [3176] FATAL:  terminating connection due to administrator command
+2026-12-25T08:17:41.300122277Z 2026-12-25 08:17:41.299 UTC [3178] FATAL:  terminating connection due to administrator command
+2026-12-25T08:17:41.300123271Z 2026-12-25 08:17:41.299 UTC [3170] FATAL:  terminating connection due to administrator command
+2026-12-25T08:20:25.150248196Z 2026-12-25 08:20:25.149 UTC [3335] FATAL:  terminating connection due to administrator command
+2026-12-25T08:20:25.150278005Z 2026-12-25 08:20:25.149 UTC [3343] FATAL:  terminating connection due to administrator command
+2026-12-25T08:20:25.150281083Z 2026-12-25 08:20:25.149 UTC [3346] FATAL:  terminating connection due to administrator command
+2026-12-25T08:20:25.150283324Z 2026-12-25 08:20:25.150 UTC [3351] FATAL:  terminating connection due to administrator command
+2026-12-25T08:20:25.150285477Z 2026-12-25 08:20:25.150 UTC [3348] FATAL:  terminating connection due to administrator command
+2026-12-25T08:20:25.150287479Z 2026-12-25 08:20:25.150 UTC [3344] FATAL:  terminating connection due to administrator command
+2026-12-25T08:20:25.152232928Z 2026-12-25 08:20:25.151 UTC [3349] FATAL:  terminating connection due to administrator command
+2026-12-25T08:20:25.152435781Z 2026-12-25 08:20:25.151 UTC [3347] FATAL:  terminating connection due to administrator command
+2026-12-25T08:20:25.152469885Z 2026-12-25 08:20:25.151 UTC [3350] FATAL:  terminating connection due to administrator command
+2026-12-25T08:20:25.152479798Z 2026-12-25 08:20:25.151 UTC [3345] FATAL:  terminating connection due to administrator command
+2026-12-25T08:33:07.344390230Z 2026-12-25 08:33:07.343 UTC [5033] FATAL:  terminating connection due to idle-in-transaction timeout
