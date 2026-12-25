@@ -39,10 +39,11 @@ class RoleConfiguration {
     private static final String DETECTION = "defenseloop.detection.enabled";
     private static final String EXECUTION = "defenseloop.execution";
     private static final String WAF_LOGS = "defenseloop.waflog";
+    private static final String CONNECTIVITY = "defenseloop.connectivity";
 
-    /** 역할을 가르는 설정. EXECUTION, WAF_LOGS, ACCOUNTS는 묶음이고 토큰이나 비밀번호 해시가 들어 있어서, 아래에 값이 하나라도 있으면 있는 것으로 본다. */
+    /** 역할을 가르는 설정. EXECUTION, WAF_LOGS, ACCOUNTS, CONNECTIVITY는 묶음이라 아래에 값이 하나라도 있으면 있는 것으로 본다. 앞의 셋에는 토큰이나 비밀번호 해시가 들어 있다. */
     private static final Set<String> SETTINGS =
-            Set.of(AGENT, RULES, ACCOUNTS, COLLECTOR, DETECTION, EXECUTION, WAF_LOGS);
+            Set.of(AGENT, RULES, ACCOUNTS, COLLECTOR, DETECTION, EXECUTION, WAF_LOGS, CONNECTIVITY);
 
     /**
      * @param required 없으면 할 일이 없어지는 설정
@@ -50,14 +51,15 @@ class RoleConfiguration {
      */
     private record Role(Set<String> required, Set<String> optional) {}
 
-    /** 어댑터를 켜는 설정. 토큰만 있고 이것이 없으면 어댑터가 생기지 않아, 실행기가 아무 작업도 가져가지 않은 채 떠 있게 된다. */
+    /** 묶음을 켜는 설정. 토큰만 있고 이것이 없으면 어댑터가 생기지 않아, 실행기가 아무 작업도 가져가지 않은 채 떠 있게 된다. */
     private static final Map<String, List<String>> ADAPTERS = Map.of(
             EXECUTION, List.of(EXECUTION + ".coraza.asset-id", EXECUTION + ".aws-waf.asset-id"),
-            WAF_LOGS, List.of(WAF_LOGS + ".coraza.asset-id", WAF_LOGS + ".aws-waf.asset-id"));
+            WAF_LOGS, List.of(WAF_LOGS + ".coraza.asset-id", WAF_LOGS + ".aws-waf.asset-id"),
+            CONNECTIVITY, List.of(CONNECTIVITY + ".asset-id"));
 
     private static final Map<String, Role> ROLES = Map.of(
             "control-plane", new Role(Set.of(), Set.of(AGENT, RULES, ACCOUNTS)),
-            "log-collector", new Role(Set.of(DETECTION, WAF_LOGS), Set.of()),
+            "log-collector", new Role(Set.of(DETECTION, WAF_LOGS), Set.of(CONNECTIVITY)),
             "vulnerability-collector", new Role(Set.of(COLLECTOR), Set.of()),
             "waf-executor", new Role(Set.of(EXECUTION, WAF_LOGS), Set.of()));
 
@@ -107,7 +109,12 @@ class RoleConfiguration {
         Role role = ROLES.get(name);
         Assert.state(role != null, () -> ROLE + " must be one of " + new TreeSet<>(ROLES.keySet()) + ": " + name);
         for (String setting : new TreeSet<>(SETTINGS)) {
-            if (role.required().contains(setting)) {
+            boolean needed = role.required().contains(setting)
+                    // 켜는 설정을 빠뜨리면 시험하지 않는 채로 조용히 뜬다.
+                    || role.optional().contains(setting)
+                            && ADAPTERS.containsKey(setting)
+                            && isSet(environment, setting);
+            if (needed) {
                 List<String> anyOf = ADAPTERS.getOrDefault(setting, List.of(setting));
                 Assert.state(
                         anyOf.stream().anyMatch(it -> isOn(environment, it)),

@@ -1,6 +1,7 @@
 package io.github.gumwoo.defenseloop;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.awaitility.Awaitility.await;
 
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpsServer;
@@ -48,6 +49,7 @@ class RoleFlowTest {
 
     private static final String WAF = "asset-coraza-crs";
     private static final String APP = "asset-juice-shop";
+    private static final String SHOP = "asset-shop";
     private static final String CONFIG_MAP = "/api/v1/namespaces/lab/configmaps/coraza-policy";
     private static final String PODS = "/api/v1/namespaces/lab/pods";
 
@@ -61,6 +63,7 @@ class RoleFlowTest {
     private volatile boolean normalRequestHitsTheRule = true;
     private RoleDatabase database;
     private JdbcClient owner;
+    private FakeProbes probes;
     private ConfigMapApi configMap;
     private SimulatedWaf waf;
     private HttpsServer kubernetes;
@@ -71,6 +74,8 @@ class RoleFlowTest {
         owner = database.owner();
         LocalSamples.asset(owner, WAF, "WAF_WEB_ACL", "waf", "LOCAL");
         LocalSamples.asset(owner, APP, "WEB_APP", "app", "LOCAL");
+        LocalSamples.asset(owner, SHOP, "K8S_NAMESPACE", "shop", "LOCAL");
+        probes = new FakeProbes();
         configMap = new ConfigMapApi(this::changePolicy);
         waf = SimulatedWaf.reading(() -> policy, this::rulesOf);
         KeyStore certificate = SelfSignedServer.certificate(dir, "kubernetes");
@@ -108,7 +113,11 @@ class RoleFlowTest {
                         "defenseloop.detection.waf-asset-id", WAF,
                         "defenseloop.detection.app-asset-id", APP,
                         "defenseloop.detection.interval", "100ms",
-                        "defenseloop.detection.gathering", "0s"));
+                        "defenseloop.detection.gathering", "0s",
+                        "defenseloop.connectivity.asset-id", SHOP,
+                        "defenseloop.detection.network.interval", "100ms",
+                        "defenseloop.detection.network.confirm-after", "0s"),
+                probes.settings());
         Map<String, String> execution = Map.of(
                 "defenseloop.execution.coraza.asset-id", WAF,
                 "defenseloop.execution.coraza.kubernetes-url", api,
@@ -141,6 +150,9 @@ class RoleFlowTest {
         }
         if (configMap != null) {
             configMap.close();
+        }
+        if (probes != null) {
+            probes.close();
         }
         threads.shutdownNow();
         if (database != null) {
@@ -184,6 +196,45 @@ class RoleFlowTest {
                         .query(String.class)
                         .list())
                 .containsExactly("SUCCEEDED");
+    }
+
+    /** 허용되지 않은 내부 통신은 찾아서 사람에게 넘기는 데까지다. 사람이 닫은 뒤에도 열려 있으면 다시 사건이 된다. */
+    @Test
+    void openConnectionIsFoundAndHandedToAPerson() throws Exception {
+        ConsoleLogin operator = new ConsoleLogin(console());
+        assertThat(operator.login("operator", ConsoleLogin.PASSWORD)).isEqualTo(204);
+        await().atMost(Duration.ofSeconds(60))
+                .until(() -> owner.sql("SELECT count(*) FROM connectivity_run")
+                                .query(Integer.class)
+                                .single()
+                        > 0);
+        assertThat(networkIncidents()).isEmpty();
+
+        probes.answer("web", "ledger:5432", FakeProbes.OPEN);
+        await().atMost(Duration.ofSeconds(60)).until(() -> networkIncidents().equals(List.of("MANUAL_REQUIRED")));
+
+        UUID incident = owner.sql("SELECT incident_id FROM network_incident")
+                .query(UUID.class)
+                .single();
+        assertThat(read(operator, "incidents/" + incident))
+                .contains(
+                        "허용되지 않은 내부 통신: web → ledger:5432",
+                        "NETWORK_POLICY_VIOLATION",
+                        "web -> ledger:5432",
+                        "-web-to-ledger",
+                        "허용되지 않은 내부 통신이 열려 있음");
+
+        assertThat(decide(operator, "incidents/" + incident + "/close")).isEqualTo(204);
+        await().atMost(Duration.ofSeconds(60))
+                .until(() -> networkIncidents().equals(List.of("RESOLVED", "MANUAL_REQUIRED")));
+        assertThat(policies).isEmpty();
+    }
+
+    private List<String> networkIncidents() {
+        return owner.sql("""
+                        SELECT i.state FROM incident i JOIN network_incident n ON n.incident_id = i.id
+                        ORDER BY i.created_at
+                        """).query(String.class).list();
     }
 
     /** 콘솔이 쓰는 나머지. 목록, 상세, 실시간 이벤트, 반려, 사람이 닫기. */

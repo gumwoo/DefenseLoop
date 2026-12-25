@@ -28,6 +28,8 @@ class RoleConfigurationTest {
     private static final String DETECTION = "defenseloop.detection.enabled=true";
     private static final String EXECUTION = "defenseloop.execution.coraza.asset-id=asset-coraza-crs";
     private static final String WAF_LOGS = "defenseloop.waflog.coraza.asset-id=asset-coraza-crs";
+    private static final String CONNECTIVITY = "defenseloop.connectivity.asset-id=asset-shop";
+    private static final String PROBE = "defenseloop.connectivity.probes.web=http://web.shop:9090";
 
     private static final Map<String, List<String>> ALLOWED = Map.of(
             "control-plane", List.of(AGENT, RULES, ACCOUNT),
@@ -52,6 +54,7 @@ class RoleConfigurationTest {
                 Arguments.of("control-plane", "defenseloop.waflog", WAF_LOGS),
                 Arguments.of("control-plane", "defenseloop.detection.enabled", DETECTION),
                 Arguments.of("control-plane", "defenseloop.collector.enabled", COLLECTOR),
+                Arguments.of("control-plane", "defenseloop.connectivity", CONNECTIVITY),
                 Arguments.of("log-collector", "defenseloop.execution", EXECUTION),
                 Arguments.of("log-collector", "defenseloop.analysis.agent.url", AGENT),
                 Arguments.of("log-collector", "defenseloop.analysis.rules.enabled", RULES),
@@ -63,11 +66,13 @@ class RoleConfigurationTest {
                 Arguments.of("vulnerability-collector", "defenseloop.analysis.agent.url", AGENT),
                 Arguments.of("vulnerability-collector", "defenseloop.analysis.rules.enabled", RULES),
                 Arguments.of("vulnerability-collector", "defenseloop.auth.accounts", ACCOUNT),
+                Arguments.of("vulnerability-collector", "defenseloop.connectivity", CONNECTIVITY),
                 Arguments.of("waf-executor", "defenseloop.detection.enabled", DETECTION),
                 Arguments.of("waf-executor", "defenseloop.analysis.agent.url", AGENT),
                 Arguments.of("waf-executor", "defenseloop.analysis.rules.enabled", RULES),
                 Arguments.of("waf-executor", "defenseloop.auth.accounts", ACCOUNT),
-                Arguments.of("waf-executor", "defenseloop.collector.enabled", COLLECTOR));
+                Arguments.of("waf-executor", "defenseloop.collector.enabled", COLLECTOR),
+                Arguments.of("waf-executor", "defenseloop.connectivity", PROBE));
     }
 
     @ParameterizedTest(name = "{0}: {1}")
@@ -115,6 +120,17 @@ class RoleConfigurationTest {
                                 "defenseloop.execution.aws-waf.asset-id=asset-aws-waf",
                                 "defenseloop.waflog.aws-waf.asset-id=asset-aws-waf"))
                 .run(app -> assertThat(app).hasNotFailed());
+    }
+
+    /** 통신 시험은 없어도 되지만, 프로브만 적고 켜는 값을 빠뜨리면 시험하지 않는 채로 조용히 뜬다. */
+    @Test
+    void logCollectorMayTestConnectionsButNotHalfConfigured() {
+        with("log-collector", List.of(DETECTION, WAF_LOGS, CONNECTIVITY, PROBE))
+                .run(app -> assertThat(app).hasNotFailed());
+        with("log-collector", List.of(DETECTION, WAF_LOGS, PROBE))
+                .run(app -> assertThat(app)
+                        .getFailure()
+                        .hasMessage("log-collector needs defenseloop.connectivity.asset-id"));
     }
 
     /** 목록으로 잘못 적으면 값이 있어 보여도 어댑터는 생기지 않는다. */

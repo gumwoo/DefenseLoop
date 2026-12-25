@@ -58,8 +58,8 @@ final class RuleAnalysis {
     private record ReadRequest(String evidenceId, Reading reading, String matchedRule, String wafDecision) {}
 
     private static final String BLOCK_RULES = "waf-rule-block-v1";
-    private static final String MANUAL_REQUIRED = "MANUAL_REQUIRED";
-    private static final String UNKNOWN = "unknown";
+    static final String MANUAL_REQUIRED = "MANUAL_REQUIRED";
+    static final String UNKNOWN = "unknown";
     private static final JsonMapper JSON = JsonMapper.builder().build();
 
     private RuleAnalysis() {}
@@ -69,6 +69,9 @@ final class RuleAnalysis {
      * @param evidence 사건에 붙은 근거. 하나 이상이다
      */
     static Answer of(UUID incidentId, String attackedAssetId, List<IncidentEvidence.Item> evidence) {
+        if (evidence.stream().allMatch(item -> item.source().equals(NetworkRuleAnalysis.SOURCE))) {
+            return NetworkRuleAnalysis.of(incidentId, attackedAssetId, evidence);
+        }
         List<ReadRequest> requests = evidence.stream().map(RuleAnalysis::read).toList();
         Reading decisive = requests.stream()
                 .map(ReadRequest::reading)
@@ -171,7 +174,7 @@ final class RuleAnalysis {
         return findings;
     }
 
-    private static Finding finding(String field, String value, List<String> evidenceIds) {
+    static Finding finding(String field, String value, List<String> evidenceIds) {
         Finding finding = new Finding();
         finding.setField(field);
         finding.setValue(value);
