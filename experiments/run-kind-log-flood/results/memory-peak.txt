@@ -1,0 +1,2 @@
+app memory.peak 327032832
+postgres memory.peak 486793216

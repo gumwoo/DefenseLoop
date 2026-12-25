@@ -1,0 +1,134 @@
+# 로그 수집기와 가짜 로그 서버를 한 Pod에 띄운다. 두 컨테이너가 127.0.0.1을 함께 써서 앱의 시험 주소 조건을 그대로 지킨다.
+# app 컨테이너의 이미지, 점검, 자원은 deploy/overlays/local/roles/log-collector.yaml과 같다. SERVER_ARGS는 run.sh가 바꾼다.
+apiVersion: v1
+kind: Pod
+metadata:
+  name: log-collector
+  namespace: flood-test
+  labels:
+    app: log-collector
+spec:
+  automountServiceAccountToken: false
+  enableServiceLinks: false
+  securityContext:
+    runAsNonRoot: true
+    runAsUser: 10001
+    runAsGroup: 10001
+    fsGroup: 10001
+    seccompProfile:
+      type: RuntimeDefault
+  initContainers:
+    - name: migrate
+      image: defenseloop/control-plane:local
+      imagePullPolicy: Never
+      command: ["java", "-cp", "control-plane.jar", "io.github.gumwoo.defenseloop.MigrateDatabase"]
+      env:
+        - name: DB_URL
+          value: jdbc:postgresql://postgres:5432/defenseloop_flood
+        - name: DB_USERNAME
+          value: defenseloop
+        - name: DB_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: flood-db
+              key: owner
+      securityContext:
+        allowPrivilegeEscalation: false
+        readOnlyRootFilesystem: true
+        capabilities:
+          drop: ["ALL"]
+      resources:
+        limits:
+          memory: 512Mi
+      volumeMounts:
+        - name: tmp
+          mountPath: /tmp
+  containers:
+    - name: app
+      image: defenseloop/control-plane:local
+      imagePullPolicy: Never
+      env:
+        - name: SPRING_PROFILES_ACTIVE
+          value: log-collector,flood
+        - name: FLOOD_DB_URL
+          value: jdbc:postgresql://postgres:5432/defenseloop_flood
+        - name: DB_USERNAME
+          value: defenseloop_log_collector
+        - name: DB_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: flood-db
+              key: collector
+      ports:
+        - name: http
+          containerPort: 8080
+      startupProbe:
+        httpGet:
+          path: /actuator/health
+          port: http
+        periodSeconds: 5
+        failureThreshold: 48
+      readinessProbe:
+        httpGet:
+          path: /actuator/health/readiness
+          port: http
+        periodSeconds: 5
+      livenessProbe:
+        httpGet:
+          path: /actuator/health/liveness
+          port: http
+        periodSeconds: 10
+      securityContext:
+        allowPrivilegeEscalation: false
+        readOnlyRootFilesystem: true
+        capabilities:
+          drop: ["ALL"]
+      resources:
+        requests:
+          cpu: 100m
+          memory: 320Mi
+        limits:
+          memory: 512Mi
+      volumeMounts:
+        - name: tmp
+          mountPath: /tmp
+    # 서버와 측정 도구는 표준 라이브러리와 psycopg만 쓴다. 둘 다 에이전트 이미지에 있다.
+    - name: log-server
+      image: defenseloop/agent:local
+      imagePullPolicy: Never
+      command: ["python", "/flood/log_server.py", "/records/run", SERVER_ARGS]
+      env:
+        - name: PYTHONDONTWRITEBYTECODE
+          value: "1"
+        - name: DB_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: flood-db
+              key: collector
+        - name: DATABASE_URL # measure.py가 읽는다. 이 계정은 두 테이블을 읽을 수 있다.
+          value: postgresql://defenseloop_log_collector:$(DB_PASSWORD)@postgres:5432/defenseloop_flood
+      securityContext:
+        allowPrivilegeEscalation: false
+        readOnlyRootFilesystem: true
+        capabilities:
+          drop: ["ALL"]
+      resources:
+        requests:
+          cpu: 100m
+          memory: 64Mi
+        limits:
+          memory: 1Gi
+      volumeMounts:
+        - name: tools
+          mountPath: /flood
+          readOnly: true
+        - name: records
+          mountPath: /records
+  volumes:
+    - name: tmp
+      emptyDir: {}
+    - name: records
+      emptyDir: {}
+    - name: tools
+      configMap:
+        name: flood-tools

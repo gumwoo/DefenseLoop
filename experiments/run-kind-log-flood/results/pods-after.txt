@@ -1,0 +1,9 @@
+app restarts 0 lastState {}
+log-server restarts 0 lastState {}
+postgres restarts 0 lastState {}
+low 0
+high 0
+max 0
+oom 0
+oom_kill 0
+oom_group_kill 0

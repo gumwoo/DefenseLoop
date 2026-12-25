@@ -47,4 +47,4 @@
 - 폭주가 20분 넘게 이어지면 다시 읽는 구간이 다 차서 지연이 더 길어진다. 초당 200건이면 한 번 읽는 데 약 124초가 걸릴 것으로 예측한다(계산). 재지는 않았다.
 - 수집기는 밀린 동안 한도의 절반을 쉬지 않고 쓴다. 재검증이 함께 읽으면 한도에 닿기 쉽다. 함께 읽는 경우는 재지 않았다.
 - 한 번씩 잰 값이다. 첫 로그를 읽은 때가 전은 폭주 시작 12초 뒤, 후는 16초 뒤로 조금 달랐다. 빈 메모리도 후가 적었다. 시작할 때 전은 2,400MB <!-- src: ../../experiments/run-log-flood-local/results-compare.json :: after.freeMemoryMB.atStart -->, 후는 1,849MB <!-- src: ../../experiments/run-log-flood-local/results-compare.json :: keepReading.freeMemoryMB.atStart -->다.
-- 유실 0건은 이 PC에서 앱 하나로 잰 결과다. kind와 EKS에서는 재지 않았다.
+- 유실 0건은 이 PC에서 앱 하나로 잰 결과다. kind에서 고친 뒤의 코드로 한 번 쟀을 때도 [유실이 없었다](../../experiments/run-kind-log-flood/README.md). EKS에서는 재지 않았다.

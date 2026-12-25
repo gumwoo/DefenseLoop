@@ -67,7 +67,8 @@ spec:
             readOnlyRootFilesystem: true
             capabilities:
               drop: ["ALL"]
-          # kind에서 사건 셋을 처리하는 동안 잰 최대는 276MiB다(experiments/run-local-roles). 로그가 몰릴 때는 재지 않았다.
+          # kind에서 사건 셋을 처리하는 동안 잰 최대는 276MiB다(experiments/run-local-roles). Coraza 로그가 몰릴 때는 재지 않았다.
+          # 가짜 CloudWatch 로그를 초당 200건씩 10분 읽을 때는 312MiB였다(experiments/run-kind-log-flood).
           resources:
             requests:
               cpu: 100m

@@ -1,0 +1,47 @@
+ action | count | grouped | with_incident 
+--------+-------+---------+---------------
+ ALLOW  | 96116 |   96116 |         36091
+ BLOCK  | 23884 |   23884 |         23884
+(2 rows)
+
+ count  |  keys  | client_ips 
+--------+--------+------------
+ 120000 | 120000 |     120000
+(1 row)
+
+      state      | request_count | attached_count |                                title                                
+-----------------+---------------+----------------+---------------------------------------------------------------------
+ MANUAL_REQUIRED |         36091 |             20 | WAF를 통과한 요청: POST /rest/user/login 규칙 SQLi_BODY
+ MANUAL_REQUIRED |         23884 |             20 | WAF가 막은 요청: GET /rest/products/search 규칙 SQLi_QUERYARGUMENTS
+(2 rows)
+
+        db_account         |       action        | from_state |    to_state     | count 
+---------------------------+---------------------+------------+-----------------+-------
+ defenseloop_log_collector | INCIDENT_TRANSITION | DETECTED   | MANUAL_REQUIRED |     2
+(1 row)
+
+ jobs 
+------
+    0
+(1 row)
+
+ waf_event_size 
+----------------
+ 86 MB
+(1 row)
+
+ fsync 
+-------
+ on
+(1 row)
+
+ synchronous_commit 
+--------------------
+ on
+(1 row)
+
+                                                           version                                                            
+------------------------------------------------------------------------------------------------------------------------------
+ PostgreSQL 17.11 (Debian 17.11-1.pgdg12+2) on x86_64-pc-linux-gnu, compiled by gcc (Debian 12.2.0-14+deb12u1) 12.2.0, 64-bit
+(1 row)
+

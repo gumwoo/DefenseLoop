@@ -1,0 +1,16 @@
+defenseloop          agent-765cb4c7bd-kdmdz                              0
+defenseloop          control-plane-7b9d6d468d-rpkdn                      0
+defenseloop          log-collector-7b8df77694-r79k5                      0
+defenseloop          postgres-0                                          1
+defenseloop          waf-executor-cfcb6599d-sqv54                        0
+kube-system          coredns-559f6c778d-7jmmj                            1
+kube-system          coredns-559f6c778d-bxcd6                            1
+kube-system          etcd-defenseloop-control-plane                      0
+kube-system          kindnet-ngq69                                       1
+kube-system          kube-apiserver-defenseloop-control-plane            0
+kube-system          kube-controller-manager-defenseloop-control-plane   4
+kube-system          kube-proxy-hsspv                                    1
+kube-system          kube-scheduler-defenseloop-control-plane            5
+lab                  coraza-5d94f64454-kprc8                             1
+lab                  juice-shop-6c4f65dbb4-9pqwl                         0
+local-path-storage   local-path-provisioner-75f7fc7dc5-x9k69             2
