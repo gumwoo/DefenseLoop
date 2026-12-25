@@ -4,6 +4,7 @@ import {
   type Csrf,
   type HistoryEntry,
   type IncidentDetail,
+  type NetworkChange,
   type ResponsePlan,
   type Role,
   type RuleChange,
@@ -15,6 +16,8 @@ import { RiskLabel } from "./RiskLabel";
 import { StateLabel } from "./StateBadge";
 import { formatDateTime, formatTime } from "@/format";
 import {
+  ALL_PODS,
+  type ResponseWords,
   actionLabel,
   actorLabel,
   analyzerLabel,
@@ -24,12 +27,14 @@ import {
   incidentTypeLabel,
   ruleChangeLabel,
   ruleKindLabel,
+  sourceChanges,
   stateLabel,
   templateLabel,
   uncertaintyLabel,
   reasonLabel,
   hiddenViolations,
   violationsIn,
+  wordsFor,
 } from "@/labels";
 
 type Props = {
@@ -42,6 +47,7 @@ type Props = {
 
 export function IncidentDetailView({ detail, role, csrf, onDecided, onSessionEnded }: Props) {
   const plan = detail.plan;
+  const words = wordsFor(detail.target?.kind);
   const targetChanged = plan !== undefined && (plan.targetAssetId ?? null) !== (detail.target?.id ?? null);
 
   return (
@@ -84,16 +90,12 @@ export function IncidentDetailView({ detail, role, csrf, onDecided, onSessionEnd
       <PlanSection plan={plan} />
 
       {plan?.change && <ChangeSection change={plan.change} />}
+      {plan?.networkChange && <NetworkChangeSection change={plan.networkChange} />}
 
       {detail.state === "VALIDATED" && plan && (
         <section className="section section-decide" aria-labelledby="decide-title">
           <h2 id="decide-title">결정</h2>
-          {plannedAgain(detail.history) && (
-            <p className="notice">
-              그 사이 WAF 정책이나 정상 요청 기준이 바뀌어, 승인한 대응안을 적용하지 않고 규칙을 다시 정했습니다. 다시
-              승인해야 적용됩니다.
-            </p>
-          )}
+          {plannedAgain(detail.history) && <p className="notice">{words.plannedAgain}</p>}
           {targetChanged && <p className="notice notice-error">검증 이후 대상 자산이 바뀌어 반려만 할 수 있습니다.</p>}
           {role === "SECURITY_OPERATOR" ? (
             <DecisionForm
@@ -112,7 +114,7 @@ export function IncidentDetailView({ detail, role, csrf, onDecided, onSessionEnd
                 404: "대응안이 새로 바뀌었습니다. 새 대응안을 확인하세요.",
                 409: "이미 결정됐거나 지금은 결정할 수 없는 대응안입니다. 최신 상태를 다시 불러왔습니다.",
               }}
-              placeholder="예: 근거 로그와 대상 규칙 세트를 확인함"
+              placeholder={words.approvalExample}
               onDecided={onDecided}
               onSessionEnded={onSessionEnded}
             />
@@ -144,7 +146,7 @@ export function IncidentDetailView({ detail, role, csrf, onDecided, onSessionEnd
                 404: "사건을 찾을 수 없습니다.",
                 409: "이미 해결됐거나 상태가 바뀐 사건입니다. 최신 상태를 다시 불러왔습니다.",
               }}
-              placeholder="예: 요청 로그를 확인하고 차단 규칙을 직접 추가함"
+              placeholder={words.closingExample}
               onDecided={onDecided}
               onSessionEnded={onSessionEnded}
             />
@@ -167,11 +169,14 @@ export function IncidentDetailView({ detail, role, csrf, onDecided, onSessionEnd
                 </span>
                 <span className="what">
                   <span>
-                    <strong>{describe(entry)}</strong> <span className="who">· {actorLabel(entry.actor)}</span>
+                    <strong>{describe(entry, words)}</strong> <span className="who">· {actorLabel(entry.actor)}</span>
                   </span>
                   {(decision || entry.reason) && (
                     <span className="muted">
-                      {[decision && actionLabel(decision), entry.reason && reasonLabel(entry.actor, entry.reason)]
+                      {[
+                        decision && actionLabel(decision, words),
+                        entry.reason && reasonLabel(entry.actor, entry.reason),
+                      ]
                         .filter(Boolean)
                         .join(": ")}
                     </span>
@@ -213,11 +218,11 @@ function timelineOf(history: HistoryEntry[]): TimelineItem[] {
   return items;
 }
 
-function describe(entry: HistoryEntry): string {
+function describe(entry: HistoryEntry, words: ResponseWords): string {
   if (entry.fromState && entry.toState) {
     return `${stateLabel[entry.fromState]} → ${stateLabel[entry.toState]}`;
   }
-  return actionLabel(entry.action);
+  return actionLabel(entry.action, words);
 }
 
 /** 지금 대응안이 승인한 것을 적용하지 않고 다시 정한 것인지. 이유를 알리지 않으면 승인이 먹지 않은 것처럼 보인다. */
@@ -290,6 +295,49 @@ function ChangeSection({ change }: { change: RuleChange }) {
                 <td className="mono">{id}</td>
                 <td>{ruleKindLabel(id)}</td>
                 <td>{result}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  );
+}
+
+/** 승인하면 네트워크 정책에서 바뀌는 것. */
+function NetworkChangeSection({ change }: { change: NetworkChange }) {
+  return (
+    <section className="section" aria-labelledby="network-change-title">
+      <h2 id="network-change-title">
+        네트워크 정책에서 바꿀 출발지 <span className="heading-note">허용 목록으로 계산</span>
+      </h2>
+      <dl className="facts">
+        <div>
+          <dt>정책</dt>
+          <dd className="mono">{change.policy}</dd>
+        </div>
+        <div>
+          <dt>목적지</dt>
+          <dd className="mono">{change.destination}</dd>
+        </div>
+        <div>
+          <dt>포트</dt>
+          <dd className="num">TCP {change.port}</dd>
+        </div>
+      </dl>
+      <div className="table-scroll">
+        <table className="findings sources">
+          <thead>
+            <tr>
+              <th scope="col">출발지</th>
+              <th scope="col">변경</th>
+            </tr>
+          </thead>
+          <tbody>
+            {sourceChanges(change).map(({ source, result, changes }) => (
+              <tr key={source}>
+                {source === ALL_PODS ? <td>네임스페이스의 모든 Pod</td> : <td className="mono">{source}</td>}
+                <td>{changes ? <strong>{result}</strong> : <span className="muted">{result}</span>}</td>
               </tr>
             ))}
           </tbody>

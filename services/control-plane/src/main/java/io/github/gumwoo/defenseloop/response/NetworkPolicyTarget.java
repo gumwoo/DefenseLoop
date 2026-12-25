@@ -102,7 +102,7 @@ class NetworkPolicyTarget implements ResponseTarget {
                 .flatMap(connectivity::allowedTo)
                 .filter(it -> !it.sources().isEmpty());
         if (allowed.isEmpty()) {
-            return new Planned.Nothing("사건의 목적지로 오는 통신 가운데 매트릭스가 허용한 것이 없어 바꿀 내용을 정하지 못함");
+            return new Planned.Nothing("사건의 목적지로 오는 통신 가운데 허용 목록에 있는 것이 없어 바꿀 내용을 정하지 못함");
         }
         IngressChange change = new IngressChange(
                 destination.get(), allowed.get().port(), allowed.get().sources());
@@ -171,7 +171,9 @@ class NetworkPolicyTarget implements ResponseTarget {
 
         @Override
         public Optional<String> outdated() {
-            return connectivity.matrixSha256().equals(planned.matrixSha256()) ? Optional.empty() : Optional.of("매트릭스가");
+            return connectivity.matrixSha256().equals(planned.matrixSha256())
+                    ? Optional.empty()
+                    : Optional.of("허용 목록이");
         }
 
         @Override
@@ -194,10 +196,10 @@ class NetworkPolicyTarget implements ResponseTarget {
             return adapter.rollback(applied, before);
         }
 
-        /** 되돌리면 위반이 다시 열린다. 끝난 일이 아니다. */
+        /** 되돌리는 것은 필수 통신이 끊겼을 때뿐이다. 되돌린 정책은 고치기 전처럼 느슨하다. 되돌린 뒤에는 시험하지 않으므로 열렸다고 단정하지 않는다. */
         @Override
-        public boolean needsPersonAfterRollback(Progress progress) {
-            return true;
+        public Optional<String> unfinishedAfterRollback(Progress progress) {
+            return Optional.of("필수 통신이 끊긴 원인 확인 필요. 허용되지 않은 통신이 열려 있을 수 있음");
         }
 
         /** 이 목적지의 필수 통신이 전에 열려 있었는지 모르면, 바꾼 뒤 끊겨도 알 수 없다. */
@@ -257,7 +259,7 @@ class NetworkPolicyTarget implements ResponseTarget {
                 return new Step.HandOver("재검증하는 동안 다른 쪽이 네트워크 정책을 바꿈");
             }
             if (!baseline.matrixSha256().equals(retest.matrixSha256())) {
-                return new Step.HandOver("기준을 잰 뒤 매트릭스가 바뀌어 전후를 견줄 수 없음" + KEPT);
+                return new Step.HandOver("기준을 잰 뒤 허용 목록이 바뀌어 전후를 견줄 수 없음" + KEPT);
             }
             Verdict verdict = NetworkReverification.judge(change.destination(), baseline, retest);
             return switch (verdict.decision()) {

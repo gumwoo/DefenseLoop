@@ -546,8 +546,9 @@ class ResponseWorker {
         switch (result) {
             case ChangeResult.Applied restored ->
                 finishWrite(job, Write.ROLLBACK, change, restored.current(), restoredId -> {
-                    if (change.needsPersonAfterRollback(progress)) {
-                        move(job, ROLLING_BACK, MANUAL_REQUIRED, "변경 전 정책으로 되돌림. 원인 확인 필요");
+                    Optional<String> unfinished = change.unfinishedAfterRollback(progress);
+                    if (unfinished.isPresent()) {
+                        move(job, ROLLING_BACK, MANUAL_REQUIRED, "변경 전 정책으로 되돌림. " + unfinished.get());
                     } else {
                         move(job, ROLLING_BACK, ROLLED_BACK, "변경 전 정책으로 되돌림");
                     }

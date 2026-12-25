@@ -194,6 +194,14 @@ export interface components {
             target?: components["schemas"]["AssetRef"];
             title: string;
         };
+        NetworkChange: {
+            destination: string;
+            policy: string;
+            /** Format: int32 */
+            port: number;
+            sourcesAfter: string[];
+            sourcesBefore: string[];
+        };
         ResponsePlan: {
             analysis?: components["schemas"]["AnalysisResult"];
             /** @enum {string} */
@@ -201,6 +209,7 @@ export interface components {
             change?: components["schemas"]["RuleChange"];
             /** Format: uuid */
             id: string;
+            networkChange?: components["schemas"]["NetworkChange"];
             raw: string;
             /** Format: date-time */
             receivedAt: string;

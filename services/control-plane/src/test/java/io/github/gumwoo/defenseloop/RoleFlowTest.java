@@ -245,7 +245,10 @@ class RoleFlowTest {
                         "web -> ledger:5432",
                         "-web-to-ledger",
                         "network-policy-restore-v1",
-                        "ledger-ingress에 출발지 orders만 남기기로 함");
+                        "ledger-ingress에 출발지 orders만 남기기로 함",
+                        """
+                        "networkChange":{"policy":"ledger-ingress","destination":"ledger","port":5432,\
+                        "sourcesBefore":["*"],"sourcesAfter":["orders"]}""");
         approve(operator, latestNetworkIncident("analysis_result_id"));
         awaitNetworkIncidents("RESOLVED");
         assertThat(networkPolicies.writes()).isEqualTo(1);
@@ -262,7 +265,9 @@ class RoleFlowTest {
         assertThat(networkPolicies.writes()).isEqualTo(3);
         assertThat(networkPolicies.ingress("ledger-ingress")).hasToString(OPEN_TO_ALL);
         assertThat(read(operator, "incidents/" + latestNetworkIncident("id")))
-                .contains("열려 있던 필수 통신이 막힘(orders-to-ledger)", "변경 전 정책으로 되돌림. 원인 확인 필요");
+                .contains(
+                        "열려 있던 필수 통신이 막힘(orders-to-ledger)",
+                        "변경 전 정책으로 되돌림. 필수 통신이 끊긴 원인 확인 필요. 허용되지 않은 통신이 열려 있을 수 있음");
 
         // WAF의 작업과 섞이지 않는다. 규칙 분석은 작업 큐를 쓰지 않는다.
         assertThat(policies).isEmpty();

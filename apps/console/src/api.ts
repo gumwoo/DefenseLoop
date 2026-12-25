@@ -15,6 +15,7 @@ export type HistoryEntry = Schemas["HistoryEntry"];
 export type ResponsePlan = Schemas["ResponsePlan"];
 export type AnalysisResult = Schemas["AnalysisResult"];
 export type RuleChange = Schemas["RuleChange"];
+export type NetworkChange = Schemas["NetworkChange"];
 export type AssetRef = Schemas["AssetRef"];
 
 /** 200·204가 아닌 응답. 401이면 로그인이 끝났다. */
