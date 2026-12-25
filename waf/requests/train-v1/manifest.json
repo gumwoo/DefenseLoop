@@ -1,0 +1,66 @@
+{
+  "version": "train-v1",
+  "generator_sha256": {
+    "train_v1.py": "26e57b60e8e1f04b47306f326a89f12b4eb15dee938d8c41446eaf76d2bf7b00",
+    "train_v1_values.py": "5ad1198a07c75bc4f33bbb108d8e5fca7bad770c6745f4a1f9f8a20915688f26",
+    "eval_v1.py": "477b7a91e76c5459229d511c68a5f2837a804bcbc4b35a2109c5bdf0e1534d2a",
+    "eval_v1_values.py": "a1494a059625c150f1254b8ac3e3a634dccb7c0f1b39c88380c5cf8a41c03ec9",
+    "generate.py": "f46733b63cbdf867d6144941ca49ab720f2f72adf99ca48a822283a555599b7a"
+  },
+  "target_app": "bkimminich/juice-shop:v20.5.0@sha256:c9fee339f833aafdcd7da115c9b99409f2766de5e2882f0267838efafbfedd09",
+  "label_rule": "값을 쓸 때 정한다. 기준은 waf/requests/README.md",
+  "sources": [
+    {
+      "name": "DefenseLoop 직접 작성(Claude가 쓰고 사람이 확인)",
+      "license": "저장소 라이선스를 따른다"
+    }
+  ],
+  "total": 159,
+  "requests": {
+    "attack": 68,
+    "benign": 91
+  },
+  "categories": {
+    "attack nosqli": 10,
+    "attack sqli": 20,
+    "attack traversal": 14,
+    "attack xss": 24,
+    "benign db-name": 4,
+    "benign db-name+dom-name": 1,
+    "benign db-name+event-word": 1,
+    "benign db-name+js-object": 1,
+    "benign dom-name": 3,
+    "benign event-word": 5,
+    "benign event-word+java-name": 1,
+    "benign event-word+js-object": 1,
+    "benign header-line": 3,
+    "benign http-word": 5,
+    "benign java-name": 2,
+    "benign js-object": 6,
+    "benign js-word": 1,
+    "benign js-word+db-name": 2,
+    "benign js-word+dom-name": 1,
+    "benign js-word+event-word": 2,
+    "benign js-word+js-object": 1,
+    "benign js-word+unix-file": 1,
+    "benign php-word": 8,
+    "benign php-word+db-name": 1,
+    "benign php-word+js-word": 2,
+    "benign php-word+sql-function": 2,
+    "benign plain": 3,
+    "benign sql-sentence": 16,
+    "benign unicode-escape": 4,
+    "benign unix-file": 1,
+    "benign unix-file+db-name": 3,
+    "benign unix-file+dom-name": 1,
+    "benign unix-file+event-word": 1,
+    "benign unix-file+js-object": 2,
+    "benign unix-file+php-word": 3,
+    "benign url-ip": 2,
+    "benign url-tail": 1
+  },
+  "index": {
+    "file": "requests.jsonl",
+    "sha256": "59c54172bc10fc5b8023c7e2ddc2013c5ee26a0e5155af8bdd8ad8587c96047b"
+  }
+}

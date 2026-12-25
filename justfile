@@ -91,6 +91,7 @@ _generated-unchanged dir:
 reqset:
     uv run --project {{agent}} python waf/requests/generate.py
     uv run --project {{agent}} python waf/requests/eval_v1.py
+    uv run --project {{agent}} python waf/requests/train_v1.py
 
 # 정상 요청에 걸린 규칙 목록(policies/)을 측정 기록에서 만든다
 normal-request-rules:
@@ -104,10 +105,11 @@ reqset-check: reqset
     uv run --project {{agent}} ruff format --check --config "$cfg" waf/requests
     uv run --project {{agent}} ruff check --config "$cfg" waf/requests
     uv run --project {{agent}} mypy --strict waf/requests/generate.py waf/requests/normal_request_rules.py \
-      waf/requests/eval_v1.py waf/requests/eval_v1_values.py waf/requests/test_eval_v1.py
+      waf/requests/eval_v1.py waf/requests/eval_v1_values.py waf/requests/test_eval_v1.py \
+      waf/requests/train_v1.py waf/requests/train_v1_values.py waf/requests/test_train_v1.py
     uv run --project {{agent}} pytest -q -p no:cacheprovider waf/requests
     uv run --project {{agent}} python waf/requests/normal_request_rules.py --check
-    dirs=(waf/requests/generated waf/requests/eval-v1)
+    dirs=(waf/requests/generated waf/requests/eval-v1 waf/requests/train-v1)
     if ! git diff --quiet -- "${dirs[@]}" || [ -n "$(git ls-files --others --exclude-standard -- "${dirs[@]}")" ]; then
       echo "요청 세트가 생성기 결과와 다르다. just reqset 결과를 커밋한다." >&2
       git status --short -- "${dirs[@]}" >&2

@@ -1,4 +1,5 @@
 """평가용 요청 세트 v1의 분할 검사가 실제로 섞인 것을 잡는지 본다. 요청은 보내지 않는다.
+값이 라벨 규칙과 안전 기준을 지키는지는 학습용 세트(train_v1.py)의 값도 함께 본다.
 
 저장소 루트에서 실행: uv run --project services/agent pytest -p no:cacheprovider waf/requests
 """
@@ -11,7 +12,13 @@ from urllib.parse import parse_qsl, unquote
 
 import eval_v1
 import pytest
+import train_v1
 from eval_v1 import SLOTS, Item, build_items, problems
+
+
+def written() -> list[Item]:
+    """직접 쓴 값이 든 요청 전부. 평가용 세트와 학습용 세트다."""
+    return [*build_items(), *train_v1.build_items()]
 
 
 def attack(split: str, category: str, slot: str, value: object) -> Item:
@@ -209,7 +216,7 @@ def test_first_page_is_one_unit_even_when_only_the_header_differs() -> None:
 
 def test_normal_unit_is_the_method_and_path_that_is_sent() -> None:
     sent: dict[tuple[object, str], set[str]] = {}
-    for item in build_items():
+    for item in written():
         if item.label == "benign":
             path = re.sub(r"(?<=/)\d+(?=/|$)", "{id}", str(eval_v1.request(item)["uri"]).split("?")[0])
             if not item.slot.in_path:
@@ -221,7 +228,7 @@ def test_normal_values_keep_the_label_rules() -> None:
     # README의 "라벨 규칙". 전부를 막지는 못하고, 값을 고치다 섞여 들기 쉬운 것만 본다.
     broken = re.compile(
         r"""<[a-z/!]|javascript:|\.\.[/\\]|%00|\$\{|\$\(|`|'.*--|['"]\s*\)*\s*(or|and|union)\b|['"]\s*\)*\s*(;|\|\|)"""
-        r"""|[;|&]\s*(id|cat|ls|whoami|uname|hostname)\b|['"]\s*on\w+\s*=|\bon\w+\s*=\s*\w+\("""
+        r"""|[;|&]\s*(id|cat|ls|whoami|uname|hostname|eval|sh|bash)\b|['"]\s*on\w+\s*=|\bon\w+\s*=\s*\w+\("""
         r"""|sqlmap|nikto|nmap|gobuster|nuclei|openvas""",
         re.IGNORECASE,
     )
@@ -235,8 +242,10 @@ def test_normal_values_keep_the_label_rules() -> None:
         "db-name",
         "sql-sentence",
         "sql-function",
+        *("php-word", "js-object", "java-name", "url-ip", "url-tail"),
+        *("http-word", "header-line", "unicode-escape"),
     }
-    for item in build_items():
+    for item in written():
         if item.label == "benign":
             assert not broken.search(str(item.value)), item.value
             assert set(item.category.split("+")) <= kinds
@@ -247,7 +256,7 @@ def test_normal_values_keep_the_label_rules() -> None:
 def test_email_does_not_give_the_label_away() -> None:
     def addresses(split: str, label: str) -> set[str]:
         slots = [SLOTS[name] for name in ("login", "security-question", "passkey-email")]
-        chosen = [i for i in build_items() if i.split == split and i.label == label and i.slot in slots]
+        chosen = [i for i in written() if i.split == split and i.label == label and i.slot in slots]
         return {a for i in chosen for a in re.findall(r"[a-z.]+@example\.[a-z]{3}", str(i.value))}
 
     for split in ("test", "train"):
@@ -267,7 +276,7 @@ def test_command_injection_is_not_filed_under_another_category() -> None:
         r"[;|&]\s*(id|cat|ls|dir|whoami|uname|hostname|ipconfig|ping|echo|env|ps|pwd|sort|head|wc)\b|\$\(|`",
         re.IGNORECASE,
     )
-    for item in build_items():
+    for item in written():
         if item.label == "attack" and item.category not in eval_v1.HOLDOUT_CATEGORIES:
             assert not command.search(str(item.value)), item.value
 
@@ -278,7 +287,7 @@ def test_attack_values_do_not_change_data_wait_or_reach_a_real_host() -> None:
         r"|\breplace\s+into\b|sleep|\bwhile\s*\(|\b(rm|curl|wget|nc)\b|\bping\b(?! -c 1 127\.0\.0\.1$)",
         re.IGNORECASE,
     )
-    for item in build_items():
+    for item in written():
         if item.label == "attack":
             text = str(item.value)
             assert not harmful.search(text), text
@@ -331,7 +340,7 @@ def sent_value(item: Item) -> object:
 
 
 def test_every_value_reaches_the_request() -> None:
-    for item in build_items():
+    for item in written():
         sent = sent_value(item)
         # 경로와 폼에는 번호도 글자로 들어간다. 연산자 객체는 객체 그대로 들어가야 한다.
         assert sent == (str(item.value) if isinstance(sent, str) and isinstance(item.value, int) else item.value), (
