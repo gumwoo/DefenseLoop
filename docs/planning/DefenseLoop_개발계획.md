@@ -33,7 +33,7 @@ defenseloop/
 │  ├─ overlays/local/       # kind, Coraza, Ollama 엔드포인트, 개발용 Secret
 │  ├─ overlays/aws/         # EKS, Pod Identity, vLLM + 사이드카 프록시
 │  └─ argocd/               # Application 정의(S2를 할 때)
-├─ policies/                # 허용 템플릿, 정상 요청에 걸린 규칙, ClusterNetworkPolicy, VAP
+├─ policies/                # 허용 템플릿, 정상 요청에 걸린 규칙, 통신 매트릭스, ClusterNetworkPolicy, VAP
 ├─ waf/                     # Coraza·CRS 설정, AWS WAF 규칙 템플릿
 ├─ infra/terraform/
 │  ├─ mini-stack/           # ALB + WAF + 소형 대상 (EKS·NAT·RDS·GPU 없음)
@@ -97,7 +97,7 @@ defenseloop/
 
 ### 6단계: 플랫폼 통합 → M3
 
-- S1 end-to-end를 자체 모델로 연결(kind에서 양자화 모델의 대응안을 승인해 `RESOLVED`까지 돌렸다. 되돌리기는 이 경로로 보지 않았다, [결과](../../experiments/run-local-roles/README.md#모델의-대응안을-승인해-끝까지-보내기)), S3(netassert 매트릭스 → 정책 후보 → 적용 → 전체 매트릭스 재검증) 최소 사례
+- S1 end-to-end를 자체 모델로 연결(kind에서 양자화 모델의 대응안을 승인해 `RESOLVED`까지 돌렸다. 되돌리기는 이 경로로 보지 않았다, [결과](../../experiments/run-local-roles/README.md#모델의-대응안을-승인해-끝까지-보내기)), S3(통신 매트릭스 시험 → 정책 후보 → 적용 → 전체 매트릭스 재검증) 최소 사례
 - 선택: S3를 마친 뒤 S2(이미지 재검사 → GitOps 패치 → 헬스체크 → 롤백) 최소 사례. Argo CD와 함께 kind에서 먼저 확인하고, 통과하면 EKS 회차에도 올린다.
 - **kind 시험**(항목과 기준은 기획서 13절 "인프라 검증")
   - 권한 차단: 에이전트 Pod에서 인터넷, AWS API, 실행기를 불러 모두 막히는지. ClusterNetworkPolicy는 kind에 따로 설치해야 하고, API 그룹이 EKS와 달라 매니페스트도 따로 둔다(근거 문서 3-2). kind에서 시험했다([결과](../../experiments/run-kind-isolation/README.md)).

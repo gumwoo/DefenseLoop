@@ -175,6 +175,17 @@ flood-check:
     MYPYPATH={{agent}}/tests uv run --project {{agent}} mypy --strict "$dir"
     uv run --project {{agent}} pytest -q -p no:cacheprovider "$dir"
 
+# 통신 시험용 프로브(deploy/base/shop/probe.py) 검사. 컨테이너에서는 표준 라이브러리만으로 돈다
+probe-check:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    cfg={{agent}}/pyproject.toml
+    dir=deploy/base/shop
+    uv run --project {{agent}} ruff format --check --config "$cfg" "$dir"
+    uv run --project {{agent}} ruff check --config "$cfg" "$dir"
+    uv run --project {{agent}} mypy --strict "$dir/probe.py" "$dir/test_probe.py"
+    uv run --project {{agent}} pytest -q -p no:cacheprovider "$dir"
+
 # CRS 규칙 설명(services/agent/knowledge/crs-rules.jsonl)을 로컬 Coraza 이미지의 규칙 파일에서 만든다
 knowledge-crs:
     #!/usr/bin/env bash
@@ -392,4 +403,4 @@ aws-leftover-check:
     uv run --project {{agent}} python scripts/aws-leftover-check.py
 
 # CI 필수 검사와 같은 내용
-check: fmt-check lint test gen-check reqset-check eval-check flood-check tf-check dup
+check: fmt-check lint test gen-check reqset-check eval-check flood-check probe-check tf-check dup

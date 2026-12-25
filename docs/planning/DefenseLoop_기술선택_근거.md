@@ -17,7 +17,7 @@
 | Karpenter | 채택(llm-stack.md) | 제외, GPU 노드 2대 이상이면 재검토 | GPU 노드가 0 또는 1대라 MNG 스케줄로 충분(2-1) |
 | Kyverno | 채택(security-opensource.md) | 대안 | 가드레일은 VAP로 충분, 컨트롤러 운영 부담(3-3) |
 | Checkov | 채택(security-opensource.md) | 대안 | IaC 검사는 Trivy로 통합해 도구 수 최소화(6-3) |
-| Policy Assistant | 채택·보조(security-opensource.md) | 대안(선택) | 성숙도 미확인, netassert 실측이 기준(6-4) |
+| Policy Assistant | 채택·보조(security-opensource.md) | 대안(선택) | 성숙도 미확인, 프로브의 실측이 기준(6-4) |
 | ASCP | 채택(platform-infra.md) | 필요해지면 검토 | vLLM Pod에도 IAM 역할을 붙여야 한다. 시크릿이 몇 개뿐이라 Kubernetes Secret으로 충분(2-7) |
 | Argo CD | 채택(platform-infra.md) | S2를 할 때만. kind에서 먼저 | S2가 아니면 계속 배포할 것이 없다(2-5) |
 
@@ -72,7 +72,7 @@
 | 대상 앱 | OWASP Juice Shop | crAPI | DVWA, WebGoat |
 | WAF 시험 | 자체 정상·위험 요청 세트 + WAF 로그(판정). 재검증은 control-plane이 직접 보내고, 손으로 하는 1차 확인은 go-ftw | GoTestWAF(외부 기준선) | CRS 회귀 테스트 그대로 사용 |
 | 스캐너 | ZAP(Automation Framework), Trivy | Grype/Syft, Checkov | Nikto, Docker Scout |
-| NetworkPolicy 검증 | netassert | Policy Assistant | cyclonus |
+| NetworkPolicy 검증 | 전용 프로브(매트릭스는 netassert 형식) | netassert, Policy Assistant | cyclonus |
 | 취약점 데이터 | KEV + EPSS + cvelistV5(CISA-ADP 포함) | NVD 2.0, OSV, GHSA | — |
 | 사건 관리 | 직접 구현(최소 모델) | DefectDojo | TheHive, Shuffle, Tracecat, OpenCTI |
 | 공격 에뮬레이션 도구 | 사용 안 함 | — | Stratus Red Team, Atomic Red Team, Caldera |
@@ -213,7 +213,7 @@
     - DB: 사건을 옮기거나 정책을 쓰기 직전의 트랜잭션은 lease가 그대로일 때만 커밋된다(펜싱). lease를 잃은 앞 실행기는 여기서 멈춘다.
     - WAF: 펜싱을 확인한 뒤 늦게 도착한 쓰기는 DB가 막지 못한다. 적용에서는 그사이 이어받은 쪽이 정책을 썼으면 `LockToken`이 거절하고, 아무도 쓰지 않았으면 늦은 쓰기가 성공한다. 되돌리기는 쓸 때 정책을 새로 읽으므로 대개 해시로 가린다. 이어받은 쪽은 정책을 쓰기 전에 의도 기록의 해시와 지금 정책을 대조한다.
     - 남는 위험: 이미 사람에게 넘기거나 규칙을 다시 정하기로 한 뒤에 늦은 쓰기가 반영될 수 있다. 늦은 되돌리기는 그사이 다른 사건이 똑같은 사양을 적용했으면 그것을 되돌릴 수 있다. 재검증 요청은 두 번 나갈 수 있다. 끊긴 쪽이 사건 행을 잠근 채였으면 PostgreSQL이 끊긴 연결을 알아챌 때까지 이어받지 못한다(시험하지 않았다).
-  - control-plane은 로그인 세션을 메모리에 두어 하나만 띄운다. 로그 수집기도 하나다. 이 둘이 있던 노드가 죽으면 다른 노드로 옮겨질 때까지 콘솔과 사건 생성이 멈춘다. 로그 수집기는 어디까지 읽었는지 DB에 남기므로 다시 뜨면 그 자리부터 읽는다.
+  - control-plane은 로그인 세션을 메모리에 두어 하나만 띄운다. 로그 수집기도 하나다. 이 둘이 있던 노드가 죽으면 다른 노드로 옮겨질 때까지 콘솔과 사건 생성이 멈춘다. 로그 수집기는 어디까지 읽었는지 DB에 남기므로 다시 뜨면 그 자리부터 읽는다. 통신 시험은 멈춘 동안의 것을 되살릴 수 없고, 다시 뜬 뒤의 상태부터 본다.
 - **정책을 누가 관리하는가**: 한 정책을 두 곳에서 고치면 한쪽이 다른 쪽의 변경을 되돌린다.
   - WAF 규칙: 이미 나뉘어 있다. Terraform은 Web ACL을 만들 때만 규칙을 정하고, 그 뒤에는 [`waf.tf`](../../infra/terraform/mini-stack/waf.tf)의 `ignore_changes = [rule]` 때문에 WAF 실행기가 바꾼 규칙을 건드리지 않는다. 변수 `block_content_rules`를 바꾸면 Web ACL을 새로 만든다.
   - NetworkPolicy: ClusterNetworkPolicy와 기본 차단 정책은 초기 구성(Terraform이나 Git)이 관리하고, 대응으로 바꾸는 네임스페이스 정책은 NetworkPolicy 실행기가 관리한다. 실행기가 바꾸는 정책은 Argo CD가 관리하는 Git에 넣지 않는다. 넣고 자동 복구(self-heal)를 켜면 Argo CD가 대응을 Git의 내용으로 되돌릴 수 있다(확인, 2026-12-24, [Argo CD 문서](https://argo-cd.readthedocs.io/en/stable/user-guide/auto_sync/)).
@@ -260,7 +260,8 @@
 
 ### 3-2. NetworkPolicy 엔진: Amazon VPC CNI + ClusterNetworkPolicy
 
-- **이유**: 추가 컴포넌트가 없다. 관리자 정책(Admin tier)으로 "필수 통신은 Admin Accept, 금지 통신은 Admin Deny, 나머지만 executor가 만드는 네임스페이스 정책"이라는 3계층을 만들 수 있다. 네임스페이스 정책은 Admin의 Deny/Accept를 뒤집지 못한다(확인). "executor도 열 수 없는 경계"를 네트워크 수준에서 보여 준다.
+- **이유**: 추가 컴포넌트가 없다. 관리자 정책(Admin tier)으로 "꼭 지킬 통신은 Admin Accept, 꼭 막을 통신은 Admin Deny, 나머지만 executor가 만드는 네임스페이스 정책"이라는 3계층을 만들 수 있다. 네임스페이스 정책은 Admin의 Deny/Accept를 뒤집지 못한다(확인). "executor도 열 수 없는 경계"를 네트워크 수준에서 보여 준다.
+  - S3에서 고칠 통신은 Admin 정책으로 고정하지 않는다(2026-12-25). 고정하면 위반도, 되돌릴 일도 생기지 않는다(기획서 6절 S3).
 - **선택하지 않은 대안**
   - Cilium(VPC CNI chaining): L7 정책과 Hubble 가시성이 매력이지만 chaining 모드에서는 L7 정책과 IPsec이 제한된다(확인, Cilium 문서).
   - Calico: VPC CNI의 정책 기능과 충돌한다고 문서에 적혀 있다. 둘 중 하나만 써야 한다.
@@ -474,12 +475,14 @@
 - **제외**: Nikto(DB 라이선스 조건), Docker Scout(상용, 무료는 저장소 3개).
 - **안전 조건**: Trivy는 digest 고정·서명 검증 후 사용하고 DB는 내부 미러를 둔다(2-6의 사고 근거).
 
-### 6-4. NetworkPolicy 검증: netassert
+### 6-4. NetworkPolicy 검증: 전용 프로브
 
-- **이유**: 출발지·목적지·포트·기대 결과를 YAML 매트릭스로 쓰고 실제 연결을 시험해 결과를 남긴다. S3의 적용 전후 비교 증거로 맞다.
-- **비교 대안**: Policy Assistant로 클러스터 없이 정책상 기대값을 계산하고, netassert 실측과 다르면 드리프트로 판정한다(성숙도 미확인, 선택).
+- **결정(2026-12-25 변경)**: 서비스마다 띄운 프로브가 실제로 연결해 보고, 앱이 열림·막힘·모름을 정한다([ADR-013](../adr/ADR-013-own-connectivity-probe.md)). 매트릭스 파일은 netassert 형식(출발지·목적지·포트·기대 결과)으로 두고, 사람이 netassert를 한 번 돌려 두 결과를 견준다.
+- **이유**: 결과로 사건을 만들고 되돌릴지도 정하므로, 정책이 막은 것과 목적지가 죽은 것을 가려야 한다. 1분마다 시험하는 역할에 Kubernetes 권한을 주지 않아도 된다.
+- **선택하지 않은 대안**: netassert로 판정하는 것. 연결 거절과 시간 초과를 같은 종료 코드(1)로 내고, Pod에 임시 컨테이너를 넣는 권한이 필요하다(확인, 2026-12-25, [v2.1.8 소스](https://github.com/controlplaneio/netassert)). Cyclonus와 netchecks도 거절과 시간 초과를 모두 막힘으로 센다(확인, ADR-013의 표).
+- **비교 대안**: Policy Assistant로 클러스터 없이 정책상 기대값을 계산하고, 프로브의 실측과 다르면 드리프트로 판정한다(성숙도 미확인, 선택).
 - **제외**: cyclonus는 개발이 Policy Assistant 쪽으로 옮겨갔다.
-- **주의**: netassert가 주입하는 임시 컨테이너가 Pod 스펙에 남으므로 시험 전용 프로브 Deployment를 쓴다.
+- **주의**: netassert가 주입하는 임시 컨테이너가 Pod 스펙에 남으므로, 견줘 볼 때도 실제 앱이 아니라 프로브 Deployment에 돌린다.
 
 ### 6-5. 취약점 데이터: KEV + EPSS + cvelistV5(CISA-ADP)
 

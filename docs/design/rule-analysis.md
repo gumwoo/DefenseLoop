@@ -2,11 +2,13 @@
 
 분석을 기다리는 사건(`TRIAGED`)을 AI 없이 정해 둔 규칙으로 분석한다. 모델과 같은 계약([`analysis-result.schema.json`](../../contracts/analysis-result.schema.json))으로 답하고, 그 뒤의 검증·승인·적용은 모델의 답과 똑같이 거친다([분석 결과 수신과 승인](approval-flow.md)).
 
-- 쓰는 곳은 둘이다. 개발계획의 M1("AI 없이 규칙만으로 S1 루프가 로컬에서 끝까지 돈다")과, 4단계 실험에서 모델과 견줄 기준(A2 고정 규칙)이다.
+- 이 규칙을 둔 이유는 둘이다. 개발계획의 M1("AI 없이 규칙만으로 S1 루프가 로컬에서 끝까지 돈다")과, 4단계 실험에서 모델과 견줄 기준(A2 고정 규칙)이다.
 - 구현은 `analysis` 모듈이다. [`RuleAnalysis`](../../services/control-plane/src/main/java/io/github/gumwoo/defenseloop/analysis/RuleAnalysis.java)가 판단하고, [`RuleAnalysisWorker`](../../services/control-plane/src/main/java/io/github/gumwoo/defenseloop/analysis/RuleAnalysisWorker.java)가 사건을 찾아 넘긴다. 규칙 ID를 나누는 기준은 [`WafRuleKind`](../../services/control-plane/src/main/java/io/github/gumwoo/defenseloop/evidence/WafRuleKind.java)에 있고 [사건 묶기](waf-incident.md)와 같이 쓴다.
 - 기본으로 꺼져 있다. 환경 변수 `DEFENSELOOP_ANALYSIS_RULES_ENABLED=true`로 켠다. 공격 요청부터 보려면 `DEFENSELOOP_DETECTION_ENABLED=true`도 함께 준다. [역할을 나눠 띄우면](process-roles.md) 이것은 control-plane에, 탐지는 로그 수집기에 켠다.
 
 ## 판단
+
+여기는 WAF 로그로 만든 사건이다. [연결 시험으로 만든 사건](#연결-시험으로-만든-사건)은 아래에 따로 적는다.
 
 사건에 붙은 근거의 WAF 로그에서 동작(`action`), 막은 규칙(`stoppedBy`), 걸린 규칙(`matchedRules`)만 읽는다. 경로, 쿼리, 규칙에 걸린 값은 요청을 보낸 쪽이 쓴 값이라 읽지도, 답에 옮기지도 않는다.
 
@@ -28,6 +30,21 @@
 - 판단 항목(`findings`)은 `matchedRule`과 `wafDecision` 둘이다. 값은 라벨 기준서 5절대로 쓰고, 값이 같은 요청의 근거를 하나로 묶는다. 읽을 수 없는 근거는 둘 다 `unknown`이다. 내용 규칙 하나가 요청을 끝냈으면 관측으로 둔 정책 규칙이 함께 걸렸어도 `content`다(기준서 2-2절). `mixed`는 두 종류가 함께 걸렸는데 내용 규칙이 끝낸 것이 아닐 때다. 점수로 막던 기록과 정책 규칙이 끝낸 요청이 그렇다.
 - 어느 규칙을 차단으로 바꿀지는 정하지 않는다. 템플릿만 고르고, 규칙은 모델이 답했을 때와 같이 [`RulePlanner`](rule-planning.md)가 정한다. 정상 요청에도 걸리는 규칙과 정책 규칙은 거기서 빠진다.
 - 사람에게 넘길 때는 이유를 한 문장으로 감사 로그에 남긴다. 콘솔의 "수동 조치 필요 사유"에 그대로 나온다.
+
+### 연결 시험으로 만든 사건
+
+붙은 근거가 모두 [연결 시험의 결과](network-incident.md)(`CONNECTIVITY`)면 [`NetworkRuleAnalysis`](../../services/control-plane/src/main/java/io/github/gumwoo/defenseloop/analysis/NetworkRuleAnalysis.java)가 답한다. 위반인지는 탐지가 매트릭스로 이미 정했으므로, 근거를 읽어 계약의 형식으로 옮기기만 한다.
+
+| 근거                                      | 사건 유형                  | 대응              | 위험도   | 불확실성 |
+| ----------------------------------------- | -------------------------- | ----------------- | -------- | -------- |
+| 연결 시험의 결과로 읽을 수 없는 것이 있음 | `UNDETERMINED`             | `MANUAL_REQUIRED` | `MEDIUM` | `HIGH`   |
+| 허용하지 않은 통신 가운데 열린 것이 없음  | `UNDETERMINED`             | `MANUAL_REQUIRED` | `MEDIUM` | `HIGH`   |
+| 허용하지 않은 통신이 열려 있음            | `NETWORK_POLICY_VIOLATION` | `MANUAL_REQUIRED` | `HIGH`   | `LOW`    |
+
+- 판단 항목은 `disallowedConnection` 하나고, 값은 `web -> ledger:5432`처럼 쓴다. 열린 통신마다 하나씩 적고 그 시험 결과를 근거로 단다.
+- 유형을 정하고도 사람에게 넘기는 것은 고를 수 있는 대응이 아직 없어서다.
+- 위험도 `HIGH`는 정한 값이다. 어느 통신이 열렸는지에 따라 나누지 않는다.
+- 이 유형은 평가 세트에 없어 A2의 점수에 들어가지 않는다.
 
 ### 라벨 기준서와 다른 점
 
@@ -97,4 +114,4 @@ AWS WAF에서는 요청마다 바꿀 규칙이 나오는지만 테스트로 확�
 - AWS WAF의 로그를 늘 읽어 이 분석까지 잇는 것은 실제 AWS에서 [아직 해 보지 않았다](waf-incident.md#아직-하지-않은-것).
 - 공격이 앱에서 효과를 냈는지, 같은 출발지가 되풀이하는지 보지 않는다. 앞의 것은 로그에 없고, 뒤의 것은 근거에 IP를 넣지 않는다.
 - 역할 없이 띄우면 대응을 적용하고 되돌리는 [워커](response-worker.md)와 스레드 하나(`@Scheduled`)를 나눠 쓴다. DB만 쓰는 계산이라 따로 두지 않았다. 워커가 재검증하는 동안에는 분석이 기다리고, 쌓인 사건이 많으면 워커가 그만큼 기다린다. 얼마나 기다리는지는 재지 않았다.
-- 켜 두면 `TRIAGED` 사건을 모두 가져간다. [분석 에이전트](analysis-agent.md#control-plane과-잇기)와 함께 켤 수 없다. 에이전트를 켜면 이 워커는 끄고, 에이전트가 끝내 답하지 못한 사건만 같은 규칙으로 분석한다.
+- 켜 두면 `TRIAGED` 사건을 모두 가져간다. [분석 에이전트](analysis-agent.md#control-plane과-잇기)와 함께 켤 수 없다. 에이전트를 켜면 이 워커는 끄고, 에이전트가 끝내 답하지 못한 사건과 WAF 로그가 없는 사건만 같은 규칙으로 분석한다.

@@ -1,0 +1,217 @@
+# 실제 앱이 아니다. 셋 다 프로브(probe.py)이고, 포트를 열어 두고 서로 연결해 보기만 한다.
+# 연결해 볼 곳(--target)은 policies/network-matrix.yaml과 같아야 한다. ShopManifestTest가 견준다.
+# 라벨을 둘로 나눈다. Service와 정책이 지키는 대상은 app으로, 정책이 허용하는 출발지는 network-role로 고른다.
+# Service 포트와 컨테이너 포트를 같게 둔다. EKS의 네트워크 정책은 둘이 같아야 한다.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: web
+  labels:
+    app: web
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: web
+  template:
+    metadata:
+      labels:
+        app: web
+        network-role: web
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: probe
+          image: python:3.14.11-slim-trixie@sha256:6d1ef73b35eb9aa9e2e268517bc82e2e8ec7a74dbac397b46c70b020331084d0
+          command: ["python", "-I", "-B", "/probe/probe.py"]
+          args: ["--target=orders:8080", "--target=ledger:5432"]
+          ports:
+            - name: control
+              containerPort: 9090
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: control
+            periodSeconds: 5
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          resources:
+            requests:
+              cpu: 10m
+              memory: 32Mi
+            limits:
+              memory: 64Mi
+          volumeMounts:
+            - name: probe
+              mountPath: /probe
+      volumes:
+        - name: probe
+          configMap:
+            name: probe
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: web
+spec:
+  selector:
+    app: web
+  ports:
+    - name: control
+      port: 9090
+      targetPort: control
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: orders
+  labels:
+    app: orders
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: orders
+  template:
+    metadata:
+      labels:
+        app: orders
+        network-role: orders
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: probe
+          image: python:3.14.11-slim-trixie@sha256:6d1ef73b35eb9aa9e2e268517bc82e2e8ec7a74dbac397b46c70b020331084d0
+          command: ["python", "-I", "-B", "/probe/probe.py"]
+          args: ["--listen=8080", "--target=ledger:5432"]
+          ports:
+            - name: control
+              containerPort: 9090
+            - name: service
+              containerPort: 8080
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: control
+            periodSeconds: 5
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          resources:
+            requests:
+              cpu: 10m
+              memory: 32Mi
+            limits:
+              memory: 64Mi
+          volumeMounts:
+            - name: probe
+              mountPath: /probe
+      volumes:
+        - name: probe
+          configMap:
+            name: probe
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: orders
+spec:
+  selector:
+    app: orders
+  ports:
+    - name: control
+      port: 9090
+      targetPort: control
+    - name: service
+      port: 8080
+      targetPort: service
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: ledger
+  labels:
+    app: ledger
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: ledger
+  template:
+    metadata:
+      labels:
+        app: ledger
+        network-role: ledger
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: probe
+          image: python:3.14.11-slim-trixie@sha256:6d1ef73b35eb9aa9e2e268517bc82e2e8ec7a74dbac397b46c70b020331084d0
+          command: ["python", "-I", "-B", "/probe/probe.py"]
+          args: ["--listen=5432", "--target=orders:8080"]
+          ports:
+            - name: control
+              containerPort: 9090
+            - name: service
+              containerPort: 5432
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: control
+            periodSeconds: 5
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          resources:
+            requests:
+              cpu: 10m
+              memory: 32Mi
+            limits:
+              memory: 64Mi
+          volumeMounts:
+            - name: probe
+              mountPath: /probe
+      volumes:
+        - name: probe
+          configMap:
+            name: probe
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: ledger
+spec:
+  selector:
+    app: ledger
+  ports:
+    - name: control
+      port: 9090
+      targetPort: control
+    - name: service
+      port: 5432
+      targetPort: service

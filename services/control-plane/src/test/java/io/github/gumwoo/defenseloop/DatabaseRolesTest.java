@@ -45,7 +45,7 @@ class DatabaseRolesTest {
         owner.sql("""
                 INSERT INTO evidence (id, source, source_ref, content, content_sha256, collected_at)
                 SELECT 'ev-' || source, source, 'ref', 'x', encode(sha256('x'), 'hex'), now()
-                FROM unnest(ARRAY ['WAF_LOG', 'KNOWLEDGE', 'KEV', 'NVD']) AS source
+                FROM unnest(ARRAY ['WAF_LOG', 'CONNECTIVITY', 'KNOWLEDGE', 'KEV', 'NVD']) AS source
                 """).update();
         owner.sql("INSERT INTO audit_log (actor, action, subject_type, subject_id) VALUES ('a', 'b', 'c', 'd')")
                 .update();
@@ -126,9 +126,12 @@ class DatabaseRolesTest {
                 knowledge_indexer SELECT knowledge_chunk
                 knowledge_indexer UPDATE knowledge_chunk(document_version,embedding,embedding_model,indexed_at,keys,keywords,retired_at)
                 log_collector INSERT audit_log(action,actor,from_state,reason,subject_id,subject_type,to_state)
+                log_collector INSERT connectivity_check
+                log_collector INSERT connectivity_run
                 log_collector INSERT evidence
                 log_collector INSERT incident
                 log_collector INSERT incident_evidence
+                log_collector INSERT network_incident
                 log_collector INSERT waf_event(action,client_ip,http_method,labels,matched_data,matched_rules,occurred_at,path,query,rate_based_rules,source,source_event_id,terminating_group_rule_id,terminating_rule_id,terminating_rule_type,test_id,web_acl_id)
                 log_collector INSERT waf_incident
                 log_collector INSERT waf_log_read
@@ -137,6 +140,7 @@ class DatabaseRolesTest {
                 log_collector SELECT evidence
                 log_collector SELECT flyway_schema_history
                 log_collector SELECT incident
+                log_collector SELECT network_incident
                 log_collector SELECT replay_request(test_id)
                 log_collector SELECT waf_event
                 log_collector SELECT waf_incident
@@ -221,6 +225,8 @@ class DatabaseRolesTest {
             defenseloop_log_collector | INSERT INTO waf_event (id) OVERRIDING SYSTEM VALUE VALUES (1000)
             defenseloop_waf_executor | INSERT INTO waf_event (id) OVERRIDING SYSTEM VALUE VALUES (1000)
             defenseloop_log_collector | INSERT INTO policy_change DEFAULT VALUES
+            defenseloop_log_collector | UPDATE connectivity_check SET result = 'BLOCKED'
+            defenseloop_log_collector | DELETE FROM network_incident
             defenseloop_waf_executor | INSERT INTO incident DEFAULT VALUES
             defenseloop_waf_executor | INSERT INTO evidence DEFAULT VALUES
             defenseloop_waf_executor | UPDATE policy_revision SET spec = '{}'
@@ -247,9 +253,9 @@ class DatabaseRolesTest {
         "defenseloop_agent, KNOWLEDGE",
         "defenseloop_knowledge_indexer, KNOWLEDGE",
         "defenseloop_waf_executor, WAF_LOG",
-        "defenseloop_log_collector, WAF_LOG",
+        "defenseloop_log_collector, 'CONNECTIVITY,WAF_LOG'",
         "defenseloop_vulnerability_collector, 'KEV,NVD'",
-        "defenseloop_control_plane, 'KEV,KNOWLEDGE,NVD,WAF_LOG'"
+        "defenseloop_control_plane, 'CONNECTIVITY,KEV,KNOWLEDGE,NVD,WAF_LOG'"
     })
     void seesOnlyItsKindOfEvidence(String account, String sources) {
         assertThat(database.as(account)
@@ -266,6 +272,10 @@ class DatabaseRolesTest {
         "defenseloop_knowledge_indexer, KNOWLEDGE, ev-waf-1",
         "defenseloop_log_collector, KNOWLEDGE, ev-doc-1",
         "defenseloop_log_collector, WAF_LOG, ev-doc-1",
+        "defenseloop_log_collector, WAF_LOG, ev-net-1",
+        "defenseloop_log_collector, CONNECTIVITY, ev-waf-1",
+        "defenseloop_knowledge_indexer, CONNECTIVITY, ev-net-1",
+        "defenseloop_vulnerability_collector, KEV, ev-net-1",
         "defenseloop_vulnerability_collector, KNOWLEDGE, ev-doc-1",
         "defenseloop_vulnerability_collector, KEV, ev-waf-1",
         "defenseloop_vulnerability_collector, KEV, ev-nvd-1"

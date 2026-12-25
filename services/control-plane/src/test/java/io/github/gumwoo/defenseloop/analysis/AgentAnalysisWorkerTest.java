@@ -163,10 +163,7 @@ class AgentAnalysisWorkerTest extends RoleAccountTest {
     /** 템플릿 목록은 promptVersion에 들어가지 않아, 다른 대상의 템플릿이 섞여도 그 값으로는 알 수 없다. */
     @Test
     void agentIsGivenOnlyTemplatesForTheTarget() {
-        jdbc.sql("""
-                        INSERT INTO asset (id, kind, name, environment)
-                        VALUES (?, 'K8S_NAMESPACE', 'shop', 'LOCAL') ON CONFLICT DO NOTHING
-                        """).param(NAMESPACE).update();
+        namespace();
         UUID namespace = triaged(passed("942100"));
         jdbc.sql("UPDATE incident SET target_asset_id = ? WHERE id = ?")
                 .params(NAMESPACE, namespace)
@@ -186,6 +183,34 @@ class AgentAnalysisWorkerTest extends RoleAccountTest {
                                 unknown.toString(),
                                 List.of("waf-rule-block-v1", "waf-rule-count-v1", "NO_ACTION", "MANUAL_REQUIRED")));
         assertThat(reasonOf(unknown)).contains("TARGET_MISSING");
+    }
+
+    /** 문서 검색을 끈 에이전트는 WAF 로그가 없는 사건도 거절하지 않고 모델에게 묻는다. */
+    @Test
+    void incidentWithoutWafLogsIsNeverSentToTheAgent() {
+        namespace();
+        UUID incident = triaged(null);
+        setState(incident, "DETECTED");
+        jdbc.sql("UPDATE incident SET source_asset_id = ?, target_asset_id = ? WHERE id = ?")
+                .params(NAMESPACE, NAMESPACE, incident)
+                .update();
+        jdbc.sql("""
+                        INSERT INTO evidence (id, source, source_ref, content, content_sha256, collected_at)
+                        VALUES (?, 'CONNECTIVITY', 'test', ?, repeat('0', 64), now())
+                        """).params("ev-net-" + incident, """
+                        {"source": "web", "destination": "ledger", "port": 5432, "allowed": false, "result": "OPEN"}""").update();
+        attach(incident, "ev-net-" + incident);
+        attach(incident, DOCUMENT);
+        transitions.transition(incident, IncidentState.DETECTED, IncidentState.TRIAGED, "system:test", "test");
+
+        worker.poll();
+
+        assertThat(asked).isEmpty();
+        assertThat(callsOf(incident)).isEmpty();
+        assertThat(jobsOf(incident)).containsExactly("SUCCEEDED");
+        assertThat(stateOf(incident)).isEqualTo("MANUAL_REQUIRED");
+        assertThat(analyzerOf(planOf(incident))).isEqualTo("RULES");
+        assertThat(reasonOf(incident)).contains("허용되지 않은 내부 통신이 열려 있음", "WAF 로그가 없는 사건이라 에이전트에게 묻지 않음");
     }
 
     @Test
@@ -552,6 +577,13 @@ class AgentAnalysisWorkerTest extends RoleAccountTest {
     private static String passed(String ruleId) {
         return """
                 {"method": "GET", "path": "/", "action": "ALLOW", "stoppedBy": null, "matchedRules": ["%s"]}""".formatted(ruleId);
+    }
+
+    private void namespace() {
+        jdbc.sql("""
+                        INSERT INTO asset (id, kind, name, environment)
+                        VALUES (?, 'K8S_NAMESPACE', 'shop', 'LOCAL') ON CONFLICT DO NOTHING
+                        """).param(NAMESPACE).update();
     }
 
     /** @param log 근거로 붙일 WAF 로그. null이면 붙이지 않는다 */
