@@ -77,6 +77,7 @@ stateDiagram-v2
 
 ## 전이 규칙
 
+- 표의 사유는 WAF 대응을 기준으로 적었다. [네트워크 정책 대응](network-policy-response.md)은 두 가지가 다르다. 정책이 켜진 것을 확인하지 못해도 그것만으로는 되돌리지 않고, 되돌린 뒤에는 늘 `MANUAL_REQUIRED`로 간다.
 - 전이는 `UPDATE incident SET state = :next … WHERE id = :id AND state = :expected`로만 한다. 바뀐 행이 0이면 다른 작업이 먼저 옮긴 것이므로 그 결과를 따른다.
 - 모든 전이는 같은 트랜잭션에서 `audit_log`에 `from_state`, `to_state`, `actor`, `reason`을 남긴다. `MANUAL_REQUIRED`로 갈 때 직전 상태는 이 `from_state`로 보존된다.
 - 리소스 잠금: 대상 자산 하나에 `APPLYING`·`VERIFYING`·`ROLLING_BACK` 사건은 하나만 있을 수 있다. DB의 부분 유니크 인덱스(`incident_one_change_per_target`)가 막는다. 잠금 구간으로 들어가는 전이(`APPROVED → APPLYING`, `RESOLVED → ROLLING_BACK`)가 이 인덱스에 걸리면 사건은 원래 상태에 머물고 나중에 다시 시도한다.

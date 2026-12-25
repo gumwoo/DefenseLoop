@@ -17,7 +17,7 @@ import java.util.UUID;
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.json.JsonMapper;
 
-/** 연결 시험으로 만든 사건의 분석. 위반인지는 탐지가 이미 정했고, 여기서는 근거를 읽어 계약의 형식으로 옮긴다. 대응은 아직 고르지 않는다. */
+/** 연결 시험으로 만든 사건의 분석. 위반인지는 탐지가 이미 정했고, 여기서는 근거를 읽어 계약의 형식으로 옮긴다. 정책을 어떻게 고칠지는 실행기가 정한다. */
 final class NetworkRuleAnalysis {
 
     /** 근거(CONNECTIVITY)의 내용에서 쓰는 값. 쓰는 쪽은 detection의 NetworkIncidents다. */
@@ -30,6 +30,7 @@ final class NetworkRuleAnalysis {
 
     static final String SOURCE = "CONNECTIVITY";
 
+    private static final String RESTORE_POLICY = "network-policy-restore-v1";
     private static final String FIELD = "disallowedConnection";
     private static final JsonMapper JSON = JsonMapper.builder().build();
 
@@ -58,10 +59,11 @@ final class NetworkRuleAnalysis {
                     incidentId, attackedAssetId, finding(FIELD, "none", all), "근거로 붙은 연결 시험에 허용되지 않은 통신이 없음");
         }
         AnalysisResult result = result(incidentId, attackedAssetId, violations);
+        result.setTemplateId(RESTORE_POLICY);
         result.setIncidentType(IncidentType.NETWORK_POLICY_VIOLATION);
         result.setRiskLevel(RiskLevel.HIGH);
         result.setUncertainty(Uncertainty.LOW);
-        return new Answer(result, "허용되지 않은 내부 통신이 열려 있음. 이 유형의 대응은 아직 제안하지 않음");
+        return new Answer(result, null);
     }
 
     private static Answer undetermined(UUID incidentId, String attackedAssetId, Finding finding, String why) {

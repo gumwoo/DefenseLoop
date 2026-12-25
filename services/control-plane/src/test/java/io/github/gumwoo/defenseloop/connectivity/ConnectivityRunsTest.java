@@ -26,6 +26,7 @@ import java.time.OffsetDateTime;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.CyclicBarrier;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -115,6 +116,23 @@ class ConnectivityRunsTest {
                 .containsEntry("web-to-ledger", Result.UNKNOWN)
                 .containsEntry("ledger-to-orders", Result.UNKNOWN) // 죽은 프로브는 시험을 시켜도 답하지 않는다.
                 .containsEntry("web-to-orders", Result.OPEN);
+    }
+
+    /** 시도하는 9초 동안 죽어 있다가 마지막에 살아난 서비스를 막힌 것으로 세면, 재검증이 멀쩡한 정책을 되돌리거나 막지 못한 위반을 해결로 끝낸다. */
+    @Test
+    void timeoutsToAServiceThatCameBackMeanwhileAreUnknown() throws Exception {
+        probes.killUntilTried("ledger", "web", "ledger:5432");
+        assertThat(webToLedger().result()).isEqualTo(Result.UNKNOWN);
+
+        assertThat(webToLedger().result()).isEqualTo(Result.BLOCKED);
+    }
+
+    @Test
+    void tellsWhatTheMatrixAllowsIntoAService() {
+        assertThat(shop().allowedTo("ledger")).contains(new ConnectivityRuns.Allowed(5432, Set.of("orders")));
+        assertThat(shop().allowedTo("orders")).contains(new ConnectivityRuns.Allowed(8080, Set.of("web")));
+        assertThat(shop().allowedTo("web")).isEmpty();
+        assertThat(shop().matrixSha256()).isEqualTo(NetworkMatrixTest.shipped().sha256());
     }
 
     @ParameterizedTest

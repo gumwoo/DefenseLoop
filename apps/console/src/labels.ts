@@ -96,6 +96,7 @@ function nameOf(names: Record<string, string>, value: string): string {
 const templates: Record<string, string> = {
   "waf-rule-block-v1": "WAF 규칙을 차단으로 변경",
   "waf-rule-count-v1": "WAF 규칙을 관측으로 변경",
+  "network-policy-restore-v1": "네트워크 정책을 허용 목록대로 복구",
   MANUAL_REQUIRED: "수동 조치",
   NO_ACTION: "대응 없음",
 };

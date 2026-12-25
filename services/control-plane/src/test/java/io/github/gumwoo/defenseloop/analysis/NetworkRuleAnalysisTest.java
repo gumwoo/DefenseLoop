@@ -22,21 +22,21 @@ class NetworkRuleAnalysisTest {
     private static final String SHOP = "asset-shop";
 
     @Test
-    void openConnectionIsNamedAndHandedToAPerson() {
+    void openConnectionIsNamedAndThePolicyIsRestored() {
         RuleAnalysis.Answer answer =
                 analyze(checked("ev-1", "orders", true, "OPEN"), checked("ev-2", "web", false, "OPEN"));
 
         AnalysisResult result = answer.result();
-        assertThat(answer.handedOver()).startsWith("허용되지 않은 내부 통신이 열려 있음");
-        assertThat(result.getIncidentId()).isEqualTo(INCIDENT.toString());
-        assertThat(result.getIncidentType()).isEqualTo(IncidentType.NETWORK_POLICY_VIOLATION);
-        assertThat(result.getTemplateId()).isEqualTo("MANUAL_REQUIRED");
-        assertThat(result.getRiskLevel()).isEqualTo(RiskLevel.HIGH);
-        assertThat(result.getUncertainty()).isEqualTo(Uncertainty.LOW);
-        assertThat(result.getImpactScope()).containsExactly(SHOP);
         assertThat(result.getFindings())
                 .extracting(Finding::getField, Finding::getValue, Finding::getEvidenceIds)
                 .containsExactly(tuple("disallowedConnection", "web -> ledger:5432", List.of("ev-2")));
+        assertThat(result.getIncidentType()).isEqualTo(IncidentType.NETWORK_POLICY_VIOLATION);
+        assertThat(result.getTemplateId()).isEqualTo("network-policy-restore-v1");
+        assertThat(answer.handedOver()).isNull();
+        assertThat(result.getIncidentId()).isEqualTo(INCIDENT.toString());
+        assertThat(result.getRiskLevel()).isEqualTo(RiskLevel.HIGH);
+        assertThat(result.getUncertainty()).isEqualTo(Uncertainty.LOW);
+        assertThat(result.getImpactScope()).containsExactly(SHOP);
     }
 
     @Test

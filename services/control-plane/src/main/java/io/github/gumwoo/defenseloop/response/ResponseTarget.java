@@ -97,6 +97,9 @@ interface ResponseTarget {
         Step reverify(Revision applied, Progress progress);
     }
 
+    /** 이 대상의 작업 이름 앞에 붙는 것. 실행기마다 자기 작업만 가져가게 한다. DB의 행 정책(V17)도 이 이름으로 나눈다. */
+    String jobPrefix();
+
     /** 사유와 로그에 쓰는 이름. 뒤에 "이"와 "을"을 붙이므로 받침이 있어야 한다. */
     String policyName();
 

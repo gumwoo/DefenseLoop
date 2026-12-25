@@ -178,9 +178,9 @@
 
 - **결정(2026-12-24 변경)**: 시크릿은 ASCP 대신 Kubernetes Secret으로 넣는다. 사람이 회차를 시작할 때 만들고, 값은 Git에 올리지 않는다. 지금 `deploy/overlays/aws/vllm.yaml`이 게이트웨이 키를 받는 방법과 같다. AWS 권한은 Pod Identity로 준다.
 - **이유**
-  - 안전: executor 서비스 계정을 WAF / GitOps(S2를 할 때) / NetworkPolicy로 나누고 각각 다른 권한을 준다. Pod 하나에는 서비스 계정을 하나만 붙일 수 있으므로 실행기도 셋을 각각 다른 Pod로 띄운다. 지금 코드에 있는 것은 WAF executor(AWS WAF, Coraza)뿐이다. EKS에서 WAF executor는 특정 Web ACL ARN의 `GetWebACL`·`UpdateWebACL`과, 재검증이 읽을 WAF 로그 그룹 하나의 `FilterLogEvents`만 갖는다. 관리형 규칙 그룹을 쓰면 `managedruleset` 리소스의 `UpdateWebACL`도 필요하다([공개 사례](https://github.com/aws-samples/amazon-cloudfront-waf-secretsmanager/issues/3), 미니 스택 회차에서 확인).
+  - 안전: executor 서비스 계정을 WAF / GitOps(S2를 할 때) / NetworkPolicy로 나누고 각각 다른 권한을 준다. Pod 하나에는 서비스 계정을 하나만 붙일 수 있으므로 실행기도 셋을 각각 다른 Pod로 띄운다. 지금 코드에 있는 것은 WAF executor(AWS WAF, Coraza)와 NetworkPolicy executor다. EKS에서 WAF executor는 특정 Web ACL ARN의 `GetWebACL`·`UpdateWebACL`과, 재검증이 읽을 WAF 로그 그룹 하나의 `FilterLogEvents`만 갖는다. 관리형 규칙 그룹을 쓰면 `managedruleset` 리소스의 `UpdateWebACL`도 필요하다([공개 사례](https://github.com/aws-samples/amazon-cloudfront-waf-secretsmanager/issues/3), 미니 스택 회차에서 확인).
   - Pod Identity는 세션 태그(네임스페이스·서비스 계정)로 IAM 조건을 걸 수 있다. 역할이 잘못 공유돼도 권한이 넓어지지 않는다(확인, EKS 문서).
-  - NetworkPolicy executor는 정해 둔 네임스페이스의 NetworkPolicy만 바꾸고 AWS 권한이 없다. GitOps executor는 배포 저장소의 Git 쓰기만 갖는다. AWS 권한도 Kubernetes 변경 권한도 없고, 실제 배포는 Argo CD가 한다. WAF executor는 EKS에서 Kubernetes 권한이 없다. 로컬 kind에서는 Coraza 정책이 든 ConfigMap 하나를 읽고 고치는 권한과, 재검증에 쓸 Pod 로그를 읽는 권한을 갖는다([ConfigMap](../../deploy/overlays/local/waf-executor.yaml), [로그](../../deploy/overlays/local/roles/waf-executor.yaml)).
+  - NetworkPolicy executor는 정해 둔 네임스페이스에서 이름을 정한 NetworkPolicy만 읽고 고치고([매니페스트](../../deploy/base/network-policy-executor/permissions.yaml)) AWS 권한이 없다. GitOps executor는 배포 저장소의 Git 쓰기만 갖는다. AWS 권한도 Kubernetes 변경 권한도 없고, 실제 배포는 Argo CD가 한다. WAF executor는 EKS에서 Kubernetes 권한이 없다. 로컬 kind에서는 Coraza 정책이 든 ConfigMap 하나를 읽고 고치는 권한과, 재검증에 쓸 Pod 로그를 읽는 권한을 갖는다([ConfigMap](../../deploy/overlays/local/waf-executor.yaml), [로그](../../deploy/overlays/local/roles/waf-executor.yaml)).
   - 시크릿이 DB 비밀번호, 콘솔 계정의 비밀번호 해시, 게이트웨이 키, S2를 하면 배포 저장소의 Git 자격 증명 정도다. EKS는 Kubernetes 1.28부터 API 데이터를 모두 기본으로 봉투 암호화해 etcd에 넣는다(확인, 2026-12-24, [EKS 문서](https://docs.aws.amazon.com/eks/latest/userguide/envelope-encryption.html)).
 - **노드 자격 증명 막기**: Pod Identity를 써도 Pod는 노드의 인스턴스 역할을 물려받을 수 있다. 노드의 IMDS를 IMDSv2만 받게 하고 hop limit을 1로 둔다(확인, 2026-12-24, [EKS 모범 사례](https://docs.aws.amazon.com/eks/latest/best-practices/identity-and-access-management.html)). `hostNetwork` Pod에는 이 제한이 듣지 않으므로 우리 Pod에는 쓰지 않는다.
 - **한계**: 봉투 암호화는 etcd에 저장된 값을 지킨다. Kubernetes API로 Secret을 읽을 권한이 있는 계정에는 그대로 보인다. 그래서 어느 역할의 서비스 계정에도 Secret 읽기 권한을 주지 않고, 필요한 Secret만 Pod에 마운트한다.
@@ -199,7 +199,7 @@
 
 ### 2-9. 네트워크·프로세스·DB의 배치 (2026-12-24)
 
-구성과 역할별 권한은 기획서 4절에 있다. 여기에는 그렇게 나눈 이유를 적는다. 앱이 역할을 나누는 설정은 만들었다([역할별로 나눠 띄우기](../design/process-roles.md)). 로컬 kind에는 역할별 Pod로 나눠 띄운다. EKS·RDS·VPC 연결, WAF 말고 다른 실행기는 아직 만들지 않았다.
+구성과 역할별 권한은 기획서 4절에 있다. 여기에는 그렇게 나눈 이유를 적는다. 앱이 역할을 나누는 설정은 만들었다([역할별로 나눠 띄우기](../design/process-roles.md)). 로컬 kind에는 역할별 Pod로 나눠 띄운다. EKS·RDS·VPC 연결과 GitOps 실행기는 아직 만들지 않았다. NetworkPolicy 실행기는 코드만 있고 kind에 띄우지 않았다.
 
 - **전제**: DefenseLoop에는 사용자 요청이 지나가지 않는다. 인프라를 정하는 것은 트래픽이 아니라 권한 격리, 사건 유실 방지, 정책을 바꾸는 중의 장애 복구, GPU 비용이다.
 - **공격받는 앱은 EKS 밖에 둔다**: 미니 스택(Internal ALB + AWS WAF → Juice Shop)을 그대로 쓴다. 일부러 취약하게 만든 앱을 관리 VPC에 두지 않고, 미니 스택 1회차에서 확인한 구성을 다시 만들지 않는다.
@@ -218,7 +218,7 @@
   - WAF 규칙: 이미 나뉘어 있다. Terraform은 Web ACL을 만들 때만 규칙을 정하고, 그 뒤에는 [`waf.tf`](../../infra/terraform/mini-stack/waf.tf)의 `ignore_changes = [rule]` 때문에 WAF 실행기가 바꾼 규칙을 건드리지 않는다. 변수 `block_content_rules`를 바꾸면 Web ACL을 새로 만든다.
   - NetworkPolicy: ClusterNetworkPolicy와 기본 차단 정책은 초기 구성(Terraform이나 Git)이 관리하고, 대응으로 바꾸는 네임스페이스 정책은 NetworkPolicy 실행기가 관리한다. 실행기가 바꾸는 정책은 Argo CD가 관리하는 Git에 넣지 않는다. 넣고 자동 복구(self-heal)를 켜면 Argo CD가 대응을 Git의 내용으로 되돌릴 수 있다(확인, 2026-12-24, [Argo CD 문서](https://argo-cd.readthedocs.io/en/stable/user-guide/auto_sync/)).
 - **DB는 클러스터 밖의 RDS에 둔다**: 이유는 벡터 검색이 아니다. 되돌릴 원본 정책, 승인 기록, 감사 로그, 작업 큐가 클러스터와 함께 사라지면 안 되기 때문이다. VPC와 RDS는 EKS와 Terraform 상태를 나눠, EKS를 지우는 `destroy`가 DB를 지우지 못하게 한다. 이렇게 나누면 EKS만 지웠다가 다시 만들 수도 있다.
-  - DB에 기록이 남아도 다시 만든 클러스터에서 이어 갈 수 있는 것은 클러스터 밖에 있는 Web ACL의 대응뿐이다. NetworkPolicy 실행기가 바꾼 정책은 클러스터와 함께 사라지므로, 다시 만든 클러스터에서 DB의 기록과 어떻게 맞출지는 S3를 만들 때 정한다.
+  - DB에 기록이 남아도 다시 만든 클러스터에서 이어 갈 수 있는 것은 클러스터 밖에 있는 Web ACL의 대응뿐이다. NetworkPolicy 실행기가 바꾼 정책은 클러스터와 함께 사라지므로, 다시 만든 클러스터에서는 DB의 기록과 맞추지 않는다(2026-12-25). 새 클러스터의 정책은 초기 구성이 기준이고, 옛 정책의 `uid`가 달라 진행 중이던 대응은 사람에게 간다([네트워크 정책 대응](../design/network-policy-response.md#스냅샷과-충돌)).
 
 ### 2-10. 넣지 않은 인프라 (2026-12-24)
 
@@ -272,7 +272,7 @@
 
 ### 3-3. Kubernetes 가드레일: ValidatingAdmissionPolicy
 
-- **이유**: Kubernetes 1.30부터 stable이고 별도 컨트롤러가 없다(확인). S3 실행기가 만드는 NetworkPolicy에 "허용 네임스페이스·라벨 밖 변경 금지" 같은 가드레일을 클러스터 쪽에 한 겹 더 둔다. 적용 전에는 서버 측 dry-run으로 같은 정책을 미리 평가한다(dry-run 요청에도 VAP가 평가되는지는 S3를 만들 때 kind에서 확인).
+- **이유**: Kubernetes 1.30부터 stable이고 별도 컨트롤러가 없다(확인). S3 실행기가 고치는 NetworkPolicy에 "허용 네임스페이스 밖이나 들어오는 규칙 말고는 변경 금지" 같은 가드레일을 클러스터 쪽에 한 겹 더 둔다. 규칙은 만들었고([매니페스트](../../deploy/base/network-policy-executor/permissions.yaml)) 클러스터에서는 아직 시험하지 않았다. 적용 전에는 서버 측 dry-run으로 같은 정책을 미리 평가한다(dry-run 요청에도 VAP가 평가되는지는 kind에 올릴 때 확인).
 - **선택하지 않은 대안**: Kyverno(CNCF Graduated)는 `kyverno test`로 오프라인 시험이 쉽고 mutate·generate 기능이 많다. 이 프로젝트 가드레일에는 기능이 과하고 컨트롤러 운영이 추가된다. Gatekeeper도 같은 이유로 대안에 둔다.
 - **재검토 조건**: 가드레일 규칙이 CEL로 표현하기 어려워지거나 클러스터 밖에서 정책 단위 테스트가 많이 필요해지면 Kyverno로 옮긴다.
 

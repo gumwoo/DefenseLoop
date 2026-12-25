@@ -49,6 +49,7 @@ import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.context.properties.bind.Bindable;
 import org.springframework.boot.context.properties.bind.Binder;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -72,7 +73,7 @@ import org.springframework.transaction.support.TransactionTemplate;
             "defenseloop.response.request-set=classpath:small-request-set/manifest.json",
             "defenseloop.response.normal-request-rules.asset-fake-waf=classpath:normal-request-rules.json"
         })
-class ResponseWorkerTest {
+class ResponseWorkerTest implements ResponseSteps {
 
     private static final PolicySnapshot EMPTY = new PolicySnapshot("{}", "any");
     private static final RuntimeException TIMEOUT = new IllegalStateException("timeout");
@@ -90,8 +91,6 @@ class ResponseWorkerTest {
         }
     }
 
-    record Incident(UUID id, UUID plan) {}
-
     record Job(String kind, String state) {}
 
     record Revision(String kind, String spec) {}
@@ -105,7 +104,12 @@ class ResponseWorkerTest {
             String baseSha256) {}
 
     @Autowired
+    @Qualifier("wafResponseWorker")
     ResponseWorker worker;
+
+    @Autowired
+    @Qualifier("networkPolicyResponseWorker")
+    ResponseWorker networkWorker;
 
     @Autowired
     FakeWaf waf;
@@ -154,6 +158,16 @@ class ResponseWorkerTest {
 
     @Autowired
     ApplicationEventPublisher events;
+
+    @Override
+    public JdbcClient jdbc() {
+        return jdbc;
+    }
+
+    @Override
+    public ResponseWorker worker() {
+        return worker;
+    }
 
     @BeforeEach
     void clean() {
@@ -378,14 +392,17 @@ class ResponseWorkerTest {
 
     /** 허용 목록에는 있는데 계산이 없는 템플릿은 늘 사람에게 넘어간다. 목록과 계산을 함께 고치게 한다. */
     @Test
-    void everyAllowedTemplateHasAWayToChooseRules() {
+    void everyAllowedTemplateHasAWayToChooseTheChange() {
         List<ResponseTemplate> allowed = Binder.get(environment)
                 .bind("defenseloop.validation.templates", Bindable.listOf(ResponseTemplate.class))
                 .get();
 
         assertThat(allowed)
                 .extracting(ResponseTemplate::id)
-                .containsExactlyInAnyOrderElementsOf(RulePlanner.ACTION_OF_TEMPLATE.keySet());
+                .containsExactlyInAnyOrderElementsOf(Stream.concat(
+                                RulePlanner.ACTION_OF_TEMPLATE.keySet().stream(),
+                                Stream.of(NetworkPolicyTarget.TEMPLATE))
+                        .toList());
         assertThat(planner.plan(UUID.randomUUID(), "unknown-v1", waf, EMPTY))
                 .isEqualTo(new RulePlanner.Plan.NoChange("이 템플릿으로 바꿀 규칙을 정하는 방법이 없음"));
     }
@@ -676,27 +693,28 @@ class ResponseWorkerTest {
     void intervalsMustBePositive() {
         Duration ok = Duration.ofSeconds(1);
         for (Duration wrong : List.of(Duration.ZERO, Duration.ofSeconds(-5))) {
-            assertThatThrownBy(() -> intervals(wrong, ok, ok, ok)).hasMessageContaining("confirm-interval");
-            assertThatThrownBy(() -> intervals(ok, wrong, ok, ok)).hasMessageContaining("max-propagation-wait");
-            assertThatThrownBy(() -> intervals(ok, ok, wrong, ok)).hasMessageContaining("max-log-wait");
-            assertThatThrownBy(() -> intervals(ok, ok, ok, wrong)).hasMessageContaining("busy-retry-interval");
+            assertThatThrownBy(() -> intervals(wrong, ok, ok, ok, ok)).hasMessageContaining("confirm-interval");
+            assertThatThrownBy(() -> intervals(ok, wrong, ok, ok, ok)).hasMessageContaining("max-propagation-wait");
+            assertThatThrownBy(() -> intervals(ok, ok, wrong, ok, ok)).hasMessageContaining("max-log-wait");
+            assertThatThrownBy(() -> intervals(ok, ok, ok, wrong, ok)).hasMessageContaining("max-retest-wait");
+            assertThatThrownBy(() -> intervals(ok, ok, ok, ok, wrong)).hasMessageContaining("busy-retry-interval");
         }
-        assertThatThrownBy(() -> new ResponseConfiguration.Properties(ok, ok, ok, ok, ok, 0, Map.of(), null))
+        assertThatThrownBy(() -> new ResponseConfiguration.Properties(ok, ok, ok, ok, ok, ok, 0, Map.of(), null))
                 .hasMessageContaining("max-rule-changes");
-        assertThatThrownBy(() ->
-                        new ResponseConfiguration.Properties(ok, ok, ok, ok, Duration.ofMillis(999), 1, Map.of(), null))
+        assertThatThrownBy(() -> new ResponseConfiguration.Properties(
+                        ok, ok, ok, ok, ok, Duration.ofMillis(999), 1, Map.of(), null))
                 .hasMessageContaining("lease");
     }
 
     private static ResponseConfiguration.Properties intervals(
-            Duration confirm, Duration propagation, Duration log, Duration busy) {
+            Duration confirm, Duration propagation, Duration log, Duration retest, Duration busy) {
         return new ResponseConfiguration.Properties(
-                confirm, propagation, log, busy, Duration.ofSeconds(1), 1, Map.of(), null);
+                confirm, propagation, log, retest, busy, Duration.ofSeconds(1), 1, Map.of(), null);
     }
 
     private static ResponseConfiguration.Properties withNormalRules(Map<String, Resource> files) {
         Duration ok = Duration.ofSeconds(1);
-        return new ResponseConfiguration.Properties(ok, ok, ok, ok, ok, 1, files, null);
+        return new ResponseConfiguration.Properties(ok, ok, ok, ok, ok, ok, 1, files, null);
     }
 
     /** 기다리는 사이 사람이 중단하고, 다시 분석한 대응안을 승인했다. 옛 대응안의 작업은 쓰지 않아야 한다. */
@@ -775,6 +793,24 @@ class ResponseWorkerTest {
     void failureToEnqueueReachesTheApproval() {
         assertThatThrownBy(() -> events.publishEvent(new PlanApproved(UUID.randomUUID(), UUID.randomUUID())))
                 .isInstanceOf(DataAccessException.class);
+    }
+
+    /** 대상 자산의 종류로 어느 실행기의 작업이 될지 정한다. 워커는 자기 것만 가져간다. */
+    @ParameterizedTest
+    @CsvSource({"K8S_NAMESPACE, NETWORK_PLAN, NETWORK_APPLY", "WAF_WEB_ACL, PLAN, APPLY"})
+    void jobsGoToTheExecutorOfTheAsset(String kind, String plan, String apply) {
+        String asset = "asset-" + UUID.randomUUID();
+        jdbc.sql("INSERT INTO asset (id, kind, name, environment) VALUES (?, ?, 'other', 'LOCAL')")
+                .params(asset, kind)
+                .update();
+        Incident incident = insertIncident(asset, "PROPOSED");
+
+        propose(incident);
+        events.publishEvent(new PlanApproved(incident.id(), incident.plan()));
+
+        assertThat(jobs()).containsExactlyInAnyOrder(new Job(plan, "READY"), new Job(apply, "READY"));
+        assertThat((kind.equals("K8S_NAMESPACE") ? worker : networkWorker).runNext())
+                .isFalse();
     }
 
     // ---- 반영 확인
@@ -2098,6 +2134,7 @@ class ResponseWorkerTest {
                 properties.confirmInterval(),
                 properties.maxPropagationWait(),
                 properties.maxLogWait(),
+                properties.maxRetestWait(),
                 properties.busyRetryInterval(),
                 lease,
                 properties.maxRuleChanges(),
@@ -2313,28 +2350,6 @@ class ResponseWorkerTest {
         return incident;
     }
 
-    /** 정책 사양은 고칠 수 없으므로, age 전에 남긴 행을 새로 넣고 기다리는 작업이 그 행을 보게 한다. */
-    private void backdate(Incident incident, String kind, String payloadField, String age) {
-        jdbc.sql("""
-                        WITH old AS (
-                            INSERT INTO policy_revision
-                                (asset_id, incident_id, kind, spec, spec_sha256, lock_token, created_at)
-                            SELECT asset_id, incident_id, kind, spec, spec_sha256, lock_token, now() - CAST(:age AS interval)
-                            FROM policy_revision
-                            WHERE incident_id = :incident AND kind = :kind
-                            RETURNING id
-                        )
-                        UPDATE job SET payload = jsonb_set(payload, ARRAY[:field], to_jsonb(old.id::text))
-                        FROM old
-                        WHERE job.incident_id = :incident AND job.state = 'READY'
-                        """)
-                .param("incident", incident.id())
-                .param("kind", kind)
-                .param("field", payloadField)
-                .param("age", age)
-                .update();
-    }
-
     private Incident insertIncident(String target) {
         return insertIncident(target, "APPROVED");
     }
@@ -2401,20 +2416,6 @@ class ResponseWorkerTest {
         return incident;
     }
 
-    /** 실행할 때가 된 작업을 모두 돌린다. */
-    private void runDue() {
-        for (int i = 0; i < 10; i++) {
-            if (!worker.runNext()) {
-                return;
-            }
-        }
-        throw new AssertionError("jobs never end");
-    }
-
-    private void makeDue() {
-        jdbc.sql("UPDATE job SET run_after = now() WHERE state = 'READY'").update();
-    }
-
     private void setState(Incident incident, String state) {
         jdbc.sql("UPDATE incident SET state = ? WHERE id = ?")
                 .params(state, incident.id())
@@ -2437,13 +2438,6 @@ class ResponseWorkerTest {
         assertThat(stateOf(incident)).isEqualTo("MANUAL_REQUIRED");
         assertThat(history(incident)).last().isEqualTo("INCIDENT_TRANSITION MANUAL_REQUIRED " + reason);
         assertThat(jobs()).extracting(Job::state).containsOnly("SUCCEEDED");
-    }
-
-    private String stateOf(Incident incident) {
-        return jdbc.sql("SELECT state FROM incident WHERE id = ?")
-                .param(incident.id())
-                .query(String.class)
-                .single();
     }
 
     private List<Change> changes(Incident incident) {
@@ -2480,14 +2474,6 @@ class ResponseWorkerTest {
                 .query((rs, row) -> new Revision(
                         rs.getString("kind"),
                         new PolicySnapshot(rs.getString("spec"), rs.getString("lock_token")).spec()))
-                .list();
-    }
-
-    private List<String> history(Incident incident) {
-        return jdbc.sql("SELECT action, to_state, reason FROM audit_log WHERE subject_id = ? ORDER BY id")
-                .param(incident.id().toString())
-                .query((rs, row) ->
-                        rs.getString("action") + " " + rs.getString("to_state") + " " + rs.getString("reason"))
                 .list();
     }
 }

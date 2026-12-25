@@ -49,6 +49,11 @@ class WafTarget implements ResponseTarget {
     }
 
     @Override
+    public String jobPrefix() {
+        return "";
+    }
+
+    @Override
     public String policyName() {
         return "WAF 정책";
     }

@@ -3,7 +3,7 @@ package io.github.gumwoo.defenseloop.execution;
 /** 정책을 바꾸려 한 결과. Applied가 아니면 아무것도 바꾸지 않았다. */
 public sealed interface ChangeResult {
 
-    /** 정책을 썼다. WAF에 반영됐는지는 {@link WafAdapter#verify}로 확인한다. */
+    /** 정책을 썼다. 켜졌는지는 따로 확인한다(WAF는 {@link WafAdapter#verify}, 네트워크 정책은 연결 시험). */
     record Applied(PolicySnapshot current) implements ChangeResult {}
 
     /** 기준으로 삼은 정책이 그 사이 바뀌었다. */

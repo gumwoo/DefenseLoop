@@ -67,7 +67,7 @@ class NetworkIncidents {
                     .filter(check -> !covered(check.destination(), since))
                     .collect(Collectors.groupingBy(Check::destination, TreeMap::new, Collectors.toList()));
             if (keep || !byDestination.isEmpty()) {
-                connectivity.save(run);
+                connectivity.save(run, null);
             }
             byDestination.forEach((destination, violations) -> create(run, destination, violations));
         });

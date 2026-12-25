@@ -6,6 +6,7 @@ import static org.awaitility.Awaitility.await;
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpsServer;
 import io.github.gumwoo.defenseloop.execution.ConfigMapApi;
+import io.github.gumwoo.defenseloop.execution.NetworkPolicyApi;
 import io.github.gumwoo.defenseloop.waflog.SimulatedWaf;
 import java.io.IOException;
 import java.net.URI;
@@ -52,6 +53,8 @@ class RoleFlowTest {
     private static final String SHOP = "asset-shop";
     private static final String CONFIG_MAP = "/api/v1/namespaces/lab/configmaps/coraza-policy";
     private static final String PODS = "/api/v1/namespaces/lab/pods";
+    private static final String OPEN_TO_ALL =
+            "[{\"from\":[{\"podSelector\":{}}],\"ports\":[{\"port\":5432,\"protocol\":\"TCP\"}]}]";
 
     @TempDir
     Path dir;
@@ -65,6 +68,7 @@ class RoleFlowTest {
     private JdbcClient owner;
     private FakeProbes probes;
     private ConfigMapApi configMap;
+    private NetworkPolicyApi networkPolicies;
     private SimulatedWaf waf;
     private HttpsServer kubernetes;
 
@@ -77,6 +81,8 @@ class RoleFlowTest {
         LocalSamples.asset(owner, SHOP, "K8S_NAMESPACE", "shop", "LOCAL");
         probes = new FakeProbes();
         configMap = new ConfigMapApi(this::changePolicy);
+        networkPolicies = new NetworkPolicyApi();
+        networkPolicies.drives(probes);
         waf = SimulatedWaf.reading(() -> policy, this::rulesOf);
         KeyStore certificate = SelfSignedServer.certificate(dir, "kubernetes");
         kubernetes = SelfSignedServer.create(certificate, this::kubernetesApi);
@@ -137,6 +143,19 @@ class RoleFlowTest {
                 "classpath:normal-request-rules.json");
         run("waf-executor", tls, logs, execution, response);
         run("waf-executor", tls, logs, execution, response);
+        run(
+                "network-policy-executor",
+                tls,
+                Map.of(
+                        "defenseloop.network-policy.asset-id", SHOP,
+                        "defenseloop.network-policy.kubernetes-url", api,
+                        "defenseloop.network-policy.ssl-bundle", "kubernetes",
+                        "defenseloop.network-policy.token", "test-token",
+                        "defenseloop.network-policy.namespace", "shop",
+                        "defenseloop.connectivity.asset-id", SHOP,
+                        "defenseloop.response.poll-interval", "100ms",
+                        "defenseloop.response.confirm-interval", "100ms"),
+                probes.settings());
     }
 
     @AfterEach
@@ -150,6 +169,9 @@ class RoleFlowTest {
         }
         if (configMap != null) {
             configMap.close();
+        }
+        if (networkPolicies != null) {
+            networkPolicies.close();
         }
         if (probes != null) {
             probes.close();
@@ -186,7 +208,10 @@ class RoleFlowTest {
                         .query(String.class)
                         .list())
                 .containsExactlyInAnyOrder(
-                        "defenseloop_control_plane", "defenseloop_log_collector", "defenseloop_waf_executor");
+                        "defenseloop_control_plane",
+                        "defenseloop_log_collector",
+                        "defenseloop_waf_executor",
+                        "defenseloop_network_policy_executor");
         assertThat(owner.sql(
                                 "SELECT DISTINCT db_account FROM audit_log WHERE action IN ('PLAN_APPROVED', 'PLAN_REJECTED')")
                         .query(String.class)
@@ -198,9 +223,9 @@ class RoleFlowTest {
                 .containsExactly("SUCCEEDED");
     }
 
-    /** 허용되지 않은 내부 통신은 찾아서 사람에게 넘기는 데까지다. 사람이 닫은 뒤에도 열려 있으면 다시 사건이 된다. */
+    /** 느슨해진 정책을 찾아 고치고, 고친 정책이 필수 통신을 끊으면 되돌린다. */
     @Test
-    void openConnectionIsFoundAndHandedToAPerson() throws Exception {
+    void networkPolicyIsRestoredAndRolledBackWithOnlyTheRightsOfEachRole() throws Exception {
         ConsoleLogin operator = new ConsoleLogin(console());
         assertThat(operator.login("operator", ConsoleLogin.PASSWORD)).isEqualTo(204);
         await().atMost(Duration.ofSeconds(60))
@@ -210,24 +235,52 @@ class RoleFlowTest {
                         > 0);
         assertThat(networkIncidents()).isEmpty();
 
-        probes.answer("web", "ledger:5432", FakeProbes.OPEN);
-        await().atMost(Duration.ofSeconds(60)).until(() -> networkIncidents().equals(List.of("MANUAL_REQUIRED")));
-
-        UUID incident = owner.sql("SELECT incident_id FROM network_incident")
-                .query(UUID.class)
-                .single();
-        assertThat(read(operator, "incidents/" + incident))
+        networkPolicies.changeIngress("ledger-ingress", OPEN_TO_ALL);
+        awaitNetworkIncidents("VALIDATED");
+        assertThat(networkPolicies.writes()).isZero();
+        assertThat(read(operator, "incidents/" + latestNetworkIncident("id")))
                 .contains(
                         "허용되지 않은 내부 통신: web → ledger:5432",
                         "NETWORK_POLICY_VIOLATION",
                         "web -> ledger:5432",
                         "-web-to-ledger",
-                        "허용되지 않은 내부 통신이 열려 있음");
+                        "network-policy-restore-v1",
+                        "ledger-ingress에 출발지 orders만 남기기로 함");
+        approve(operator, latestNetworkIncident("analysis_result_id"));
+        awaitNetworkIncidents("RESOLVED");
+        assertThat(networkPolicies.writes()).isEqualTo(1);
+        assertThat(networkPolicies.ingress("ledger-ingress").toString())
+                .contains("orders")
+                .doesNotContain("{}");
 
-        assertThat(decide(operator, "incidents/" + incident + "/close")).isEqualTo(204);
-        await().atMost(Duration.ofSeconds(60))
-                .until(() -> networkIncidents().equals(List.of("RESOLVED", "MANUAL_REQUIRED")));
+        // 다시 모두에게 열렸고, 그사이 orders의 라벨이 어긋났다. 열려 있는 동안에는 드러나지 않는다.
+        networkPolicies.changeIngress("ledger-ingress", OPEN_TO_ALL);
+        networkPolicies.relabel("orders", "order");
+        awaitNetworkIncidents("RESOLVED", "VALIDATED");
+        approve(operator, latestNetworkIncident("analysis_result_id"));
+        awaitNetworkIncidents("RESOLVED", "MANUAL_REQUIRED");
+        assertThat(networkPolicies.writes()).isEqualTo(3);
+        assertThat(networkPolicies.ingress("ledger-ingress")).hasToString(OPEN_TO_ALL);
+        assertThat(read(operator, "incidents/" + latestNetworkIncident("id")))
+                .contains("열려 있던 필수 통신이 막힘(orders-to-ledger)", "변경 전 정책으로 되돌림. 원인 확인 필요");
+
+        // WAF의 작업과 섞이지 않는다. 규칙 분석은 작업 큐를 쓰지 않는다.
         assertThat(policies).isEmpty();
+        assertThat(owner.sql("SELECT DISTINCT kind FROM job WHERE kind NOT LIKE 'NETWORK\\_%'")
+                        .query(String.class)
+                        .list())
+                .isEmpty();
+    }
+
+    private void awaitNetworkIncidents(String... states) {
+        await().atMost(Duration.ofSeconds(60)).until(() -> networkIncidents().equals(List.of(states)));
+    }
+
+    private UUID latestNetworkIncident(String column) {
+        return owner.sql("SELECT i." + column + " FROM incident i JOIN network_incident n ON n.incident_id = i.id"
+                        + " ORDER BY i.created_at DESC LIMIT 1")
+                .query(UUID.class)
+                .single();
     }
 
     private List<String> networkIncidents() {
@@ -382,6 +435,15 @@ class RoleFlowTest {
                 case PODS -> """
                                 {"items": [{"metadata": {"name": "coraza-0"}, "status": {"phase": "Running"}}]}""";
                 case PODS + "/coraza-0/log" -> waf.log();
+                case NetworkPolicyApi.PATH + "ledger-ingress" ->
+                    networkPolicies
+                            .client()
+                            .method(HttpMethod.valueOf(exchange.getRequestMethod()))
+                            .uri(exchange.getRequestURI().toString())
+                            .contentType(MediaType.valueOf("application/merge-patch+json"))
+                            .body(body)
+                            .retrieve()
+                            .body(String.class);
                 default -> throw new IOException("unexpected path: " + exchange.getRequestURI());
             };
             byte[] bytes = answer.getBytes(StandardCharsets.UTF_8);

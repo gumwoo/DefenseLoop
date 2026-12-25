@@ -61,7 +61,7 @@
 
 ## 답의 모양
 
-모델 서버에 JSON Schema를 주어 그 모양으로만 쓰게 한다. 계약([`analysis-result.schema.json`](../../contracts/analysis-result.schema.json))에서 이 사건에 준 값만 남긴다. 사건 ID, 근거 ID, 자산, 템플릿은 준 것 가운데 하나고, 판단 항목은 웹 공격 사건에서 쓰는 일곱 가지다. 사건 유형도 웹 공격의 네 가지(`INCIDENT_TYPES`)만 준다. 계약에는 모델에게 묻지 않는 유형(`NETWORK_POLICY_VIOLATION`)도 있다. 좁히기만 하므로 계약에 맞지 않는 답이 새로 맞게 되지는 않는다.
+모델 서버에 JSON Schema를 주어 그 모양으로만 쓰게 한다. 계약([`analysis-result.schema.json`](../../contracts/analysis-result.schema.json))에서 이 사건에 준 값만 남긴다. 사건 ID, 근거 ID, 자산, 템플릿은 준 것 가운데 하나고, 판단 항목은 웹 공격 사건에서 쓰는 일곱 가지다. 사건 유형도 웹 공격의 네 가지(`INCIDENT_TYPES`)만 준다. 계약에는 모델에게 묻지 않는 유형(`NETWORK_POLICY_VIOLATION`)도 있다. 그 유형의 사건은 모델에게 보내지 않는다. 템플릿은 대상 자산의 종류로 거르므로, 대상이 WAF인 웹 공격 사건에는 네트워크 정책의 템플릿(`network-policy-restore-v1`)이 들어가지 않는다. 좁히기만 하므로 계약에 맞지 않는 답이 새로 맞게 되지는 않는다.
 
 - 필드는 이름순으로 쓰게 한다. Ollama 0.40.25는 스키마에 적은 순서를 버리고 이름순으로 쓰게 한다([확인한 결과](../../experiments/run-agent-v1-local/results/probe.json)의 `answeredOrder`). 스키마의 순서를 따르는 서버로 옮겨도 같은 순서가 되도록 스키마를 이름순으로 맞췄다. 이 순서에서도 `findings`가 맨 앞이고 `incidentType`, `riskLevel`, `templateId`가 차례로 나와서, 모델은 근거를 읽은 판단을 먼저 적고 대응을 고른다. 판단 하나 안에서는 `evidenceIds`가 `field`보다 먼저다. 순서에 따라 점수가 달라지는지는 재지 않았다.
 - 들여쓰기 없이 한 줄로 쓰라고 지시문에 적는다. 들여쓰기도 토큰이라 답이 그만큼 늦어진다.

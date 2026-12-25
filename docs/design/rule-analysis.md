@@ -35,14 +35,14 @@
 
 붙은 근거가 모두 [연결 시험의 결과](network-incident.md)(`CONNECTIVITY`)면 [`NetworkRuleAnalysis`](../../services/control-plane/src/main/java/io/github/gumwoo/defenseloop/analysis/NetworkRuleAnalysis.java)가 답한다. 위반인지는 탐지가 매트릭스로 이미 정했으므로, 근거를 읽어 계약의 형식으로 옮기기만 한다.
 
-| 근거                                      | 사건 유형                  | 대응              | 위험도   | 불확실성 |
-| ----------------------------------------- | -------------------------- | ----------------- | -------- | -------- |
-| 연결 시험의 결과로 읽을 수 없는 것이 있음 | `UNDETERMINED`             | `MANUAL_REQUIRED` | `MEDIUM` | `HIGH`   |
-| 허용하지 않은 통신 가운데 열린 것이 없음  | `UNDETERMINED`             | `MANUAL_REQUIRED` | `MEDIUM` | `HIGH`   |
-| 허용하지 않은 통신이 열려 있음            | `NETWORK_POLICY_VIOLATION` | `MANUAL_REQUIRED` | `HIGH`   | `LOW`    |
+| 근거                                      | 사건 유형                  | 대응                        | 위험도   | 불확실성 |
+| ----------------------------------------- | -------------------------- | --------------------------- | -------- | -------- |
+| 연결 시험의 결과로 읽을 수 없는 것이 있음 | `UNDETERMINED`             | `MANUAL_REQUIRED`           | `MEDIUM` | `HIGH`   |
+| 허용하지 않은 통신 가운데 열린 것이 없음  | `UNDETERMINED`             | `MANUAL_REQUIRED`           | `MEDIUM` | `HIGH`   |
+| 허용하지 않은 통신이 열려 있음            | `NETWORK_POLICY_VIOLATION` | `network-policy-restore-v1` | `HIGH`   | `LOW`    |
 
 - 판단 항목은 `disallowedConnection` 하나고, 값은 `web -> ledger:5432`처럼 쓴다. 열린 통신마다 하나씩 적고 그 시험 결과를 근거로 단다.
-- 유형을 정하고도 사람에게 넘기는 것은 고를 수 있는 대응이 아직 없어서다.
+- 어느 정책을 어떻게 고칠지는 정하지 않는다. 템플릿만 고르고, 바꿀 내용은 [실행기](network-policy-response.md#무엇을-바꾸는가)가 매트릭스로 정한다. 고칠 수 없는 정책이면 그때 사람에게 넘긴다.
 - 위험도 `HIGH`는 정한 값이다. 어느 통신이 열렸는지에 따라 나누지 않는다.
 - 이 유형은 평가 세트에 없어 A2의 점수에 들어가지 않는다.
 

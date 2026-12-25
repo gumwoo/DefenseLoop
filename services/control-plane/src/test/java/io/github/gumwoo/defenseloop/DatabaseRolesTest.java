@@ -6,6 +6,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import java.sql.SQLException;
 import java.time.Duration;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
@@ -34,7 +35,7 @@ class DatabaseRolesTest {
     static void migrate() {
         database = RoleDatabase.start();
         owner = database.owner();
-        assertThat(accounts()).hasSize(6);
+        assertThat(accounts()).hasSize(7);
         assertThat(owner.sql("""
                         SELECT rolname FROM pg_roles WHERE rolname LIKE 'defenseloop\\_%'
                           AND (rolcanlogin OR rolsuper OR rolcreaterole OR rolcreatedb OR rolbypassrls)
@@ -117,6 +118,7 @@ class DatabaseRolesTest {
                 control_plane SELECT incident
                 control_plane SELECT incident_evidence
                 control_plane SELECT job
+                control_plane SELECT network_policy_change
                 control_plane SELECT policy_change
                 control_plane UPDATE incident(analysis_result_id,state,state_changed_at,updated_at)
                 control_plane UPDATE job(attempt,last_error,lease_expires_at,lease_owner,state,updated_at)
@@ -149,6 +151,27 @@ class DatabaseRolesTest {
                 log_collector UPDATE waf_event(grouped_at,incident_id)
                 log_collector UPDATE waf_incident(attached_count,request_count)
                 log_collector UPDATE waf_log_read(read_until,started_at)
+                network_policy_executor INSERT analysis_result
+                network_policy_executor INSERT audit_log(action,actor,from_state,reason,subject_id,subject_type,to_state)
+                network_policy_executor INSERT connectivity_check
+                network_policy_executor INSERT connectivity_run
+                network_policy_executor INSERT job
+                network_policy_executor INSERT network_policy_change
+                network_policy_executor INSERT policy_revision
+                network_policy_executor INSERT policy_write_intent
+                network_policy_executor SELECT analysis_result
+                network_policy_executor SELECT connectivity_check
+                network_policy_executor SELECT connectivity_run
+                network_policy_executor SELECT event_publication
+                network_policy_executor SELECT flyway_schema_history
+                network_policy_executor SELECT incident
+                network_policy_executor SELECT job
+                network_policy_executor SELECT network_incident
+                network_policy_executor SELECT network_policy_change
+                network_policy_executor SELECT policy_revision
+                network_policy_executor SELECT policy_write_intent
+                network_policy_executor UPDATE incident(analysis_result_id,state,state_changed_at,updated_at)
+                network_policy_executor UPDATE job(attempt,last_error,lease_expires_at,lease_owner,state,updated_at)
                 vulnerability_collector INSERT collection_run
                 vulnerability_collector INSERT cve_observation
                 vulnerability_collector INSERT evidence
@@ -232,6 +255,16 @@ class DatabaseRolesTest {
             defenseloop_waf_executor | UPDATE policy_revision SET spec = '{}'
             defenseloop_waf_executor | UPDATE incident SET target_asset_id = NULL
             defenseloop_waf_executor | SELECT * FROM knowledge_chunk
+            defenseloop_waf_executor | SELECT * FROM network_policy_change
+            defenseloop_waf_executor | INSERT INTO network_policy_change DEFAULT VALUES
+            defenseloop_control_plane | INSERT INTO network_policy_change DEFAULT VALUES
+            defenseloop_network_policy_executor | SELECT * FROM evidence
+            defenseloop_network_policy_executor | SELECT * FROM waf_event
+            defenseloop_network_policy_executor | INSERT INTO policy_change DEFAULT VALUES
+            defenseloop_network_policy_executor | INSERT INTO network_incident DEFAULT VALUES
+            defenseloop_network_policy_executor | UPDATE network_policy_change SET sources_after = '{web}'
+            defenseloop_network_policy_executor | UPDATE connectivity_check SET result = 'BLOCKED'
+            defenseloop_network_policy_executor | UPDATE incident SET target_asset_id = NULL
             defenseloop_agent | SELECT * FROM incident
             defenseloop_agent | SELECT * FROM waf_event
             defenseloop_agent | SELECT * FROM audit_log
@@ -263,6 +296,42 @@ class DatabaseRolesTest {
                         .query(String.class)
                         .list())
                 .containsExactly(sources.split(","));
+    }
+
+    /** 뚫린 실행기 하나가 다른 실행기에게 일을 시키지 못한다. 작업을 처리하는 쪽은 사건의 상태와 대응안 ID만 본다. */
+    @ParameterizedTest
+    @CsvSource({
+        "defenseloop_network_policy_executor, NETWORK_APPLY, APPLY",
+        "defenseloop_waf_executor, APPLY, NETWORK_APPLY",
+        "defenseloop_waf_executor, REVERIFY, ANALYZE",
+        "defenseloop_network_policy_executor, NETWORK_REVERIFY, ANALYZE"
+    })
+    void executorHandlesOnlyItsOwnJobs(String account, String own, String others) {
+        String insert =
+                "INSERT INTO job (kind, incident_id, payload, idempotency_key) SELECT '%s', id, '{}', %s FROM incident LIMIT 1";
+        owner.sql("DELETE FROM job").update();
+        owner.sql("""
+                INSERT INTO incident (dedup_key, title, state) SELECT 'jobs', 'test', 'APPROVED'
+                WHERE NOT EXISTS (SELECT 1 FROM incident)
+                """).update();
+        JdbcClient executor = database.as(account);
+
+        owner.sql(insert.formatted(others, "NULL")).update();
+        assertRefused(account, insert.formatted(others, "NULL"));
+        assertThat(executor.sql("UPDATE job SET state = 'SUCCEEDED'").update()).isZero();
+        assertThat(executor.sql("SELECT kind FROM job").query(String.class).list())
+                .isEmpty();
+
+        String key = "'" + own.toLowerCase(Locale.ROOT) + ":plan'";
+        assertThat(executor.sql(insert.formatted(own, key)).update()).isEqualTo(1);
+        // 다른 작업의 키를 먼저 차지하면 승인해도 그 작업이 들어가지 않는다.
+        assertRefused(account, insert.formatted(own, "'" + others.toLowerCase(Locale.ROOT) + ":plan'"));
+        assertThat(executor.sql("UPDATE job SET state = 'SUCCEEDED'").update()).isEqualTo(1);
+        assertThat(database.as("defenseloop_control_plane")
+                        .sql("SELECT kind FROM job")
+                        .query(String.class)
+                        .list())
+                .containsExactlyInAnyOrder(own, others);
     }
 
     /** 다른 종류라고 적은 근거도, 다른 종류가 쓸 ID를 먼저 차지하는 근거도 넣지 못한다. */
@@ -334,27 +403,26 @@ class DatabaseRolesTest {
     }
 
     /** 같은 이름의 계정이 이미 더 큰 권한을 갖고 있으면 그대로 쓰지 않는다. 그렇지 않은 계정은 그대로 쓴다. */
-    @Test
-    void migrationRefusesAnAccountThatAlreadyHasMoreRights() {
-        DataSource another = database.ownerDataSource(newDatabase("another"));
-        Flyway.configure().dataSource(another).target("14").load().migrate();
+    @ParameterizedTest
+    @CsvSource({"14, defenseloop_agent", "16, defenseloop_network_policy_executor"})
+    void migrationRefusesAnAccountThatAlreadyHasMoreRights(String before, String account) {
+        DataSource another = database.ownerDataSource(newDatabase("another_" + before));
+        Flyway.configure().dataSource(another).target(before).load().migrate();
         Flyway latest = Flyway.configure().dataSource(another).load();
         JdbcClient jdbc = JdbcClient.create(another);
         Map.of(
-                        "ALTER ROLE defenseloop_agent BYPASSRLS", "ALTER ROLE defenseloop_agent NOBYPASSRLS",
-                        "ALTER ROLE defenseloop_agent CREATEROLE", "ALTER ROLE defenseloop_agent NOCREATEROLE",
-                        "GRANT defenseloop_waf_executor TO defenseloop_agent",
-                                "REVOKE defenseloop_waf_executor FROM defenseloop_agent",
-                        "GRANT DELETE ON audit_log TO defenseloop_agent",
-                                "REVOKE DELETE ON audit_log FROM defenseloop_agent")
+                        "ALTER ROLE %s BYPASSRLS", "ALTER ROLE %s NOBYPASSRLS",
+                        "ALTER ROLE %s CREATEROLE", "ALTER ROLE %s NOCREATEROLE",
+                        "GRANT defenseloop_waf_executor TO %s", "REVOKE defenseloop_waf_executor FROM %s",
+                        "GRANT DELETE ON audit_log TO %s", "REVOKE DELETE ON audit_log FROM %s")
                 .forEach((more, undo) -> {
-                    jdbc.sql(more).update();
+                    jdbc.sql(more.formatted(account)).update();
                     try {
                         assertThatThrownBy(latest::migrate)
                                 .as(more)
-                                .hasMessageContaining("defenseloop_agent already exists with more rights");
+                                .hasMessageContaining(account + " already exists with more rights");
                     } finally {
-                        jdbc.sql(undo).update();
+                        jdbc.sql(undo.formatted(account)).update();
                     }
                 });
         latest.migrate();
