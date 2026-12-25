@@ -56,6 +56,7 @@ class AgentAnalysisWorkerTest extends RoleAccountTest {
     private static final Path CONTRACTS = Path.of("../../contracts");
     private static final String APP = "asset-agent-app";
     private static final String WAF = "asset-agent-waf";
+    private static final String NAMESPACE = "asset-agent-shop";
     private static final String DOCUMENT = "ev-doc-agent-test";
 
     record Reply(int status, String body) {}
@@ -157,6 +158,34 @@ class AgentAnalysisWorkerTest extends RoleAccountTest {
                 .as("앞서 붙인 문서는 보내지 않는다")
                 .containsExactly(tuple("ev-waf-" + incident, "WAF_LOG"));
         assertThat(request.path("evidence").path(0).path("content").asString()).isEqualTo(passed("942100"));
+    }
+
+    /** 템플릿 목록은 promptVersion에 들어가지 않아, 다른 대상의 템플릿이 섞여도 그 값으로는 알 수 없다. */
+    @Test
+    void agentIsGivenOnlyTemplatesForTheTarget() {
+        jdbc.sql("""
+                        INSERT INTO asset (id, kind, name, environment)
+                        VALUES (?, 'K8S_NAMESPACE', 'shop', 'LOCAL') ON CONFLICT DO NOTHING
+                        """).param(NAMESPACE).update();
+        UUID namespace = triaged(passed("942100"));
+        jdbc.sql("UPDATE incident SET target_asset_id = ? WHERE id = ?")
+                .params(NAMESPACE, namespace)
+                .update();
+        UUID unknown = triaged(passed("942100"));
+        jdbc.sql("UPDATE incident SET target_asset_id = NULL WHERE id = ?")
+                .param(unknown)
+                .update();
+
+        worker.poll();
+
+        assertThat(asked)
+                .extracting(it -> it.path("incidentId").asString(), it -> strings(it.path("templates")))
+                .containsExactly(
+                        tuple(namespace.toString(), List.of("NO_ACTION", "MANUAL_REQUIRED")),
+                        tuple(
+                                unknown.toString(),
+                                List.of("waf-rule-block-v1", "waf-rule-count-v1", "NO_ACTION", "MANUAL_REQUIRED")));
+        assertThat(reasonOf(unknown)).contains("TARGET_MISSING");
     }
 
     @Test

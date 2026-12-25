@@ -384,6 +384,7 @@ def test_contract_violations() -> None:
         "모르는 필드": raw[:-1] + ',"confidence":0.9}',
         "없는 등급": raw.replace('"CRITICAL"', '"SEVERE"'),
         "없는 유형": raw.replace('"WAF_MISS"', '"VULNERABLE_IMAGE"'),
+        "다른 시나리오의 유형": raw.replace('"WAF_MISS"', '"NETWORK_POLICY_VIOLATION"'),
         "유형 없음": raw.replace('"incidentType":"WAF_MISS",', ""),
         "근거 없음": raw.replace('["ev-1a"]', "[]"),
         "문자열이 아닌 값": raw.replace('"value":"exposed"', '"value":true'),
@@ -583,9 +584,19 @@ def test_policy_file_gives_the_allowed_templates() -> None:
     assert not {MANUAL, NO_ACTION} & score.allowed_templates()
 
 
+def test_templates_for_other_targets_are_not_allowed(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    path = tmp_path / "response-templates.yaml"
+    text = score.TEMPLATES.read_text("utf-8").rstrip()
+    path.write_text(f"{text}\n      - id: other-v1\n        target-asset-kinds: [K8S_NAMESPACE]\n", "utf-8")
+    before = score.allowed_templates()
+    monkeypatch.setattr(score, "TEMPLATES", path)
+    assert score.allowed_templates() == before == ALLOWED
+
+
 def test_unreadable_policy_file_stops(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     path = tmp_path / "response-templates.yaml"
-    path.write_text('templates:\n  - id: waf-rule-block-v1\n  - id: "waf-rule-count-v1"\n', "utf-8")
+    kinds = "    target-asset-kinds: [WAF_WEB_ACL]\n"
+    path.write_text(f'templates:\n  - id: waf-rule-block-v1\n{kinds}  - id: "waf-rule-count-v1"\n{kinds}', "utf-8")
     monkeypatch.setattr(score, "TEMPLATES", path)
     with pytest.raises(SystemExit, match="템플릿 ID를 읽지 못했다"):
         score.allowed_templates()

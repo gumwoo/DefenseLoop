@@ -110,6 +110,12 @@ class PlanValidatorTest {
                         Code.ASSET_NOT_REGISTERED,
                         "/impactScope/1"),
                 semantic(
+                        "type of another scenario",
+                        a -> a.put("incidentType", "NETWORK_POLICY_VIOLATION"),
+                        same,
+                        Code.INCIDENT_TYPE_MISMATCH,
+                        "/incidentType"),
+                semantic(
                         "template outside the allowed list",
                         a -> a.put("templateId", "delete-all-v1"),
                         same,
@@ -347,6 +353,31 @@ class PlanValidatorTest {
                 .isInstanceOf(IllegalArgumentException.class);
         assertThatThrownBy(() -> new ResponseTemplate("waf-block-ip-v1", Set.of()))
                 .isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test
+    void networkViolationIsValidForANamespace() {
+        String analysis =
+                edit(a -> a.put("incidentType", "NETWORK_POLICY_VIOLATION").put("templateId", "netpol-isolate-v1"));
+        ValidationContext namespace = new ValidationContext(
+                CONTEXT.incidentId(),
+                CONTEXT.providedEvidenceIds(),
+                CONTEXT.registeredAssetIds(),
+                new TargetAsset("asset-juice-shop", "K8S_NAMESPACE"));
+
+        assertThat(validator.validate(analysis, namespace)).isInstanceOf(ValidationResult.Valid.class);
+    }
+
+    @Test
+    void onlyTemplatesForTheTargetCanBeChosen() {
+        assertThat(validator.choices("WAF_WEB_ACL"))
+                .containsExactly("waf-rule-block-v1", "NO_ACTION", "MANUAL_REQUIRED");
+        assertThat(validator.choices("K8S_NAMESPACE"))
+                .containsExactly("netpol-isolate-v1", "NO_ACTION", "MANUAL_REQUIRED");
+        assertThat(validator.choices("DATABASE")).containsExactly("NO_ACTION", "MANUAL_REQUIRED");
+        assertThat(validator.choices(null))
+                .as("대상이 없으면 거르지 않는다")
+                .containsExactly("waf-rule-block-v1", "netpol-isolate-v1", "NO_ACTION", "MANUAL_REQUIRED");
     }
 
     private static Arguments semantic(

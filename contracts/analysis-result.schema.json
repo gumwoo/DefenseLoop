@@ -12,8 +12,9 @@
     },
     "incidentType": {
       "description": "무슨 일이 일어났는지. WEB_ATTACK_BLOCKED는 WAF가 공격을 내용으로 막은 것, WAF_MISS는 공격의 내용을 막지 못한 것, WAF_FALSE_POSITIVE는 정상 요청이 막혔거나 규칙에 걸린 것, UNDETERMINED는 주어진 근거로 셋을 가릴 수 없다는 것.",
+      "$comment": "NETWORK_POLICY_VIOLATION은 허용하지 않은 내부 통신이 실제로 연결된 것(S3). 모델은 고를 수 없다. description은 모델에게 주는 스키마에 들어가 promptVersion을 바꾸므로 여기에 적는다.",
       "type": "string",
-      "enum": ["WEB_ATTACK_BLOCKED", "WAF_MISS", "WAF_FALSE_POSITIVE", "UNDETERMINED"]
+      "enum": ["WEB_ATTACK_BLOCKED", "WAF_MISS", "WAF_FALSE_POSITIVE", "UNDETERMINED", "NETWORK_POLICY_VIOLATION"]
     },
     "riskLevel": {
       "type": "string",

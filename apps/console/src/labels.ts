@@ -61,6 +61,7 @@ export const incidentTypeLabel: Record<IncidentType, string> = {
   WAF_MISS: "WAF가 놓친 공격",
   WAF_FALSE_POSITIVE: "오탐(정상 요청)",
   UNDETERMINED: "판단 못 함",
+  NETWORK_POLICY_VIOLATION: "허용되지 않은 내부 통신",
 };
 
 export const riskLabel: Record<RiskLevel, string> = {
@@ -202,6 +203,7 @@ const violations: Record<string, string> = {
   INCIDENT_MISMATCH: "다른 사건의 분석 결과",
   EVIDENCE_NOT_PROVIDED: "이 사건에 제공하지 않은 근거를 인용함",
   ASSET_NOT_REGISTERED: "등록되지 않은 자산을 영향 범위에 넣음",
+  INCIDENT_TYPE_MISMATCH: "대상 자산에 맞지 않는 사건 유형",
   MANUAL_REQUIRED_SELECTED: "분석 결과가 수동 조치를 선택함",
   NO_ACTION_SELECTED: "분석 결과가 대응 없음을 선택함",
   TEMPLATE_NOT_ALLOWED: "허용 목록에 없는 대응 템플릿",

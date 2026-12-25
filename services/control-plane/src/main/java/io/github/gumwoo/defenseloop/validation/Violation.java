@@ -18,6 +18,8 @@ public record Violation(Code code, String path) {
         EVIDENCE_NOT_PROVIDED,
         /** 영향 자산이 등록돼 있지 않다. */
         ASSET_NOT_REGISTERED,
+        /** 대상 자산의 종류에서 나올 수 없는 사건 유형이다. */
+        INCIDENT_TYPE_MISMATCH,
         /** 모델이 사람 판단을 골랐다. */
         MANUAL_REQUIRED_SELECTED,
         /** 대응이 필요 없다고 답했다. 놓친 공격이 조용히 닫히지 않게 사람이 확인하고 닫는다. */

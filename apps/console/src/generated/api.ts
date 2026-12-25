@@ -125,7 +125,7 @@ export interface components {
             impactScope?: string[];
             incidentId?: string;
             /** @enum {string} */
-            incidentType?: "WEB_ATTACK_BLOCKED" | "WAF_MISS" | "WAF_FALSE_POSITIVE" | "UNDETERMINED";
+            incidentType?: "WEB_ATTACK_BLOCKED" | "WAF_MISS" | "WAF_FALSE_POSITIVE" | "UNDETERMINED" | "NETWORK_POLICY_VIOLATION";
             /** @enum {string} */
             riskLevel?: "LOW" | "MEDIUM" | "HIGH" | "CRITICAL";
             templateId?: string;

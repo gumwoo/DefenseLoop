@@ -18,6 +18,7 @@ from typing import Annotated
 from defenseloop_agent.generated.analysis_result import AnalysisResult, Finding, IncidentType, RiskLevel
 from golden import (
     FIELDS,
+    FIELDS_OF,
     MANUAL,
     NO_ACTION,
     PROPOSED,
@@ -36,7 +37,9 @@ Z = NormalDist().inv_cdf(0.975)  # 95% 구간
 SPLITS = ["test", "validation", "holdout"]
 MIN_INCIDENTS = 30  # 이보다 적으면 "참고"(eval/dataset-size.md 3절)
 LEVELS = [level.value for level in RiskLevel]
-TYPES = [kind.value for kind in IncidentType]
+# 웹 공격 사건(S1)의 답에 나올 수 있는 유형. 계약에는 다른 시나리오의 유형도 있다.
+TYPES = [*FIELDS_OF, IncidentType.UNDETERMINED.value]
+TARGET_KIND = "WAF_WEB_ACL"  # S1의 대응을 적용하는 자산 종류
 UNSURE = "판단 못 함"
 THREATS = ["위협", "정상", UNSURE]
 # 위협/정상 분류로 재는 판정. WAF가 막았거나 규칙에 걸린 사건이다(라벨 기준서 3절).
@@ -96,18 +99,21 @@ def rate(flags: Iterable[bool]) -> Rate:
 
 
 def allowed_templates() -> frozenset[str]:
+    """WAF에 적용할 수 있는 템플릿. control-plane도 대상의 종류에 맞는 것만 모델에게 준다."""
     text = TEMPLATES.read_text(encoding="utf-8")
-    ids = re.findall(r"^\s*- id: ([\w-]+)\s*$", text, re.MULTILINE)
-    if not ids or len(ids) != text.count("- id:"):
+    found = re.findall(r"^ *- id: ([\w-]+) *\n *target-asset-kinds: \[([\w, ]+)\] *$", text, re.MULTILINE)
+    ids = [name for name, kinds in found if TARGET_KIND in re.findall(r"\w+", kinds)]
+    if not ids or len(found) != text.count("- id:"):
         raise SystemExit(f"{TEMPLATES.name}에서 템플릿 ID를 읽지 못했다. 파일의 모양이 바뀌었는지 본다.")
     return frozenset(ids)
 
 
 def read_answer(output: str) -> AnalysisResult | None:
     try:
-        return AnalysisResult.model_validate(parse_json(output))
+        answer = AnalysisResult.model_validate(parse_json(output))
     except ValueError, RecursionError:  # 괄호만 끝없이 이어진 출력은 RecursionError가 난다.
         return None
+    return answer if answer.incidentType in TYPES else None
 
 
 def read_cases(results: Path, incidents: list[Incident]) -> list[Case]:

@@ -78,6 +78,13 @@ def test_schema_only_offers_what_this_incident_was_given() -> None:
     assert finding["field"]["enum"] == list(FIELDS)
 
 
+def test_types_of_other_scenarios_are_not_offered() -> None:
+    offered = response_schema(ASKED)["$defs"]["IncidentType"]["enum"]
+
+    assert offered == ["WEB_ATTACK_BLOCKED", "WAF_MISS", "WAF_FALSE_POSITIVE", "UNDETERMINED"]
+    assert "NETWORK_POLICY_VIOLATION" in AnalysisResult.model_json_schema()["$defs"]["IncidentType"]["enum"]
+
+
 def test_judgments_are_written_before_the_type_and_the_response() -> None:
     names = list(response_schema(ASKED)["properties"])
 
@@ -134,6 +141,12 @@ def test_broken_answer_comes_back_untouched() -> None:
 def test_prompt_version_does_not_depend_on_the_incident() -> None:
     assert prompt_version() == prompt_version()
     assert prompt_version().startswith("prompt-")
+
+
+def test_prompt_version_changes_only_on_purpose() -> None:
+    # 문서를 로그 앞에 둔 점수(experiments/run-agent-v1-local)를 낸 프롬프트다.
+    # 지시문이나 답의 모양을 일부러 바꿀 때만 고친다.
+    assert prompt_version() == "prompt-2f6610f09796"
 
 
 def test_prompt_version_changes_when_documents_move_behind_the_logs(monkeypatch: pytest.MonkeyPatch) -> None:
