@@ -1,7 +1,8 @@
 """정상 요청에 걸린 규칙 목록(policies/*-normal-request-rules.json)을 측정 기록에서 만든다.
 
 control-plane은 이 목록의 규칙을 차단으로 바꾸지 않는다(docs/design/rule-planning.md).
-모든 규칙이 관측인 WAF에 정상 요청 세트를 보내 잰 기록만 쓴다.
+위험 요청마다 걸린 규칙도 함께 넣는다. 관측으로 내리면 통과하게 될 공격을 세는 데 쓴다.
+모든 규칙이 관측인 WAF에 요청 세트를 보내 잰 기록만 쓴다.
 요청 세트나 WAF(이미지, 관리형 규칙 그룹의 버전)가 잰 뒤에 바뀌었으면 만들지 않는다.
 
 저장소 루트에서 실행:
@@ -26,6 +27,7 @@ MINI_STACK = "infra/terraform/mini-stack/variables.tf"
 CORAZA_SETS = {
     "benign-flow": "567f6b5b3b195d755661b000607351adb5e9c31f8aa3290e36bb85453e14a1e6",
     "hard-negative": "6fea500cd2ed9027914d6c22724ba71425b8ea0962bf523a5f56f51db49075de",
+    "attack": "4aa21a0e4924ad4683087e1e3732cdef956600b1be31cca8315b04531bd53202",
 }
 
 
@@ -69,32 +71,46 @@ MEASUREMENTS = [
 def build(measurement: Measurement) -> str:
     manifest = load(MANIFEST)
     env = load(f"{measurement.results}/env.json")
-    benign = [s for s in manifest["sets"] if s["label"] == "benign"]
-    current_sets = {s["name"]: s["sha256"] for s in benign}
+    current_sets = {s["name"]: s["sha256"] for s in manifest["sets"]}
     measured_sets = env.get("requestSetSha256", CORAZA_SETS)
     if current_sets != {name: measured_sets.get(name) for name in current_sets}:
-        raise SystemExit("정상 요청 세트가 잰 뒤에 바뀌었다. WAF를 모두 관측으로 두고 다시 잰다.")
+        raise SystemExit("요청 세트가 잰 뒤에 바뀌었다. WAF를 모두 관측으로 두고 다시 잰다.")
     waf = measurement.waf(env)
 
     lines = (ROOT / measurement.results / "requests.jsonl").read_text(encoding="utf-8").splitlines()
-    observed = [r for r in map(json.loads, lines) if r["run"] == "observe" and r["label"] == "benign"]
-    expected = sum(s["count"] for s in benign)
-    if len({r["testId"] for r in observed}) != expected or len(observed) != expected:
-        raise SystemExit(f"정상 요청 {expected}건 가운데 {len(observed)}건의 기록만 있다.")
-    if any("rules" not in r for r in observed):
+    observed = [r for r in map(json.loads, lines) if r["run"] == "observe"]
+    if any(r.get("blocked") for r in observed):
+        raise SystemExit("막힌 요청이 있다. 막힌 요청의 기록에는 걸린 규칙이 다 남지 않는다.")
+    benign, benign_count = of_label(manifest, observed, "benign")
+    attacks, _ = of_label(manifest, observed, "attack")
+    if any("rules" not in r for r in benign):
         raise SystemExit("WAF 로그가 없는 정상 요청이 있다. 다시 잰다.")
-    if any(r["blocked"] for r in observed):
-        raise SystemExit("막힌 정상 요청이 있다. 막힌 요청의 기록에는 걸린 규칙이 다 남지 않는다.")
+    # 400을 받고 로그가 없는 것은 ALB가 WAF 앞에서 끊은 요청이다. 규칙을 바꿔도 통과하지 않는다.
+    if any("rules" not in r and r["status"] != 400 for r in attacks):
+        raise SystemExit("WAF 로그가 없는 위험 요청이 있다. 다시 잰다.")
 
-    hits = Counter(rule for r in observed for rule in set(r["rules"]))
+    hits = Counter(rule for r in benign for rule in set(r["rules"]))
     result = {
         "note": "waf/requests/normal_request_rules.py가 만든다. 손으로 고치지 않는다.",
         "source": f"{measurement.results}/requests.jsonl",
         "waf": waf,
-        "requestSet": {"version": manifest["version"], "requests": expected, "sha256": current_sets},
+        "requestSet": {"version": manifest["version"], "requests": benign_count, "sha256": current_sets},
         "rules": dict(sorted(hits.items())),
+        "attacks": {r["testId"]: sorted(set(r["rules"])) for r in attacks if "rules" in r},
+        "attacksWithoutLog": [r["testId"] for r in attacks if "rules" not in r],
     }
-    return json.dumps(result, ensure_ascii=False, indent=2) + "\n"
+    text = json.dumps(result, ensure_ascii=False, indent=2) + "\n"
+    # 규칙 목록을 한 줄에 쓴다. 포매터(prettier)가 만드는 모양과 같다.
+    return re.sub(r"\[\n\s+([^\]]+?)\n\s+\]", lambda m: "[" + re.sub(r"\n\s+", " ", m[1]) + "]", text)
+
+
+def of_label(manifest: Any, observed: list[Any], label: str) -> tuple[list[Any], int]:
+    """그 라벨의 기록과 세트의 요청 수. 요청마다 기록이 하나씩 있어야 한다."""
+    records = sorted((r for r in observed if r["label"] == label), key=lambda r: str(r["testId"]))
+    expected = sum(s["count"] for s in manifest["sets"] if s["label"] == label)
+    if len({r["testId"] for r in records}) != expected or len(records) != expected:
+        raise SystemExit(f"{label} 요청 {expected}건 가운데 {len(records)}건의 기록만 있다.")
+    return records, expected
 
 
 def main() -> None:

@@ -237,6 +237,18 @@ class ResponseWorkerTest {
         assertThat(waf.current().spec()).isEqualTo("{\"COUNT\":\"[942100]\"}");
     }
 
+    /** 정상 요청에도 걸리는 규칙이지만 시험 공격 하나를 혼자 막고 있다(normal-request-rules.json). */
+    @Test
+    void falsePositiveOfARuleThatAloneStopsAnAttackIsHandedOver() {
+        waf.changeOutside("{\"BLOCK\":\"[911100, 942270]\"}");
+        Incident incident = proposedAsFalsePositive("911100");
+
+        runDue();
+
+        assertThat(changes(incident)).isEmpty();
+        assertHandedOver(incident, "막은 규칙만 막던 시험 공격 1건이 통과하게 되어 관측으로 내리지 않음");
+    }
+
     /** 사건에 붙지 않은 요청이나 WAF 로그가 아닌 근거로 규칙을 정하면 안 된다. */
     @Test
     void onlyRequestsAttachedToTheIncidentCount() {
@@ -386,6 +398,10 @@ class ResponseWorkerTest {
         assertThatThrownBy(() -> new NormalRequestRules(
                         withNormalRules(Map.of(FakeWaf.ASSET, new ByteArrayResource("{}".getBytes()))), List.of(waf)))
                 .hasMessageContaining("no rules in");
+        assertThatThrownBy(() -> new NormalRequestRules(
+                        withNormalRules(Map.of(FakeWaf.ASSET, new ByteArrayResource("{\"rules\": {}}".getBytes()))),
+                        List.of(waf)))
+                .hasMessageContaining("no attacks in");
     }
 
     // ---- 적용

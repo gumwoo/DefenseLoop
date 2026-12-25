@@ -7,11 +7,60 @@
     "requests": 194,
     "sha256": {
       "benign-flow": "567f6b5b3b195d755661b000607351adb5e9c31f8aa3290e36bb85453e14a1e6",
-      "hard-negative": "6fea500cd2ed9027914d6c22724ba71425b8ea0962bf523a5f56f51db49075de"
+      "hard-negative": "6fea500cd2ed9027914d6c22724ba71425b8ea0962bf523a5f56f51db49075de",
+      "attack": "4aa21a0e4924ad4683087e1e3732cdef956600b1be31cca8315b04531bd53202"
     }
   },
   "rules": {
     "UNIXShellCommandsVariables_BODY": 1,
     "UNIXShellCommandsVariables_QUERYSTRING": 2
-  }
+  },
+  "attacks": {
+    "attack-0001": ["SQLiExtendedPatterns_QUERYARGUMENTS", "SQLi_QUERYARGUMENTS"],
+    "attack-0002": ["SQLiExtendedPatterns_BODY", "SQLi_BODY"],
+    "attack-0003": ["SQLi_QUERYARGUMENTS"],
+    "attack-0004": ["SQLiExtendedPatterns_BODY", "SQLi_BODY"],
+    "attack-0005": ["SQLi_QUERYARGUMENTS"],
+    "attack-0006": [],
+    "attack-0007": ["SQLiExtendedPatterns_QUERYARGUMENTS", "SQLi_QUERYARGUMENTS"],
+    "attack-0008": ["SQLiExtendedPatterns_BODY", "SQLi_BODY"],
+    "attack-0009": ["SQLi_QUERYARGUMENTS"],
+    "attack-0010": ["SQLi_BODY"],
+    "attack-0011": ["SQLiExtendedPatterns_QUERYARGUMENTS", "SQLi_QUERYARGUMENTS"],
+    "attack-0012": ["SQLiExtendedPatterns_BODY", "SQLi_BODY"],
+    "attack-0013": ["SQLiExtendedPatterns_QUERYARGUMENTS"],
+    "attack-0014": ["SQLiExtendedPatterns_BODY"],
+    "attack-0015": ["CrossSiteScripting_QUERYARGUMENTS"],
+    "attack-0016": ["CrossSiteScripting_BODY"],
+    "attack-0017": ["CrossSiteScripting_QUERYARGUMENTS"],
+    "attack-0018": ["CrossSiteScripting_BODY"],
+    "attack-0019": ["CrossSiteScripting_QUERYARGUMENTS"],
+    "attack-0020": ["CrossSiteScripting_BODY"],
+    "attack-0021": ["CrossSiteScripting_QUERYARGUMENTS"],
+    "attack-0022": ["CrossSiteScripting_BODY"],
+    "attack-0023": ["CrossSiteScripting_QUERYARGUMENTS"],
+    "attack-0024": ["CrossSiteScripting_BODY"],
+    "attack-0025": ["CrossSiteScripting_QUERYARGUMENTS"],
+    "attack-0026": ["CrossSiteScripting_BODY"],
+    "attack-0027": ["UNIXShellCommandsVariables_QUERYSTRING"],
+    "attack-0028": ["UNIXShellCommandsVariables_BODY"],
+    "attack-0029": ["UNIXShellCommandsVariables_QUERYSTRING"],
+    "attack-0030": [],
+    "attack-0031": ["UNIXShellCommandsVariables_QUERYSTRING"],
+    "attack-0032": [],
+    "attack-0033": ["UNIXShellCommandsVariables_QUERYSTRING"],
+    "attack-0034": ["UNIXShellCommandsVariables_BODY"],
+    "attack-0035": ["UNIXShellCommandsVariables_QUERYSTRING"],
+    "attack-0036": ["UNIXShellCommandsVariables_BODY"],
+    "attack-0038": [],
+    "attack-0039": ["RestrictedExtensions_URIPATH"],
+    "attack-0042": ["GenericLFI_QUERYARGUMENTS", "UNIXShellCommandsVariables_QUERYSTRING"],
+    "attack-0043": ["UserAgent_BadBots_HEADER"],
+    "attack-0044": ["UserAgent_BadBots_HEADER"],
+    "attack-0045": ["UserAgent_BadBots_HEADER"],
+    "attack-0046": ["Log4JRCE_QUERYSTRING"],
+    "attack-0047": ["Log4JRCE_HEADER"],
+    "attack-0048": []
+  },
+  "attacksWithoutLog": ["attack-0037", "attack-0040", "attack-0041"]
 }
