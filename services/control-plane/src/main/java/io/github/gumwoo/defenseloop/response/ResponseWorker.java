@@ -23,6 +23,7 @@ import io.github.gumwoo.defenseloop.jobs.JobHeartbeat;
 import io.github.gumwoo.defenseloop.jobs.JobQueue;
 import io.github.gumwoo.defenseloop.response.PolicyRecords.Kind;
 import io.github.gumwoo.defenseloop.response.PolicyRecords.Revision;
+import io.github.gumwoo.defenseloop.response.PolicyRecords.SinceWrite;
 import io.github.gumwoo.defenseloop.response.PolicyRecords.Write;
 import io.github.gumwoo.defenseloop.response.ResponseTarget.Change;
 import io.github.gumwoo.defenseloop.response.ResponseTarget.Planned;
@@ -493,19 +494,7 @@ class ResponseWorker {
         }
         Revision applied = policies.revision(progress.appliedId());
         Step step = changeOf(progress).confirm(applied, progress, heartbeat::requireHeld);
-        finish(job, () -> {
-            if (step instanceof Step.Next) {
-                audit.record(new AuditEntry(
-                        ACTOR,
-                        POLICY_ACTIVE,
-                        "incident",
-                        job.incidentId().toString(),
-                        null,
-                        null,
-                        "정책을 바꾼 지 약 " + applied.age().toSeconds() + "초 뒤에 확인"));
-            }
-            conclude(job, progress, VERIFYING, step);
-        });
+        finish(job, () -> conclude(job, progress, VERIFYING, step));
     }
 
     private void reverify(ClaimedJob job) {
@@ -603,6 +592,17 @@ class ResponseWorker {
     private void conclude(ClaimedJob job, Progress progress, IncidentState state, Step step) {
         switch (step) {
             case Step.Next next -> next(nextOf(kindOf(job)), job, next.progress(), Duration.ZERO);
+            case Step.Active active -> {
+                audit.record(new AuditEntry(
+                        ACTOR,
+                        POLICY_ACTIVE,
+                        "incident",
+                        job.incidentId().toString(),
+                        null,
+                        null,
+                        "정책을 쓴 지 약 " + seconds(active.sinceWrite()) + "초 뒤에 확인"));
+                next(nextOf(kindOf(job)), job, active.progress(), Duration.ZERO);
+            }
             case Step.Again again -> next(kindOf(job), job, progress, properties.confirmInterval());
             case Step.PlanAgain outdated -> planAgain(job, outdated.changed());
             case Step.RollBack worse -> {
@@ -612,6 +612,13 @@ class ResponseWorker {
             case Step.HandOver person -> move(job, state, MANUAL_REQUIRED, person.reason());
             case Step.Resolved resolved -> move(job, state, RESOLVED, resolved.reason());
         }
+    }
+
+    /** 언제 썼는지 몰라 둘이 다르면 범위로 적는다. */
+    private static String seconds(SinceWrite since) {
+        long least = since.least().toSeconds();
+        long most = since.most().toSeconds();
+        return least == most ? String.valueOf(least) : least + "~" + most;
     }
 
     private static String nextOf(String kind) {

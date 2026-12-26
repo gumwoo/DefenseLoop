@@ -7,6 +7,7 @@ import io.github.gumwoo.defenseloop.response.Reverification.Decision;
 import io.github.gumwoo.defenseloop.response.Reverification.Verdict;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.function.Predicate;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
@@ -49,6 +50,8 @@ final class NetworkReverification {
             return new Verdict(Decision.NEEDS_PERSON, "재검증에서 확인할 것이 남음: " + left);
         }
         String notes = list(
+                "정책을 바꾸기 전부터 막혀 있어 정책이 켜졌는지는 확인하지 못함",
+                        closed(destination, before, after) ? "" : names(here, it -> !it.allowed()),
                 "다른 목적지에 전부터 있던 문제",
                         names(others, it -> !asExpected(it, it.result()) && was.get(it.name()) == it.result()),
                 "바꾸기 전의 결과를 몰라 견주지 못한 통신", names(others, it -> was.get(it.name()) == Result.UNKNOWN));
@@ -58,6 +61,16 @@ final class NetworkReverification {
                         + names(here, it -> true)
                         + ")"
                         + (notes.isEmpty() ? "" : ". " + notes));
+    }
+
+    /** 이 목적지로 오는 위반 가운데 하나라도 열려 있다가 막혔는지. 정책이 켜졌다는 증거로 이것만 센다. 전부터 막혀 있던 것은 정책이 켜지지 않아도 막혀 있다. */
+    static boolean closed(String destination, ConnectivityRun before, ConnectivityRun after) {
+        Set<String> open = checksTo(destination, before).stream()
+                .filter(Check::violation)
+                .map(Check::name)
+                .collect(Collectors.toSet());
+        return checksTo(destination, after).stream()
+                .anyMatch(it -> it.result() == Result.BLOCKED && open.contains(it.name()));
     }
 
     static List<Check> checksTo(String destination, ConnectivityRun run) {

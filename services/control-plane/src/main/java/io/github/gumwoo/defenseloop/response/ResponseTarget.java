@@ -4,6 +4,7 @@ import io.github.gumwoo.defenseloop.execution.ChangeResult;
 import io.github.gumwoo.defenseloop.execution.PolicySnapshot;
 import io.github.gumwoo.defenseloop.execution.Preview;
 import io.github.gumwoo.defenseloop.response.PolicyRecords.Revision;
+import io.github.gumwoo.defenseloop.response.PolicyRecords.SinceWrite;
 import io.github.gumwoo.defenseloop.response.ResponseWorker.Progress;
 import java.util.Optional;
 import java.util.UUID;
@@ -34,6 +35,13 @@ interface ResponseTarget {
 
         /** 다음 작업으로 넘어간다. */
         record Next(Progress progress) implements Step {}
+
+        /**
+         * 쓴 정책이 켜진 것을 보고 다음 작업으로 넘어간다. 감사 로그에 남는다. 켜졌는지 모르는 채 넘어가면 {@link Next}다.
+         *
+         * @param sinceWrite 켜진 것을 본 때 잰 시간
+         */
+        record Active(Progress progress, SinceWrite sinceWrite) implements Step {}
 
         /** 아직 알 수 없다. 조금 뒤 같은 작업을 다시 한다. */
         record Again() implements Step {}
@@ -89,7 +97,7 @@ interface ResponseTarget {
          * 쓴 정책이 켜졌는지 보고, 켜졌으면 다시 잰다.
          *
          * @param requireHeld {@link #measureBaseline}과 같다
-         * @return Next, Again, RollBack, HandOver, Resolved
+         * @return Active, Next, Again, RollBack, HandOver, Resolved
          */
         Step confirm(Revision applied, Progress progress, Runnable requireHeld);
 

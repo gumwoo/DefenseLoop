@@ -206,12 +206,12 @@ class NetworkPolicyResponseTest extends RoleAccountTest implements ResponseSteps
         assertThat(api.ingress(LEDGER)).isEqualTo(JSON.readTree(ONLY_ORDERS));
         assertThat(api.writes()).isEqualTo(1);
         assertThat(history(incident))
-                .map(line -> line.replaceAll("약 \\d+초", "약 N초"))
+                .map(line -> line.replaceAll("약 \\d+(~\\d+)?초", "약 N초"))
                 .containsExactly(
                         "INCIDENT_TRANSITION VALIDATED ledger-ingress에 출발지 orders만 남기기로 함",
                         "INCIDENT_TRANSITION APPLYING 적용 시작",
                         "INCIDENT_TRANSITION VERIFYING 네트워크 정책 변경. 켜지기를 기다림",
-                        "POLICY_ACTIVE null 정책을 바꾼 지 약 N초 뒤에 확인",
+                        "POLICY_ACTIVE null 정책을 쓴 지 약 N초 뒤에 확인",
                         "INCIDENT_TRANSITION RESOLVED"
                                 + " 재검증 통과: 필수 통신은 열려 있고 막혀 있어야 할 통신은 막힘(orders-to-ledger, web-to-ledger)");
         assertThat(jobs())
@@ -241,7 +241,9 @@ class NetworkPolicyResponseTest extends RoleAccountTest implements ResponseSteps
 
         assertHandedOver(incident, "변경 전 정책으로 되돌림. 필수 통신이 끊긴 원인 확인 필요. 허용되지 않은 통신이 열려 있을 수 있음");
         assertThat(history(incident))
-                .contains("INCIDENT_TRANSITION ROLLING_BACK 재검증 실패: 열려 있던 필수 통신이 막힘(orders-to-ledger)");
+                .contains("INCIDENT_TRANSITION ROLLING_BACK 재검증 실패: 열려 있던 필수 통신이 막힘(orders-to-ledger)")
+                // 위반이 막힌 것도 봤으므로 켜진 것은 맞다.
+                .anyMatch(it -> it.startsWith("POLICY_ACTIVE"));
         assertThat(api.ingress(LEDGER)).isEqualTo(JSON.readTree(OPEN_TO_ALL));
         assertThat(api.writes()).isEqualTo(2);
         assertThat(revisions(incident)).containsExactly("BEFORE_CHANGE", "APPLIED", "ROLLED_BACK");
@@ -257,6 +259,26 @@ class NetworkPolicyResponseTest extends RoleAccountTest implements ResponseSteps
         runDue();
 
         assertHandedOver(incident, "변경 전 정책으로 되돌림. 필수 통신이 끊긴 원인 확인 필요. 허용되지 않은 통신이 열려 있을 수 있음");
+        // 막을 통신이 아직 열려 있으므로 켜졌다고 적지 않는다.
+        assertThat(history(incident)).noneMatch(it -> it.startsWith("POLICY_ACTIVE"));
+    }
+
+    /** 쓰기 전부터 막혀 있었으면, 쓴 뒤에 막혀 있는 것은 정책이 켜졌다는 증거가 아니다. */
+    @Test
+    void violationThatWasAlreadyClosedIsResolvedWithoutSayingThePolicyIsActive() {
+        Incident incident = approved();
+        probes.answer("web", "ledger:5432", FakeProbes.TIMED_OUT);
+
+        runToTheEnd();
+
+        assertThat(tests(incident)).contains("BEFORE_CHANGE web-to-ledger BLOCKED", "APPLIED web-to-ledger BLOCKED");
+        assertThat(api.writes()).isEqualTo(1);
+        assertThat(stateOf(incident)).isEqualTo("RESOLVED");
+        assertThat(history(incident))
+                .noneMatch(it -> it.startsWith("POLICY_ACTIVE"))
+                .last()
+                .asString()
+                .endsWith(". 정책을 바꾸기 전부터 막혀 있어 정책이 켜졌는지는 확인하지 못함(web-to-ledger)");
     }
 
     @Test

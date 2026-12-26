@@ -68,7 +68,8 @@
 
 - 최대 대기 시간이 지나면 되돌린다. 거절된 정책을 ConfigMap에 남겨 두면 Pod가 재시작할 때 WAF와 앱이 함께 멈추기 때문이다([WAF 어댑터](waf-adapter.md)의 "한계").
 - 5분은 kind에서 켜질 때까지 걸린 시간(한 번씩 재서 바꿀 때 약 34초, 71초, 15초, 56초, 되돌릴 때 약 88초와 58초. 원자료: [`kind-roundtrip.txt`](../../experiments/probe-coraza-policy-reload/results/kind-roundtrip.txt), [`kind-approval.txt`](../../experiments/probe-coraza-policy-reload/results/kind-approval.txt), [`kind-reverify.txt`](../../experiments/probe-coraza-policy-reload/results/kind-reverify.txt), [`kind-rollback.txt`](../../experiments/probe-coraza-policy-reload/results/kind-rollback.txt))보다 넉넉하게 잡은 값이다. AWS에서는 바꿀 때만 두 번 재서 약 15초와 10초였다([기록](../../experiments/probe-aws-waf-approval-loop/README.md)).
-- 시간은 `APPLIED` 행의 `created_at`부터 DB 시계로 잰다. 최대 대기 시간이 지난 뒤에 켜진 것을 확인하면 되돌리지 않는다.
+- 최대 대기 시간은 `APPLIED` 행의 `created_at`부터 DB 시계로 잰다. 최대 대기 시간이 지난 뒤에 켜진 것을 확인하면 되돌리지 않는다.
+- `POLICY_ACTIVE`에는 "정책을 쓴 지 약 N초 뒤에 확인"을 적는다. 켜진 것을 본 때까지이고 요청 세트를 보낸 시간은 넣지 않는다. 쓴 때는 의도를 남긴 뒤(`policy_write_intent.created_at`), `APPLIED`를 남기기 전이라는 것만 안다. 초 단위로 다르면 "약 14~45초"처럼 범위로 적는다. 다른 시도가 이어받았으면 범위가 넓어진다.
 
 ## 재검증과 되돌리기
 
