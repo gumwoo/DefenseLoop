@@ -5,7 +5,7 @@ control_plane := "services/control-plane"
 agent := "services/agent"
 console := "apps/console"
 # 로컬 kind의 이름. 시험용 클러스터에 같은 레시피를 쓸 때만 바꾼다: just kind_cluster=<이름> local-up
-# local-check와 local-roles-check는 스크립트에 이름이 있어 늘 defenseloop를 본다.
+# local-check는 스크립트에 이름이 있어 늘 defenseloop를 본다.
 kind_cluster := "defenseloop"
 
 default:
@@ -336,7 +336,7 @@ local-roles analysis="rules" env=".env":
     [ -n "$node" ] && [ -n "$host" ] || { echo "노드나 이 PC의 주소를 알아내지 못했다(host.docker.internal은 Docker Desktop에만 있다)." >&2; exit 1; }
 
     kind load docker-image defenseloop/control-plane:local defenseloop/agent:local --name {{kind_cluster}}
-    for role in control-plane log-collector waf-executor agent knowledge-indexer; do
+    for role in control-plane log-collector waf-executor network-policy-executor agent knowledge-indexer; do
       if ! k get secret "db-$role" >/dev/null 2>&1; then
         k create secret generic "db-$role" --from-literal=password="$(head -c 24 /dev/urandom | base64 | tr -d '/+=')"
       fi
@@ -349,7 +349,9 @@ local-roles analysis="rules" env=".env":
       --dry-run=client -o yaml | k apply -f -
     k create configmap analysis --from-literal="$setting" --dry-run=client -o yaml | k apply -f -
     sed -e "s/NODE_IP/$node/" -e "s/HOST_IP/$host/" deploy/overlays/local/roles/host-egress.yaml | k apply -f -
-    running=$(k get deployment control-plane log-collector waf-executor agent -o name --ignore-not-found)
+    # 네트워크 정책 실행기는 just local-shop이 띄운다. 떠 있으면 함께 새 이미지로 바꾼다.
+    apps="control-plane log-collector waf-executor agent network-policy-executor"
+    running=$(k get deployment $apps -o name --ignore-not-found)
     kubectl --context kind-{{kind_cluster}} apply -k deploy/overlays/local/roles
     # 이미지 태그와 Secret 이름이 그대로라, 이미 떠 있던 것은 다시 띄워야 새 것을 쓴다.
     [ -z "$running" ] || k rollout restart $running
@@ -362,15 +364,39 @@ local-roles analysis="rules" env=".env":
       sleep 1
     done
     [ -n "$seeded" ] || { echo "2분이 지나도 자산을 넣지 못했다. control-plane Pod의 migrate 컨테이너 로그를 본다." >&2; exit 1; }
-    for role in control-plane log-collector waf-executor agent; do k rollout status "deployment/$role" --timeout=300s; done
+    started=$(k get deployment $apps -o name --ignore-not-found)
+    for app in $started; do k rollout status "$app" --timeout=300s; done
+
+# just local-roles를 먼저 돌린다. 시험용 서비스의 이미지(python)는 kind 노드가 Docker Hub에서 받는다.
+# 내부 통신 정책을 시험하는 서비스 셋(shop)과 네트워크 정책 실행기를 띄우고, 로그 수집기가 그 통신을 시험하게 한다.
+local-shop:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    k() { kubectl --context kind-{{kind_cluster}} -n defenseloop "$@"; }
+    k get secret db-network-policy-executor >/dev/null # 없으면 여기서 멈춘다. just local-roles가 만든다
+    # 시험을 시작하기 전에 넣는다. 자산이 없을 때 생긴 사건은 사람에게 가고, 나중에 넣어도 풀리지 않는다.
+    k exec -i postgres-0 -- psql -q -v ON_ERROR_STOP=1 -U defenseloop -d defenseloop <<<"INSERT INTO asset (id, kind, name, environment)
+      VALUES ('asset-shop', 'K8S_NAMESPACE', 'shop', 'LOCAL') ON CONFLICT DO NOTHING;"
+    running=$(k get deployment network-policy-executor -o name --ignore-not-found)
+    kubectl --context kind-{{kind_cluster}} apply -k deploy/overlays/local/shop
+    for service in web orders ledger; do k -n shop rollout status "deployment/$service" --timeout=300s; done
+    # 두 Pod는 통신을 시험할 곳(ConfigMap connectivity)을 뜰 때만 읽는다.
+    k rollout restart deployment/log-collector $running
+    for app in log-collector network-policy-executor; do k rollout status "deployment/$app" --timeout=300s; done
+
+# just local-shop으로 띄운 것을 지우고, 로그 수집기가 WAF 로그만 읽게 되돌린다. 자산과 사건, DB 계정은 남는다.
+local-shop-down:
+    kubectl --context kind-{{kind_cluster}} delete -k deploy/overlays/local/shop --ignore-not-found
+    kubectl --context kind-{{kind_cluster}} -n defenseloop rollout restart deployment/log-collector
+    kubectl --context kind-{{kind_cluster}} -n defenseloop rollout status deployment/log-collector --timeout=300s
 
 # 역할별로 띄운 control-plane의 콘솔을 http://127.0.0.2:8080에 연다. 끄려면 Ctrl+C.
 local-console:
     kubectl --context kind-{{kind_cluster}} -n defenseloop port-forward --address 127.0.0.2 service/control-plane 8080:8080
 
-# 역할별 Pod의 통신, DB 권한, 토큰을 점검한다. just local-roles를 먼저 돌린다.
+# 역할별 Pod의 통신, DB 권한, 토큰을 점검한다. just local-roles를 먼저 돌린다. just local-shop까지 돌렸으면 네트워크 정책 실행기도 본다.
 local-roles-check:
-    bash scripts/local-roles-check.sh
+    KIND_CLUSTER={{kind_cluster}} bash scripts/local-roles-check.sh
 
 # just local-roles를 먼저 돌린다. 문서를 바꿨으면 just images부터 한다. Ollama의 bge-m3가 필요하다.
 # 근거 문서를 kind의 DB에 색인한다. 에이전트에게 분석을 맡기려면 처음 한 번은 돌려야 한다.

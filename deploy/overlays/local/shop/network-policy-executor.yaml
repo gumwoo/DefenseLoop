@@ -1,0 +1,98 @@
+# shop의 네트워크 정책을 고치고 재검증한다. 고칠 수 있는 정책과 내용은 deploy/base/network-policy-executor가 정한다.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: network-policy-executor
+  namespace: defenseloop
+automountServiceAccountToken: false
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: network-policy-executor
+  namespace: defenseloop
+  labels:
+    app: network-policy-executor
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: network-policy-executor
+  template:
+    metadata:
+      labels:
+        app: network-policy-executor
+        database: client
+    spec:
+      serviceAccountName: network-policy-executor
+      automountServiceAccountToken: true
+      enableServiceLinks: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: app
+          image: defenseloop/control-plane:local
+          imagePullPolicy: Never
+          env:
+            - name: SPRING_PROFILES_ACTIVE
+              value: network-policy-executor
+            - name: DB_URL
+              value: jdbc:postgresql://postgres:5432/defenseloop
+            - name: DB_USERNAME
+              value: defenseloop_network_policy_executor
+            - name: DB_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: db-network-policy-executor
+                  key: password
+          envFrom:
+            - configMapRef:
+                name: connectivity
+          ports:
+            - name: http
+              containerPort: 8080
+          # 스키마가 올라올 때까지 2분을 기다린다(docs/design/process-roles.md).
+          startupProbe:
+            httpGet:
+              path: /actuator/health
+              port: http
+            periodSeconds: 5
+            failureThreshold: 48
+          readinessProbe:
+            httpGet:
+              path: /actuator/health/readiness
+              port: http
+            periodSeconds: 5
+          livenessProbe:
+            httpGet:
+              path: /actuator/health/liveness
+              port: http
+            periodSeconds: 10
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          # 같은 이미지를 쓰는 WAF 실행기의 값이다(../roles/waf-executor.yaml). 이 역할로는 아직 재지 않았다.
+          resources:
+            requests:
+              cpu: 100m
+              memory: 320Mi
+            limits:
+              memory: 512Mi
+          volumeMounts:
+            - name: config
+              mountPath: /app/config
+              readOnly: true
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: config
+          configMap:
+            name: network-policy-executor
+        - name: tmp
+          emptyDir: {}

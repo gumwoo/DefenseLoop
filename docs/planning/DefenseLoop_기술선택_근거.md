@@ -199,7 +199,7 @@
 
 ### 2-9. 네트워크·프로세스·DB의 배치 (2026-12-24)
 
-구성과 역할별 권한은 기획서 4절에 있다. 여기에는 그렇게 나눈 이유를 적는다. 앱이 역할을 나누는 설정은 만들었다([역할별로 나눠 띄우기](../design/process-roles.md)). 로컬 kind에는 역할별 Pod로 나눠 띄운다. EKS·RDS·VPC 연결과 GitOps 실행기는 아직 만들지 않았다. NetworkPolicy 실행기는 코드만 있고 kind에 띄우지 않았다.
+구성과 역할별 권한은 기획서 4절에 있다. 여기에는 그렇게 나눈 이유를 적는다. 앱이 역할을 나누는 설정은 만들었다([역할별로 나눠 띄우기](../design/process-roles.md)). 로컬 kind에는 역할별 Pod로 나눠 띄운다. EKS·RDS·VPC 연결과 GitOps 실행기는 아직 만들지 않았다. NetworkPolicy 실행기는 시험용 kind에 띄워 봤다([결과](../../experiments/run-kind-network-policy/README.md#결과)).
 
 - **전제**: DefenseLoop에는 사용자 요청이 지나가지 않는다. 인프라를 정하는 것은 트래픽이 아니라 권한 격리, 사건 유실 방지, 정책을 바꾸는 중의 장애 복구, GPU 비용이다.
 - **공격받는 앱은 EKS 밖에 둔다**: 미니 스택(Internal ALB + AWS WAF → Juice Shop)을 그대로 쓴다. 일부러 취약하게 만든 앱을 관리 VPC에 두지 않고, 미니 스택 1회차에서 확인한 구성을 다시 만들지 않는다.
@@ -272,7 +272,7 @@
 
 ### 3-3. Kubernetes 가드레일: ValidatingAdmissionPolicy
 
-- **이유**: Kubernetes 1.30부터 stable이고 별도 컨트롤러가 없다(확인). S3 실행기가 고치는 NetworkPolicy에 "허용 네임스페이스 밖이나 들어오는 규칙 말고는 변경 금지" 같은 가드레일을 클러스터 쪽에 한 겹 더 둔다. 규칙은 만들었고([매니페스트](../../deploy/base/network-policy-executor/permissions.yaml)) 클러스터에서는 아직 시험하지 않았다. 적용 전에는 서버 측 dry-run으로 같은 정책을 미리 평가한다(dry-run 요청에도 VAP가 평가되는지는 kind에 올릴 때 확인).
+- **이유**: Kubernetes 1.30부터 stable이고 별도 컨트롤러가 없다(확인). S3 실행기가 고치는 NetworkPolicy에 "허용 네임스페이스 밖이나 들어오는 규칙 말고는 변경 금지" 같은 가드레일을 클러스터 쪽에 한 겹 더 둔다. 규칙은 만들었고([매니페스트](../../deploy/base/network-policy-executor/permissions.yaml)) 시험용 kind에서 시험한 요청 가운데 거절해야 할 것을 모두 거절했다([결과](../../experiments/run-kind-network-policy/README.md#결과)). 적용 전에는 서버 측 dry-run으로 같은 정책을 미리 평가한다(Kubernetes 1.37에서 dry-run 요청에도 VAP가 평가되는 것을 확인).
 - **선택하지 않은 대안**: Kyverno(CNCF Graduated)는 `kyverno test`로 오프라인 시험이 쉽고 mutate·generate 기능이 많다. 이 프로젝트 가드레일에는 기능이 과하고 컨트롤러 운영이 추가된다. Gatekeeper도 같은 이유로 대안에 둔다.
 - **재검토 조건**: 가드레일 규칙이 CEL로 표현하기 어려워지거나 클러스터 밖에서 정책 단위 테스트가 많이 필요해지면 Kyverno로 옮긴다.
 
@@ -567,7 +567,6 @@ GPU를 상시 켜면 g6.xlarge만 722.41 USD로 합계가 약 두 배가 된다(
 ## 9. 남은 미확인 (구현 중 확인)
 
 - AWS WAF 로그 단가와 로그 전달 지연
-- dry-run 요청에 ValidatingAdmissionPolicy가 평가되는지
 - 순수 HF PEFT로 Qwen3-4B bf16 LoRA·QLoRA 학습 시 실제 VRAM
 - g6·g5의 vLLM 실측 처리량과 콜드스타트 시간
 - g4dn(T4)의 bf16 지원 여부

@@ -1,0 +1,10 @@
+TAP version 14
+1..4
+ok 1 - web-to-orders
+ok 2 - ledger-to-orders
+ok 3 - orders-to-ledger
+not ok 4 - web-to-ledger
+  ---
+  reason: ephemeral container netassertv2-client-12kkqngn5 exit code for test web-to-ledger
+  is 0 instead of 1
+  ...

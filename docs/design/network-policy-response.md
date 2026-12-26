@@ -9,21 +9,21 @@
   - 테이블과 DB 권한: [`V17__network_policy_response.sql`](../../services/control-plane/src/main/resources/db/migration/V17__network_policy_response.sql)
   - Kubernetes 권한: [`deploy/base/network-policy-executor`](../../deploy/base/network-policy-executor/permissions.yaml)
 - 역할을 나눠 띄우면 네트워크 정책 실행기(`network-policy-executor`)에서만 돈다([역할별로 나눠 띄우기](process-roles.md)).
-- 아직 클러스터에서 돌려 보지 않았다. 테스트의 Kubernetes API와 프로브는 대역이다.
+- 시험용 kind에서 사건 네 가지를 끝까지 돌려 봤다([결과](../../experiments/run-kind-network-policy/README.md#결과)). 자동 테스트의 Kubernetes API와 프로브는 대역이다.
 
 ## 흐름
 
 작업 이름은 WAF의 이름 앞에 `NETWORK_`를 붙인 것이다. 대상 자산이 `K8S_NAMESPACE`면 [`ResponseJobs`](../../services/control-plane/src/main/java/io/github/gumwoo/defenseloop/response/ResponseJobs.java)가 이 이름으로 넣는다.
 
-| 작업                          | 하는 일                                                                                                                                                  | 기다리는 한도            |
-| ----------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------ |
-| `NETWORK_PLAN`                | 정책을 읽어 남길 출발지를 정하고, 저장하지 않고 한 번 적용해 본다(dry-run). 거절되면 승인받으러 보내지 않고 사람에게 넘긴다                              | 없음                     |
-| `NETWORK_APPLY`               | 자산을 잠그고 바꾸기 전 정책을 저장한다. 정할 때와 정책이나 매트릭스가 다르면 다시 정한다                                                                | 없음                     |
-| `NETWORK_BASELINE`            | 매트릭스 전체를 시험한다. 이 목적지로 오는 통신에 모름이 있으면 다시 한다. 한도가 지나면 적용하지 않고 사람에게 넘긴다                                   | 정책을 저장한 때부터 5분 |
-| `NETWORK_CHANGE_POLICY`       | 정책과 매트릭스가 그대로인지 다시 보고, 무엇을 쓰려는지 남긴 뒤 들어오는 규칙(`spec.ingress`)만 바꾼다                                                   | 없음                     |
-| `NETWORK_CONFIRM_PROPAGATION` | 이 목적지의 막혀 있어야 할 통신이 모두 막혔거나, 열려 있던 필수 통신이 끊겼으면 재검증으로 간다. 한도가 지나도 되돌리지 않고 재검증과 같은 표로 판정한다 | 정책을 쓴 때부터 5분     |
-| `NETWORK_REVERIFY`            | 매트릭스 전체를 다시 시험하고, 정책을 다시 읽어 아래 표로 판정한다                                                                                       | 정책을 쓴 때부터 10분    |
-| `NETWORK_ROLLBACK`            | 지금 정책이 우리가 쓴 것과 같을 때만 바꾸기 전 규칙으로 되돌린다. 끝나면 `MANUAL_REQUIRED`다                                                             | 없음                     |
+| 작업                          | 하는 일                                                                                                                                                  | 기다리는 한도                     |
+| ----------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------- |
+| `NETWORK_PLAN`                | 정책을 읽어 남길 출발지를 정하고, 저장하지 않고 한 번 적용해 본다(dry-run). 거절되면 승인받으러 보내지 않고 사람에게 넘긴다                              | 없음                              |
+| `NETWORK_APPLY`               | 자산을 잠그고 바꾸기 전 정책을 저장한다. 정할 때와 정책이나 매트릭스가 다르면 다시 정한다                                                                | 없음                              |
+| `NETWORK_BASELINE`            | 매트릭스 전체를 시험한다. 이 목적지로 오는 통신에 모름이 있으면 다시 한다. 한도가 지나면 적용하지 않고 사람에게 넘긴다                                   | 정책을 저장한 때부터 5분          |
+| `NETWORK_CHANGE_POLICY`       | 정책과 매트릭스가 그대로인지 다시 보고, 무엇을 쓰려는지 남긴 뒤 들어오는 규칙(`spec.ingress`)만 바꾼다                                                   | 없음                              |
+| `NETWORK_CONFIRM_PROPAGATION` | 이 목적지의 막혀 있어야 할 통신이 모두 막혔거나, 열려 있던 필수 통신이 끊겼으면 재검증으로 간다. 한도가 지나도 되돌리지 않고 재검증과 같은 표로 판정한다 | 쓴 정책을 DB에 기록한 때부터 5분  |
+| `NETWORK_REVERIFY`            | 매트릭스 전체를 다시 시험하고, 정책을 다시 읽어 아래 표로 판정한다                                                                                       | 쓴 정책을 DB에 기록한 때부터 10분 |
+| `NETWORK_ROLLBACK`            | 지금 정책이 우리가 쓴 것과 같을 때만 바꾸기 전 규칙으로 되돌린다. 끝나면 `MANUAL_REQUIRED`다                                                             | 없음                              |
 
 - 다시 할 때는 5초(`confirm-interval`) 뒤에 한다. 매트릭스를 한 번 시험하는 데 9초쯤 걸리므로(막힌 통신이 세 번을 다 기다리는 시간으로 계산) 실제 간격은 14초쯤이다.
 - 정책이 켜졌는지 볼 때도 매트릭스 전체를 시험한다. 볼 것은 이 목적지로 오는 통신뿐이지만, 모두 동시에 시험하므로 줄여도 걸리는 시간은 거의 같다. 이 결과는 저장하지 않는다.
@@ -99,7 +99,7 @@ NetworkPolicy가 적용됐는지 알려 주는 API가 없다([Kubernetes 문서]
 | `defenseloop.network-policy.token`, `.token-file`          | 없음   | 실행기 서비스 계정의 토큰. 둘 중 하나만 준다                                                                            |
 | `defenseloop.network-policy.namespace`                     | 없음   | 정책이 있는 네임스페이스                                                                                                |
 | `defenseloop.connectivity.*`                               | 없음   | 프로브 주소([연결 시험의 설정](network-incident.md#설정)). 이 실행기도 직접 시험한다                                    |
-| `defenseloop.response.max-retest-wait`                     | 10분   | 정책을 쓴 뒤 이 시간이 지나도 재검증에 모름이 남으면 사람에게 넘긴다                                                    |
+| `defenseloop.response.max-retest-wait`                     | 10분   | 쓴 정책을 DB에 기록한 뒤 이 시간이 지나도 재검증에 모름이 남으면 사람에게 넘긴다                                        |
 
 켜지기를 기다리는 5분은 WAF와 같은 설정(`max-propagation-wait`)이다. 두 시간 모두 재서 고른 것이 아니라 정한 값이다.
 
@@ -112,16 +112,17 @@ NetworkPolicy가 적용됐는지 알려 주는 API가 없다([Kubernetes 문서]
 - `RoleFlowTest`: 로그 수집기, control-plane, 실행기를 따로 띄워 통신이 열린 때부터 승인, 복구, 되돌리기까지 돌린다.
 - `ApprovalFlowTest`, `RoleFlowTest`: 승인 화면이 읽는 바꾸기 전후의 출발지(`networkChange`). 화면이 그 값을 제거, 추가, 그대로 둠으로 바꾸는 것은 자동 시험이 없다. control-plane에 시험용 사건을 넣고 눈으로 봤다.
 - `ShopManifestTest`: 고칠 수 있는 정책이 매트릭스의 목적지와 같은지, 권한을 받는 계정과 승인 정책이 보는 계정이 같은지.
-- 확인하지 못한 것: 승인 정책의 식이 거절해야 할 요청을 거절하는지, dry-run에서도 거절하는지, 정책을 쓴 뒤 막힐 때까지 걸리는 시간, 매니페스트를 실제로 올렸을 때의 모습. kind에서 본다. dry-run은 저장하는 것만 빼고 모든 단계를 거친다([Kubernetes 문서](https://kubernetes.io/docs/reference/using-api/api-concepts/#dry-run))고 하므로 승인 정책도 거칠 것으로 본다.
+- kind(2026-12-26, 개인 PC, [원자료](../../experiments/run-kind-network-policy/README.md#결과)): 승인 정책은 시험한 요청 가운데 거절해야 할 것을 dry-run에서도 모두 거절했다. `ownerReferences`와 `finalizers`를 바꾸는 요청은 시험하지 않았다. 정책을 쓴 뒤 20번 모두 61ms 안에 막혔다(50ms마다 연결해서 쟀다). 사건은 하나씩 돌려 정상 처리, 실행기를 죽인 뒤 이어받기, 되돌리기까지 봤고 정책은 필요한 만큼만 썼다.
 
 ## 한계
 
 - 이미 이어져 있던 연결은 정책을 바꿔도 끊기지 않을 수 있다. 구현마다 다르다([Kubernetes 문서](https://kubernetes.io/docs/concepts/services-networking/network-policies/)). 시험은 새 연결만 본다.
-- 잘못 고치면 되돌릴 때까지 필수 통신이 끊긴다. 켜졌는지 확인하고 재검증하느라 매트릭스를 두 번 시험하므로 20초 남짓은 걸린다(시험 시간으로 계산한 값이고 재지 않았다).
+- 잘못 고치면 되돌릴 때까지 필수 통신이 끊긴다. 켜졌는지 확인하고 재검증하느라 매트릭스를 두 번 시험하므로 20초 남짓은 걸린다. kind에서 한 번 재니 적용부터 되돌리기까지 23.1초였다([결과](../../experiments/run-kind-network-policy/README.md#결과)).
 - 정책은 그대로인데 Pod의 라벨이 바뀌어 통신이 끊긴 것도 우리 변경 탓으로 보고 되돌린다.
 - 다른 정책이 연 위반, 정책이 없는 서비스, 매트릭스에 없는 포트는 고치지 못한다.
 - 역할 없이 띄우면 이 워커와 WAF 워커가 스케줄러 스레드 하나를 함께 쓴다. 매트릭스를 시험하는 동안 다른 주기 작업이 기다린다.
 
 ## 아직 하지 않은 것
 
-- 실행기를 kind에 띄우는 매니페스트와 점검, 실제 정책으로 하는 시험.
+- 감사 로그의 "켜진 것을 확인"(`POLICY_ACTIVE`) 문구 고치기. 쓰기 전부터 막혀 있던 통신이 그대로 막혀 있어도 확인했다고 적고, 정책이 켜진 증거 없이 `RESOLVED`가 된다. 걸린 시간은 쓴 정책을 DB에 기록한 때부터 확인하는 시험을 시작한 때까지라 실제보다 짧다. 5분과 10분의 한도를 기록한 때부터 세는 것은 [일부러 정한 것](job-recovery.md)이라 함께 바꾸지 않는다([본 것](../../experiments/run-kind-network-policy/README.md#기록이-사실과-다른-곳)).
+- EKS에서 하는 시험. 네트워크 정책을 집행하는 프로그램이 kind와 다르다.

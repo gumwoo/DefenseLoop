@@ -20,7 +20,7 @@ decide() {
 # control-plane 테스트는 docs/design/의 상태 전이표와 검증 규칙표를 읽고(IncidentStateTest, PlanValidatorTest), 비밀번호 생성 스크립트를 실행하고(ConsoleLoginTest),
 # 콘솔 API 문서가 코드와 같은지 보고(ConsoleApiDocumentTest), 로컬 Coraza 설정으로 컨테이너를 띄운다(CorazaAdapterContainerTest, ReverificationContainerTest).
 # 허용 템플릿과 정상 요청에 걸린 규칙(policies/), 재검증에 보내는 요청 세트는 빌드할 때 넣고, 규칙 고르기는 실험의 측정 기록과 대조한다(RulePlannerTest).
-# 통신 시험용 서비스의 매니페스트와 네트워크 정책 실행기의 권한이 통신 매트릭스(policies/)와 같은지 보고, 그 프로브를 띄워 답을 읽는다(ShopManifestTest, ConnectivityRunsTest).
+# 통신 시험용 서비스의 매니페스트와 네트워크 정책 실행기의 권한, 설정이 통신 매트릭스(policies/)와 같은지 보고, 그 프로브를 띄워 답을 읽는다(ShopManifestTest, ConnectivityRunsTest).
 # AWS 규칙을 나눈 것은 미니 스택의 정책 규칙 목록, 차단 실행의 규칙 목록과 대조한다(WafRuleKindTest).
 aws_rules='infra/terraform/mini-stack/request-form-rules\.json$|experiments/probe-aws-waf-request-set/results-v1/block/env\.json$'
 aws_measurements='experiments/probe-aws-waf-request-set/results/'
@@ -29,7 +29,7 @@ rule_measurements='experiments/probe-coraza-policy-reload/results/'
 # 평가 정답 세트의 근거를 서버의 로그 파서와 대조한다(GoldenEvidenceTest). 정답 세트가 원자료에서 다시 만들어지는지도 본다(just eval-check).
 eval_records='experiments/run-eval-v1-local/results/'
 train_records='experiments/run-train-v1-local/results/'
-decide control-plane "^(services/control-plane/|docs/design/|scripts/console-login\.py$|apps/console/src/generated/openapi\.json$|deploy/overlays/local/coraza|deploy/base/shop/|deploy/base/network-policy-executor/|policies/|waf/requests/generated/|eval/golden-v1/|training/s1-v1/|$eval_records|$train_records|$rule_measurements|$aws_measurements|$aws_rules)"
+decide control-plane "^(services/control-plane/|docs/design/|scripts/console-login\.py$|apps/console/src/generated/openapi\.json$|deploy/overlays/local/coraza|deploy/overlays/local/shop/|deploy/base/shop/|deploy/base/network-policy-executor/|policies/|waf/requests/generated/|eval/golden-v1/|training/s1-v1/|$eval_records|$train_records|$rule_measurements|$aws_measurements|$aws_rules)"
 # 요청 세트 생성기와 정상 요청에 걸린 규칙 목록은 agent의 uv 환경으로 검사한다(just reqset-check). 목록은 측정 기록, WAF 이미지,
 # 미니 스택의 관리형 규칙 그룹 버전과 대조한다. 평가 채점기(eval/)도 같은 환경으로 검사한다(just eval-check). 채점기 테스트는 A2의 점수표가 그대로인지 본다.
 # 학습 레코드는 요청 세트, 정답 세트, 보낸 기록에서 다시 만들어 견준다(just training-check).

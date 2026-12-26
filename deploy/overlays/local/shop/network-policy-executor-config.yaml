@@ -1,0 +1,16 @@
+# kind에서 네트워크 정책 실행기 Pod가 읽는 설정. 토큰은 이 Pod의 서비스 계정(network-policy-executor) 것이다.
+# 통신을 시험할 프로브의 주소는 ConfigMap connectivity에서 환경 변수로 온다.
+spring:
+  ssl:
+    bundle:
+      pem:
+        kubernetes:
+          truststore:
+            certificate: file:/var/run/secrets/kubernetes.io/serviceaccount/ca.crt
+defenseloop:
+  network-policy:
+    asset-id: asset-shop
+    kubernetes-url: https://kubernetes.default.svc
+    ssl-bundle: kubernetes
+    token-file: /var/run/secrets/kubernetes.io/serviceaccount/token
+    namespace: shop

@@ -1,0 +1,14 @@
+TAP version 14
+1..4
+ok 1 - web-to-orders
+not ok 2 - ledger-to-orders
+  ---
+  reason: could not find the replicaSet with replica count >=1 owned by the deployment ledger
+  in namespace shop
+  ...
+not ok 3 - orders-to-ledger
+  ---
+  reason: ephemeral container netassertv2-client-i1zkribwv exit code for test orders-to-ledger
+  is 1 instead of 0
+  ...
+ok 4 - web-to-ledger

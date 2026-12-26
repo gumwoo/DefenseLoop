@@ -1,0 +1,29 @@
+2026-12-26T14:26:08.988+0900 [INFO]  [NetAssert-v2.1.8]: ✅ Successfully pinged /healthz endpoint of the Kubernetes server
+2026-12-26T14:26:08.990+0900 [INFO]  [NetAssert-v2.1.8]: ✅ Ephemeral containers are supported by the Kubernetes server
+2026-12-26T14:26:08.990+0900 [INFO]  [NetAssert-v2.1.8]: 🟢 Running TCP test: Name=web-to-orders
+2026-12-26T14:26:08.998+0900 [INFO]  [NetAssert-v2.1.8]: Found Pod: Parent-deployment=web Pod=web-6d545c95ff-9d2lb Namespace=shop IP=10.244.0.16
+2026-12-26T14:26:09.011+0900 [INFO]  [NetAssert-v2.1.8]: Patching Pod: Pod=web-6d545c95ff-9d2lb Namespace=shop Container=netassertv2-client-9c6pnlr6z
+2026-12-26T14:26:09.991+0900 [INFO]  [NetAssert-v2.1.8]: 🟢 Running TCP test: Name=ledger-to-orders
+2026-12-26T14:26:10.002+0900 [INFO]  [NetAssert-v2.1.8]: replicaSet size set to zero: name=ledger-f8b9d7d97 deployment=ledger namespace=shop
+2026-12-26T14:26:10.002+0900 [ERROR] [NetAssert-v2.1.8]: Test execution failed: Name=ledger-to-orders error="could not find the replicaSet with replica count >=1 owned by the deployment ledger in namespace shop"
+2026-12-26T14:26:10.991+0900 [INFO]  [NetAssert-v2.1.8]: 🟢 Running TCP test: Name=orders-to-ledger
+2026-12-26T14:26:11.001+0900 [INFO]  [NetAssert-v2.1.8]: Found Pod: Parent-deployment=orders Pod=orders-789dfb6477-hkgm6 Namespace=shop IP=10.244.0.15
+2026-12-26T14:26:11.003+0900 [INFO]  [NetAssert-v2.1.8]: Patching Pod: Pod=orders-789dfb6477-hkgm6 Namespace=shop Container=netassertv2-client-i1zkribwv
+2026-12-26T14:26:11.992+0900 [INFO]  [NetAssert-v2.1.8]: 🟢 Running TCP test: Name=web-to-ledger
+2026-12-26T14:26:12.007+0900 [INFO]  [NetAssert-v2.1.8]: Found Pod: Parent-deployment=web Pod=web-6d545c95ff-9d2lb Namespace=shop IP=10.244.0.16
+2026-12-26T14:26:12.008+0900 [INFO]  [NetAssert-v2.1.8]: Patching Pod: Pod=web-6d545c95ff-9d2lb Namespace=shop Container=netassertv2-client-fz2gwrwyg
+2026-12-26T14:26:19.841+0900 [INFO]  [NetAssert-v2.1.8]: Ephemeral container has finished executing: name=netassertv2-client-9c6pnlr6z
+2026-12-26T14:26:19.841+0900 [INFO]  [NetAssert-v2.1.8]: Got exit code from ephemeral container: testName=web-to-orders exitCode=0 container=netassertv2-client-9c6pnlr6z
+2026-12-26T14:26:23.848+0900 [INFO]  [NetAssert-v2.1.8]: Ephemeral container has finished executing: name=netassertv2-client-i1zkribwv
+2026-12-26T14:26:23.848+0900 [INFO]  [NetAssert-v2.1.8]: Got exit code from ephemeral container: testName=orders-to-ledger exitCode=1 container=netassertv2-client-i1zkribwv
+2026-12-26T14:26:23.848+0900 [ERROR] [NetAssert-v2.1.8]: Got exit code from ephemeral container: testName=orders-to-ledger exitCode=1 expectedExitCode=0 container=netassertv2-client-i1zkribwv
+2026-12-26T14:26:23.848+0900 [ERROR] [NetAssert-v2.1.8]: Test execution failed: Name=orders-to-ledger error="ephemeral container netassertv2-client-i1zkribwv exit code for test orders-to-ledger is 1 instead of 0"
+2026-12-26T14:26:24.854+0900 [INFO]  [NetAssert-v2.1.8]: Ephemeral container has finished executing: name=netassertv2-client-fz2gwrwyg
+2026-12-26T14:26:24.854+0900 [INFO]  [NetAssert-v2.1.8]: Got exit code from ephemeral container: testName=web-to-ledger exitCode=1 container=netassertv2-client-fz2gwrwyg
+2026-12-26T14:26:24.854+0900 [INFO]  [NetAssert-v2.1.8]: ✅ Test Result: Name=web-to-orders Pass=true
+2026-12-26T14:26:24.854+0900 [INFO]  [NetAssert-v2.1.8]: ❌ Test Result: Name=ledger-to-orders Pass=false FailureReason="could not find the replicaSet with replica count >=1 owned by the deployment ledger in namespace shop"
+2026-12-26T14:26:24.854+0900 [INFO]  [NetAssert-v2.1.8]: ❌ Test Result: Name=orders-to-ledger Pass=false FailureReason="ephemeral container netassertv2-client-i1zkribwv exit code for test orders-to-ledger is 1 instead of 0"
+2026-12-26T14:26:24.854+0900 [INFO]  [NetAssert-v2.1.8]: ✅ Test Result: Name=web-to-ledger Pass=true
+2026-12-26T14:26:24.855+0900 [INFO]  [NetAssert-v2.1.8]: ✍ Wrote test result in a TAP File: fileName=<작업 폴더>/results\netassert\netassert-no-pod.tap
+2026-12-26T14:26:24.856+0900 [ERROR] [NetAssert-v2.1.8]:  ❌ Failed to successfully run all the tests: error="total 2 test cases have failed"
+2026/12/26 14:26:08 maxprocs: Leaving GOMAXPROCS=16: CPU quota undefined

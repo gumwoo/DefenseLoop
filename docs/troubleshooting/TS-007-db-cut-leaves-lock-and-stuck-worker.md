@@ -3,7 +3,7 @@
 - 날짜: 2026-12-25
 - 영향: 정책을 바꾼 결과를 저장하는 중에 실행기가 있는 노드의 통신이 끊기면, 정책은 바뀌었는데 사건이 그 자리에 멈춘다. 끊긴 사이에 DB가 연결을 닫으면, 끊겼던 실행기는 통신이 돌아와도 일하지 않는다. 실제로 겪은 장애는 아니고 kind에서 장애 복구를 시험하다 찾았다
 - 관련: [PR 78](https://github.com/gumwoo/DefenseLoop/pull/78)(찾은 시험), [kind에서 장애 복구](../../experiments/run-kind-failover/README.md), [조건별 측정](../../experiments/probe-db-connection-cut/README.md), [작업 복구](../design/job-recovery.md#db와의-통신이-끊겼을-때)
-- 상태: 해결. 고친 뒤 kind에서는 다시 돌리지 않았다
+- 상태: 해결. 고친 앱의 두 제한이 kind에서 걸리는 것은 봤고, 통신을 끊는 시험은 다시 하지 않았다
 
 ## 증상
 
@@ -95,7 +95,7 @@
 
 ## 남은 문제
 
-- 고친 앱을 kind에서 다시 돌리지 않았다. kind에서 본 것은 같은 값을 계정과 접속 주소에 넣었을 때다(29.1초 <!-- src: ../../experiments/run-kind-failover/results/run-timeouts/report.json :: faults[0].takeovers[0].after_fault_seconds --> 만에 이어받음, 29.9초 끊음). EKS와 RDS에서는 하지 않았다.
+- 고친 앱으로 통신을 끊는 시험은 kind에서 다시 하지 않았다. DB의 답을 늦추고 앱을 얼렸을 때 두 제한이 기본 설정으로 걸리는 것은 봤다([결과](../../experiments/run-kind-network-policy/README.md#결과)). kind에서 통신을 끊고 본 것은 같은 값을 계정과 접속 주소에 넣었을 때다(29.1초 <!-- src: ../../experiments/run-kind-failover/results/run-timeouts/report.json :: faults[0].takeovers[0].after_fault_seconds --> 만에 이어받음, 29.9초 끊음). EKS와 RDS에서는 하지 않았다.
 - 실제 패킷을 버린 시험은 분석 작업으로만 했다. 정책을 쓰는 실행기는 자동 테스트의 중계기로만 봤다.
 - 정상이어도 30초 넘게 답이 없는 질의는 끊긴다. 잰 범위와 자동 테스트에서는 그런 질의가 없었다. 넣게 되면 그 질의만 따로 정해야 한다.
 - DB가 결과를 보내다 막힌 채 끊기면 그 세션은 노는 것이 아니라 이 제한에 걸리지 않는다(문서로만 봤다). 실행기가 행을 잠근 채 읽는 것은 몇 행뿐이라 그럴 일이 드물다. 로그 수집기는 사건으로 묶는 잠금을 쥔 채 로그를 1,000건씩 읽으므로 그럴 수 있다. 시험하지 않았다.

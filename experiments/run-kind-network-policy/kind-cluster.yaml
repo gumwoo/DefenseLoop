@@ -1,0 +1,32 @@
+# 네트워크 정책 대응 시험에만 쓰는 kind. 평소 쓰는 defenseloop와 이름이 달라 그 클러스터의 데이터를 건드리지 않는다. 저장소 루트에서 만든다.
+kind: Cluster
+apiVersion: kind.x-k8s.io/v1alpha4
+name: defenseloop-network-policy
+nodes:
+  - role: control-plane
+    extraMounts:
+      - hostPath: experiments/run-kind-network-policy/audit-policy.yaml
+        containerPath: /etc/kubernetes/policies/audit-policy.yaml
+        readOnly: true
+# 정책을 언제 몇 번 썼는지는 앱의 기록이 아니라 API 서버의 감사 로그로 본다. 설정은 ../run-kind-failover/kind-cluster.yaml과 같다.
+kubeadmConfigPatches:
+  - |
+    apiVersion: kubeadm.k8s.io/v1beta4
+    kind: ClusterConfiguration
+    apiServer:
+      extraArgs:
+        - name: audit-log-path
+          value: /var/log/kubernetes/kube-apiserver-audit.log
+        - name: audit-policy-file
+          value: /etc/kubernetes/policies/audit-policy.yaml
+      extraVolumes:
+        - name: audit-policies
+          hostPath: /etc/kubernetes/policies
+          mountPath: /etc/kubernetes/policies
+          readOnly: true
+          pathType: DirectoryOrCreate
+        - name: audit-logs
+          hostPath: /var/log/kubernetes
+          mountPath: /var/log/kubernetes
+          readOnly: false
+          pathType: DirectoryOrCreate

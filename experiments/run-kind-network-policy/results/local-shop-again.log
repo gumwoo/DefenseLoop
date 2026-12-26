@@ -1,0 +1,101 @@
+-- 처음
+agent-55cff8548-b492g                      true   0     2026-12-26T06:36:59Z
+control-plane-65ddb74778-fhflc             true   0     2026-12-26T06:36:59Z
+log-collector-6ff787fb89-jvcth             true   0     2026-12-26T06:37:24Z
+network-policy-executor-788996fd45-vjfp5   true   0     2026-12-26T06:37:17Z
+postgres-0                                 true   0     2026-12-26T06:35:38Z
+waf-executor-6bbf46d764-49qs8              true   0     2026-12-26T06:36:59Z
+namespace/shop
+networkpolicy.networking.k8s.io/default-deny-ingress networkpolicy.networking.k8s.io/ledger-ingress networkpolicy.networking.k8s.io/orders-ingress networkpolicy.networking.k8s.io/probe-control pod/ledger-f8b9d7d97-zf9mx pod/orders-789dfb6477-xq2fn pod/web-6d545c95ff-b2zc6 
+validatingadmissionpolicy.admissionregistration.k8s.io/defenseloop-network-policy-executor validatingadmissionpolicybinding.admissionregistration.k8s.io/defenseloop-network-policy-executor 
+serviceaccount/network-policy-executor configmap/connectivity configmap/network-policy-executor-877t2m2tkh networkpolicy.networking.k8s.io/connectivity-to-probes networkpolicy.networking.k8s.io/network-policy-executor-to-api-server 
+[{"from":[{"podSelector":{"matchLabels":{"network-role":"orders"}}}],"ports":[{"port":5432,"protocol":"TCP"}]}]
+== shop-again exit 0 8s
+-- local-shop을 다시
+agent-55cff8548-b492g                      true   0     2026-12-26T06:36:59Z
+control-plane-65ddb74778-fhflc             true   0     2026-12-26T06:36:59Z
+log-collector-6ff787fb89-jvcth             true   0     2026-12-26T06:37:24Z
+log-collector-79859dfbd8-lkpch             true   0     2026-12-26T06:39:16Z
+network-policy-executor-55dc8467d8-7dbxp   true   0     2026-12-26T06:39:16Z
+network-policy-executor-788996fd45-vjfp5   true   0     2026-12-26T06:37:17Z
+postgres-0                                 true   0     2026-12-26T06:35:38Z
+waf-executor-6bbf46d764-49qs8              true   0     2026-12-26T06:36:59Z
+namespace/shop
+networkpolicy.networking.k8s.io/default-deny-ingress networkpolicy.networking.k8s.io/ledger-ingress networkpolicy.networking.k8s.io/orders-ingress networkpolicy.networking.k8s.io/probe-control pod/ledger-f8b9d7d97-zf9mx pod/orders-789dfb6477-xq2fn pod/web-6d545c95ff-b2zc6 
+validatingadmissionpolicy.admissionregistration.k8s.io/defenseloop-network-policy-executor validatingadmissionpolicybinding.admissionregistration.k8s.io/defenseloop-network-policy-executor 
+serviceaccount/network-policy-executor configmap/connectivity configmap/network-policy-executor-877t2m2tkh networkpolicy.networking.k8s.io/connectivity-to-probes networkpolicy.networking.k8s.io/network-policy-executor-to-api-server 
+[{"from":[{"podSelector":{"matchLabels":{"network-role":"orders"}}}],"ports":[{"port":5432,"protocol":"TCP"}]}]
+== roles-again exit 0 36s
+-- local-roles를 다시
+agent-799f9fc799-hbnpg                     true    0     2026-12-26T06:39:48Z
+control-plane-5b6444694c-97kld             true    0     2026-12-26T06:39:48Z
+log-collector-6df5788b74-wf9m4             true    0     2026-12-26T06:39:48Z
+log-collector-79859dfbd8-lkpch             false   0     2026-12-26T06:39:16Z
+network-policy-executor-55dc8467d8-7dbxp   false   0     2026-12-26T06:39:16Z
+network-policy-executor-6b9d97969d-cj4jj   true    0     2026-12-26T06:39:48Z
+postgres-0                                 true    0     2026-12-26T06:35:38Z
+waf-executor-6bbf46d764-49qs8              false   0     2026-12-26T06:36:59Z
+waf-executor-7895b5d5cc-5f8kz              true    0     2026-12-26T06:39:48Z
+namespace/shop
+networkpolicy.networking.k8s.io/default-deny-ingress networkpolicy.networking.k8s.io/ledger-ingress networkpolicy.networking.k8s.io/orders-ingress networkpolicy.networking.k8s.io/probe-control pod/ledger-f8b9d7d97-zf9mx pod/orders-789dfb6477-xq2fn pod/web-6d545c95ff-b2zc6 
+validatingadmissionpolicy.admissionregistration.k8s.io/defenseloop-network-policy-executor validatingadmissionpolicybinding.admissionregistration.k8s.io/defenseloop-network-policy-executor 
+serviceaccount/network-policy-executor configmap/connectivity configmap/network-policy-executor-877t2m2tkh networkpolicy.networking.k8s.io/connectivity-to-probes networkpolicy.networking.k8s.io/network-policy-executor-to-api-server 
+[{"from":[{"podSelector":{"matchLabels":{"network-role":"orders"}}}],"ports":[{"port":5432,"protocol":"TCP"}]}]
+== check-2 exit 1 통과 93 FAIL  에이전트 → 모델 서버 (기대 open, 실제 error-1);
+== shop-down exit 0 14s
+-- local-shop-down
+agent-799f9fc799-hbnpg           true   0     2026-12-26T06:39:48Z
+control-plane-5b6444694c-97kld   true   0     2026-12-26T06:39:48Z
+log-collector-64c5bbd4cc-l925z   true   0     2026-12-26T06:41:50Z
+log-collector-6df5788b74-wf9m4   true   0     2026-12-26T06:39:48Z
+postgres-0                       true   0     2026-12-26T06:35:38Z
+waf-executor-7895b5d5cc-5f8kz    true   0     2026-12-26T06:39:48Z
+
+
+networkpolicy.networking.k8s.io/network-policy-executor-to-api-server 
+
+== check-3 exit 1 통과 59 건너뜀  네트워크 정책 실행기(just local-shop을 돌리지 않았다);FAIL  에이전트 → 모델 서버 (기대 open, 실제 error-1);
+== shop-down-again exit 0 9s
+== shop-back exit 0 13s
+-- 다시 띄움
+agent-799f9fc799-hbnpg                     true   0     2026-12-26T06:39:48Z
+control-plane-5b6444694c-97kld             true   0     2026-12-26T06:39:48Z
+log-collector-7448fdd968-ktbbm             true   0     2026-12-26T06:43:09Z
+log-collector-77c8bdb7b-fjpvp              true   0     2026-12-26T06:43:22Z
+network-policy-executor-788996fd45-7xm2s   true   0     2026-12-26T06:43:16Z
+postgres-0                                 true   0     2026-12-26T06:35:38Z
+waf-executor-7895b5d5cc-5f8kz              true   0     2026-12-26T06:39:48Z
+namespace/shop
+networkpolicy.networking.k8s.io/default-deny-ingress networkpolicy.networking.k8s.io/ledger-ingress networkpolicy.networking.k8s.io/orders-ingress networkpolicy.networking.k8s.io/probe-control pod/ledger-f8b9d7d97-lqx4t pod/orders-789dfb6477-rffsx pod/web-6d545c95ff-zprzw 
+validatingadmissionpolicy.admissionregistration.k8s.io/defenseloop-network-policy-executor validatingadmissionpolicybinding.admissionregistration.k8s.io/defenseloop-network-policy-executor 
+serviceaccount/network-policy-executor configmap/connectivity configmap/network-policy-executor-877t2m2tkh networkpolicy.networking.k8s.io/connectivity-to-probes networkpolicy.networking.k8s.io/network-policy-executor-to-api-server 
+[{"from":[{"podSelector":{"matchLabels":{"network-role":"orders"}}}],"ports":[{"port":5432,"protocol":"TCP"}]}]
+== check-4 exit 1 통과 93 FAIL  에이전트 → 모델 서버 (기대 open, 실제 error-1);
+2026-12-26 06:43:26.593098+00|4
+2026-12-26 06:39:55.44767+00|4
+0
+-- 실행기 → DB: 종료 코드 1 (0 연결, 124 막힘) [지우기 전]
+== wrong-roles-delete exit 0 1s
+-- 실행기 → DB: 종료 코드 1 (0 연결, 124 막힘) [roles를 먼저 지운 뒤]
+== wrong-shop-down exit 1 7s
+Error from server (NotFound): deployments.apps "log-collector" not found
+error: recipe `local-shop-down` failed on line 390 with exit code 1
+-- 거꾸로 지운 뒤
+postgres-0   true   0     2026-12-26T06:35:38Z
+
+
+networkpolicy.networking.k8s.io/network-policy-executor-to-api-server 
+
+== roles-back exit 0 36s
+== shop-back-2 exit 0 8s
+== check-5 exit 1 통과 93 FAIL  에이전트 → 모델 서버 (기대 open, 실제 error-1);
+== right-shop-down exit 0 13s
+== right-roles-delete exit 0 1s
+-- 적은 순서로 지운 뒤
+log-collector-bb6ff667d-jfzg4   true    0     2026-12-26T06:47:59Z
+postgres-0                      true    0     2026-12-26T06:35:38Z
+waf-executor-6bbf46d764-r8gkv   false   0     2026-12-26T06:45:50Z
+
+
+networkpolicy.networking.k8s.io/network-policy-executor-to-api-server 
+

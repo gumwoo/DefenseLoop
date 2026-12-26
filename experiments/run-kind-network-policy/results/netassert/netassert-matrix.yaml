@@ -1,0 +1,44 @@
+# shop 네임스페이스에서 허용하는 통신과 막아야 하는 통신(docs/design/network-incident.md).
+# netassert v2의 시험 파일 형식이다. exitCode 0은 열려 있어야 하고 1은 막혀 있어야 한다.
+# 출발지는 Deployment 이름이자 Pod의 network-role 라벨이고, 목적지는 Service 이름이다. 목적지로 들어오는 정책의 이름은 <목적지>-ingress다.
+# 목적지마다 나머지 서비스를 모두 적는다. 빠뜨리면 통신을 시험하는 앱이 시작하지 않는다.
+
+# 화면이 주문 API를 부른다.
+- name: web-to-orders
+  type: k8s
+  protocol: tcp
+  targetPort: 8080
+  exitCode: 0
+  timeoutSeconds: 120
+  src: { k8sResource: { kind: deployment, name: web, namespace: shop } }
+  dst: { host: { name: orders } }
+
+# 데이터 저장소가 API를 부를 일은 없다.
+- name: ledger-to-orders
+  type: k8s
+  protocol: tcp
+  targetPort: 8080
+  exitCode: 1
+  timeoutSeconds: 120
+  src: { k8sResource: { kind: deployment, name: ledger, namespace: shop } }
+  dst: { host: { name: orders } }
+
+# 주문 API만 데이터를 읽고 쓴다.
+- name: orders-to-ledger
+  type: k8s
+  protocol: tcp
+  targetPort: 5432
+  exitCode: 0
+  timeoutSeconds: 120
+  src: { k8sResource: { kind: deployment, name: orders, namespace: shop } }
+  dst: { host: { name: ledger } }
+
+# 밖에서 요청을 받는 web이 뚫려도 데이터에 바로 닿지 못하게 한다.
+- name: web-to-ledger
+  type: k8s
+  protocol: tcp
+  targetPort: 5432
+  exitCode: 1
+  timeoutSeconds: 120
+  src: { k8sResource: { kind: deployment, name: web, namespace: shop } }
+  dst: { host: { name: ledger } }

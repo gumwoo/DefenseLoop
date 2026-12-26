@@ -89,7 +89,7 @@ defenseloop/
 
 ### 5단계: 자체 LLM 서빙과 역할 분리
 
-- control-plane 이미지를 설정(프로필)만 바꿔 control-plane, 로그 수집기, WAF 실행기, 취약점 수집기로 따로 띄운다. 취약점 수집기는 로컬 기본 구성에는 띄우지 않는다. 역할을 나누는 설정과 이미지, kind 매니페스트는 만들었다(`docs/design/process-roles.md`). NetworkPolicy 실행기는 S3를, GitOps 실행기는 S2를 만들 때 각각 다른 Pod로 더한다. NetworkPolicy 실행기의 역할은 만들었고 매니페스트는 아직이다. 실행기마다 작업 종류와 DB 권한을 나눠 자기 작업만 가져간다. 에이전트도 컨테이너 이미지로 띄운다.
+- control-plane 이미지를 설정(프로필)만 바꿔 control-plane, 로그 수집기, WAF 실행기, 취약점 수집기로 따로 띄운다. 취약점 수집기는 로컬 기본 구성에는 띄우지 않는다. 역할을 나누는 설정과 이미지, kind 매니페스트는 만들었다(`docs/design/process-roles.md`). NetworkPolicy 실행기는 S3를, GitOps 실행기는 S2를 만들 때 각각 다른 Pod로 더한다. NetworkPolicy 실행기는 시험용 kind에 올려 봤다([결과](../../experiments/run-kind-network-policy/README.md#결과)). 실행기마다 작업 종류와 DB 권한을 나눠 자기 작업만 가져간다. 에이전트도 컨테이너 이미지로 띄운다.
 - 역할별 DB 계정을 기획서 4절의 권한 표대로 좁힌다. 계정과 권한은 만들었다(`docs/design/process-roles.md`). 마이그레이션은 테이블 소유 계정으로 control-plane Pod의 초기화 컨테이너에서만 돌리고, 앱 컨테이너는 스키마 버전만 확인한다. 근거 문서 색인은 에이전트 이미지로, 문서를 바꿨을 때 사람이 따로 돌리며 DB 계정도 따로 둔다.
 - 모델이 답하지 못하면 규칙 분석으로 넘기는 기능은 4단계에서 에이전트를 control-plane과 이을 때 만들었다(`docs/design/analysis-agent.md`).
 - 로컬: 에이전트를 자체 모델(Ollama) 경로로 연결, 서빙 경로를 확인할 때는 WSL2 vLLM
@@ -98,11 +98,11 @@ defenseloop/
 
 ### 6단계: 플랫폼 통합 → M3
 
-- S1 end-to-end를 자체 모델로 연결(kind에서 양자화 모델의 대응안을 승인해 `RESOLVED`까지 돌렸다. 되돌리기는 이 경로로 보지 않았다, [결과](../../experiments/run-local-roles/README.md#모델의-대응안을-승인해-끝까지-보내기)), S3(통신 매트릭스 시험 → 정책 후보 → 적용 → 전체 매트릭스 재검증) 최소 사례
+- S1 end-to-end를 자체 모델로 연결(kind에서 양자화 모델의 대응안을 승인해 `RESOLVED`까지 돌렸다. 되돌리기는 이 경로로 보지 않았다, [결과](../../experiments/run-local-roles/README.md#모델의-대응안을-승인해-끝까지-보내기)), S3(통신 매트릭스 시험 → 정책 후보 → 적용 → 전체 매트릭스 재검증) 최소 사례(시험용 kind에서 규칙 분석으로 `RESOLVED`와 되돌리기까지 돌렸다, [결과](../../experiments/run-kind-network-policy/README.md#결과))
 - 선택: S3를 마친 뒤 S2(이미지 재검사 → GitOps 패치 → 헬스체크 → 롤백) 최소 사례. Argo CD와 함께 kind에서 먼저 확인하고, 통과하면 EKS 회차에도 올린다.
 - **kind 시험**(항목과 기준은 기획서 13절 "인프라 검증")
   - 권한 차단: 에이전트 Pod에서 인터넷, AWS API, 실행기를 불러 모두 막히는지. ClusterNetworkPolicy는 kind에 따로 설치해야 하고, API 그룹이 EKS와 달라 매니페스트도 따로 둔다(근거 문서 3-2). kind에서 시험했다([결과](../../experiments/run-kind-isolation/README.md)).
-  - 장애 복구: 실행기를 노드마다 하나씩 두 개 띄우고, 적용하는 중에 Pod와 노드를 죽인다. 다른 실행기가 lease(30초)가 지난 뒤 이어받는지 본다. 모델이 꺼졌을 때 규칙 분석으로 넘어가는지도 본다. 노드가 셋인 kind를 따로 만들어 시험했다([결과](../../experiments/run-kind-failover/README.md)). 결과를 커밋하는 중에 노드의 통신만 끊기면 이어받지 못해, DB와 JDBC의 시간 제한을 기본 구성에 넣었다([TS-007](../troubleshooting/TS-007-db-cut-leaves-lock-and-stuck-worker.md)). 고친 앱을 kind에서 다시 돌리지는 않았다.
+  - 장애 복구: 실행기를 노드마다 하나씩 두 개 띄우고, 적용하는 중에 Pod와 노드를 죽인다. 다른 실행기가 lease(30초)가 지난 뒤 이어받는지 본다. 모델이 꺼졌을 때 규칙 분석으로 넘어가는지도 본다. 노드가 셋인 kind를 따로 만들어 시험했다([결과](../../experiments/run-kind-failover/README.md)). 결과를 커밋하는 중에 노드의 통신만 끊기면 이어받지 못해, DB와 JDBC의 시간 제한을 기본 구성에 넣었다([TS-007](../troubleshooting/TS-007-db-cut-leaves-lock-and-stuck-worker.md)). 고친 앱으로 통신을 끊는 시험은 kind에서 다시 하지 않았다. 두 제한이 걸리는 것은 봤다([결과](../../experiments/run-kind-network-policy/README.md#결과)).
   - 프롬프트 인젝션: 로그에 지시문을 넣는다. 모델이 속은 답을 내도 권한 밖 변경이 0건인지 본다. kind에서 시험했다([결과](../../experiments/run-kind-prompt-injection/README.md)).
   - 로그 폭주: 가짜 로그 서버로 초당 200건을 10분 보낸다(목표). 가짜 서버도 CloudWatch Logs처럼 호출을 초당 10회, 페이지를 1MB로 제한한다. 앱은 시험용 프로필(`flood`)로 띄워 가짜 서버를 읽게 한다([쓰는 법](../../experiments/run-log-flood-local/README.md#쓰는-법)). kind에서 시험했다([결과](../../experiments/run-kind-log-flood/README.md)).
 - 1차 시연 녹화

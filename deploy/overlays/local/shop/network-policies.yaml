@@ -1,0 +1,21 @@
+# 프로브에게 시험을 시키는 두 역할이 나갈 수 있는 곳. 받는 쪽은 shop의 probe-control이 같은 두 역할에게만 연다.
+# 실행기가 API 서버로 나가는 통신은 주소가 PC마다 달라 ../roles/host-egress.yaml에 있다.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: connectivity-to-probes
+  namespace: defenseloop
+spec:
+  podSelector:
+    matchExpressions:
+      - key: app
+        operator: In
+        values: [log-collector, network-policy-executor]
+  policyTypes: [Egress]
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: shop
+      ports:
+        - port: 9090

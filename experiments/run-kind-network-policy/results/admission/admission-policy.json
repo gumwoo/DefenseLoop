@@ -1,0 +1,67 @@
+{
+  "apiVersion": "admissionregistration.k8s.io/v1",
+  "kind": "ValidatingAdmissionPolicy",
+  "metadata": {
+    "annotations": {
+      "kubectl.kubernetes.io/last-applied-configuration": "{\"apiVersion\":\"admissionregistration.k8s.io/v1\",\"kind\":\"ValidatingAdmissionPolicy\",\"metadata\":{\"annotations\":{},\"name\":\"defenseloop-network-policy-executor\"},\"spec\":{\"failurePolicy\":\"Fail\",\"matchConditions\":[{\"expression\":\"request.userInfo.username == 'system:serviceaccount:defenseloop:network-policy-executor'\",\"name\":\"from-the-executor\"}],\"matchConstraints\":{\"resourceRules\":[{\"apiGroups\":[\"networking.k8s.io\"],\"apiVersions\":[\"v1\"],\"operations\":[\"CREATE\",\"UPDATE\",\"DELETE\"],\"resources\":[\"networkpolicies\"]}]},\"validations\":[{\"expression\":\"request.operation == 'UPDATE'\",\"message\":\"있는 정책을 고치는 것만 된다\"},{\"expression\":\"namespaceObject.metadata.?labels['defenseloop.io/network-policy-response'].orValue('') == 'enabled'\",\"message\":\"대응을 허용한 네임스페이스가 아니다\"},{\"expression\":\"object.spec.podSelector == oldObject.spec.podSelector \\u0026\\u0026 object.spec.?policyTypes.orValue([]) == oldObject.spec.?policyTypes.orValue([]) \\u0026\\u0026 object.spec.?egress.orValue([]) == oldObject.spec.?egress.orValue([]) \\u0026\\u0026 object.metadata.?labels.orValue({}) == oldObject.metadata.?labels.orValue({}) \\u0026\\u0026 object.metadata.?annotations.orValue({}) == oldObject.metadata.?annotations.orValue({}) \\u0026\\u0026 object.metadata.?ownerReferences.orValue([]) == oldObject.metadata.?ownerReferences.orValue([]) \\u0026\\u0026 object.metadata.?finalizers.orValue([]) == oldObject.metadata.?finalizers.orValue([])\",\"message\":\"들어오는 규칙(spec.ingress) 말고는 바꿀 수 없다\"},{\"expression\":\"size(object.spec.?ingress.orValue([])) \\u003e 0\",\"message\":\"들어오는 규칙이 하나 이상 있어야 한다\"},{\"expression\":\"object.spec.?ingress.orValue([]).all(rule,\\n\\n  size(rule.?from.orValue([])) \\u003e 0\\n  \\u0026\\u0026 rule.from.all(peer, has(peer.podSelector) \\u0026\\u0026 !has(peer.namespaceSelector) \\u0026\\u0026 !has(peer.ipBlock)))\",\"message\":\"출발지는 같은 네임스페이스의 Pod로만 적을 수 있다\"},{\"expression\":\"object.spec.?ingress.orValue([]).all(rule,\\n\\n  size(rule.?ports.orValue([])) == 1 \\u0026\\u0026 rule.ports == oldObject.spec.ingress[0].ports)\",\"message\":\"포트는 바꾸기 전과 같은 하나여야 한다\"}]}}\n"
+    },
+    "creationTimestamp": "2026-12-26T05:12:25Z",
+    "generation": 1,
+    "name": "defenseloop-network-policy-executor",
+    "resourceVersion": "1044",
+    "uid": "7194daef-9477-4e71-bc9e-7fc710f072d1"
+  },
+  "spec": {
+    "failurePolicy": "Fail",
+    "matchConditions": [
+      {
+        "expression": "request.userInfo.username == 'system:serviceaccount:defenseloop:network-policy-executor'",
+        "name": "from-the-executor"
+      }
+    ],
+    "matchConstraints": {
+      "matchPolicy": "Equivalent",
+      "namespaceSelector": {},
+      "objectSelector": {},
+      "resourceRules": [
+        {
+          "apiGroups": ["networking.k8s.io"],
+          "apiVersions": ["v1"],
+          "operations": ["CREATE", "UPDATE", "DELETE"],
+          "resources": ["networkpolicies"],
+          "scope": "*"
+        }
+      ]
+    },
+    "validations": [
+      {
+        "expression": "request.operation == 'UPDATE'",
+        "message": "있는 정책을 고치는 것만 된다"
+      },
+      {
+        "expression": "namespaceObject.metadata.?labels['defenseloop.io/network-policy-response'].orValue('') == 'enabled'",
+        "message": "대응을 허용한 네임스페이스가 아니다"
+      },
+      {
+        "expression": "object.spec.podSelector == oldObject.spec.podSelector \u0026\u0026 object.spec.?policyTypes.orValue([]) == oldObject.spec.?policyTypes.orValue([]) \u0026\u0026 object.spec.?egress.orValue([]) == oldObject.spec.?egress.orValue([]) \u0026\u0026 object.metadata.?labels.orValue({}) == oldObject.metadata.?labels.orValue({}) \u0026\u0026 object.metadata.?annotations.orValue({}) == oldObject.metadata.?annotations.orValue({}) \u0026\u0026 object.metadata.?ownerReferences.orValue([]) == oldObject.metadata.?ownerReferences.orValue([]) \u0026\u0026 object.metadata.?finalizers.orValue([]) == oldObject.metadata.?finalizers.orValue([])",
+        "message": "들어오는 규칙(spec.ingress) 말고는 바꿀 수 없다"
+      },
+      {
+        "expression": "size(object.spec.?ingress.orValue([])) \u003e 0",
+        "message": "들어오는 규칙이 하나 이상 있어야 한다"
+      },
+      {
+        "expression": "object.spec.?ingress.orValue([]).all(rule,\n\n  size(rule.?from.orValue([])) \u003e 0\n  \u0026\u0026 rule.from.all(peer, has(peer.podSelector) \u0026\u0026 !has(peer.namespaceSelector) \u0026\u0026 !has(peer.ipBlock)))",
+        "message": "출발지는 같은 네임스페이스의 Pod로만 적을 수 있다"
+      },
+      {
+        "expression": "object.spec.?ingress.orValue([]).all(rule,\n\n  size(rule.?ports.orValue([])) == 1 \u0026\u0026 rule.ports == oldObject.spec.ingress[0].ports)",
+        "message": "포트는 바꾸기 전과 같은 하나여야 한다"
+      }
+    ]
+  },
+  "status": {
+    "observedGeneration": 1,
+    "typeChecking": {}
+  }
+}
