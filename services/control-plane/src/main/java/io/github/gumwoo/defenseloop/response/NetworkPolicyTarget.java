@@ -224,7 +224,7 @@ class NetworkPolicyTarget implements ResponseTarget {
         }
 
         /**
-         * 네트워크 정책이 켜졌는지 알려 주는 API가 없어 연결해 보고 안다.
+         * 네트워크 정책이 켜졌는지 알려 주는 API가 없어 연결해 보고 안다. 열려 있던 통신이 막혀야 켜진 것을 본 것이다.
          *
          * <p>끝내 켜진 것을 보지 못해도 바로 되돌리지 않는다. 되돌리면 위반이 그대로 열려 있게 된다. 재검증과 같은 기준으로 판정한다.
          */
@@ -237,16 +237,21 @@ class NetworkPolicyTarget implements ResponseTarget {
             if (isChanged(current, applied)) {
                 return new Step.HandOver("켜지기를 기다리는 동안 다른 쪽이 네트워크 정책을 바꿈");
             }
+            ConnectivityRun baseline = connectivity.find(progress.baselineId());
             ConnectivityRun run = run();
             boolean stopped = NetworkReverification.checksTo(change.destination(), run).stream()
                     .filter(it -> !it.allowed())
                     .allMatch(it -> it.result() == Result.BLOCKED);
-            // 필수 통신이 끊긴 것도 켜졌다는 뜻이다. 막을 것이 다 막히기를 기다리는 동안 끊어 두지 않는다.
-            boolean cut =
-                    NetworkReverification.judge(change.destination(), connectivity.find(progress.baselineId()), run)
-                                    .decision()
-                            == Decision.ROLL_BACK;
-            return current.isPresent() && stopped || cut ? new Step.Next(progress) : new Step.Again();
+            if (current.isPresent() && stopped) {
+                return NetworkReverification.closed(change.destination(), baseline, run)
+                        ? new Step.Active(progress, policies.sinceApplied(progress.planId(), progress.appliedId()))
+                        : new Step.Next(progress);
+            }
+            // 필수 통신이 끊겼으면 막을 것이 다 막히기를 기다리지 않는다. 기다리는 동안 끊어 두게 된다.
+            boolean cut = NetworkReverification.judge(change.destination(), baseline, run)
+                            .decision()
+                    == Decision.ROLL_BACK;
+            return cut ? new Step.Next(progress) : new Step.Again();
         }
 
         @Override

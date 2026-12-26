@@ -8,6 +8,7 @@ import io.github.gumwoo.defenseloop.execution.WafAdapter;
 import io.github.gumwoo.defenseloop.incident.ResponsePlans;
 import io.github.gumwoo.defenseloop.response.PolicyRecords.PlannedChange;
 import io.github.gumwoo.defenseloop.response.PolicyRecords.Revision;
+import io.github.gumwoo.defenseloop.response.PolicyRecords.SinceWrite;
 import io.github.gumwoo.defenseloop.response.ResponseWorker.Progress;
 import java.util.List;
 import java.util.Map;
@@ -179,7 +180,12 @@ class WafTarget implements ResponseTarget {
         @Override
         public Step confirm(Revision applied, Progress progress, Runnable requireHeld) {
             return switch (verify(applied)) {
-                case ACTIVE -> new Step.Next(progress.withRetest(replays.send(progress.appliedId(), waf, requireHeld)));
+                case ACTIVE -> {
+                    // 요청 세트를 보내는 시간이 들어가지 않게 먼저 잰다.
+                    SinceWrite sinceWrite = policies.sinceApplied(progress.planId(), progress.appliedId());
+                    yield new Step.Active(
+                            progress.withRetest(replays.send(progress.appliedId(), waf, requireHeld)), sinceWrite);
+                }
                 case CHANGED -> new Step.HandOver("켜지기를 기다리는 동안 다른 쪽이 WAF 정책을 바꿈");
                 case PENDING ->
                     applied.age().compareTo(properties.maxPropagationWait()) < 0

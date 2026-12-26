@@ -56,6 +56,14 @@ class PolicyRecords {
     /** @param age 기록한 뒤 지난 시간. DB 시계로 잰다 */
     record Revision(String assetId, PolicySnapshot policy, Duration age) {}
 
+    /**
+     * 정책을 쓴 뒤 지난 시간. DB 시계로 잰다. 쓴 때는 의도를 남긴 뒤, 결과를 기록하기 전이라는 것만 안다. 보통은 둘이 거의 같고, 다른 시도가 이어받았으면 벌어진다.
+     *
+     * @param least 결과를 기록한 뒤 지난 시간
+     * @param most 의도를 남긴 뒤 지난 시간
+     */
+    record SinceWrite(Duration least, Duration most) {}
+
     private final JdbcClient jdbc;
 
     PolicyRecords(JdbcClient jdbc) {
@@ -183,6 +191,22 @@ class PolicyRecords {
                 .param("kind", write.done.name())
                 .param("sha256", sha256)
                 .query(Boolean.class)
+                .single();
+    }
+
+    /** @param appliedId 이 대응안을 적용한 결과의 기록 */
+    SinceWrite sinceApplied(UUID planId, UUID appliedId) {
+        return jdbc.sql("""
+                        SELECT extract(epoch FROM now() - r.created_at) * 1000 AS least_millis,
+                               extract(epoch FROM now() - i.created_at) * 1000 AS most_millis
+                        FROM policy_write_intent i
+                        CROSS JOIN policy_revision r
+                        WHERE i.idempotency_key = :key AND r.id = :appliedId
+                        """)
+                .param("key", Write.APPLY.keyOf(planId))
+                .param("appliedId", appliedId)
+                .query((rs, row) -> new SinceWrite(
+                        Duration.ofMillis(rs.getLong("least_millis")), Duration.ofMillis(rs.getLong("most_millis"))))
                 .single();
     }
 

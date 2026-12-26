@@ -454,11 +454,11 @@ class ResponseWorkerTest implements ResponseSteps {
                         new Job("CONFIRM_PROPAGATION", "SUCCEEDED"),
                         new Job("REVERIFY", "SUCCEEDED"));
         assertThat(history(incident))
-                .map(line -> line.replaceAll("약 \\d+초", "약 N초"))
+                .map(line -> line.replaceAll("약 \\d+(~\\d+)?초", "약 N초"))
                 .containsExactly(
                         "INCIDENT_TRANSITION APPLYING 적용 시작",
                         "INCIDENT_TRANSITION VERIFYING WAF 정책 변경. 켜지기를 기다림",
-                        "POLICY_ACTIVE null 정책을 바꾼 지 약 N초 뒤에 확인",
+                        "POLICY_ACTIVE null 정책을 쓴 지 약 N초 뒤에 확인",
                         "INCIDENT_TRANSITION RESOLVED 재검증 통과: 정상 요청 2건 모두 통과, 공격 요청 3건 가운데 차단 0 → 1건");
     }
 
@@ -1083,6 +1083,55 @@ class ResponseWorkerTest implements ResponseSteps {
         assertThat(history(incident))
                 .last()
                 .isEqualTo("INCIDENT_TRANSITION VERIFYING 앞서 쓴 WAF 정책이 반영된 것을 확인. 켜지기를 기다림");
+    }
+
+    /** 켜진 것을 본 뒤 요청 세트를 보내는 데 걸린 시간은 넣지 않는다. */
+    @Test
+    void timeSinceTheWriteEndsWhenThePolicyIsSeenActive() {
+        Incident incident = applied();
+        List<Long> whenSending = new ArrayList<>();
+        waf.beforeSend(() -> {
+            whenSending.add(jdbc.sql("""
+                            SELECT floor(extract(epoch FROM now() - created_at))
+                            FROM policy_write_intent WHERE incident_id = ?
+                            """).param(incident.id()).query(Long.class).single());
+            sleep(Duration.ofMillis(500));
+        });
+
+        makeDue();
+        assertThat(worker.runNext()).isTrue();
+
+        assertThat(whenSending).hasSizeGreaterThan(3);
+        assertThat(history(incident))
+                .last()
+                .asString()
+                .matches("POLICY_ACTIVE null 정책을 쓴 지 약 [\\d~]+초 뒤에 확인")
+                .satisfies(it -> assertThat(Long.parseLong(it.replaceAll(".*\\D(\\d+)초.*", "$1")))
+                        .isLessThanOrEqualTo(whenSending.getFirst()));
+    }
+
+    /** 의도만 남기고 끊긴 시도를 이어받아 썼다. 확인할 때는 앞 시도가 썼는지 이어받은 쪽이 썼는지 모르므로 범위로 적는다. */
+    @Test
+    void timeSinceTheWriteIsARangeWhenAnotherAttemptStartedIt() {
+        Incident incident = approved();
+        jdbc.sql("""
+                        INSERT INTO policy_write_intent
+                            (idempotency_key, incident_id, asset_id, from_sha256, to_sha256, created_at)
+                        VALUES (?, ?, ?, ?, repeat('0', 64), now() - interval '40 seconds')
+                        """)
+                .params("apply:" + incident.plan(), incident.id(), FakeWaf.ASSET, EMPTY.sha256())
+                .update();
+
+        runDue();
+        makeDue();
+        runDue();
+
+        assertThat(waf.writes).containsExactly("apply");
+        assertThat(history(incident))
+                .filteredOn(it -> it.startsWith("POLICY_ACTIVE"))
+                .singleElement()
+                .asString()
+                .matches("POLICY_ACTIVE null 정책을 쓴 지 약 \\d~4\\d초 뒤에 확인");
     }
 
     /** 앞서 쓴 뒤 정상 요청 목록이 바뀌었어도 정책은 이미 바뀌었다. 다시 정하러 가면 바뀐 정책이 확인 없이 남는다. */

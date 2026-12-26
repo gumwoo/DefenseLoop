@@ -67,8 +67,34 @@ class NetworkReverificationTest {
                         + " 필수 통신이 전부터 막혀 있음(orders-to-ledger), 고치지 않은 목적지의 통신이 나빠짐(web-to-orders)");
         assertThat(judge("OOOB", "OBOB").reason())
                 .isEqualTo("재검증 통과: 필수 통신은 열려 있고 막혀 있어야 할 통신은 막힘(orders-to-ledger, web-to-ledger)");
+        assertThat(judge("OBOB", "OBOB").reason()).endsWith(". 정책을 바꾸기 전부터 막혀 있어 정책이 켜졌는지는 확인하지 못함(web-to-ledger)");
         assertThat(judge("OOBU", "OBBB").reason())
                 .endsWith(". 다른 목적지에 전부터 있던 문제(web-to-orders), 바꾸기 전의 결과를 몰라 견주지 못한 통신(ledger-to-orders)");
+    }
+
+    /** 정책이 켜졌다는 증거. 필수 통신, 다른 목적지, 전부터 막혀 있던 것은 세지 않는다. */
+    @ParameterizedTest
+    @CsvSource({
+        "OOOB, OBOB, true",
+        "OBOB, OBOB, false",
+        "OOOB, OOOB, false",
+        "OOOB, OUOB, false",
+        "OUOB, OBOB, false",
+        "OBOB, BBOB, false",
+        "OBOO, OBOB, false"
+    })
+    void violationHasToCloseToShowThatThePolicyIsActive(String before, String after, boolean closed) {
+        assertThat(NetworkReverification.closed("ledger", run(before), run(after)))
+                .isEqualTo(closed);
+    }
+
+    /** 위반이 여럿이면 하나만 열려 있다가 막혀도 증거다. */
+    @Test
+    void oneOfSeveralViolationsIsEnough() {
+        ConnectivityRun before = run(List.of(check("web", "ledger", false, 'O'), check("admin", "ledger", false, 'B')));
+        ConnectivityRun after = run(List.of(check("web", "ledger", false, 'B'), check("admin", "ledger", false, 'B')));
+
+        assertThat(NetworkReverification.closed("ledger", before, after)).isTrue();
     }
 
     private static Verdict judge(String before, String after) {
@@ -76,16 +102,15 @@ class NetworkReverificationTest {
     }
 
     private static ConnectivityRun run(String results) {
-        return new ConnectivityRun(
-                UUID.randomUUID(),
-                "matrix",
-                Instant.EPOCH,
-                Instant.EPOCH,
-                List.of(
-                        check("orders", "ledger", true, results.charAt(0)),
-                        check("web", "ledger", false, results.charAt(1)),
-                        check("web", "orders", true, results.charAt(2)),
-                        check("ledger", "orders", false, results.charAt(3))));
+        return run(List.of(
+                check("orders", "ledger", true, results.charAt(0)),
+                check("web", "ledger", false, results.charAt(1)),
+                check("web", "orders", true, results.charAt(2)),
+                check("ledger", "orders", false, results.charAt(3))));
+    }
+
+    private static ConnectivityRun run(List<Check> checks) {
+        return new ConnectivityRun(UUID.randomUUID(), "matrix", Instant.EPOCH, Instant.EPOCH, checks);
     }
 
     private static Check check(String source, String destination, boolean allowed, char result) {
