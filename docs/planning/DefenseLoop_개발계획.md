@@ -111,7 +111,7 @@ defenseloop/
 ### 7단계: 학습 데이터와 학습 파이프라인
 
 - 학습 데이터 검토·분할(3단계에 고른 hold-out 계열 분리), 데이터 누출 검사, 모델/데이터 카드
-- 로컬 QLoRA(Qwen3-4B-Instruct-2507)로 데이터 형식·학습 루프·어댑터 로드 확인. 실제 VRAM·RAM 사용량 기록
+- 로컬 QLoRA(Qwen3-4B-Instruct-2507)로 데이터 형식·학습 루프·어댑터 로드 확인. 실제 VRAM·RAM 사용량 기록. 데스크톱에서 Qwen3-0.6B로 스크립트를 시험했고([결과](../../experiments/run-qlora-local/README.md)), 노트북의 4B가 남았다
 - **GPU 학습 회차**: gpu-standalone(또는 GPU 대여)에서 bf16 LoRA 학습. MLflow에 설정·데이터 버전·결과 기록
 - AWS WAF 요금 체계가 2027-02-01부터 바뀌므로 그 뒤의 회차 비용은 새 요금으로 다시 계산한다.
 - 완료 기준: bf16 LoRA 어댑터 1개 이상이 학습됐고 vLLM `--lora-modules`로 로드된다.

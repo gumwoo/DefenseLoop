@@ -1,0 +1,385 @@
+"""로컬 QLoRA 확인. 학습 데이터, 학습 루프, 어댑터 저장과 로드가 되는지 보고 메모리를 잰다. 성능은 재지 않는다.
+
+무엇을 통과로 보는지, 무엇을 내려받는지는 experiments/run-qlora-local/README.md에 있다. 저장소 루트에서 실행:
+  just qlora-download <프리셋>        # 모델을 받는다
+  just qlora-check <프리셋> <새 폴더> # 학습하고, 새 프로세스에서 어댑터를 다시 불러 견준다
+
+download만 네트워크를 쓴다. 학습 라이브러리는 함수 안에서 불러온다. 그래서 테스트는 에이전트 환경에서 돈다.
+"""
+
+# 학습 라이브러리는 에이전트 환경에 없다.
+# mypy: disable-error-code="import-not-found,import-untyped"
+
+import argparse
+import hashlib
+import json
+import math
+import os
+import statistics
+import time
+from collections import defaultdict
+from collections.abc import Sequence
+from dataclasses import asdict, dataclass
+from pathlib import Path
+from typing import Any
+
+Record = dict[str, Any]
+Tokens = tuple[list[int], list[int]]  # 프롬프트, 프롬프트와 답
+
+
+@dataclass(frozen=True)
+class Preset:
+    model: str
+    revision: str
+    dtype: str  # 4비트가 아닌 부분과 계산의 정밀도
+
+
+PRESETS = {
+    # GTX 16 계열은 bf16을 흉내만 내고, fp16에서는 Qwen의 값이 넘칠 수 있다. 그래서 fp32로 돌린다.
+    "desktop-0.6b": Preset("Qwen/Qwen3-0.6B", "c1899de289a04d12100db370d81485cdf75e47ca", "fp32"),
+    "laptop-4b": Preset("Qwen/Qwen3-4B-Instruct-2507", "cdbee75f17c01a7cc42f958dc650907174af0554", "bf16"),
+}
+# 작은 모델로 돌릴 때도 대화 형식은 에이전트가 쓰는 모델의 것이다. Qwen3-0.6B의 템플릿은 thinking 부분이 다르다.
+TOKENIZER = PRESETS["laptop-4b"]
+# config.json이 없으면 AutoTokenizer가 멈춘다.
+TOKENIZER_FILES = ["config.json", "tokenizer.json", "tokenizer_config.json", "vocab.json", "merges.txt"]
+MODEL_FILES = ["config.json", "generation_config.json", "model.safetensors.index.json", "*.safetensors"]
+SHA256 = {
+    "Qwen/Qwen3-0.6B": {
+        "model.safetensors": "f47f71177f32bcd101b7573ec9171e6a57f4f4d31148d38e382306f42996874b",
+    },
+    "Qwen/Qwen3-4B-Instruct-2507": {
+        "tokenizer.json": "aeb13307a71acd8fe81861d94ad54ab689df773318809eed3cbe794b4492dae4",
+        "model-00001-of-00003.safetensors": "75311d91bb08cf0b882913da464a1e722a31fb44db35208663487efb7a3d8ed6",
+        "model-00002-of-00003.safetensors": "0b48adbb1f60e901153d91907ba11ce63bd4b8b584482e730f48808d055dfba1",
+        "model-00003-of-00003.safetensors": "7dd39ccca5e4de123c74c14af44c9bf2eb75df33b4614382af0134528e060d5d",
+    },
+}
+
+RECORDS = 8
+EPOCHS = 5
+LEARNING_RATE = 2e-4
+RANK = 16  # vLLM의 max_lora_rank 기본값
+TARGETS = ["q_proj", "k_proj", "v_proj", "o_proj", "gate_proj", "up_proj", "down_proj"]
+# Windows에는 Triton이 없어 TRL이 손실을 모든 위치에서 계산한다. 기본값(4096)이면 이 계산에만 4GB쯤 든다.
+LOSS_TOKENS = 256
+SAME = 0.01  # 저장 전후 로그 확률의 차이를 이만큼까지 같다고 본다
+
+
+def read_records(path: Path) -> list[Record]:
+    with path.open(encoding="utf-8") as lines:
+        return [json.loads(line) for line in lines]
+
+
+def kind(record: Record) -> tuple[str, str]:
+    answer = json.loads(record["completion"][0]["content"])
+    return answer["incidentType"], answer["templateId"]
+
+
+def choose(records: Sequence[Record], lengths: Sequence[int], count: int) -> list[int]:
+    """가장 긴 것을 먼저 넣고, 나머지는 정답의 종류를 돌아가며 긴 것부터 고른다. 돌려주는 것은 레코드의 위치다."""
+    by_length = sorted(range(len(records)), key=lambda i: (-lengths[i], i))
+    groups: dict[tuple[str, str], list[int]] = defaultdict(list)
+    for i in by_length[1:]:
+        groups[kind(records[i])].append(i)
+    chosen = by_length[:1]
+    while len(chosen) < min(count, len(records)):
+        for key in sorted(groups):
+            if groups[key] and len(chosen) < count:
+                chosen.append(groups[key].pop(0))
+    return chosen
+
+
+def answer_only(row: Record, tokens: Tokens) -> bool:
+    """학습에 들어갈 토큰이 자르지 않은 그대로이고, 손실을 답에서만 계산하는지 본다."""
+    prompt, whole = tokens
+    labels = [-100] * len(prompt) + whole[len(prompt) :]
+    return whole[: len(prompt)] == prompt and row["input_ids"] == whole and row["labels"] == labels
+
+
+def adapter_problems(config: Record) -> list[str]:
+    """vLLM 0.36.0이 읽지 못하는 설정을 찾는다(vllm/config/lora.py, vllm/lora/peft_helper.py)."""
+    problems = []
+    if config["r"] > 16:
+        problems.append("r이 max_lora_rank 기본값 16보다 크다")
+    if config.get("bias", "none") != "none":
+        problems.append("bias")
+    problems += [name for name in ("modules_to_save", "use_dora", "lora_bias") if config.get(name)]
+    if isinstance(config.get("init_lora_weights"), str):
+        problems.append("init_lora_weights")
+    if set(config["target_modules"]) != set(TARGETS):
+        problems.append("target_modules")
+    return problems
+
+
+def judge(trained: Record, reloaded: Record) -> dict[str, bool]:
+    """돌리기 전에 정한 기준으로 판정한다."""
+    losses, steps = trained["losses"], RECORDS * EPOCHS
+    finite = all(math.isfinite(value) for value in [*losses, *trained["gradNorms"]])
+    whole = finite and len(losses) == len(trained["gradNorms"]) == steps
+    before, after = trained["withAdapter"], reloaded["withAdapter"]
+    gap = [abs(a - b) for a, b in zip(before["logprobs"], after["logprobs"], strict=True)]
+    return {
+        "레코드가 빠지지 않음": trained["trainedRecords"] == RECORDS,
+        "답에서만 손실을 계산": trained["answerOnly"],
+        "LoRA만 학습": trained["onlyLora"],
+        "NaN 없이 끝까지 돎": whole,
+        "마지막 에폭의 손실이 첫 에폭의 절반 이하": whole
+        and statistics.fmean(losses[-RECORDS:]) <= statistics.fmean(losses[:RECORDS]) / 2,
+        "VRAM 안에 들어감": trained["memory"]["vramReservedPeakGB"] <= trained["environment"]["vramFreeGB"],
+        "vLLM이 읽을 수 있는 설정": not trained["adapterProblems"],
+        "어댑터가 답을 바꿈": statistics.fmean(before["logprobs"])
+        > statistics.fmean(trained["withoutAdapter"]["logprobs"]) + SAME,
+        "다시 불러도 같은 답": all(value <= SAME for value in gap) and before["text"] == after["text"],
+    }
+
+
+def token_ids(tokenizer: Any, record: Record) -> Tokens:
+    prompt = tokenizer.apply_chat_template(record["prompt"], add_generation_prompt=True, return_dict=False)
+    whole = tokenizer.apply_chat_template(record["prompt"] + record["completion"], return_dict=False)
+    return list(prompt), list(whole)
+
+
+def load_tokenizer() -> Any:
+    from transformers import AutoTokenizer
+
+    return AutoTokenizer.from_pretrained(TOKENIZER.model, revision=TOKENIZER.revision)
+
+
+def load_base(preset: Preset) -> Any:
+    import torch
+    from transformers import AutoModelForCausalLM, BitsAndBytesConfig
+
+    # 기본값은 흉내만 내는 GPU에서도 참이다.
+    if preset.dtype == "bf16" and not torch.cuda.is_bf16_supported(including_emulation=False):
+        raise SystemExit("이 GPU는 bf16을 계산하지 못한다. fp32 프리셋을 쓴다.")
+    dtype = {"fp32": torch.float32, "bf16": torch.bfloat16}[preset.dtype]
+    quantization = BitsAndBytesConfig(
+        load_in_4bit=True, bnb_4bit_quant_type="nf4", bnb_4bit_use_double_quant=True, bnb_4bit_compute_dtype=dtype
+    )
+    return AutoModelForCausalLM.from_pretrained(
+        preset.model, revision=preset.revision, dtype=dtype, quantization_config=quantization, device_map={"": 0}
+    )
+
+
+def environment() -> Record:
+    import platform
+    from importlib.metadata import version
+
+    import psutil
+    import torch
+
+    free, total = torch.cuda.mem_get_info()
+    return {
+        "python": platform.python_version(),
+        "packages": {
+            name: version(name) for name in ("torch", "transformers", "peft", "trl", "bitsandbytes", "accelerate")
+        },
+        "gpu": torch.cuda.get_device_name(),
+        "vramTotalGB": total / 1e9,
+        "vramFreeGB": free / 1e9,
+        "ramTotalGB": psutil.virtual_memory().total / 1e9,
+        "ramFreeGB": psutil.virtual_memory().available / 1e9,
+    }
+
+
+def memory() -> Record:
+    """이 프로세스가 지금까지 가장 많이 쓴 양. RAM과 커밋 항목은 Windows에만 있다."""
+    import psutil
+    import torch
+
+    process = psutil.Process().memory_info()
+    return {
+        "vramAllocatedPeakGB": torch.cuda.max_memory_allocated() / 1e9,
+        "vramReservedPeakGB": torch.cuda.max_memory_reserved() / 1e9,
+        "ramPeakGB": process.peak_wset / 1e9,
+        "commitPeakGB": process.peak_pagefile / 1e9,
+    }
+
+
+def answer(model: Any, tokenizer: Any, tokens: Tokens) -> Record:
+    """정답의 토큰마다 로그 확률을 재고, 같은 프롬프트에 스스로 답하게 한다."""
+    import torch
+
+    prompt, whole = tokens
+    count = len(whole) - len(prompt)
+    model.eval()
+    with torch.inference_mode():
+        # 학습 도구가 모델의 use_cache를 꺼 둔다. 다시 부른 모델도 같은 길로 계산하게 정해 준다.
+        ids = torch.tensor([whole], device="cuda")
+        logits = model(input_ids=ids, logits_to_keep=count + 1, use_cache=False).logits[0, :-1].float()
+        logprobs = logits.log_softmax(-1).gather(-1, ids[0, -count:, None])[:, 0]
+        asked = torch.tensor([prompt], device="cuda")
+        made = model.generate(
+            input_ids=asked, attention_mask=torch.ones_like(asked), max_new_tokens=300, do_sample=False
+        )
+    return {"logprobs": logprobs.tolist(), "text": tokenizer.decode(made[0, len(prompt) :])}
+
+
+def train(preset: Preset, data: Path, out: Path) -> None:
+    """어디서 멈추든 그때까지의 기록을 남긴다."""
+    result: Record = {"preset": asdict(preset)}
+    try:
+        learn(preset, data, out, result)
+    except Exception as error:
+        result["error"] = f"{type(error).__name__}: {error}"
+        raise
+    finally:
+        write(out / "train.json", result)
+
+
+def learn(preset: Preset, data: Path, out: Path, result: Record) -> None:
+    import torch
+    from datasets import Dataset
+    from peft import LoraConfig
+    from safetensors.torch import load_file
+    from transformers import TrainerCallback
+    from trl import SFTConfig, SFTTrainer
+    from trl.kernels import chunked_logprob
+
+    records = read_records(data)
+    tokenizer = load_tokenizer()
+    tokens = [token_ids(tokenizer, record) for record in records]
+    lengths = [len(whole) for _, whole in tokens]
+    chosen = choose(records, lengths, RECORDS)
+    result |= {
+        "settings": {
+            "epochs": EPOCHS,
+            "learningRate": LEARNING_RATE,
+            "rank": RANK,
+            "lossTokens": LOSS_TOKENS,
+        },
+        "data": {
+            "sha256": hashlib.sha256(data.read_bytes()).hexdigest(),
+            "records": len(records),
+            "tokens": {"min": min(lengths), "median": statistics.median(lengths), "max": max(lengths)},
+            "chosen": [{"index": i, "tokens": lengths[i], "answer": kind(records[i])} for i in chosen],
+        },
+        "environment": environment(),
+    }
+
+    model = load_base(preset)
+    result["memoryAfterLoad"] = memory()
+    seconds: list[float] = []
+
+    class Clock(TrainerCallback):  # type: ignore[misc]
+        def on_step_begin(self, *_: Any, **__: Any) -> None:
+            self.start = time.perf_counter()
+
+        def on_step_end(self, *_: Any, **__: Any) -> None:
+            torch.cuda.synchronize()
+            seconds.append(time.perf_counter() - self.start)
+
+    if not hasattr(chunked_logprob, "TOKEN_CHUNK_SIZE"):
+        raise SystemExit("TRL의 손실 계산이 바뀌었다. LOSS_TOKENS를 다시 맞춘다.")
+    chunked_logprob.TOKEN_CHUNK_SIZE = LOSS_TOKENS
+    trainer = SFTTrainer(
+        model=model,
+        args=SFTConfig(
+            output_dir=str(out / "trainer"),
+            num_train_epochs=EPOCHS,
+            per_device_train_batch_size=1,
+            learning_rate=LEARNING_RATE,
+            lr_scheduler_type="constant",
+            bf16=preset.dtype == "bf16",  # 주지 않으면 TRL이 켠다
+            max_length=None,  # 기본값 1024는 답이 잘린 레코드를 말없이 버린다
+            completion_only_loss=True,
+            logging_steps=1,
+            logging_nan_inf_filter=False,  # 기본값은 NaN 손실을 앞의 평균으로 바꿔 적는다
+            save_strategy="no",
+            report_to="none",
+            seed=0,
+        ),
+        train_dataset=Dataset.from_list([records[i] for i in chosen]),
+        processing_class=tokenizer,
+        peft_config=LoraConfig(r=RANK, lora_alpha=RANK * 2, target_modules=TARGETS, task_type="CAUSAL_LM"),
+        callbacks=[Clock()],
+    )
+    rows = list(trainer.train_dataset)
+    result["trainedRecords"] = len(rows)
+    result["answerOnly"] = len(rows) == len(chosen) and all(
+        answer_only(row, tokens[i]) for row, i in zip(rows, chosen, strict=True)
+    )
+    result["onlyLora"] = all("lora_" in name for name, p in trainer.model.named_parameters() if p.requires_grad)
+    try:
+        trainer.train()
+    finally:
+        result["memory"] = memory()
+    logs = trainer.state.log_history
+    result["losses"] = [log["loss"] for log in logs if "loss" in log]
+    result["gradNorms"] = [float(log["grad_norm"]) for log in logs if "grad_norm" in log]
+    result["stepSeconds"] = seconds
+
+    trainer.save_model(str(out / "adapter"))
+    weights = load_file(out / "adapter" / "adapter_model.safetensors")
+    config = json.loads((out / "adapter" / "adapter_config.json").read_text(encoding="utf-8"))
+    result["adapterProblems"] = adapter_problems(config)
+    result["adapterParameters"] = sum(weight.numel() for weight in weights.values())
+    # 학습할 때 씌운 자동 정밀도 변환을 벗겨야 다시 부른 모델과 같은 계산이 된다.
+    model = trainer.accelerator.unwrap_model(trainer.model, keep_fp32_wrapper=False)
+    result["withAdapter"] = answer(model, tokenizer, tokens[chosen[0]])
+    with model.disable_adapter():
+        result["withoutAdapter"] = answer(model, tokenizer, tokens[chosen[0]])
+
+
+def reload(preset: Preset, data: Path, out: Path) -> None:
+    """새 프로세스에서 어댑터를 다시 불러, 저장하기 전과 견주고 결과를 한 파일에 적는다."""
+    from peft import PeftModel
+
+    trained = json.loads((out / "train.json").read_text(encoding="utf-8"))
+    if trained["preset"] != asdict(preset):
+        raise SystemExit("학습할 때와 프리셋이 다르다.")
+    tokenizer = load_tokenizer()
+    record = read_records(data)[trained["data"]["chosen"][0]["index"]]
+    # 저장한 정밀도 그대로 읽는다. 기본값은 bf16 어댑터를 fp32로 바꾼다.
+    model = PeftModel.from_pretrained(load_base(preset), out / "adapter", autocast_adapter_dtype=False)
+    reloaded: Record = {"withAdapter": answer(model, tokenizer, token_ids(tokenizer, record)), "memory": memory()}
+    checks = judge(trained, reloaded)
+    write(out / "result.json", {"checks": checks, "train": trained, "reload": reloaded})
+    for name, passed in checks.items():
+        print("통과" if passed else "실패", name)
+    if not all(checks.values()):
+        raise SystemExit(1)
+
+
+def download(preset: Preset) -> None:
+    """고정한 리비전의 파일만 받고 해시를 대조한다."""
+    from huggingface_hub import snapshot_download
+
+    for source, patterns in ((TOKENIZER, TOKENIZER_FILES), (preset, MODEL_FILES)):
+        folder = Path(snapshot_download(source.model, revision=source.revision, allow_patterns=patterns))
+        for name, expected in SHA256[source.model].items():
+            if any(Path(name).match(pattern) for pattern in patterns):
+                with (folder / name).open("rb") as file:
+                    if hashlib.file_digest(file, "sha256").hexdigest() != expected:
+                        raise SystemExit(f"{source.model}의 {name}이 고정한 해시와 다르다.")
+        print(folder)
+
+
+def write(path: Path, value: Record) -> None:
+    path.write_text(json.dumps(value, ensure_ascii=False, indent=1) + "\n", encoding="utf-8", newline="\n")
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description="로컬 QLoRA 확인")
+    commands = parser.add_subparsers(dest="command", required=True)
+    commands.add_parser("download", help="모델을 받는다").add_argument("preset", choices=PRESETS)
+    for name, text in (("train", "학습하고 어댑터를 저장한다"), ("reload", "어댑터를 다시 불러 견준다")):
+        command = commands.add_parser(name, help=text)
+        command.add_argument("preset", choices=PRESETS)
+        command.add_argument("data", type=Path, help="just training-export로 만든 파일")
+        command.add_argument("out", type=Path)
+    args = parser.parse_args()
+    os.environ["HF_HUB_DISABLE_TELEMETRY"] = "1"
+    preset = PRESETS[args.preset]
+    if args.command == "download":
+        download(preset)
+        return
+    os.environ["HF_HUB_OFFLINE"] = "1"
+    # 기본값은 고정하지 않은 연산 코드를 Hub에서 받아 쓴다.
+    os.environ["USE_HUB_KERNELS"] = "NO"
+    {"train": train, "reload": reload}[args.command](preset, args.data, args.out)
+
+
+if __name__ == "__main__":
+    main()

@@ -167,7 +167,18 @@ training-records:
 training-export path:
     uv run --project {{agent}} python training/build_records.py export "{{path}}"
 
-# 학습 레코드 생성기 검사와, 커밋된 레코드가 만든 결과와 같은지 검사
+# 로컬 QLoRA 확인에 쓸 모델을 받는다. 프리셋은 desktop-0.6b(1.5GB), laptop-4b(8.1GB)다. 처음에는 PyTorch 등 2.1GB도 받는다
+qlora-download preset:
+    uv run --project training python training/train_lora.py download {{preset}}
+
+# 로컬 QLoRA로 학습하고, 새 프로세스에서 어댑터를 다시 불러 견준다. folder는 새 폴더다. 모델을 내려받지 않는다
+qlora-check preset folder:
+    mkdir "{{folder}}"
+    just training-export "{{folder}}/records.jsonl"
+    uv run --project training python training/train_lora.py train {{preset}} "{{folder}}/records.jsonl" "{{folder}}"
+    uv run --project training python training/train_lora.py reload {{preset}} "{{folder}}/records.jsonl" "{{folder}}"
+
+# 학습 레코드 생성기와 학습 스크립트 검사, 커밋된 레코드가 만든 결과와 같은지 검사. 학습 라이브러리는 받지 않는다
 training-check:
     #!/usr/bin/env bash
     set -euo pipefail
@@ -176,6 +187,7 @@ training-check:
     uv run --project {{agent}} ruff check --config "$cfg" training
     # 생성기가 가져다 쓰는 파일도 함께 준다. 폴더가 나뉘어 있어 이름만으로는 찾지 못한다.
     uv run --project {{agent}} mypy --strict training/build_records.py training/test_build_records.py \
+      training/train_lora.py training/test_train_lora.py \
       eval/app_impact.py eval/golden.py eval/build_golden.py {{agent}}/tests/postgres.py \
       waf/requests/generate.py waf/requests/eval_v1.py waf/requests/eval_v1_values.py \
       waf/requests/train_v1.py waf/requests/train_v1_values.py
