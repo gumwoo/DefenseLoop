@@ -41,7 +41,7 @@ just training-export <새 파일>
 
 [TRL의 대화형 prompt-completion](https://huggingface.co/docs/trl/dataset_formats) 모양으로 쓴다. 메시지는 에이전트가 모델에게 물을 때 쓰는 함수로 만든다. 지시문이나 문서가 레코드를 만든 때와 다르면 멈춘다.
 
-- `SFTConfig`의 `max_length` 기본값은 1024이고 [넘으면 자른다](https://huggingface.co/docs/trl/sft_trainer). 답이 맨 뒤에 있어 기본값이면 답이 잘린다. 로컬 Qwen3-4B로 글자 수와 바이트 수가 가장 큰 13건을 재니 입력과 답을 합쳐 가장 긴 것이 5,579토큰이었다. 나머지는 재지 않았으므로, 학습할 때 잘린 레코드가 0건인지 확인한다.
+- `SFTConfig`의 `max_length` 기본값은 1024이고 [넘으면 자른다](https://huggingface.co/docs/trl/sft_trainer). 473건은 입력과 답을 합쳐 4,381~5,577토큰이고([센 방법](../../experiments/run-qlora-local/README.md#길이)) 답이 맨 뒤에 있어, 기본값이면 답이 모두 잘린다. TRL 1.20은 답이 모두 잘린 레코드를 [빼므로](https://github.com/huggingface/trl/blob/v1.20.0/trl/trainer/sft_trainer.py) 한 건도 남지 않는다. `max_length=None`으로 두고 학습에 들어간 건수를 확인한다.
 - 이 모양이면 손실은 답에만 계산하는 것이 기본이다.
 
 ## 만든 방법

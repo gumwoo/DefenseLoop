@@ -455,14 +455,15 @@ NVD 수집 및 보강 누락 대응:
 | 로드밸런서 | Ingress Controller | 미니 스택의 Internal ALB(Terraform으로 만든다). 관리 VPC에는 두지 않는다 |
 | 데이터베이스 | PostgreSQL + pgvector 컨테이너 | RDS PostgreSQL |
 | 추론 | Ollama(Windows 네이티브) 또는 WSL2의 vLLM, 4B 4비트 양자화 모델 | vLLM, bf16, g6.xlarge |
-| 학습 | QLoRA(Qwen3-4B-Instruct-2507), 파이프라인 확인용 | 클라우드 GPU에서 bf16 LoRA |
+| 학습 | 노트북에서 QLoRA(Qwen3-4B-Instruct-2507), 파이프라인 확인용. 그 전에 데스크톱에서 Qwen3-0.6B로 스크립트를 시험한다 | 클라우드 GPU에서 bf16 LoRA |
 | 시크릿·ID | 개발용 Kubernetes Secret | Pod Identity + Kubernetes Secret(회차를 시작할 때 사람이 만든다) |
 | GitOps(S2, 선택) | Argo CD | Argo CD(로컬에서 통과하면) |
 | 그 밖 | Spring Boot, Next.js 정적 export, Prometheus·Grafana, ZAP, Trivy, 연결 프로브는 동일 | 동일 |
 
-- 로컬 장비: Intel Core i9-13900H, NVIDIA RTX 4070 Laptop(VRAM 8GB), RAM 16GB.
-  - VRAM 8GB에서는 4B bf16 LoRA 학습이 어렵다(Unsloth 기준 Qwen3.5-4B bf16 LoRA 약 10GB). 4B 4비트 QLoRA는 짧은 입력·배치 1·gradient checkpointing이면 가능할 것으로 보지만 실측이 필요하다(예측). Qwen3.5 계열은 QLoRA가 권장되지 않으므로 로컬 QLoRA는 2507 모델로만 한다.
+- 로컬 장비(노트북): Intel Core i9-13900H, NVIDIA RTX 4070 Laptop(VRAM 8GB), RAM 16GB.
+  - VRAM 8GB에서는 4B bf16 LoRA 학습이 어렵다(Unsloth 기준 Qwen3.5-4B bf16 LoRA 약 10GB). 4B 4비트 QLoRA는 짧은 입력·배치 1·gradient checkpointing이면 가능할 것으로 보지만 실측이 필요하다(예측). Qwen3.5 계열은 QLoRA가 권장되지 않으므로 노트북의 QLoRA는 2507 모델로만 한다. 학습 레코드는 최대 5,577토큰이라 짧지 않다. 이 길이로 계산한 예측은 [로컬 QLoRA 확인](../../experiments/run-qlora-local/README.md#예측)에 있다.
   - 병목은 GPU보다 RAM이다. WSL2는 기본으로 Windows 메모리의 50%(8GB)만 받으므로 `.wslconfig`로 상한을 조정하고, 개발 단계별로 필요한 구성 요소만 띄운다. Ollama는 NVIDIA GPU를 지원하는 Windows 네이티브 앱으로 돌아가므로(Ollama 문서) 모델 프로세스가 WSL 메모리를 쓰지 않는다.
+- 로컬 장비(데스크톱): Intel Core i5-14400F, NVIDIA GTX 1660 SUPER(VRAM 6GB), RAM 16GB. bf16 연산이 없고 VRAM이 모자라 4B를 학습하지 않는다. Qwen3-0.6B를 fp32로 학습해 스크립트의 오류를 먼저 찾는 데만 쓴다([결과](../../experiments/run-qlora-local/README.md)). 4B의 메모리는 여기서 알 수 없다.
 - 모델 호출 통일: 분석 에이전트는 OpenAI 호환 API와 `response_format`(json_schema) 하나로만 모델을 호출한다. Ollama와 vLLM의 교체는 엔드포인트 설정으로만 한다. Ollama 문서는 구조화 출력이 OpenAI 호환 API의 `response_format`으로 동작한다고 적고 있다. `type: json_schema` 형식이 vLLM과 같은 방식으로 받아들여지는지는 구현 초기에 같은 요청으로 두 서버를 시험해 확인한다.
 - WAF 어댑터는 작게 만든다: 공통 인터페이스는 정책 조회·적용·검증·롤백과, 읽은 정책을 해석하는 두 메서드(차단 중인 규칙, 바꿀 수 있는 규칙)뿐이다. AWS 구현은 6절의 `LockToken` 절차를, Coraza 구현은 규칙 파일을 담은 ConfigMap 하나를 고치고 Pod 안의 스크립트가 재로드하는 방식을 쓴다(`docs/design/waf-adapter.md`). 두 WAF의 규칙 체계(AWS 관리형 규칙과 CRS)와 기능 차이를 맞추려 하지 않는다.
 - 로컬에서 재현되지 않아 AWS 회차에서 확인해야 하는 것:

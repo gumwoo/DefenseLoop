@@ -553,7 +553,7 @@ GPU를 상시 켜면 g6.xlarge만 722.41 USD로 합계가 약 두 배가 된다(
 | 로컬 Kubernetes | kind | k3d | kind는 v0.24.0부터 NetworkPolicy를 기본 지원하고(확인, 릴리스 노트), CI 테스트에도 이미 쓴다(2-1). k3s도 내장 정책 컨트롤러가 있어 RAM이 부족하면 k3d로 바꾼다 |
 | 로컬 WAF | Coraza + OWASP CRS | — | 라이선스 비용 0, 로컬 컨테이너로 실행. AWS WAF와 결과가 같지 않으므로 실험 B 수치에는 쓰지 않는다(3-1) |
 | 로컬 추론 | Ollama(Windows 네이티브) | WSL2의 vLLM | NVIDIA GPU를 지원하는 Windows 네이티브 앱이라(확인, Ollama 문서) VRAM 8GB·RAM 16GB에서 모델 프로세스를 WSL 메모리 밖에 둔다. 구조화 출력은 OpenAI 호환 `response_format`으로 동작한다(확인, Ollama 문서). vLLM은 Windows를 기본 지원하지 않아 WSL에서만 돌아간다(확인, vLLM 설치 문서). 서빙 경로 자체(LoRA 로드, 구조화 출력 파라미터)를 확인할 때만 WSL vLLM을 쓴다 |
-| 로컬 학습 | QLoRA(Qwen3-4B-Instruct-2507), 파이프라인 확인용 | — | 8GB에서는 4B bf16 LoRA가 어렵다. 최종 A5는 클라우드 GPU의 bf16 LoRA로 학습해 5-4의 결정(학습·서빙 정밀도 일치)을 유지한다 |
+| 로컬 학습 | 노트북에서 QLoRA(Qwen3-4B-Instruct-2507), 파이프라인 확인용. 그 전에 데스크톱에서 Qwen3-0.6B로 스크립트를 시험 | 데스크톱에서 4B | 노트북의 8GB에서는 4B bf16 LoRA가 어렵다. 데스크톱(GTX 1660 SUPER 6GB)은 bf16 연산이 없어(확인, NVIDIA PTX 문서) fp32로 돌리는데, 그러면 4B는 들어가지 않는다(예측). 0.6B는 스크립트의 오류를 찾는 데만 쓰고 품질은 재지 않는다([결과](../../experiments/run-qlora-local/README.md)). 최종 A5는 클라우드 GPU의 bf16 LoRA로 학습해 5-4의 결정(학습·서빙 정밀도 일치)을 유지한다 |
 
 ## 8. v0.3 미확인 4건 결과
 
