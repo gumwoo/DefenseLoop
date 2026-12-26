@@ -6,11 +6,13 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import io.github.gumwoo.defenseloop.incident.PlanApproved;
 import io.github.gumwoo.defenseloop.incident.PlanProposed;
 import java.nio.file.Path;
+import java.sql.Connection;
 import java.time.Duration;
 import java.util.List;
 import java.util.UUID;
 import java.util.function.BooleanSupplier;
 import java.util.stream.Stream;
+import javax.sql.DataSource;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
@@ -301,6 +303,19 @@ class RoleStartupTest {
                             .getResponse()
                             .getStatus())
                     .isEqualTo(200);
+        }
+
+        /** 없으면 DB와의 통신이 소리 없이 끊겼을 때 잠금이 풀리지 않고, 끊긴 앱도 돌아오지 못한다(TS-007). */
+        @Test
+        void limitsHowLongAConnectionWaits(@Autowired DataSource dataSource) throws Exception {
+            assertThat(JdbcClient.create(dataSource)
+                            .sql("SHOW idle_in_transaction_session_timeout")
+                            .query(String.class)
+                            .single())
+                    .isEqualTo("20s");
+            try (Connection connection = dataSource.getConnection()) {
+                assertThat(connection.getNetworkTimeout()).isEqualTo(30_000);
+            }
         }
 
         void awaitHandled(List<String> kinds) throws Exception {

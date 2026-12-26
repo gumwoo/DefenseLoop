@@ -72,6 +72,8 @@ control-plane 앱 하나를 설정(프로필)만 바꿔 control-plane, 로그 �
 
 테이블을 소유한 계정으로 [`MigrateDatabase`](../../services/control-plane/src/main/java/io/github/gumwoo/defenseloop/MigrateDatabase.java)를 따로 돌린다. 소유자는 위 권한과 행 정책에 걸리지 않으므로 앱에는 주지 않는다. 계정을 만들려면 소유 계정에 `CREATEROLE`이 있어야 한다. 줄 수 없으면 일곱 계정을 관리자가 먼저 만들어 둔다. 소유 계정이 슈퍼유저가 아니면 `vector` 확장도 먼저 만들어 둔다([근거 문서 검색](evidence-search.md)).
 
+스키마를 올릴 때는 앱의 연결 풀을 쓰지 않고 연결을 따로 맺는다. 풀의 연결에는 [시간 제한](job-recovery.md#db와의-통신이-끊겼을-때)이 있어, 오래 걸리는 마이그레이션이 도중에 끊길 수 있다.
+
 역할이 있는 앱은 먼저 자기 역할의 계정으로 붙었는지 본다. 소유 계정이나 다른 역할의 계정이면 시작하지 않는다. `SET ROLE`로 바꾼 것은 되돌릴 수 있으므로 로그인한 계정을 본다. `spring.flyway.enabled=false`를 주면 이 확인도 함께 빠지므로 쓰지 않는다. 에이전트와 문서 색인은 이 확인을 하지 않고 `DATABASE_URL`에 적힌 계정을 그대로 쓴다. 스키마는 올리지 않고, 자기가 아는 버전까지 올라와 있는지만 본다. 아직이면 1초마다 다시 보며 2분(`defenseloop.schema-wait`)까지 기다리고, 그래도 아니면 시작하지 않는다. 다른 역할이 먼저 떠도 몇 초 늦은 정도로는 Pod가 재시작하지 않게 하려는 것이다. 계정이 아직 없거나 비밀번호가 틀리면 기다리지 않고 멈춘다. 계정에 버전을 읽을 권한을 주는 V15가 올라가기 전에 떠도 그렇다. 이때는 Pod가 다시 시작하면 풀린다.
 
 역할이 없으면 지금까지처럼 앱이 뜰 때 스키마를 올린다. 그 계정도 V15와 V17에서 위의 `CREATEROLE`이 필요하다.
@@ -125,7 +127,7 @@ Kubernetes 밖에서는 프로필 이름을 틀리게 적어도(`waf_executor` �
 - [`RoleConfigurationTest`](../../services/control-plane/src/test/java/io/github/gumwoo/defenseloop/RoleConfigurationTest.java): 위 표의 거절과 필요, 틀린 역할 이름, 환경 변수로 들어온 다른 역할의 토큰, 토큰만 있는 실행기, Kubernetes에서 역할이 없을 때.
 - [`RoleStartupTest`](../../services/control-plane/src/test/java/io/github/gumwoo/defenseloop/RoleStartupTest.java): 역할마다 자기 DB 계정으로 앱 전체를 띄우고 모든 종류의 작업을 넣는다. 취약점 수집기는 인터넷에 나가는 부분을 빼고 띄운다. 자기 종류만 가져가고 나머지는 새 작업도, 최대 시도를 다 쓴 작업도 그대로 두는지 본다. 콘솔 API의 경로가 control-plane에만 있는지, control-plane이 첫 작업(`PLAN`, `APPLY`)을 넣는지도 본다. WAF와 에이전트에는 닿지 않는다.
 - [`DatabaseRolesTest`](../../services/control-plane/src/test/java/io/github/gumwoo/defenseloop/DatabaseRolesTest.java): 계정마다 직접 붙어, 주지 않은 일을 DB가 권한 오류(42501)로 거절하는지 본다. 테이블과 열에 준 권한 전체를 목록과 대조하므로, 권한을 더하거나 빼면 여기서 드러난다. 테이블 전체에 준 권한은 새 열에도 미치는데, 그것은 드러나지 않는다. 다른 종류의 근거를 꾸며 넣는 것, 다른 계정으로 뜨는 것, 스키마가 늦게 올라올 때도 본다.
-- [`RoleFlowTest`](../../services/control-plane/src/test/java/io/github/gumwoo/defenseloop/RoleFlowTest.java): 역할마다 앱을 따로 띄우고(WAF 실행기는 둘) 각자의 계정만 준 채로, WAF 로그에서 사건을 만들고 규칙으로 분석하고 승인을 받아 정책을 바꾸고 되돌릴 때까지 돌린다. 콘솔의 조회, 실시간 이벤트, 반려, 닫기도 거친다. 허용하지 않은 통신을 찾아 승인을 받아 네트워크 정책을 고치고, 필수 통신이 끊기면 되돌리는 것도 본다. Kubernetes API, WAF, 프로브는 테스트 안의 대역이다.
+- [`RoleFlowTest`](../../services/control-plane/src/test/java/io/github/gumwoo/defenseloop/RoleFlowTest.java): 역할마다 앱을 따로 띄우고(WAF 실행기는 둘) 각자의 계정만 준 채로, WAF 로그에서 사건을 만들고 규칙으로 분석하고 승인을 받아 정책을 바꾸고 되돌릴 때까지 돌린다. 콘솔의 조회, 실시간 이벤트, 반려, 닫기도 거친다. 허용하지 않은 통신을 찾아 승인을 받아 네트워크 정책을 고치고, 필수 통신이 끊기면 되돌리는 것도 본다. WAF 실행기 하나와 DB 사이의 통신을 끊고 다른 하나가 이어받는지도 본다. Kubernetes API, WAF, 프로브는 테스트 안의 대역이다.
 - [`AgentAnalysisWorkerTest`](../../services/control-plane/src/test/java/io/github/gumwoo/defenseloop/analysis/AgentAnalysisWorkerTest.java), [`VulnerabilityCollectorTest`](../../services/control-plane/src/test/java/io/github/gumwoo/defenseloop/collector/VulnerabilityCollectorTest.java), [`test_search.py`](../../services/agent/tests/test_search.py): 에이전트에게 분석을 맡기는 일, 취약점 수집, 문서 색인과 검색을 그 역할의 권한만으로 돌린다. 모델과 취약점 소스는 대역이다.
 - kind(2026-12-24~25, 개인 PC, [원자료](../../experiments/run-local-roles/README.md))에서 역할별 Pod를 띄워 본 것:
   - `just local-roles-check`의 60개가 모두 통과했다. 역할마다 서비스 계정과 DB 계정이 다르고, 정책은 WAF 실행기만 고칠 수 있고, 막은 통신은 막혔다.
@@ -134,7 +136,7 @@ Kubernetes 밖에서는 프로필 이름을 틀리게 적어도(`waf_executor` �
   - 네임스페이스 정책을 일부러 다 연 채로 ClusterNetworkPolicy(Admin tier)를 넣으니, 에이전트에서 인터넷, AWS API, WAF 실행기, API 서버로 가는 연결이 막혔다([권한 차단 시험](../../experiments/run-kind-isolation/README.md)). 시험할 때만 넣었고 평소의 kind에는 없다.
   - 속은 모델의 답을 직접 넣었을 때 정책과, 전후를 견준 Kubernetes 리소스 296개는 바뀌지 않았다. 허용 밖의 답은 control-plane의 검증기가, 방어를 낮추는 답은 WAF 실행기가 바꿀 규칙을 정할 때 거절했다([프롬프트 인젝션 시험](../../experiments/run-kind-prompt-injection/README.md)).
   - 로그 수집기를 시험용 DB에 붙여 가짜 CloudWatch 로그를 초당 200건씩 10분 읽히니 12만 건이 모두 들어왔다([로그 폭주 시험](../../experiments/run-kind-log-flood/README.md)).
-  - 노드가 셋인 시험용 kind에서 실행기를 노드마다 하나씩 띄우고, 정책을 쓴 직후 실행기와 노드를 죽였다. 약 30초 뒤 다른 노드의 실행기가 이어받았고 적용과 되돌리기는 한 번씩만 일어났다. 결과를 커밋하는 중에 노드의 통신만 끊겼을 때는 이어받지 못했다([장애 복구 시험](../../experiments/run-kind-failover/README.md)). 평소의 kind에는 노드와 실행기가 하나씩이다.
+  - 노드가 셋인 시험용 kind에서 실행기를 노드마다 하나씩 띄우고, 정책을 쓴 직후 실행기와 노드를 죽였다. 약 30초 뒤 다른 노드의 실행기가 이어받았고 적용과 되돌리기는 한 번씩만 일어났다. 결과를 커밋하는 중에 노드의 통신만 끊겼을 때는 이어받지 못했다([장애 복구 시험](../../experiments/run-kind-failover/README.md)). 그 뒤 앱에 DB 시간 제한을 넣었고([TS-007](../troubleshooting/TS-007-db-cut-leaves-lock-and-stuck-worker.md)), kind에서 다시 돌리지는 않았다. 평소의 kind에는 노드와 실행기가 하나씩이다.
   - 모델 서버를 켜지 않고 사건 여섯 건을 만들었다. 모두 모델 호출이 세 번 실패한 뒤 규칙이 분석해 승인 대기까지 갔다(같은 시험).
   - 토큰이 바뀐 뒤에도 로그 수집기가 계속 읽었다(원자료 없음). API 서버가 옛 토큰도 1년까지 받아 주므로, 새 토큰을 썼다는 증거는 단위 테스트뿐이다.
 
@@ -143,7 +145,7 @@ Kubernetes 밖에서는 프로필 이름을 틀리게 적어도(`waf_executor` �
 - 사건의 상태를 옮기는 권한은 control-plane, 로그 수집기, 실행기에 모두 있고, DB는 어느 상태로 옮기는지까지 보지 않는다. 실행기가 뚫리면 승인하지 않은 사건을 승인된 것으로 바꿀 수 있다. 그 기록은 감사 로그에 남기지 않을 수도 있다. 남긴다면 `db_account`로 드러난다.
 - 로그 수집기와 실행기는 WAF 로그를 함께 쓴다. 재검증은 실행기가 보낸 시험 ID로 로그를 찾아 판정하고, 누가 넣은 로그인지는 보지 않는다. 그래서 로그 수집기가 뚫리면 꾸민 로그를 먼저 넣어, 되돌려야 할 변경을 통과한 것으로 만들 수 있다.
 - control-plane은 모든 종류의 작업을 넣고 상태를 바꿀 수 있다. 승인을 받는 역할이라 좁히지 않았다. 실행기 둘은 작업을 나눴지만 사건과 변경 기록(`policy_revision`, `policy_write_intent`)은 함께 쓴다. 뚫린 실행기는 다른 대상의 사건을 옮겨 처리를 멈추게 하거나, 의도 기록에 꾸민 행을 넣어 다른 실행기가 쓰지 않은 변경을 쓴 것으로 기록하게 할 수 있다.
-- 권한을 좁혀도 뚫린 역할이 일을 멈추게 하는 것은 막지 못한다. 어느 계정이든 advisory lock을 붙들어 사건 만들기를 세우거나, 트랜잭션을 오래 열어 두어 실시간 이벤트를 늦출 수 있다.
+- 권한을 좁혀도 뚫린 역할이 일을 멈추게 하는 것은 막지 못한다. 어느 계정이든 advisory lock을 붙들어 사건 만들기를 세우거나, 트랜잭션을 오래 열어 두어 실시간 이벤트를 늦출 수 있다. 열린 트랜잭션을 20초 뒤 닫는 설정은 앱이 연결할 때 스스로 거는 것이라, 뚫린 역할은 걸지 않으면 그만이다.
 - NetworkPolicy는 주소와 포트까지만 본다. kind에서 에이전트가 뚫리면 이 PC의 Ollama에 추론뿐 아니라 모델을 받고 지우는 관리 API까지 부를 수 있다(시험해 보지 않았다). Ollama에는 인증이 없다. EKS에서는 [Model Gateway](model-gateway.md)가 경로를 제한한다.
 - kind에는 ClusterNetworkPolicy가 없다. `defenseloop`의 네임스페이스 정책을 고칠 수 있는 쪽이 정책을 열면 에이전트가 인터넷까지 나간다([시험에서 연 것처럼](../../experiments/run-kind-isolation/README.md#결과)). 떠 있는 역할 가운데 이 정책을 고칠 권한을 가진 것은 없다.
 - DB를 쓰는 Pod는 DNS를 물을 수 있고, CoreDNS는 클러스터 밖의 이름을 위로 넘긴다. 뚫린 Pod가 DNS 질의에 값을 실어 내보내는 것은 막지 못한다.

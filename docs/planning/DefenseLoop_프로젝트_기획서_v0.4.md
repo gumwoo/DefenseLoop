@@ -381,7 +381,7 @@ NVD 수집 및 보강 누락 대응:
 
 ### 인프라 검증
 
-요구를 먼저 정하고 잰다. 아래 기준은 목표이고 잰 값이 아니다. 지금까지 kind에서 [권한 차단](../../experiments/run-kind-isolation/README.md), [프롬프트 인젝션](../../experiments/run-kind-prompt-injection/README.md), [로그 폭주](../../experiments/run-kind-log-flood/README.md), [장애](../../experiments/run-kind-failover/README.md)를 봤다. 장애 가운데 결과를 커밋하는 중에 노드의 통신만 끊긴 경우는 기준에 들지 못했다. kind에서 먼저 하고, EKS 회차에서 같은 시험을 다시 한다.
+요구를 먼저 정하고 잰다. 아래 기준은 목표이고 잰 값이 아니다. 지금까지 kind에서 [권한 차단](../../experiments/run-kind-isolation/README.md), [프롬프트 인젝션](../../experiments/run-kind-prompt-injection/README.md), [로그 폭주](../../experiments/run-kind-log-flood/README.md), [장애](../../experiments/run-kind-failover/README.md)를 봤다. 장애 가운데 결과를 커밋하는 중에 노드의 통신만 끊긴 경우는 기준에 들지 못했다. 그 뒤 DB 시간 제한을 기본 구성에 넣었고([TS-007](../troubleshooting/TS-007-db-cut-leaves-lock-and-stuck-worker.md)), kind에서 다시 하지는 않았다. kind에서 먼저 하고, EKS 회차에서 같은 시험을 다시 한다.
 
 | 항목 | 방법 | 기준(목표) |
 |---|---|---|

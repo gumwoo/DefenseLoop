@@ -46,6 +46,19 @@ spring:
     url: ${DB_URL:jdbc:postgresql://localhost:5432/defenseloop}
     username: ${DB_USERNAME:defenseloop}
     password: ${DB_PASSWORD:}
+    hikari:
+      # DB와의 통신이 소리 없이 끊겼을 때 기다리는 한계. 없으면 TCP가 포기할 때까지 기다린다(docs/troubleshooting/TS-007-db-cut-leaves-lock-and-stuck-worker.md).
+      data-source-properties:
+        # 앱: 답을 이만큼(초) 기다리다 연결을 버린다. 이보다 오래 걸리는 질의는 정상이어도 끊긴다.
+        socketTimeout: 30
+        # DB: 트랜잭션을 연 채 이만큼 아무것도 보내지 않으면 연결을 닫아 잠금을 푼다. 작업의 lease(30초)의 2/3를 넘으면 이어받기가 늦어질 수 있다.
+        # 접속 주소에 options를 붙이면 그것이 이 값을 통째로 덮고, 아래 마이그레이션에도 걸린다.
+        options: -c idle_in_transaction_session_timeout=20s
+  flyway:
+    # 마이그레이션에는 위 제한을 걸지 않으려고 연결을 따로 맺는다. 오래 걸릴 수 있고, 그동안 Flyway의 잠금은 다른 연결의 트랜잭션이 쥐고 있다.
+    url: ${spring.datasource.url}
+    user: ${spring.datasource.username}
+    password: ${spring.datasource.password}
 
 # 콘솔 API 문서(OpenAPI)는 테스트가 만든다(ConsoleApiDocumentTest). 실행 중에는 내주지 않는다.
 # springdoc은 테스트 의존성이라 실행 jar에는 없고, 테스트 classpath로 띄우는 just control-plane-run에만 있다.

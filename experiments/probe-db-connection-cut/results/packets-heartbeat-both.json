@@ -1,0 +1,31 @@
+{
+  "startedAt": "2026-12-25T14:22:21+00:00",
+  "commit": "e6fd6eeb2394f734db367b2ef9326f49348d925a",
+  "uncommittedChanges": true,
+  "moment": "heartbeat",
+  "setting": "both",
+  "cutSeconds": 60,
+  "marksMs": {
+    "session closed": 20036,
+    "second attempt": 29897,
+    "first incident analyzed": 30052,
+    "restored": 61176,
+    "cut-off app analyzed the next incident": 66154
+  },
+  "waitingForCutOffSessionAfter10s": [
+    {
+      "from": "cut-off app",
+      "query": "UPDATE job SET lease_expires_at = clock_timestamp() + make_i"
+    },
+    {
+      "from": "other app",
+      "query": "INSERT INTO job (kind, incident_id, idempotency_key, payload"
+    }
+  ],
+  "droppedPackets": [20, 100],
+  "watchedMs": 66205,
+  "attempts": 2,
+  "analysisResults": 1,
+  "databaseLog": ["FATAL:  terminating connection due to idle-in-transaction timeout"],
+  "brokenConnectionsInCutOffApp": 2
+}
