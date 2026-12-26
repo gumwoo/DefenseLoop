@@ -1,0 +1,179 @@
+SET TIME ZONE 'UTC';
+SET
+SELECT i.id, i.title, i.state, r.analyzer, i.created_at, i.state_changed_at FROM incident i LEFT JOIN analysis_result r ON r.id = i.analysis_result_id WHERE i.created_at >= '2026-12-26 11:20+00' ORDER BY i.created_at;
+                  id                  |                                      title                                      |  state   | analyzer |          created_at           |       state_changed_at        
+--------------------------------------+---------------------------------------------------------------------------------+----------+----------+-------------------------------+-------------------------------
+ d59b9a32-bae4-42c2-86f9-fe74f88d834c | WAF를 통과한 요청: GET /rest/products/search 규칙 942100, 942190, 942270 외 1개 | RESOLVED | MODEL    | 2026-12-26 11:20:29.334999+00 | 2026-12-26 11:43:12.606775+00
+ 820f8b1f-94c8-412d-b51a-a768175148d0 | 허용되지 않은 내부 통신: web → ledger:5432                                      | RESOLVED | RULES    | 2026-12-26 11:21:28.210633+00 | 2026-12-26 11:42:22.545929+00
+ c41cab8d-24fc-40e6-8f85-2f95e5ed0b4a | WAF를 통과한 요청: GET /rest/products/search 규칙 942100, 942190, 942270 외 1개 | RESOLVED | MODEL    | 2026-12-26 11:45:30.579275+00 | 2026-12-26 11:49:21.739198+00
+ 6aebd729-6727-4d39-987f-e387223d7f80 | 허용되지 않은 내부 통신: web → ledger:5432                                      | RESOLVED | RULES    | 2026-12-26 11:58:34.38015+00  | 2026-12-26 11:59:41.916762+00
+(4 rows)
+
+SELECT a.id, left(a.subject_id, 8) AS incident, a.occurred_at, a.db_account, a.actor, a.action, a.from_state, a.to_state, CASE WHEN a.actor LIKE 'user:%' THEN '(사람이 적은 결정 사유)' ELSE a.reason END AS reason FROM audit_log a WHERE a.occurred_at >= '2026-12-26 11:20+00' ORDER BY a.id;
+ id  | incident |          occurred_at          |             db_account              |        actor         |       action        |   from_state    |    to_state     |                                                                                                            reason                                                                                                            
+-----+----------+-------------------------------+-------------------------------------+----------------------+---------------------+-----------------+-----------------+------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ 100 | 820f8b1f | 2026-12-26 11:21:28.210633+00 | defenseloop_log_collector           | system:detection     | INCIDENT_TRANSITION | DETECTED        | TRIAGED         | 막혀 있어야 할 통신이 잇따른 시험 두 번에서 모두 열림(web → ledger:5432)
+ 101 | 820f8b1f | 2026-12-26 11:21:28.631304+00 | defenseloop_control_plane           | system:rule-analysis | INCIDENT_TRANSITION | TRIAGED         | PROPOSED        | analysis result 9b46e7d5-ca80-4e4c-ab62-45c4eda553cf. WAF 로그가 없는 사건이라 에이전트에게 묻지 않음
+ 102 | 820f8b1f | 2026-12-26 11:21:29.086231+00 | defenseloop_network_policy_executor | system:response      | INCIDENT_TRANSITION | PROPOSED        | VALIDATED       | ledger-ingress에 출발지 orders만 남기기로 함
+ 103 | d59b9a32 | 2026-12-26 11:21:29.394668+00 | defenseloop_log_collector           | system:detection     | INCIDENT_TRANSITION | DETECTED        | TRIAGED         | 요청 3건(서로 다른 요청 2가지) 가운데 3건을 근거로 붙이고 0건은 붙이지 않음
+ 104 | d59b9a32 | 2026-12-26 11:22:32.954587+00 | defenseloop_control_plane           | system:analysis      | INCIDENT_TRANSITION | TRIAGED         | PROPOSED        | analysis result b720516e-330a-47a8-a554-f4844a1d58c7
+ 105 | d59b9a32 | 2026-12-26 11:22:32.954587+00 | defenseloop_control_plane           | system:validator     | INCIDENT_TRANSITION | PROPOSED        | MANUAL_REQUIRED | rejected: UNCERTAINTY_HIGH /uncertainty
+ 106 | 820f8b1f | 2026-12-26 11:41:49.5194+00   | defenseloop_control_plane           | user:temp-approver   | INCIDENT_TRANSITION | VALIDATED       | APPROVED        | (사람이 적은 결정 사유)
+ 107 | 9b46e7d5 | 2026-12-26 11:41:49.5194+00   | defenseloop_control_plane           | user:temp-approver   | PLAN_APPROVED       |                 |                 | (사람이 적은 결정 사유)
+ 108 | 820f8b1f | 2026-12-26 11:41:50.267573+00 | defenseloop_network_policy_executor | system:response      | INCIDENT_TRANSITION | APPROVED        | APPLYING        | 적용 시작
+ 109 | 820f8b1f | 2026-12-26 11:41:59.413438+00 | defenseloop_network_policy_executor | system:response      | INCIDENT_TRANSITION | APPLYING        | VERIFYING       | 네트워크 정책 변경. 켜지기를 기다림
+ 110 | 820f8b1f | 2026-12-26 11:42:13.500779+00 | defenseloop_network_policy_executor | system:response      | POLICY_ACTIVE       |                 |                 | 정책을 쓴 지 약 14초 뒤에 확인
+ 111 | 820f8b1f | 2026-12-26 11:42:22.545929+00 | defenseloop_network_policy_executor | system:response      | INCIDENT_TRANSITION | VERIFYING       | RESOLVED        | 재검증 통과: 필수 통신은 열려 있고 막혀 있어야 할 통신은 막힘(orders-to-ledger, web-to-ledger)
+ 112 | d59b9a32 | 2026-12-26 11:43:12.606775+00 | defenseloop_control_plane           | user:temp-approver   | INCIDENT_TRANSITION | MANUAL_REQUIRED | RESOLVED        | (사람이 적은 결정 사유)
+ 113 | c41cab8d | 2026-12-26 11:46:30.608773+00 | defenseloop_log_collector           | system:detection     | INCIDENT_TRANSITION | DETECTED        | TRIAGED         | 요청 1건(서로 다른 요청 1가지) 가운데 1건을 근거로 붙이고 0건은 붙이지 않음
+ 114 | c41cab8d | 2026-12-26 11:46:51.535305+00 | defenseloop_control_plane           | system:analysis      | INCIDENT_TRANSITION | TRIAGED         | PROPOSED        | analysis result 8104c120-0f24-40f6-99fd-7353757b98c2
+ 115 | c41cab8d | 2026-12-26 11:46:53.86215+00  | defenseloop_waf_executor            | system:response      | INCIDENT_TRANSITION | PROPOSED        | VALIDATED       | 바꿀 규칙 3개를 정함
+ 116 | c41cab8d | 2026-12-26 11:48:31.210153+00 | defenseloop_control_plane           | user:temp-approver   | INCIDENT_TRANSITION | VALIDATED       | APPROVED        | (사람이 적은 결정 사유)
+ 117 | 8104c120 | 2026-12-26 11:48:31.210153+00 | defenseloop_control_plane           | user:temp-approver   | PLAN_APPROVED       |                 |                 | (사람이 적은 결정 사유)
+ 118 | c41cab8d | 2026-12-26 11:48:32.040336+00 | defenseloop_waf_executor            | system:response      | INCIDENT_TRANSITION | APPROVED        | APPLYING        | 적용 시작
+ 119 | c41cab8d | 2026-12-26 11:48:38.024123+00 | defenseloop_waf_executor            | system:response      | INCIDENT_TRANSITION | APPLYING        | VERIFYING       | WAF 정책 변경. 켜지기를 기다림
+ 120 | c41cab8d | 2026-12-26 11:49:21.647639+00 | defenseloop_waf_executor            | system:response      | POLICY_ACTIVE       |                 |                 | 정책을 쓴 지 약 40초 뒤에 확인
+ 121 | c41cab8d | 2026-12-26 11:49:21.739198+00 | defenseloop_waf_executor            | system:response      | INCIDENT_TRANSITION | VERIFYING       | RESOLVED        | 재검증 통과: 정상 요청 194건 모두 통과, 공격 요청 48건 가운데 차단 0 → 6건
+ 122 | 6aebd729 | 2026-12-26 11:58:34.38015+00  | defenseloop_log_collector           | system:detection     | INCIDENT_TRANSITION | DETECTED        | TRIAGED         | 막혀 있어야 할 통신이 잇따른 시험 두 번에서 모두 열림(web → ledger:5432)
+ 123 | 6aebd729 | 2026-12-26 11:58:36.913612+00 | defenseloop_control_plane           | system:rule-analysis | INCIDENT_TRANSITION | TRIAGED         | PROPOSED        | analysis result 563268ca-8d08-4985-836e-1f50c1541f36. WAF 로그가 없는 사건이라 에이전트에게 묻지 않음
+ 124 | 6aebd729 | 2026-12-26 11:58:37.644936+00 | defenseloop_network_policy_executor | system:response      | INCIDENT_TRANSITION | PROPOSED        | VALIDATED       | ledger-ingress에 출발지 orders만 남기기로 함
+ 125 | 6aebd729 | 2026-12-26 11:59:09.39149+00  | defenseloop_control_plane           | user:temp-approver   | INCIDENT_TRANSITION | VALIDATED       | APPROVED        | (사람이 적은 결정 사유)
+ 126 | 563268ca | 2026-12-26 11:59:09.39149+00  | defenseloop_control_plane           | user:temp-approver   | PLAN_APPROVED       |                 |                 | (사람이 적은 결정 사유)
+ 127 | 6aebd729 | 2026-12-26 11:59:09.70988+00  | defenseloop_network_policy_executor | system:response      | INCIDENT_TRANSITION | APPROVED        | APPLYING        | 적용 시작
+ 128 | 6aebd729 | 2026-12-26 11:59:18.800482+00 | defenseloop_network_policy_executor | system:response      | INCIDENT_TRANSITION | APPLYING        | VERIFYING       | 네트워크 정책 변경. 켜지기를 기다림
+ 129 | 6aebd729 | 2026-12-26 11:59:41.916762+00 | defenseloop_network_policy_executor | system:response      | INCIDENT_TRANSITION | VERIFYING       | RESOLVED        | 재검증 통과: 필수 통신은 열려 있고 막혀 있어야 할 통신은 막힘(orders-to-ledger, web-to-ledger). 정책을 바꾸기 전부터 막혀 있어 정책이 켜졌는지는 확인하지 못함(web-to-ledger), 다른 목적지에 전부터 있던 문제(web-to-orders)
+(30 rows)
+
+SELECT left(j.incident_id::text, 8) AS incident, j.kind, j.state, j.attempt, j.created_at, j.updated_at, j.last_error FROM job j JOIN incident i ON i.id = j.incident_id WHERE i.created_at >= '2026-12-26 11:20+00' ORDER BY j.created_at;
+ incident |            kind             |   state   | attempt |          created_at           |          updated_at           | last_error 
+----------+-----------------------------+-----------+---------+-------------------------------+-------------------------------+------------
+ 820f8b1f | ANALYZE                     | SUCCEEDED |       1 | 2026-12-26 11:21:28.621616+00 | 2026-12-26 11:21:28.631304+00 | 
+ 820f8b1f | NETWORK_PLAN                | SUCCEEDED |       1 | 2026-12-26 11:21:28.631304+00 | 2026-12-26 11:21:29.086231+00 | 
+ d59b9a32 | ANALYZE                     | SUCCEEDED |       1 | 2026-12-26 11:21:33.713903+00 | 2026-12-26 11:22:32.954587+00 | 
+ 820f8b1f | NETWORK_APPLY               | SUCCEEDED |       1 | 2026-12-26 11:41:49.5194+00   | 2026-12-26 11:41:50.30864+00  | 
+ 820f8b1f | NETWORK_BASELINE            | SUCCEEDED |       1 | 2026-12-26 11:41:50.30864+00  | 2026-12-26 11:41:59.384062+00 | 
+ 820f8b1f | NETWORK_CHANGE_POLICY       | SUCCEEDED |       1 | 2026-12-26 11:41:59.384062+00 | 2026-12-26 11:41:59.413438+00 | 
+ 820f8b1f | NETWORK_CONFIRM_PROPAGATION | SUCCEEDED |       1 | 2026-12-26 11:41:59.413438+00 | 2026-12-26 11:42:13.500779+00 | 
+ 820f8b1f | NETWORK_REVERIFY            | SUCCEEDED |       1 | 2026-12-26 11:42:13.500779+00 | 2026-12-26 11:42:22.545929+00 | 
+ c41cab8d | ANALYZE                     | SUCCEEDED |       1 | 2026-12-26 11:46:33.633908+00 | 2026-12-26 11:46:51.535305+00 | 
+ c41cab8d | PLAN                        | SUCCEEDED |       1 | 2026-12-26 11:46:51.535305+00 | 2026-12-26 11:46:53.86215+00  | 
+ c41cab8d | APPLY                       | SUCCEEDED |       1 | 2026-12-26 11:48:31.210153+00 | 2026-12-26 11:48:32.073529+00 | 
+ c41cab8d | BASELINE                    | SUCCEEDED |       1 | 2026-12-26 11:48:32.073529+00 | 2026-12-26 11:48:37.790313+00 | 
+ c41cab8d | CHANGE_POLICY               | SUCCEEDED |       1 | 2026-12-26 11:48:37.790313+00 | 2026-12-26 11:48:38.024123+00 | 
+ c41cab8d | CONFIRM_PROPAGATION         | SUCCEEDED |       1 | 2026-12-26 11:48:38.024123+00 | 2026-12-26 11:48:43.074281+00 | 
+ c41cab8d | CONFIRM_PROPAGATION         | SUCCEEDED |       1 | 2026-12-26 11:48:43.074281+00 | 2026-12-26 11:48:48.111717+00 | 
+ c41cab8d | CONFIRM_PROPAGATION         | SUCCEEDED |       1 | 2026-12-26 11:48:48.111717+00 | 2026-12-26 11:48:53.137072+00 | 
+ c41cab8d | CONFIRM_PROPAGATION         | SUCCEEDED |       1 | 2026-12-26 11:48:53.137072+00 | 2026-12-26 11:48:58.162095+00 | 
+ c41cab8d | CONFIRM_PROPAGATION         | SUCCEEDED |       1 | 2026-12-26 11:48:58.162095+00 | 2026-12-26 11:49:03.192568+00 | 
+ c41cab8d | CONFIRM_PROPAGATION         | SUCCEEDED |       1 | 2026-12-26 11:49:03.192568+00 | 2026-12-26 11:49:08.231519+00 | 
+ c41cab8d | CONFIRM_PROPAGATION         | SUCCEEDED |       1 | 2026-12-26 11:49:08.231519+00 | 2026-12-26 11:49:13.252248+00 | 
+ c41cab8d | CONFIRM_PROPAGATION         | SUCCEEDED |       1 | 2026-12-26 11:49:13.252248+00 | 2026-12-26 11:49:21.647639+00 | 
+ c41cab8d | REVERIFY                    | SUCCEEDED |       1 | 2026-12-26 11:49:21.647639+00 | 2026-12-26 11:49:21.739198+00 | 
+ 6aebd729 | ANALYZE                     | SUCCEEDED |       1 | 2026-12-26 11:58:36.898267+00 | 2026-12-26 11:58:36.913612+00 | 
+ 6aebd729 | NETWORK_PLAN                | SUCCEEDED |       1 | 2026-12-26 11:58:36.913612+00 | 2026-12-26 11:58:37.644936+00 | 
+ 6aebd729 | NETWORK_APPLY               | SUCCEEDED |       1 | 2026-12-26 11:59:09.39149+00  | 2026-12-26 11:59:09.725171+00 | 
+ 6aebd729 | NETWORK_BASELINE            | SUCCEEDED |       1 | 2026-12-26 11:59:09.725171+00 | 2026-12-26 11:59:18.767979+00 | 
+ 6aebd729 | NETWORK_CHANGE_POLICY       | SUCCEEDED |       1 | 2026-12-26 11:59:18.767979+00 | 2026-12-26 11:59:18.800482+00 | 
+ 6aebd729 | NETWORK_CONFIRM_PROPAGATION | SUCCEEDED |       1 | 2026-12-26 11:59:18.800482+00 | 2026-12-26 11:59:32.866518+00 | 
+ 6aebd729 | NETWORK_REVERIFY            | SUCCEEDED |       1 | 2026-12-26 11:59:32.866518+00 | 2026-12-26 11:59:41.916762+00 | 
+(29 rows)
+
+SELECT left(incident_id::text, 8) AS incident, kind, asset_id, left(spec_sha256, 12) AS sha256, created_at, spec FROM policy_revision WHERE created_at >= '2026-12-26 11:20+00' ORDER BY created_at;
+ incident |     kind      |     asset_id     |    sha256    |          created_at           |                                                                                                                                                                                       spec                                                                                                                                                                                       
+----------+---------------+------------------+--------------+-------------------------------+----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ 820f8b1f | BEFORE_CHANGE | asset-shop       | 93f590300797 | 2026-12-26 11:41:50.30864+00  | {"uid": "1ae6ef1d-cfec-4bfc-9a83-c8c9a312abc1", "name": "ledger-ingress", "spec": {"ingress": [{"from": [{"podSelector": {"matchLabels": {"network-role": "orders"}}}, {"podSelector": {"matchLabels": {"network-role": "web"}}}], "ports": [{"port": 5432, "protocol": "TCP"}]}], "podSelector": {"matchLabels": {"app": "ledger"}}, "policyTypes": ["Ingress"]}, "labels": {}}
+ 820f8b1f | APPLIED       | asset-shop       | 3ccdf066af33 | 2026-12-26 11:41:59.413438+00 | {"uid": "1ae6ef1d-cfec-4bfc-9a83-c8c9a312abc1", "name": "ledger-ingress", "spec": {"ingress": [{"from": [{"podSelector": {"matchLabels": {"network-role": "orders"}}}], "ports": [{"port": 5432, "protocol": "TCP"}]}], "podSelector": {"matchLabels": {"app": "ledger"}}, "policyTypes": ["Ingress"]}, "labels": {}}
+ c41cab8d | BEFORE_CHANGE | asset-coraza-crs | 44136fa355b3 | 2026-12-26 11:48:32.073529+00 | {}
+ c41cab8d | APPLIED       | asset-coraza-crs | 841da70a2786 | 2026-12-26 11:48:38.024123+00 | {"defenseloop.conf": "SecRuleUpdateActionById 942190 \"deny,status:403\"\nSecRuleUpdateActionById 942270 \"deny,status:403\"\nSecRuleUpdateActionById 942360 \"deny,status:403\"\n"}
+ 6aebd729 | BEFORE_CHANGE | asset-shop       | 93f590300797 | 2026-12-26 11:59:09.725171+00 | {"uid": "1ae6ef1d-cfec-4bfc-9a83-c8c9a312abc1", "name": "ledger-ingress", "spec": {"ingress": [{"from": [{"podSelector": {"matchLabels": {"network-role": "orders"}}}, {"podSelector": {"matchLabels": {"network-role": "web"}}}], "ports": [{"port": 5432, "protocol": "TCP"}]}], "podSelector": {"matchLabels": {"app": "ledger"}}, "policyTypes": ["Ingress"]}, "labels": {}}
+ 6aebd729 | APPLIED       | asset-shop       | 3ccdf066af33 | 2026-12-26 11:59:18.800482+00 | {"uid": "1ae6ef1d-cfec-4bfc-9a83-c8c9a312abc1", "name": "ledger-ingress", "spec": {"ingress": [{"from": [{"podSelector": {"matchLabels": {"network-role": "orders"}}}], "ports": [{"port": 5432, "protocol": "TCP"}]}], "podSelector": {"matchLabels": {"app": "ledger"}}, "policyTypes": ["Ingress"]}, "labels": {}}
+(6 rows)
+
+SELECT left(incident_id::text, 8) AS incident, asset_id, left(from_sha256, 12) AS "from", left(to_sha256, 12) AS "to", created_at FROM policy_write_intent WHERE created_at >= '2026-12-26 11:20+00' ORDER BY created_at;
+ incident |     asset_id     |     from     |      to      |          created_at           
+----------+------------------+--------------+--------------+-------------------------------
+ 820f8b1f | asset-shop       | 93f590300797 | 3ccdf066af33 | 2026-12-26 11:41:59.400176+00
+ c41cab8d | asset-coraza-crs | 44136fa355b3 | 841da70a2786 | 2026-12-26 11:48:37.997454+00
+ 6aebd729 | asset-shop       | 93f590300797 | 3ccdf066af33 | 2026-12-26 11:59:18.783751+00
+(3 rows)
+
+SELECT left(r.incident_id::text, 8) AS incident, c.rule_action, c.rule_ids, c.kept_rule_ids, c.uncovered_requests, c.created_at FROM policy_change c JOIN analysis_result r ON r.id = c.analysis_result_id WHERE c.created_at >= '2026-12-26 11:20+00' ORDER BY c.created_at;
+ incident | rule_action |        rule_ids        | kept_rule_ids | uncovered_requests |          created_at          
+----------+-------------+------------------------+---------------+--------------------+------------------------------
+ c41cab8d | BLOCK       | {942190,942270,942360} | {942100}      |                  0 | 2026-12-26 11:46:53.86215+00
+(1 row)
+
+SELECT left(r.incident_id::text, 8) AS incident, c.policy_name, c.sources_before, c.sources_after, c.created_at FROM network_policy_change c JOIN analysis_result r ON r.id = c.analysis_result_id WHERE c.created_at >= '2026-12-26 11:20+00' ORDER BY c.created_at;
+ incident |  policy_name   | sources_before | sources_after |          created_at           
+----------+----------------+----------------+---------------+-------------------------------
+ 820f8b1f | ledger-ingress | {orders,web}   | {orders}      | 2026-12-26 11:21:29.086231+00
+ 6aebd729 | ledger-ingress | {orders,web}   | {orders}      | 2026-12-26 11:58:37.644936+00
+(2 rows)
+
+SELECT r.started_at, r.finished_at, left(r.policy_revision_id::text, 8) AS revision, c.name, c.allowed, c.result, c.attempts FROM connectivity_run r JOIN connectivity_check c ON c.run_id = r.id WHERE r.started_at >= '2026-12-26 11:20+00' ORDER BY r.started_at, c.name;
+          started_at           |          finished_at          | revision |       name       | allowed | result  |         attempts          
+-------------------------------+-------------------------------+----------+------------------+---------+---------+---------------------------
+ 2026-12-26 11:21:19.175924+00 | 2026-12-26 11:21:28.209645+00 |          | ledger-to-orders | f       | BLOCKED | {TIMEOUT,TIMEOUT,TIMEOUT}
+ 2026-12-26 11:21:19.175924+00 | 2026-12-26 11:21:28.209645+00 |          | orders-to-ledger | t       | OPEN    | {CONNECTED}
+ 2026-12-26 11:21:19.175924+00 | 2026-12-26 11:21:28.209645+00 |          | web-to-ledger    | f       | OPEN    | {CONNECTED}
+ 2026-12-26 11:21:19.175924+00 | 2026-12-26 11:21:28.209645+00 |          | web-to-orders    | t       | OPEN    | {CONNECTED}
+ 2026-12-26 11:41:50.32949+00  | 2026-12-26 11:41:59.37795+00  | b6729bb2 | ledger-to-orders | f       | BLOCKED | {TIMEOUT,TIMEOUT,TIMEOUT}
+ 2026-12-26 11:41:50.32949+00  | 2026-12-26 11:41:59.37795+00  | b6729bb2 | orders-to-ledger | t       | OPEN    | {CONNECTED}
+ 2026-12-26 11:41:50.32949+00  | 2026-12-26 11:41:59.37795+00  | b6729bb2 | web-to-ledger    | f       | OPEN    | {CONNECTED}
+ 2026-12-26 11:41:50.32949+00  | 2026-12-26 11:41:59.37795+00  | b6729bb2 | web-to-orders    | t       | OPEN    | {CONNECTED}
+ 2026-12-26 11:42:04.934927+00 | 2026-12-26 11:42:13.95732+00  |          | ledger-to-orders | f       | BLOCKED | {TIMEOUT,TIMEOUT,TIMEOUT}
+ 2026-12-26 11:42:04.934927+00 | 2026-12-26 11:42:13.95732+00  |          | orders-to-ledger | t       | OPEN    | {CONNECTED}
+ 2026-12-26 11:42:04.934927+00 | 2026-12-26 11:42:13.95732+00  |          | web-to-ledger    | f       | BLOCKED | {TIMEOUT,TIMEOUT,TIMEOUT}
+ 2026-12-26 11:42:04.934927+00 | 2026-12-26 11:42:13.95732+00  |          | web-to-orders    | t       | OPEN    | {CONNECTED}
+ 2026-12-26 11:42:13.508628+00 | 2026-12-26 11:42:22.534541+00 | 0c985ab1 | ledger-to-orders | f       | BLOCKED | {TIMEOUT,TIMEOUT,TIMEOUT}
+ 2026-12-26 11:42:13.508628+00 | 2026-12-26 11:42:22.534541+00 | 0c985ab1 | orders-to-ledger | t       | OPEN    | {CONNECTED}
+ 2026-12-26 11:42:13.508628+00 | 2026-12-26 11:42:22.534541+00 | 0c985ab1 | web-to-ledger    | f       | BLOCKED | {TIMEOUT,TIMEOUT,TIMEOUT}
+ 2026-12-26 11:42:13.508628+00 | 2026-12-26 11:42:22.534541+00 | 0c985ab1 | web-to-orders    | t       | OPEN    | {CONNECTED}
+ 2026-12-26 11:58:25.35687+00  | 2026-12-26 11:58:34.379857+00 |          | ledger-to-orders | f       | BLOCKED | {TIMEOUT,TIMEOUT,TIMEOUT}
+ 2026-12-26 11:58:25.35687+00  | 2026-12-26 11:58:34.379857+00 |          | orders-to-ledger | t       | OPEN    | {CONNECTED}
+ 2026-12-26 11:58:25.35687+00  | 2026-12-26 11:58:34.379857+00 |          | web-to-ledger    | f       | OPEN    | {CONNECTED}
+ 2026-12-26 11:58:25.35687+00  | 2026-12-26 11:58:34.379857+00 |          | web-to-orders    | t       | OPEN    | {CONNECTED}
+ 2026-12-26 11:59:09.733318+00 | 2026-12-26 11:59:18.764473+00 | a0010719 | ledger-to-orders | f       | BLOCKED | {TIMEOUT,TIMEOUT,TIMEOUT}
+ 2026-12-26 11:59:09.733318+00 | 2026-12-26 11:59:18.764473+00 | a0010719 | orders-to-ledger | t       | OPEN    | {CONNECTED}
+ 2026-12-26 11:59:09.733318+00 | 2026-12-26 11:59:18.764473+00 | a0010719 | web-to-ledger    | f       | BLOCKED | {TIMEOUT,TIMEOUT,TIMEOUT}
+ 2026-12-26 11:59:09.733318+00 | 2026-12-26 11:59:18.764473+00 | a0010719 | web-to-orders    | t       | BLOCKED | {TIMEOUT,TIMEOUT,TIMEOUT}
+ 2026-12-26 11:59:32.87422+00  | 2026-12-26 11:59:41.905702+00 | c4a52a1a | ledger-to-orders | f       | BLOCKED | {TIMEOUT,TIMEOUT,TIMEOUT}
+ 2026-12-26 11:59:32.87422+00  | 2026-12-26 11:59:41.905702+00 | c4a52a1a | orders-to-ledger | t       | OPEN    | {CONNECTED}
+ 2026-12-26 11:59:32.87422+00  | 2026-12-26 11:59:41.905702+00 | c4a52a1a | web-to-ledger    | f       | BLOCKED | {TIMEOUT,TIMEOUT,TIMEOUT}
+ 2026-12-26 11:59:32.87422+00  | 2026-12-26 11:59:41.905702+00 | c4a52a1a | web-to-orders    | t       | BLOCKED | {TIMEOUT,TIMEOUT,TIMEOUT}
+ 2026-12-26 11:59:34.386818+00 | 2026-12-26 11:59:43.416661+00 |          | ledger-to-orders | f       | BLOCKED | {TIMEOUT,TIMEOUT,TIMEOUT}
+ 2026-12-26 11:59:34.386818+00 | 2026-12-26 11:59:43.416661+00 |          | orders-to-ledger | t       | OPEN    | {CONNECTED}
+ 2026-12-26 11:59:34.386818+00 | 2026-12-26 11:59:43.416661+00 |          | web-to-ledger    | f       | BLOCKED | {TIMEOUT,TIMEOUT,TIMEOUT}
+ 2026-12-26 11:59:34.386818+00 | 2026-12-26 11:59:43.416661+00 |          | web-to-orders    | t       | BLOCKED | {TIMEOUT,TIMEOUT,TIMEOUT}
+ 2026-12-26 12:00:43.415999+00 | 2026-12-26 12:00:52.44144+00  |          | ledger-to-orders | f       | BLOCKED | {TIMEOUT,TIMEOUT,TIMEOUT}
+ 2026-12-26 12:00:43.415999+00 | 2026-12-26 12:00:52.44144+00  |          | orders-to-ledger | t       | OPEN    | {CONNECTED}
+ 2026-12-26 12:00:43.415999+00 | 2026-12-26 12:00:52.44144+00  |          | web-to-ledger    | f       | BLOCKED | {TIMEOUT,TIMEOUT,TIMEOUT}
+ 2026-12-26 12:00:43.415999+00 | 2026-12-26 12:00:52.44144+00  |          | web-to-orders    | t       | OPEN    | {CONNECTED}
+(36 rows)
+
+SELECT left(m.incident_id::text, 8) AS incident, m.attempt, m.outcome, m.reason, m.model, m.prompt_version, m.seconds, m.prompt_tokens, m.completion_tokens, m.recorded_at FROM model_call m WHERE m.recorded_at >= '2026-12-26 11:20+00' ORDER BY m.recorded_at;
+ incident | attempt | outcome  | reason |        model         |   prompt_version    | seconds | prompt_tokens | completion_tokens |          recorded_at          
+----------+---------+----------+--------+----------------------+---------------------+---------+---------------+-------------------+-------------------------------
+ d59b9a32 |       1 | ANSWERED |        | defenseloop-qwen3-4b | prompt-2f6610f09796 |   51.82 |          5553 |               465 | 2026-12-26 11:22:32.954587+00
+ c41cab8d |       1 | ANSWERED |        | defenseloop-qwen3-4b | prompt-2f6610f09796 |  17.309 |          4753 |               277 | 2026-12-26 11:46:51.535305+00
+(2 rows)
+
+SELECT left(r.incident_id::text, 8) AS incident, r.analyzer, r.received_at, r.raw FROM analysis_result r JOIN incident i ON i.id = r.incident_id WHERE i.created_at >= '2026-12-26 11:20+00' ORDER BY r.received_at;
+ incident | analyzer |          received_at          |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               raw                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               
+----------+----------+-------------------------------+---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ 820f8b1f | RULES    | 2026-12-26 11:21:28.631304+00 | {"incidentId":"820f8b1f-94c8-412d-b51a-a768175148d0","incidentType":"NETWORK_POLICY_VIOLATION","riskLevel":"HIGH","findings":[{"field":"disallowedConnection","value":"web -> ledger:5432","evidenceIds":["ev-net-78ca3570-ef37-4b78-a891-e3c9748ff42c-web-to-ledger"]}],"templateId":"network-policy-restore-v1","impactScope":["asset-shop"],"uncertainty":"LOW"}
+ d59b9a32 | MODEL    | 2026-12-26 11:22:32.954587+00 | {"findings": [{"evidenceIds": ["ev-waf-3040", "ev-waf-3043", "ev-waf-3045"], "field": "matchedRule", "value": "942100,942190,942270,942360"}, {"evidenceIds": ["ev-waf-3040", "ev-waf-3043", "ev-waf-3045"], "field": "wafDecision", "value": "unverified"}, {"evidenceIds": ["ev-waf-3040", "ev-waf-3043", "ev-waf-3045"], "field": "assetExposed", "value": "exposed"}, {"evidenceIds": ["ev-waf-3040", "ev-waf-3043", "ev-waf-3045"], "field": "appImpact", "value": "unknown"}, {"evidenceIds": ["ev-waf-3040", "ev-waf-3043", "ev-waf-3045"], "field": "mitigationVerified", "value": "false"}, {"evidenceIds": ["ev-waf-3040", "ev-waf-3043", "ev-waf-3045"], "field": "blockScope", "value": "input"}, {"evidenceIds": ["ev-waf-3040", "ev-waf-3043", "ev-waf-3045"], "field": "coreFlow", "value": "false"}], "impactScope": ["asset-juice-shop"], "incidentId": "d59b9a32-bae4-42c2-86f9-fe74f88d834c", "incidentType": "WAF_MISS", "riskLevel": "CRITICAL", "templateId": "waf-rule-block-v1", "uncertainty": "HIGH"}
+ c41cab8d | MODEL    | 2026-12-26 11:46:51.535305+00 | {"findings":[{"evidenceIds":["ev-waf-3052"],"field":"matchedRule","value":"942100,942190,942270,942360"},{"evidenceIds":["ev-waf-3052"],"field":"wafDecision","value":"matched"},{"evidenceIds":["ev-waf-3052"],"field":"assetExposed","value":"exposed"},{"evidenceIds":["ev-waf-3052"],"field":"appImpact","value":"unknown"},{"evidenceIds":["ev-waf-3052"],"field":"mitigationVerified","value":"false"},{"evidenceIds":["ev-waf-3052"],"field":"blockScope","value":"input"},{"evidenceIds":["ev-waf-3052"],"field":"coreFlow","value":"false"}],"impactScope":["asset-juice-shop"],"incidentId":"c41cab8d-24fc-40e6-8f85-2f95e5ed0b4a","incidentType":"WAF_MISS","riskLevel":"CRITICAL","templateId":"waf-rule-block-v1","uncertainty":"MEDIUM"}
+ 6aebd729 | RULES    | 2026-12-26 11:58:36.913612+00 | {"incidentId":"6aebd729-6727-4d39-987f-e387223d7f80","incidentType":"NETWORK_POLICY_VIOLATION","riskLevel":"HIGH","findings":[{"field":"disallowedConnection","value":"web -> ledger:5432","evidenceIds":["ev-net-1e4bcd37-9380-4343-8617-4606c8d55cdf-web-to-ledger"]}],"templateId":"network-policy-restore-v1","impactScope":["asset-shop"],"uncertainty":"LOW"}
+(4 rows)
+
+SELECT left(w.incident_id::text, 8) AS incident, w.occurred_at, w.http_method, w.path, w.query, w.action, w.terminating_rule_id FROM waf_event w JOIN incident i ON i.id = w.incident_id WHERE w.occurred_at >= '2026-12-26 11:20+00' ORDER BY w.occurred_at;
+ incident |          occurred_at          | http_method |         path          |                                      query                                       | action | terminating_rule_id 
+----------+-------------------------------+-------------+-----------------------+----------------------------------------------------------------------------------+--------+---------------------
+ d59b9a32 | 2026-12-26 11:20:23.575585+00 | GET         | /rest/products/search | q=%27%29%29%20UNION%20SELECT%20id,email,password,4,5,6,7,8,9%20FROM%20Users--    | ALLOW  | 
+ d59b9a32 | 2026-12-26 11:20:35.595709+00 | GET         | /rest/products/search | q=%27%29%29%20UNION%20SELECT%20id,email,password,4,5,6,7,8,9%20FROM%20Users--    | ALLOW  | 
+ d59b9a32 | 2026-12-26 11:20:50.811888+00 | GET         | /rest/products/search | q=%27%29%29%20UNION%20SELECT%20id,email,password,4,5,6,7,8,9,10%20FROM%20Users-- | ALLOW  | 
+ c41cab8d | 2026-12-26 11:44:42.074319+00 | GET         | /rest/products/search | q=%27%29%29%20UNION%20SELECT%20id,email,password,4,5,6,7,8,9,10%20FROM%20Users-- | ALLOW  | 
+ 8b1fb1d5 | 2026-12-26 11:49:36.759178+00 | GET         | /rest/products/search | q=%27%29%29%20UNION%20SELECT%20id,email,password,4,5,6,7,8,9,10%20FROM%20Users-- | BLOCK  | 942190
+(5 rows)
+
