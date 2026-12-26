@@ -1,6 +1,7 @@
 package io.github.gumwoo.defenseloop.connectivity;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.mock;
 
 import io.github.gumwoo.defenseloop.connectivity.NetworkMatrix.Connection;
 import java.io.IOException;
@@ -14,6 +15,12 @@ import java.util.stream.StreamSupport;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
+import org.springframework.boot.WebApplicationType;
+import org.springframework.boot.builder.SpringApplicationBuilder;
+import org.springframework.context.support.GenericApplicationContext;
+import org.springframework.core.env.StandardEnvironment;
+import org.springframework.core.env.SystemEnvironmentPropertySource;
+import org.springframework.jdbc.core.simple.JdbcClient;
 import org.yaml.snakeyaml.Yaml;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
@@ -22,6 +29,7 @@ import tools.jackson.databind.json.JsonMapper;
 class ShopManifestTest {
 
     private static final Path SHOP = Path.of("../../deploy/base/shop");
+    private static final Path KIND = Path.of("../../deploy/overlays/local/shop");
     private static final JsonMapper JSON = JsonMapper.builder().build();
 
     private final List<Connection> matrix = NetworkMatrixTest.shipped().connections();
@@ -141,6 +149,56 @@ class ShopManifestTest {
         assertThat(admission.at("/spec/validations/1/expression").asString())
                 .contains("labels['defenseloop.io/network-policy-response']")
                 .endsWith("== 'enabled'");
+    }
+
+    /** kind의 두 Pod는 프로브의 주소를 환경 변수로 받는다. 그 이름이 틀리면 통신을 시험하지 않는 채로 뜨거나 뜨지 못한다. */
+    @Test
+    void kindSettingsTestTheNamespaceOfTheMatrix() throws IOException {
+        Map<String, Object> variables = find(KIND.resolve("connectivity.yaml"), "ConfigMap", "connectivity")
+                .path("data")
+                .propertyStream()
+                .collect(Collectors.toMap(Map.Entry::getKey, it -> it.getValue().asString()));
+        String environment = StandardEnvironment.SYSTEM_ENVIRONMENT_PROPERTY_SOURCE_NAME;
+
+        try (var app = new SpringApplicationBuilder(ConnectivityConfiguration.class)
+                .web(WebApplicationType.NONE)
+                .initializers(it -> {
+                    it.getEnvironment()
+                            .getPropertySources()
+                            .replace(environment, new SystemEnvironmentPropertySource(environment, variables));
+                    ((GenericApplicationContext) it).registerBean(JdbcClient.class, () -> mock());
+                })
+                .run("--spring.config.additional-location="
+                        + KIND.resolve("network-policy-executor-config.yaml").toUri())) {
+            // 두 자산이 다르면 실행기가 시작하지 않는다.
+            assertThat(app.getBean(ConnectivityRuns.class).assetId())
+                    .isEqualTo(app.getEnvironment().getProperty("defenseloop.network-policy.asset-id"))
+                    .isEqualTo("asset-shop");
+            assertThat(app.getBean(ConnectivityConfiguration.Properties.class).probes())
+                    .allSatisfy((service, url) -> assertThat(url).hasToString("http://" + service + ".shop:9090"));
+        }
+    }
+
+    /** 이름이 하나라도 다르면 권한이 없거나, 프로브에 닿지 못하거나, 승인 정책이 이 실행기를 보지 않는다. */
+    @Test
+    void executorRunsAsTheAccountThatHasThePermissions() throws IOException {
+        JsonNode account = find(
+                        SHOP.resolveSibling("network-policy-executor").resolve("permissions.yaml"),
+                        "RoleBinding",
+                        "network-policy-executor-ingress-policy")
+                .at("/subjects/0");
+        JsonNode executor = find(KIND.resolve("network-policy-executor.yaml"), "Deployment", "network-policy-executor");
+
+        assertThat(executor.at("/metadata/namespace")).isEqualTo(account.path("namespace"));
+        assertThat(executor.at("/spec/template/spec/serviceAccountName")).isEqualTo(account.path("name"));
+        // 나가는 쪽과 받는 쪽이 같은 Pod를 골라야 하고, 실행기가 그 안에 있어야 한다.
+        JsonNode mayAsk = find("network-policies.yaml", "NetworkPolicy", "probe-control")
+                .at("/spec/ingress/0/from/0/podSelector");
+        assertThat(find(KIND.resolve("network-policies.yaml"), "NetworkPolicy", "connectivity-to-probes")
+                        .at("/spec/podSelector"))
+                .isEqualTo(mayAsk);
+        assertThat(mayAsk.at("/matchExpressions/0/values").valueStream())
+                .contains(executor.at("/spec/template/metadata/labels/app"));
     }
 
     private static JsonNode find(String file, String kind, String name) throws IOException {

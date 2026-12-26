@@ -104,6 +104,7 @@ tasks.withType<Test> {
     inputs.file("../../deploy/overlays/local/coraza-run.sh")
     inputs.dir("../../deploy/base/shop")
     inputs.dir("../../deploy/base/network-policy-executor")
+    inputs.dir("../../deploy/overlays/local/shop")
     inputs.dir("../../policies")
     inputs.dir("../../experiments/probe-coraza-policy-reload/results")
     inputs.file("../../experiments/probe-aws-waf-request-set/results/requests.jsonl")

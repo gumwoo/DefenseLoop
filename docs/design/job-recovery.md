@@ -116,7 +116,7 @@
 | [`JobQueueTest`](../../services/control-plane/src/test/java/io/github/gumwoo/defenseloop/jobs/JobQueueTest.java)                              | 재청구, 연장, 펜싱, heartbeat                                                                                                                                                                         |
 | [`RoleFlowTest`](../../services/control-plane/src/test/java/io/github/gumwoo/defenseloop/RoleFlowTest.java)의 DB 통신 끊기                    | 결과를 저장하는 중인 실행기와 DB 사이의 통신을 소리 없이 끊는다. 다른 실행기가 이어받아 끝내고, 통신이 돌아오면 끊겼던 실행기도 다시 일한다. 시간은 모두 기본값이다                                   |
 
-DB는 실제 PostgreSQL이고 Kubernetes API와 WAF는 대역이다. 실제 Coraza와 API 서버에 붙인 채로는 kind에서 실행기와 노드를 죽여 봤다([장애 복구 시험](../../experiments/run-kind-failover/README.md)). 쓴 직후에 죽여도 약 30초 뒤 다른 실행기가 이어받아 적용과 되돌리기를 한 번씩만 했고, 늦게 도착한 쓰기는 API 서버가 409로 거절했다. 결과를 커밋하는 중에 노드의 통신만 끊겼을 때는 이어받지 못해 [시간 제한](#db와의-통신이-끊겼을-때)을 넣었다. 넣은 뒤에는 kind에서 다시 돌리지 않았다. AWS에서는 하지 않았다.
+DB는 실제 PostgreSQL이고 Kubernetes API와 WAF는 대역이다. 실제 Coraza와 API 서버에 붙인 채로는 kind에서 실행기와 노드를 죽여 봤다([장애 복구 시험](../../experiments/run-kind-failover/README.md)). 쓴 직후에 죽여도 약 30초 뒤 다른 실행기가 이어받아 적용과 되돌리기를 한 번씩만 했고, 늦게 도착한 쓰기는 API 서버가 409로 거절했다. 결과를 커밋하는 중에 노드의 통신만 끊겼을 때는 이어받지 못해 [시간 제한](#db와의-통신이-끊겼을-때)을 넣었다. 넣은 뒤 두 제한이 kind에서 걸리는 것은 봤지만([결과](../../experiments/run-kind-network-policy/README.md#결과)), 통신을 끊는 시험은 다시 하지 않았다. AWS에서는 하지 않았다.
 
 ## 한계
 
@@ -132,5 +132,5 @@ DB는 실제 PostgreSQL이고 Kubernetes API와 WAF는 대역이다. 실제 Cora
 - 마지막 시도가 정책을 쓰고 죽으면 대조하지 않는다. 바뀐 정책이 재검증 없이 남고, 사유에 정책을 확인하라고 적어 사람에게 넘긴다.
 - Coraza는 409가 아닌 거절(401, 403, 422)도 결과를 모르는 쓰기로 본다. 세 번 시도한 뒤에 사람에게 넘어간다. AWS가 거절하면 이유를 적어 바로 넘긴다. 앞서 쓴 결과를 모르는 채 이어받은 시도만 다시 해 보고, 그때 거절한 이유는 앱 로그에만 남는다. 네트워크 정책은 쓰기를 거절하면 AWS처럼 이유를 적어 바로 넘긴다. 쓰다가 받은 401과 429, 되돌리기 전에 정책을 읽지 못한 것은 Coraza처럼 다시 해 본다. 세 번 모두 실패하면 정책은 그대로인데도 바뀌었는지(되돌렸는지) 알 수 없다고 적는다.
 - 프로세스는 살아 있는데 워커 스레드만 끝나지 않는 호출에 묶이면 heartbeat가 lease를 계속 늘려 아무도 이어받지 못한다. WAF 호출, 재검증 요청, DB 질의에는 시간 제한이 있다. 그 밖의 이유로 멈추면 앱을 다시 띄워야 풀린다. 멈춘 것을 알아채는 장치는 없고, Pod는 `Ready`로 보인다.
-- DB와의 통신이 끊긴 경우는 테스트 안의 중계기와, 이미지로 띄운 앱의 패킷을 버리는 것으로 봤다. 시간 제한을 기본 구성에 넣은 뒤 kind에서 다시 돌리지 않았고, RDS에서는 하지 않았다. 분석 에이전트와 문서 색인은 이 설정을 쓰지 않는다. 남은 경우는 [TS-007](../troubleshooting/TS-007-db-cut-leaves-lock-and-stuck-worker.md#남은-문제)에 있다.
+- DB와의 통신이 끊긴 경우는 테스트 안의 중계기와, 이미지로 띄운 앱의 패킷을 버리는 것으로 봤다. 시간 제한을 기본 구성에 넣은 뒤 통신을 끊는 시험은 kind에서 다시 하지 않았고, RDS에서는 하지 않았다. 분석 에이전트와 문서 색인은 이 설정을 쓰지 않는다. 남은 경우는 [TS-007](../troubleshooting/TS-007-db-cut-leaves-lock-and-stuck-worker.md#남은-문제)에 있다.
 - 정책을 바꾸는 작업은 시도가 왜 끝났는지가 앱 로그에만 있다(분석 작업은 [`model_call`](analysis-agent.md#호출-기록)에 남는다). 최대 시도를 넘겨 사람에게 넘어간 사건은 앱 로그를 함께 봐야 원인을 안다.

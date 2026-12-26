@@ -1,0 +1,31 @@
+2026-12-26T14:25:43.499+0900 [INFO]  [NetAssert-v2.1.8]: ✅ Successfully pinged /healthz endpoint of the Kubernetes server
+2026-12-26T14:25:43.501+0900 [INFO]  [NetAssert-v2.1.8]: ✅ Ephemeral containers are supported by the Kubernetes server
+2026-12-26T14:25:43.501+0900 [INFO]  [NetAssert-v2.1.8]: 🟢 Running TCP test: Name=web-to-orders
+2026-12-26T14:25:43.508+0900 [INFO]  [NetAssert-v2.1.8]: Found Pod: Parent-deployment=web Pod=web-6d545c95ff-9d2lb Namespace=shop IP=10.244.0.16
+2026-12-26T14:25:43.519+0900 [INFO]  [NetAssert-v2.1.8]: Patching Pod: Pod=web-6d545c95ff-9d2lb Namespace=shop Container=netassertv2-client-pyvtbpzpx
+2026-12-26T14:25:44.502+0900 [INFO]  [NetAssert-v2.1.8]: 🟢 Running TCP test: Name=ledger-to-orders
+2026-12-26T14:25:44.513+0900 [INFO]  [NetAssert-v2.1.8]: Found Pod: Parent-deployment=ledger Pod=ledger-f8b9d7d97-w95vz Namespace=shop IP=10.244.0.20
+2026-12-26T14:25:44.514+0900 [INFO]  [NetAssert-v2.1.8]: Patching Pod: Pod=ledger-f8b9d7d97-w95vz Namespace=shop Container=netassertv2-client-rfg7zhipu
+2026-12-26T14:25:45.502+0900 [INFO]  [NetAssert-v2.1.8]: 🟢 Running TCP test: Name=orders-to-ledger
+2026-12-26T14:25:45.511+0900 [INFO]  [NetAssert-v2.1.8]: Found Pod: Parent-deployment=orders Pod=orders-789dfb6477-hkgm6 Namespace=shop IP=10.244.0.15
+2026-12-26T14:25:45.512+0900 [INFO]  [NetAssert-v2.1.8]: Patching Pod: Pod=orders-789dfb6477-hkgm6 Namespace=shop Container=netassertv2-client-gxchu9yy5
+2026-12-26T14:25:46.502+0900 [INFO]  [NetAssert-v2.1.8]: 🟢 Running TCP test: Name=web-to-ledger
+2026-12-26T14:25:46.514+0900 [INFO]  [NetAssert-v2.1.8]: Found Pod: Parent-deployment=web Pod=web-6d545c95ff-9d2lb Namespace=shop IP=10.244.0.16
+2026-12-26T14:25:46.515+0900 [INFO]  [NetAssert-v2.1.8]: Patching Pod: Pod=web-6d545c95ff-9d2lb Namespace=shop Container=netassertv2-client-12kkqngn5
+2026-12-26T14:25:53.755+0900 [INFO]  [NetAssert-v2.1.8]: Ephemeral container has finished executing: name=netassertv2-client-pyvtbpzpx
+2026-12-26T14:25:53.756+0900 [INFO]  [NetAssert-v2.1.8]: Got exit code from ephemeral container: testName=web-to-orders exitCode=0 container=netassertv2-client-pyvtbpzpx
+2026-12-26T14:25:55.763+0900 [INFO]  [NetAssert-v2.1.8]: Ephemeral container has finished executing: name=netassertv2-client-gxchu9yy5
+2026-12-26T14:25:55.763+0900 [INFO]  [NetAssert-v2.1.8]: Got exit code from ephemeral container: testName=orders-to-ledger exitCode=0 container=netassertv2-client-gxchu9yy5
+2026-12-26T14:25:56.774+0900 [INFO]  [NetAssert-v2.1.8]: Ephemeral container has finished executing: name=netassertv2-client-12kkqngn5
+2026-12-26T14:25:56.774+0900 [INFO]  [NetAssert-v2.1.8]: Got exit code from ephemeral container: testName=web-to-ledger exitCode=0 container=netassertv2-client-12kkqngn5
+2026-12-26T14:25:56.774+0900 [ERROR] [NetAssert-v2.1.8]: Got exit code from ephemeral container: testName=web-to-ledger exitCode=0 expectedExitCode=1 container=netassertv2-client-12kkqngn5
+2026-12-26T14:25:56.774+0900 [ERROR] [NetAssert-v2.1.8]: Test execution failed: Name=web-to-ledger error="ephemeral container netassertv2-client-12kkqngn5 exit code for test web-to-ledger is 0 instead of 1"
+2026-12-26T14:25:56.785+0900 [INFO]  [NetAssert-v2.1.8]: Ephemeral container has finished executing: name=netassertv2-client-rfg7zhipu
+2026-12-26T14:25:56.785+0900 [INFO]  [NetAssert-v2.1.8]: Got exit code from ephemeral container: testName=ledger-to-orders exitCode=1 container=netassertv2-client-rfg7zhipu
+2026-12-26T14:25:56.785+0900 [INFO]  [NetAssert-v2.1.8]: ✅ Test Result: Name=web-to-orders Pass=true
+2026-12-26T14:25:56.785+0900 [INFO]  [NetAssert-v2.1.8]: ✅ Test Result: Name=ledger-to-orders Pass=true
+2026-12-26T14:25:56.785+0900 [INFO]  [NetAssert-v2.1.8]: ✅ Test Result: Name=orders-to-ledger Pass=true
+2026-12-26T14:25:56.785+0900 [INFO]  [NetAssert-v2.1.8]: ❌ Test Result: Name=web-to-ledger Pass=false FailureReason="ephemeral container netassertv2-client-12kkqngn5 exit code for test web-to-ledger is 0 instead of 1"
+2026-12-26T14:25:56.787+0900 [INFO]  [NetAssert-v2.1.8]: ✍ Wrote test result in a TAP File: fileName=<작업 폴더>/results\netassert\netassert-open.tap
+2026-12-26T14:25:56.787+0900 [ERROR] [NetAssert-v2.1.8]:  ❌ Failed to successfully run all the tests: error="total 1 test cases have failed"
+2026/12/26 14:25:43 maxprocs: Leaving GOMAXPROCS=16: CPU quota undefined

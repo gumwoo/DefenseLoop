@@ -1,0 +1,14 @@
+# 내부 통신 정책(S3)의 시험용 서비스 셋과, 그 정책을 고치는 실행기. just local-roles 다음에 just local-shop으로 적용한다.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - ../../../base/shop # 네임스페이스가 여기 있다. 아래의 권한보다 먼저 적는다
+  - ../../../base/network-policy-executor
+  - connectivity.yaml
+  - network-policy-executor.yaml
+  - network-policies.yaml
+configMapGenerator:
+  - name: network-policy-executor
+    namespace: defenseloop
+    files:
+      - application.yaml=network-policy-executor-config.yaml

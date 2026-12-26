@@ -34,6 +34,24 @@ spec:
       ports:
         - port: 6443
 ---
+# just local-shop을 돌리지 않았으면 고를 Pod가 없어 아무 일도 하지 않는다.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: network-policy-executor-to-api-server
+  namespace: defenseloop
+spec:
+  podSelector:
+    matchLabels:
+      app: network-policy-executor
+  policyTypes: [Egress]
+  egress:
+    - to:
+        - ipBlock:
+            cidr: NODE_IP/32
+      ports:
+        - port: 6443
+---
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:

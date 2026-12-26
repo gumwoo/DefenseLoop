@@ -1,0 +1,13 @@
+# 통신을 시험할 네임스페이스와 프로브의 주소. 로그 수집기(탐지)와 네트워크 정책 실행기(재검증)가 환경 변수로 읽는다.
+# 로그 수집기에는 없어도 되는 설정이다(../roles/log-collector.yaml). 없으면 WAF 로그만 읽는다.
+# 이름에 해시를 붙이지 않으므로, 바꾸면 두 Pod를 다시 띄워야 한다. just local-shop이 한다.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: connectivity
+  namespace: defenseloop
+data:
+  DEFENSELOOP_CONNECTIVITY_ASSETID: asset-shop
+  DEFENSELOOP_CONNECTIVITY_PROBES_WEB: http://web.shop:9090
+  DEFENSELOOP_CONNECTIVITY_PROBES_ORDERS: http://orders.shop:9090
+  DEFENSELOOP_CONNECTIVITY_PROBES_LEDGER: http://ledger.shop:9090

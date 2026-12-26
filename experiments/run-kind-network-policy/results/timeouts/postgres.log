@@ -1,0 +1,5 @@
+2026-12-26 05:23:24.521 UTC [225] LOG:  unexpected EOF on client connection with an open transaction
+2026-12-26 05:23:24.521 UTC [280] LOG:  unexpected EOF on client connection with an open transaction
+2026-12-26 05:23:24.522 UTC [220] LOG:  unexpected EOF on client connection with an open transaction
+2026-12-26 05:23:24.525 UTC [283] LOG:  unexpected EOF on client connection with an open transaction
+2026-12-26 05:24:56.026 UTC [285] FATAL:  terminating connection due to idle-in-transaction timeout

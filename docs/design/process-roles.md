@@ -93,28 +93,30 @@ Kubernetes 밖에서는 프로필 이름을 틀리게 적어도(`waf_executor` �
 
 ## kind에 띄우기
 
-매니페스트는 [`deploy/overlays/local/roles`](../../deploy/overlays/local/roles)에 있다. 취약점 수집기는 띄우지 않는다. 네트워크 정책 실행기는 아직 여기에 없다.
+매니페스트는 [`deploy/overlays/local/roles`](../../deploy/overlays/local/roles)에 있다. 취약점 수집기는 띄우지 않는다. 네트워크 정책 실행기는 시험용 서비스와 함께 [`deploy/overlays/local/shop`](../../deploy/overlays/local/shop)에 있고 따로 띄운다. 시험용 kind에 올려 봤고([결과](../../experiments/run-kind-network-policy/README.md#결과)), 평소의 kind에는 아직 올리지 않았다.
 
 1. `just local-up`: Juice Shop, Coraza, PostgreSQL.
 2. `just images`: 이미지 두 개를 이 PC에 만든다. 올리지 않는다.
 3. `just local-roles`: 역할마다 Pod를 띄운다. 콘솔 계정의 해시는 `.env`에서 읽는다([로그인](console-login.md)). 정해 둔 규칙으로 분석하며, 에이전트에게 물으려면 `just local-roles agent`로 띄운다.
-4. `just local-roles-check`: 떠 있는 Pod 넷의 계정, 권한, 통신이 아래 표대로인지 본다. 색인(`knowledge-index`)은 보지 않는다.
-5. `just local-console`: 콘솔을 <http://127.0.0.2:8080>에 연다.
+4. 내부 통신 정책까지 보려면 `just local-shop`: 시험용 서비스 셋(`shop`)과 네트워크 정책 실행기를 띄우고, 로그 수집기가 그 통신을 시험하게 한다. 되돌리려면 `just local-shop-down`.
+5. `just local-roles-check`: 떠 있는 Pod의 계정, 권한, 통신이 아래 표대로인지 본다. 네트워크 정책 실행기는 띄웠을 때만 본다. 색인(`knowledge-index`)은 보지 않는다.
+6. `just local-console`: 콘솔을 <http://127.0.0.2:8080>에 연다.
 
 띄운 Pod는 계속 떠 있다. 그동안 `just control-plane-run-kind`를 돌리지 않는다. 둘이 같은 Coraza를 읽지만 DB가 달라, 한쪽이 재검증으로 보낸 공격 요청을 다른 쪽이 새 공격으로 보고 사건을 만든다.
 
-`kubectl --context kind-defenseloop delete -k deploy/overlays/local/roles`로 Pod와 통신 정책을 지운다. 주소를 채워 넣은 정책 넷(`host-egress.yaml`), DB의 데이터, 비밀번호는 남는다. `just local-roles`로 다시 띄울 수 있다. 바꾼 Coraza 정책은 `just local-policy-reset`으로 되돌린다.
+`kubectl --context kind-defenseloop delete -k deploy/overlays/local/roles`로 Pod와 통신 정책을 지운다. `just local-shop`을 띄웠으면 `just local-shop-down`을 먼저 돌린다. 순서를 바꾸면 `just local-shop-down`이 지울 것은 지우지만, 다시 띄울 로그 수집기를 찾지 못해 실패로 끝난다. 주소를 채워 넣은 정책 다섯(`host-egress.yaml`), DB의 데이터, 비밀번호는 남는다. `just local-roles`로 다시 띄울 수 있다. 바꾼 Coraza 정책은 `just local-policy-reset`으로 되돌린다.
 
-| Pod               | 서비스 계정      | Kubernetes에서 할 수 있는 일                                    | DB 계정             | 나갈 수 있는 곳(PostgreSQL과 DNS 말고) |
-| ----------------- | ---------------- | --------------------------------------------------------------- | ------------------- | -------------------------------------- |
-| `control-plane`   | `control-plane`  | 없음                                                            | `control_plane`     | 에이전트                               |
-| `log-collector`   | `waf-log-reader` | `lab`의 Pod 목록과 로그 읽기                                    | `log_collector`     | API 서버                               |
-| `waf-executor`    | `waf-executor`   | 정책 ConfigMap 하나 읽기와 고치기, `lab`의 Pod 목록과 로그 읽기 | `waf_executor`      | API 서버, Coraza                       |
-| `agent`           | `agent`          | 없음                                                            | `agent`             | 이 PC의 임베딩 서버와 모델 서버        |
-| `knowledge-index` | `agent`          | 없음                                                            | `knowledge_indexer` | 이 PC의 임베딩 서버                    |
+| Pod                       | 서비스 계정               | Kubernetes에서 할 수 있는 일                                                                                                   | DB 계정                   | 나갈 수 있는 곳(PostgreSQL과 DNS 말고)                   |
+| ------------------------- | ------------------------- | ------------------------------------------------------------------------------------------------------------------------------ | ------------------------- | -------------------------------------------------------- |
+| `control-plane`           | `control-plane`           | 없음                                                                                                                           | `control_plane`           | 에이전트                                                 |
+| `log-collector`           | `waf-log-reader`          | `lab`의 Pod 목록과 로그 읽기                                                                                                   | `log_collector`           | API 서버, `shop`의 프로브(`just local-shop`을 돌렸을 때) |
+| `waf-executor`            | `waf-executor`            | 정책 ConfigMap 하나 읽기와 고치기, `lab`의 Pod 목록과 로그 읽기                                                                | `waf_executor`            | API 서버, Coraza                                         |
+| `network-policy-executor` | `network-policy-executor` | `shop`의 들어오는 정책 둘 읽기와 고치기. 내용은 [승인 정책](network-policy-response.md#실행기가-뚫려도-할-수-없는-일)이 가린다 | `network_policy_executor` | API 서버, `shop`의 프로브                                |
+| `agent`                   | `agent`                   | 없음                                                                                                                           | `agent`                   | 이 PC의 임베딩 서버와 모델 서버                          |
+| `knowledge-index`         | `agent`                   | 없음                                                                                                                           | `knowledge_indexer`       | 이 PC의 임베딩 서버                                      |
 
 - 실행기에도 로그를 읽는 권한이 있다. 재검증이 WAF 로그로 판정하는데 Pod 하나에는 서비스 계정을 하나만 붙일 수 있다. 로그 수집기는 정책을 고치지 못한다.
-- 역할별 Pod 가운데 Kubernetes 권한이 없는 것에는 토큰도 붙이지 않는다. 토큰을 쓰는 두 역할은 Pod에 붙은 토큰 파일을 부를 때마다 다시 읽는다. kubelet이 만료 전에 새 토큰으로 바꾼다.
+- 역할별 Pod 가운데 Kubernetes 권한이 없는 것에는 토큰도 붙이지 않는다. 토큰을 쓰는 세 역할은 Pod에 붙은 토큰 파일을 부를 때마다 다시 읽는다. kubelet이 만료 전에 새 토큰으로 바꾼다.
 - 소유 계정의 비밀번호는 PostgreSQL Pod와 control-plane Pod의 초기화 컨테이너에만 있다. 초기화 컨테이너가 이 계정으로 `MigrateDatabase`를 돌린다. 나머지 비밀번호는 `just local-roles`가 처음 한 번 만들어 역할마다 다른 Secret에 넣고, Pod에는 자기 것만 준다.
 - 에이전트에는 인증이 없다. 그래서 control-plane에서 온 연결만 받는다.
 - 이 PC와 API 서버의 주소는 띄울 때 알아내 정책에 채운다. NetworkPolicy에는 이름을 쓸 수 없고, 주소는 PC마다 다르다. kind 노드의 주소가 바뀌면 `just local-roles`를 다시 돌린다. 이 PC의 주소는 `host.docker.internal`이라 Docker Desktop에서만 된다.
@@ -136,7 +138,7 @@ Kubernetes 밖에서는 프로필 이름을 틀리게 적어도(`waf_executor` �
   - 네임스페이스 정책을 일부러 다 연 채로 ClusterNetworkPolicy(Admin tier)를 넣으니, 에이전트에서 인터넷, AWS API, WAF 실행기, API 서버로 가는 연결이 막혔다([권한 차단 시험](../../experiments/run-kind-isolation/README.md)). 시험할 때만 넣었고 평소의 kind에는 없다.
   - 속은 모델의 답을 직접 넣었을 때 정책과, 전후를 견준 Kubernetes 리소스 296개는 바뀌지 않았다. 허용 밖의 답은 control-plane의 검증기가, 방어를 낮추는 답은 WAF 실행기가 바꿀 규칙을 정할 때 거절했다([프롬프트 인젝션 시험](../../experiments/run-kind-prompt-injection/README.md)).
   - 로그 수집기를 시험용 DB에 붙여 가짜 CloudWatch 로그를 초당 200건씩 10분 읽히니 12만 건이 모두 들어왔다([로그 폭주 시험](../../experiments/run-kind-log-flood/README.md)).
-  - 노드가 셋인 시험용 kind에서 실행기를 노드마다 하나씩 띄우고, 정책을 쓴 직후 실행기와 노드를 죽였다. 약 30초 뒤 다른 노드의 실행기가 이어받았고 적용과 되돌리기는 한 번씩만 일어났다. 결과를 커밋하는 중에 노드의 통신만 끊겼을 때는 이어받지 못했다([장애 복구 시험](../../experiments/run-kind-failover/README.md)). 그 뒤 앱에 DB 시간 제한을 넣었고([TS-007](../troubleshooting/TS-007-db-cut-leaves-lock-and-stuck-worker.md)), kind에서 다시 돌리지는 않았다. 평소의 kind에는 노드와 실행기가 하나씩이다.
+  - 노드가 셋인 시험용 kind에서 실행기를 노드마다 하나씩 띄우고, 정책을 쓴 직후 실행기와 노드를 죽였다. 약 30초 뒤 다른 노드의 실행기가 이어받았고 적용과 되돌리기는 한 번씩만 일어났다. 결과를 커밋하는 중에 노드의 통신만 끊겼을 때는 이어받지 못했다([장애 복구 시험](../../experiments/run-kind-failover/README.md)). 그 뒤 앱에 DB 시간 제한을 넣었다([TS-007](../troubleshooting/TS-007-db-cut-leaves-lock-and-stuck-worker.md)). 두 제한이 앱의 기본 설정으로 걸리는 것은 kind에서 봤지만([DB의 답을 늦춘 시험](../../experiments/run-kind-network-policy/README.md#결과)), 통신을 끊는 시험은 다시 하지 않았다. 평소의 kind에는 노드와 실행기가 하나씩이다.
   - 모델 서버를 켜지 않고 사건 여섯 건을 만들었다. 모두 모델 호출이 세 번 실패한 뒤 규칙이 분석해 승인 대기까지 갔다(같은 시험).
   - 토큰이 바뀐 뒤에도 로그 수집기가 계속 읽었다(원자료 없음). API 서버가 옛 토큰도 1년까지 받아 주므로, 새 토큰을 썼다는 증거는 단위 테스트뿐이다.
 

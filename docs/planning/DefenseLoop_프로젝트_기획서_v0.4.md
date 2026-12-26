@@ -606,7 +606,6 @@ v0.3 미확인 4건 결과:
 
 남은 미확인(구현 중 확인):
 - AWS WAF 로그 단가와 로그 전달 지연(판정 대기 시간 설정용)
-- 서버 측 dry-run 요청에 ValidatingAdmissionPolicy가 평가되는지
 - 순수 HF PEFT로 Qwen3-4B bf16 LoRA·QLoRA 학습 시 실제 VRAM
 - g6·g5의 vLLM 실측 처리량과 콜드스타트 시간
 - PostgreSQL FTS 한국어 처리 품질

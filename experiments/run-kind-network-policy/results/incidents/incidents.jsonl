@@ -1,0 +1,4 @@
+{"id": "27c06c56-8c1a-47b0-87a7-fcecd6257d50", "title": "허용되지 않은 내부 통신: web → ledger:5432", "state": "RESOLVED", "created_at": "2026-12-26T05:29:37.678+00:00", "destination": "ledger"}
+{"id": "1ff8c945-efda-486f-882e-2fcfc8753250", "title": "허용되지 않은 내부 통신: web → ledger:5432", "state": "RESOLVED", "created_at": "2026-12-26T05:39:05.075585+00:00", "destination": "ledger"}
+{"id": "5e0a1d92-5df6-426b-a17f-95eac9d89210", "title": "허용되지 않은 내부 통신: web → ledger:5432", "state": "RESOLVED", "created_at": "2026-12-26T05:41:37.189617+00:00", "destination": "ledger"}
+{"id": "b27e4451-359d-4f89-812d-01acdd805c14", "title": "허용되지 않은 내부 통신: web → ledger:5432", "state": "MANUAL_REQUIRED", "created_at": "2026-12-26T05:44:09.319538+00:00", "destination": "ledger"}

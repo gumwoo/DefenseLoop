@@ -1,0 +1,80 @@
+Client Version: v1.34.1
+Kustomize Version: v5.7.1
+Server Version: v1.37.0
+Warning: version difference between client (1.34) and server (1.37) exceeds the supported minor version skew of +/-1
+NAME                                       STATUS   ROLES           AGE   VERSION   INTERNAL-IP   EXTERNAL-IP   OS-IMAGE                       KERNEL-VERSION                              CONTAINER-RUNTIME
+defenseloop-network-policy-control-plane   Ready    control-plane   35m   v1.37.0   172.29.0.3    <none>        Debian GNU/Linux 13 (trixie)   6.6.114.1-microsoft-standard-WSL2 (amd64)   containerd://2.3.4
+NAMESPACE            NAME                                                               READY   STATUS    RESTARTS        AGE     IP            NODE                                       NOMINATED NODE   READINESS GATES
+defenseloop          agent-55cff8548-wczmh                                              1/1     Running   0               33m     10.244.0.9    defenseloop-network-policy-control-plane   <none>           <none>
+defenseloop          control-plane-556447bdf4-rhbq4                                     1/1     Running   0               17m     10.244.0.26   defenseloop-network-policy-control-plane   <none>           <none>
+defenseloop          log-collector-d68f8f4c6-hkx46                                      1/1     Running   0               18m     10.244.0.25   defenseloop-network-policy-control-plane   <none>           <none>
+defenseloop          network-policy-executor-788996fd45-q2w8g                           1/1     Running   1 (5m35s ago)   33m     10.244.0.13   defenseloop-network-policy-control-plane   <none>           <none>
+defenseloop          postgres-0                                                         1/1     Running   0               34m     10.244.0.8    defenseloop-network-policy-control-plane   <none>           <none>
+defenseloop          waf-executor-6bbf46d764-mt9jp                                      1/1     Running   0               33m     10.244.0.12   defenseloop-network-policy-control-plane   <none>           <none>
+kube-system          coredns-559f6c778d-qvzbx                                           1/1     Running   0               34m     10.244.0.4    defenseloop-network-policy-control-plane   <none>           <none>
+kube-system          coredns-559f6c778d-v84jm                                           1/1     Running   0               34m     10.244.0.3    defenseloop-network-policy-control-plane   <none>           <none>
+kube-system          etcd-defenseloop-network-policy-control-plane                      1/1     Running   0               35m     172.29.0.3    defenseloop-network-policy-control-plane   <none>           <none>
+kube-system          kindnet-hsnjw                                                      1/1     Running   0               34m     172.29.0.3    defenseloop-network-policy-control-plane   <none>           <none>
+kube-system          kube-apiserver-defenseloop-network-policy-control-plane            1/1     Running   0               35m     172.29.0.3    defenseloop-network-policy-control-plane   <none>           <none>
+kube-system          kube-controller-manager-defenseloop-network-policy-control-plane   1/1     Running   0               35m     172.29.0.3    defenseloop-network-policy-control-plane   <none>           <none>
+kube-system          kube-proxy-hnd2f                                                   1/1     Running   0               34m     172.29.0.3    defenseloop-network-policy-control-plane   <none>           <none>
+kube-system          kube-scheduler-defenseloop-network-policy-control-plane            1/1     Running   0               35m     172.29.0.3    defenseloop-network-policy-control-plane   <none>           <none>
+lab                  coraza-5d94f64454-fxnxc                                            1/1     Running   0               34m     10.244.0.5    defenseloop-network-policy-control-plane   <none>           <none>
+lab                  juice-shop-5f5cdfb46b-xz5hl                                        1/1     Running   0               34m     10.244.0.2    defenseloop-network-policy-control-plane   <none>           <none>
+local-path-storage   local-path-provisioner-75f7fc7dc5-fr6qr                            1/1     Running   0               34m     10.244.0.6    defenseloop-network-policy-control-plane   <none>           <none>
+shop                 ledger-6798f986d8-gsx5g                                            1/1     Running   0               18m     10.244.0.24   defenseloop-network-policy-control-plane   <none>           <none>
+shop                 orders-5c9f6df7dd-6vbtf                                            1/1     Running   0               18s     10.244.0.30   defenseloop-network-policy-control-plane   <none>           <none>
+shop                 web-7dfb45fd-99f8z                                                 1/1     Running   0               2m38s   10.244.0.28   defenseloop-network-policy-control-plane   <none>           <none>
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  annotations:
+    kubectl.kubernetes.io/last-applied-configuration: |
+      {"apiVersion":"networking.k8s.io/v1","kind":"NetworkPolicy","metadata":{"annotations":{},"name":"ledger-ingress","namespace":"shop"},"spec":{"ingress":[{"from":[{"podSelector":{"matchLabels":{"network-role":"orders"}}}],"ports":[{"port":5432,"protocol":"TCP"}]}],"podSelector":{"matchLabels":{"app":"ledger"}},"policyTypes":["Ingress"]}}
+  creationTimestamp: "2026-12-26T05:12:25Z"
+  generation: 55
+  name: ledger-ingress
+  namespace: shop
+  resourceVersion: "4577"
+  uid: e5534d82-c0b4-4e8e-8370-cae79b447400
+spec:
+  ingress:
+  - from:
+    - podSelector:
+        matchLabels:
+          network-role: orders
+    ports:
+    - port: 5432
+      protocol: TCP
+  podSelector:
+    matchLabels:
+      app: ledger
+  policyTypes:
+  - Ingress
+NAME                      READY   STATUS    RESTARTS   AGE     LABELS
+ledger-6798f986d8-gsx5g   1/1     Running   0          18m     app=ledger,network-role=ledger,pod-template-hash=6798f986d8
+orders-5c9f6df7dd-6vbtf   1/1     Running   0          19s     app=orders,network-role=orders,pod-template-hash=5c9f6df7dd
+web-7dfb45fd-99f8z        1/1     Running   0          2m39s   app=web,network-role=web,pod-template-hash=7dfb45fd
+IMAGE                                           TAG                  IMAGE ID            SIZE
+docker.io/kindest/kindnetd                      v20260820-69b56db7   4626fe10df5b9       39.7MB
+docker.io/kindest/local-path-helper             v20260131-7181c60a   19aa6a21b42cb       2.87MB
+registry.k8s.io/coredns/coredns                 v1.14.6              520212b8b0fcd       23.8MB
+registry.k8s.io/etcd                            3.7.0-0              270fbeb697171       22.3MB
+docker.io/bkimminich/juice-shop                 <none>               811d13b2fdcab       119MB
+docker.io/controlplane/netassertv2-l4-client    <none>               9acf316aa7599       13.8MB
+docker.io/defenseloop/control-plane             local                b97a5c1f88f6e       140MB
+registry.k8s.io/kube-apiserver-amd64            v1.37.0              bec5f0e1e2eeb       104MB
+registry.k8s.io/kube-apiserver                  v1.37.0              bec5f0e1e2eeb       104MB
+registry.k8s.io/kube-controller-manager-amd64   v1.37.0              364b3c3d9ec19       91MB
+registry.k8s.io/kube-controller-manager         v1.37.0              364b3c3d9ec19       91MB
+registry.k8s.io/kube-proxy-amd64                v1.37.0              d6a28daf3e6b0       82.8MB
+registry.k8s.io/kube-proxy                      v1.37.0              d6a28daf3e6b0       82.8MB
+registry.k8s.io/kube-scheduler-amd64            v1.37.0              1fabf80a1273a       62.7MB
+registry.k8s.io/kube-scheduler                  v1.37.0              1fabf80a1273a       62.7MB
+registry.k8s.io/pause                           3.10                 873ed75102791       320kB
+docker.io/library/python                        <none>               a99c02734fa49       43.8MB
+docker.io/pgvector/pgvector                     <none>               17a06c0a60bf6       158MB
+docker.io/defenseloop/agent                     local                c3e8324edc5e2       53.9MB
+docker.io/kindest/local-path-provisioner        v20260820-69b56db7   c82008e2cd018       15.9MB
+ghcr.io/coreruleset/coraza-crs                  <none>               dc3f6453ecb1b       48.4MB
+docker.io/kindest/kindnetd:v20260820-69b56db7
