@@ -1,0 +1,21 @@
+{
+  "startedAt": "2026-12-25T14:12:03+00:00",
+  "commit": "e6fd6eeb2394f734db367b2ef9326f49348d925a",
+  "uncommittedChanges": true,
+  "moment": "claiming",
+  "setting": "both",
+  "cutSeconds": 60,
+  "marksMs": {
+    "second attempt": 30081,
+    "first incident analyzed": 30186,
+    "restored": 61297,
+    "cut-off app analyzed the next incident": 62436,
+    "session closed": 84737
+  },
+  "droppedPackets": [10, 74],
+  "watchedMs": 84787,
+  "attempts": 2,
+  "analysisResults": 1,
+  "databaseLog": [],
+  "brokenConnectionsInCutOffApp": 1
+}

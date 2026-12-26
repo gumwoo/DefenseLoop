@@ -1,0 +1,20 @@
+{
+  "startedAt": "2026-12-25T14:02:41+00:00",
+  "commit": "e6fd6eeb2394f734db367b2ef9326f49348d925a",
+  "uncommittedChanges": true,
+  "moment": "saving",
+  "setting": "idle",
+  "cutSeconds": 60,
+  "marksMs": {
+    "session closed": 20054,
+    "second attempt": 30035,
+    "first incident analyzed": 30189,
+    "restored": 61267
+  },
+  "droppedPackets": [11, 109],
+  "watchedMs": 211295,
+  "attempts": 2,
+  "analysisResults": 1,
+  "databaseLog": ["FATAL:  terminating connection due to idle-in-transaction timeout"],
+  "brokenConnectionsInCutOffApp": 0
+}

@@ -1,0 +1,14 @@
+{
+  "startedAt": "2026-12-25T14:13:45+00:00",
+  "commit": "e6fd6eeb2394f734db367b2ef9326f49348d925a",
+  "uncommittedChanges": true,
+  "moment": "poweroff",
+  "setting": "none",
+  "cutSeconds": 60,
+  "marksMs": {},
+  "watchedMs": 60026,
+  "attempts": 1,
+  "analysisResults": 0,
+  "databaseLog": [],
+  "brokenConnectionsInCutOffApp": 0
+}

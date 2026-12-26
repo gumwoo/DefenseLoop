@@ -1,0 +1,37 @@
+{
+  "startedAt": "2026-12-25T12:35:02+00:00",
+  "commit": "e6fd6eeb2394f734db367b2ef9326f49348d925a",
+  "uncommittedChanges": true,
+  "setting": "both",
+  "cutSeconds": 40,
+  "moments": {
+    "SAVING": {
+      "marksMs": {
+        "session closed by the database": 20072,
+        "attempt 2 of the job": 29963,
+        "incident finished": 30269,
+        "link restored": 40001,
+        "cut-off executor planned the next incident": 49969
+      },
+      "failure": null
+    },
+    "COMMITTED": {
+      "marksMs": {
+        "attempt 1 of the job": 102,
+        "incident finished": 155,
+        "link restored": 40000,
+        "cut-off executor planned the next incident": 49978
+      },
+      "failure": null
+    },
+    "WRITTEN": {
+      "marksMs": {
+        "attempt 2 of the job": 30122,
+        "incident finished": 30342,
+        "link restored": 40000,
+        "cut-off executor planned the next incident": 50073
+      },
+      "failure": null
+    }
+  }
+}

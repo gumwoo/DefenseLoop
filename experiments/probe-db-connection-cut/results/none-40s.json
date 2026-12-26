@@ -1,0 +1,29 @@
+{
+  "startedAt": "2026-12-25T12:51:21+00:00",
+  "commit": "e6fd6eeb2394f734db367b2ef9326f49348d925a",
+  "uncommittedChanges": true,
+  "setting": "none",
+  "cutSeconds": 40,
+  "moments": {
+    "COMMITTED": {
+      "marksMs": {
+        "attempt 1 of the job": 113,
+        "incident finished": 246,
+        "link restored": 40000
+      },
+      "failure": "java.lang.AssertionError: [/rest/second: VALIDATED가 되지 않음. 사건 [PROPOSED], 작업 [PLAN SUCCEEDED , APPLY SUCCEEDED , BASELINE SUCCEEDED , CHANGE_POLICY SUCCEEDED , CONFIRM_PROPAGATION SUCCEEDED , REVERIFY SUCCEEDED , ROLLBACK SUCCEEDED , PLAN READY ]] "
+    },
+    "WRITTEN": {
+      "marksMs": {
+        "attempt 2 of the job": 30155,
+        "incident finished": 30342,
+        "link restored": 40000
+      },
+      "failure": "java.lang.AssertionError: [/rest/second: VALIDATED가 되지 않음. 사건 [PROPOSED], 작업 [PLAN SUCCEEDED , APPLY SUCCEEDED , BASELINE SUCCEEDED , CHANGE_POLICY SUCCEEDED , CONFIRM_PROPAGATION SUCCEEDED , REVERIFY SUCCEEDED , ROLLBACK SUCCEEDED , PLAN READY ]] "
+    },
+    "SAVING": {
+      "marksMs": {},
+      "failure": "org.awaitility.core.ConditionTimeoutException: Condition with Lambda expression in io.github.gumwoo.defenseloop.RoleFlowTest was not fulfilled within 1 minutes."
+    }
+  }
+}

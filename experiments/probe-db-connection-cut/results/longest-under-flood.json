@@ -1,0 +1,88 @@
+{
+  "startedAt": "2026-12-25T13:13:13+00:00",
+  "seconds": 300,
+  "samples": 13367,
+  "wafEventsAtEnd": 49668,
+  "longestSeconds": {
+    "active": [
+      {
+        "seconds": 0.154,
+        "query": "SELECT e.*, count(*) FILTER (WHERE nth = 1) OVER () AS kinds, action, COALESCE(terminating_group_rule_id, terminating_ru"
+      },
+      {
+        "seconds": 0.014,
+        "query": "INSERT INTO waf_event (source, source_event_id, occurred_at, test_id, action, terminating_rule_id, terminating_rule_type"
+      },
+      {
+        "seconds": 0.008,
+        "query": "COMMIT"
+      },
+      {
+        "seconds": 0.005,
+        "query": "UPDATE waf_event SET grouped_at = now(), incident_id = CAST($1 AS uuid) WHERE id = ANY($2)"
+      },
+      {
+        "seconds": 0.001,
+        "query": "SELECT e.id, e.occurred_at, e.test_id, e.http_method, e.path, e.query, action, COALESCE(terminating_group_rule_id, termi"
+      },
+      {
+        "seconds": 0.0,
+        "query": ""
+      },
+      {
+        "seconds": 0.0,
+        "query": "WITH added AS ( INSERT INTO evidence (id, source, source_ref, content, content_sha256, collected_at, waf_event_id) VALUE"
+      },
+      {
+        "seconds": 0.0,
+        "query": "SELECT i.id, CASE WHEN i.state IN ('RESOLVED', 'ROLLED_BACK') THEN i.state_changed_at END AS ended_at FROM waf_incident "
+      },
+      {
+        "seconds": 0.0,
+        "query": "SELECT waf_event_id FROM evidence WHERE waf_event_id = ANY($1)"
+      }
+    ],
+    "idle in transaction": [
+      {
+        "seconds": 0.026,
+        "query": "SELECT e.*, count(*) FILTER (WHERE nth = 1) OVER () AS kinds, action, COALESCE(terminating_group_rule_id, terminating_ru"
+      },
+      {
+        "seconds": 0.022,
+        "query": "SELECT e.id, e.occurred_at, e.test_id, e.http_method, e.path, e.query, action, COALESCE(terminating_group_rule_id, termi"
+      },
+      {
+        "seconds": 0.003,
+        "query": "SELECT i.id, CASE WHEN i.state IN ('RESOLVED', 'ROLLED_BACK') THEN i.state_changed_at END AS ended_at FROM waf_incident "
+      },
+      {
+        "seconds": 0.002,
+        "query": "INSERT INTO waf_incident (incident_id, source, http_method, path_pattern, blocked, rule_ids) VALUES ($1, $2, CAST($3 AS "
+      },
+      {
+        "seconds": 0.002,
+        "query": "UPDATE waf_event SET grouped_at = now(), incident_id = CAST($1 AS uuid) WHERE id = ANY($2)"
+      },
+      {
+        "seconds": 0.001,
+        "query": "INSERT INTO waf_event (source, source_event_id, occurred_at, test_id, action, terminating_rule_id, terminating_rule_type"
+      },
+      {
+        "seconds": 0.001,
+        "query": "SELECT test_id FROM replay_request WHERE test_id = ANY($1)"
+      },
+      {
+        "seconds": 0.001,
+        "query": "UPDATE waf_incident SET request_count = request_count + $1 WHERE incident_id = $2"
+      },
+      {
+        "seconds": 0.001,
+        "query": "SELECT pg_advisory_xact_lock(hashtext('waf_incident:' || $1))"
+      },
+      {
+        "seconds": 0.0,
+        "query": "SELECT waf_event_id FROM evidence WHERE waf_event_id = ANY($1)"
+      }
+    ]
+  }
+}

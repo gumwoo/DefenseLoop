@@ -1,0 +1,27 @@
+{
+  "startedAt": "2026-12-25T14:27:45+00:00",
+  "commit": "e6fd6eeb2394f734db367b2ef9326f49348d925a",
+  "uncommittedChanges": true,
+  "moment": "saving",
+  "setting": "both",
+  "cutSeconds": 60,
+  "marksMs": {
+    "session closed": 20016,
+    "second attempt": 30053,
+    "first incident analyzed": 30157,
+    "restored": 61288,
+    "cut-off app analyzed the next incident": 61399
+  },
+  "waitingForCutOffSessionAfter10s": [
+    {
+      "from": "other app",
+      "query": "INSERT INTO job (kind, incident_id, idempotency_key, payload"
+    }
+  ],
+  "droppedPackets": [11, 123],
+  "watchedMs": 61449,
+  "attempts": 2,
+  "analysisResults": 1,
+  "databaseLog": ["FATAL:  terminating connection due to idle-in-transaction timeout"],
+  "brokenConnectionsInCutOffApp": 1
+}

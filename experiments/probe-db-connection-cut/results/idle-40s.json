@@ -1,0 +1,34 @@
+{
+  "startedAt": "2026-12-25T13:02:54+00:00",
+  "commit": "e6fd6eeb2394f734db367b2ef9326f49348d925a",
+  "uncommittedChanges": true,
+  "setting": "idle",
+  "cutSeconds": 40,
+  "moments": {
+    "SAVING": {
+      "marksMs": {
+        "session closed by the database": 20032,
+        "attempt 2 of the job": 29935,
+        "incident finished": 30180,
+        "link restored": 40001
+      },
+      "failure": "java.lang.AssertionError: [/rest/second: VALIDATED가 되지 않음. 사건 [PROPOSED], 작업 [PLAN SUCCEEDED , APPLY SUCCEEDED , BASELINE SUCCEEDED , CHANGE_POLICY SUCCEEDED , CONFIRM_PROPAGATION SUCCEEDED , REVERIFY SUCCEEDED , ROLLBACK SUCCEEDED , PLAN READY ]] "
+    },
+    "COMMITTED": {
+      "marksMs": {
+        "attempt 1 of the job": 102,
+        "incident finished": 154,
+        "link restored": 40000
+      },
+      "failure": "java.lang.AssertionError: [/rest/second: VALIDATED가 되지 않음. 사건 [PROPOSED], 작업 [PLAN SUCCEEDED , APPLY SUCCEEDED , BASELINE SUCCEEDED , CHANGE_POLICY SUCCEEDED , CONFIRM_PROPAGATION SUCCEEDED , REVERIFY SUCCEEDED , ROLLBACK SUCCEEDED , PLAN READY ]] "
+    },
+    "WRITTEN": {
+      "marksMs": {
+        "attempt 2 of the job": 30081,
+        "incident finished": 30304,
+        "link restored": 40000
+      },
+      "failure": "java.lang.AssertionError: [/rest/second: VALIDATED가 되지 않음. 사건 [PROPOSED], 작업 [PLAN SUCCEEDED , APPLY SUCCEEDED , BASELINE SUCCEEDED , CHANGE_POLICY SUCCEEDED , CONFIRM_PROPAGATION SUCCEEDED , REVERIFY SUCCEEDED , ROLLBACK SUCCEEDED , PLAN READY ]] "
+    }
+  }
+}
