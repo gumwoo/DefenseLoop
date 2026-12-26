@@ -1,0 +1,10 @@
+{
+  "ingress": [
+    {
+      "from": [{ "podSelector": { "matchLabels": { "network-role": "orders" } } }],
+      "ports": [{ "port": 5432, "protocol": "TCP" }]
+    }
+  ],
+  "podSelector": { "matchLabels": { "app": "ledger" } },
+  "policyTypes": ["Ingress"]
+}

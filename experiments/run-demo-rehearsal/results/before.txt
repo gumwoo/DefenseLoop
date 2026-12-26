@@ -1,0 +1,33 @@
+2026-12-26T11:14:53Z
+commit 8d3d9c15a232a167f3356340e9c8522f58aef7e3
+defenseloop/control-plane:local sha256:d4549ff66aa0270a381cc15e17616a85c9c0e178d8c99e893cc01bd832f49440 2026-12-26 20:14:06 +0900 KST
+defenseloop/agent:local sha256:022cf66815f202b6531e0bb9428cd37da28913ba11ae23c9111ba82172def5ee 2026-12-25 16:37:23 +0900 KST
+NAMESPACE            NAME                                                READY   STATUS    RESTARTS      AGE
+defenseloop          agent-796dd69dbc-8nh99                              1/1     Running   1 (74m ago)   26h
+defenseloop          control-plane-756b5f8cf-nxqvs                       1/1     Running   1 (74m ago)   26h
+defenseloop          log-collector-85888449b9-7rz2q                      1/1     Running   1 (74m ago)   26h
+defenseloop          postgres-0                                          1/1     Running   3 (74m ago)   8d
+defenseloop          waf-executor-85f4fc55cc-pnzbx                       1/1     Running   1 (74m ago)   26h
+kube-system          coredns-559f6c778d-7jmmj                            1/1     Running   3 (74m ago)   8d
+kube-system          coredns-559f6c778d-bxcd6                            1/1     Running   3 (74m ago)   8d
+kube-system          etcd-defenseloop-control-plane                      1/1     Running   0             73m
+kube-system          kindnet-ngq69                                       1/1     Running   3 (74m ago)   8d
+kube-system          kube-apiserver-defenseloop-control-plane            1/1     Running   0             73m
+kube-system          kube-controller-manager-defenseloop-control-plane   1/1     Running   6 (74m ago)   8d
+kube-system          kube-proxy-hsspv                                    1/1     Running   3 (74m ago)   8d
+kube-system          kube-scheduler-defenseloop-control-plane            1/1     Running   7 (74m ago)   8d
+lab                  coraza-5d94f64454-kprc8                             1/1     Running   3 (74m ago)   4d2h
+lab                  juice-shop-6c4f65dbb4-9pqwl                         1/1     Running   2 (74m ago)   2d19h
+local-path-storage   local-path-provisioner-75f7fc7dc5-x9k69             1/1     Running   5 (74m ago)   8d
+
+data:
+  defenseloop.conf: |
+    SecRuleUpdateActionById 941100 "deny,status:403"
+    SecRuleUpdateActionById 941110 "deny,status:403"
+    SecRuleUpdateActionById 941160 "deny,status:403"
+    SecRuleUpdateActionById 941180 "deny,status:403"
+    SecRuleUpdateActionById 941390 "deny,status:403"
+    SecRuleUpdateActionById 942190 "deny,status:403"
+    SecRuleUpdateActionById 942270 "deny,status:403"
+    SecRuleUpdateActionById 942360 "deny,status:403"
+kind: ConfigMap

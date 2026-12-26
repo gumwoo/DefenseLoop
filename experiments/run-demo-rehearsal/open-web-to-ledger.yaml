@@ -1,0 +1,13 @@
+# 시연용. ledger로 들어오는 정책에 web을 잘못 더한다. 매트릭스(policies/network-matrix.yaml)가 허용한 출발지는 orders뿐이다.
+spec:
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              network-role: orders
+        - podSelector:
+            matchLabels:
+              network-role: web
+      ports:
+        - protocol: TCP
+          port: 5432

@@ -1,0 +1,8 @@
+# 2026-12-26T12:04:24Z
+      state      | count | test_titled 
+-----------------+-------+-------------
+ MANUAL_REQUIRED |    20 |          18
+ RESOLVED        |     6 |           0
+ VALIDATED       |     8 |           8
+(3 rows)
+
