@@ -61,7 +61,8 @@ final class IncidentViews {
      * @param targetAssetId 검증할 때의 대상 자산
      * @param raw 받은 원문. 계약에 맞지 않을 수 있다
      * @param analysis 원문이 계약 스키마를 통과했을 때만 있다. 검증 규칙을 통과했다는 뜻은 아니다
-     * @param change 승인하면 바꿀 것. 아직 정하지 않았거나 바꿀 것이 없으면 없다
+     * @param change 승인하면 WAF에서 바꿀 것. 아직 정하지 않았거나 바꿀 것이 없으면 없다
+     * @param networkChange 승인하면 네트워크 정책에서 바꿀 것. {@code change}와 함께 있지 않다
      */
     @JsonInclude(JsonInclude.Include.NON_NULL)
     record ResponsePlan(
@@ -71,7 +72,8 @@ final class IncidentViews {
             String targetAssetId,
             @NotNull String raw,
             AnalysisResult analysis,
-            RuleChange change) {}
+            RuleChange change,
+            NetworkChange networkChange) {}
 
     /** 분석 결과를 쓴 쪽. */
     enum Analyzer {
@@ -98,6 +100,21 @@ final class IncidentViews {
             @NotNull List<String> ruleIds,
             @NotNull List<String> keptRuleIds,
             @NotNull int uncoveredRequests) {}
+
+    /**
+     * 승인하면 네트워크 정책에서 바꿀 출발지. 모델이 아니라 control-plane이 매트릭스로 정한다(docs/design/network-policy-response.md).
+     *
+     * @param destination 정책이 지키는 서비스
+     * @param port 정책이 여는 TCP 포트
+     * @param sourcesBefore 정할 때 정책이 허용하던 출발지. {@code network-role} 라벨의 값이다. 네임스페이스의 모든 Pod면 {@code *}, 값 하나로 고르지 않았으면 그 셀렉터다
+     * @param sourcesAfter 바꾼 뒤 허용할 출발지. 모두 서비스 이름이다
+     */
+    record NetworkChange(
+            @NotNull String policy,
+            @NotNull String destination,
+            @NotNull int port,
+            @NotNull List<String> sourcesBefore,
+            @NotNull List<String> sourcesAfter) {}
 
     /**
      * 감사 기록 한 줄.

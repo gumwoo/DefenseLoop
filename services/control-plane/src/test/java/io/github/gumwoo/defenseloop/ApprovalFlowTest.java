@@ -660,6 +660,7 @@ class ApprovalFlowTest {
         assertThat(detail.get("plan").get("change")).isEqualTo(JSON.readTree("""
                         {"action": "BLOCK", "ruleIds": ["942190", "942270"], "keptRuleIds": ["942100"],
                          "uncoveredRequests": 3}"""));
+        assertThat(detail.get("plan").has("networkChange")).isFalse();
         assertThat(detail.get("history")
                         .valueStream()
                         .map(entry -> entry.get("action").asString() + " "
@@ -676,6 +677,27 @@ class ApprovalFlowTest {
         JsonNode decision = detail.get("history").get(3);
         assertThat(decision.get("occurredAt")).isEqualTo(transition.get("occurredAt"));
         assertThat(decision.get("reason")).isEqualTo(transition.get("reason"));
+    }
+
+    /** 네트워크 정책을 고치는 대응안은 {@code change} 대신 {@code networkChange}에 바꿀 것이 있다. */
+    @Test
+    void detailShowsWhichSourcesTheNetworkPolicyWillAllow() throws Exception {
+        Incident incident = newIncident();
+        intake.receive(incident.id(), incident.analysis(a -> {}));
+        jdbc.sql("""
+                        INSERT INTO network_policy_change
+                            (analysis_result_id, asset_id, policy_name, destination, port, sources_before,
+                             sources_after, base_sha256, matrix_sha256)
+                        VALUES (?, ?, 'ledger-ingress', 'ledger', 5432, '{app=batch,orders}', '{orders}',
+                                repeat('0', 64), repeat('0', 64))
+                        """).params(planOf(incident), incident.target()).update();
+
+        JsonNode plan = read("/api/incidents/" + incident.id(), "AUDITOR").get("plan");
+
+        assertThat(plan.get("networkChange")).isEqualTo(JSON.readTree("""
+                        {"policy": "ledger-ingress", "destination": "ledger", "port": 5432,
+                         "sourcesBefore": ["app=batch", "orders"], "sourcesAfter": ["orders"]}"""));
+        assertThat(plan.has("change")).isFalse();
     }
 
     /** 스키마를 통과했다는 것은 검증 규칙을 통과했다는 뜻이 아니다. 상태와 기록으로 판단한다. */

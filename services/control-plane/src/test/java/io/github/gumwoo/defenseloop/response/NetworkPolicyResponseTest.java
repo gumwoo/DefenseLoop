@@ -190,7 +190,7 @@ class NetworkPolicyResponseTest extends RoleAccountTest implements ResponseSteps
             Incident unknown = insertIncident("PROPOSED", NetworkPolicyTarget.TEMPLATE, destination);
             propose(unknown);
             runDue();
-            assertHandedOver(unknown, "사건의 목적지로 오는 통신 가운데 매트릭스가 허용한 것이 없어 바꿀 내용을 정하지 못함");
+            assertHandedOver(unknown, "사건의 목적지로 오는 통신 가운데 허용 목록에 있는 것이 없어 바꿀 내용을 정하지 못함");
         }
     }
 
@@ -239,7 +239,7 @@ class NetworkPolicyResponseTest extends RoleAccountTest implements ResponseSteps
 
         runToTheEnd();
 
-        assertHandedOver(incident, "변경 전 정책으로 되돌림. 원인 확인 필요");
+        assertHandedOver(incident, "변경 전 정책으로 되돌림. 필수 통신이 끊긴 원인 확인 필요. 허용되지 않은 통신이 열려 있을 수 있음");
         assertThat(history(incident))
                 .contains("INCIDENT_TRANSITION ROLLING_BACK 재검증 실패: 열려 있던 필수 통신이 막힘(orders-to-ledger)");
         assertThat(api.ingress(LEDGER)).isEqualTo(JSON.readTree(OPEN_TO_ALL));
@@ -256,7 +256,7 @@ class NetworkPolicyResponseTest extends RoleAccountTest implements ResponseSteps
         makeDue();
         runDue();
 
-        assertHandedOver(incident, "변경 전 정책으로 되돌림. 원인 확인 필요");
+        assertHandedOver(incident, "변경 전 정책으로 되돌림. 필수 통신이 끊긴 원인 확인 필요. 허용되지 않은 통신이 열려 있을 수 있음");
     }
 
     @Test
@@ -400,7 +400,7 @@ class NetworkPolicyResponseTest extends RoleAccountTest implements ResponseSteps
         approve(older);
         runDue();
         assertThat(stateOf(older)).isEqualTo("VALIDATED");
-        assertThat(history(older)).contains("INCIDENT_TRANSITION PROPOSED 대응을 정한 뒤 매트릭스가 바뀌어 바꿀 규칙을 다시 정함");
+        assertThat(history(older)).contains("INCIDENT_TRANSITION PROPOSED 대응을 정한 뒤 허용 목록이 바뀌어 바꿀 규칙을 다시 정함");
         assertThat(api.writes()).isZero();
     }
 
@@ -451,7 +451,7 @@ class NetworkPolicyResponseTest extends RoleAccountTest implements ResponseSteps
         makeDue();
         runDue();
 
-        assertHandedOver(incident, "기준을 잰 뒤 매트릭스가 바뀌어 전후를 견줄 수 없음. 바꾼 정책은 그대로 둠");
+        assertHandedOver(incident, "기준을 잰 뒤 허용 목록이 바뀌어 전후를 견줄 수 없음. 바꾼 정책은 그대로 둠");
     }
 
     /** 정책은 저장됐는데 답을 받지 못했다. 다시 쓰지 않고 지금 정책과 대조해 이어 간다. */

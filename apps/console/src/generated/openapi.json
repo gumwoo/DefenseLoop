@@ -402,6 +402,34 @@
         },
         "required" : [ "id", "state", "stateChangedAt", "title" ]
       },
+      "NetworkChange" : {
+        "type" : "object",
+        "properties" : {
+          "destination" : {
+            "type" : "string"
+          },
+          "policy" : {
+            "type" : "string"
+          },
+          "port" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "sourcesAfter" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "sourcesBefore" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          }
+        },
+        "required" : [ "destination", "policy", "port", "sourcesAfter", "sourcesBefore" ]
+      },
       "ResponsePlan" : {
         "type" : "object",
         "properties" : {
@@ -418,6 +446,9 @@
           "id" : {
             "type" : "string",
             "format" : "uuid"
+          },
+          "networkChange" : {
+            "$ref" : "#/components/schemas/NetworkChange"
           },
           "raw" : {
             "type" : "string"

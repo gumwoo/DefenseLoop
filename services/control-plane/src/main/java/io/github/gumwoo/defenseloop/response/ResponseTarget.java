@@ -71,8 +71,8 @@ interface ResponseTarget {
         /** 지금 정책이 applied와 같을 때만 before로 되돌린다. 이미 before와 같으면 쓰지 않고 Applied를 돌려준다. 예외의 뜻은 {@link #apply}와 같다. */
         ChangeResult rollback(PolicySnapshot applied, PolicySnapshot before);
 
-        /** 되돌린 것으로 끝나지 않고 사람이 봐야 하는지. 사건을 잠근 트랜잭션에서 부른다. */
-        boolean needsPersonAfterRollback(Progress progress);
+        /** 되돌린 것으로 끝나지 않고 사람이 봐야 하면 그 이유. 사건을 잠근 트랜잭션에서 부른다. */
+        Optional<String> unfinishedAfterRollback(Progress progress);
 
         /**
          * 바꾸기 전 정책으로 기준을 잰다.

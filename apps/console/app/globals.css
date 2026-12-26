@@ -755,6 +755,11 @@ textarea.input {
   white-space: nowrap;
 }
 
+/* 칸이 둘뿐이라, 그냥 두면 셀렉터가 길 때 변경이 오른쪽 끝으로 밀려 출발지와 멀어진다. */
+.sources th:first-child {
+  width: 40%;
+}
+
 /* 근거 ID는 중간에서 끊지 않고 하나씩 줄을 나눈다. */
 .findings .evidence {
   display: block;

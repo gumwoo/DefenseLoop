@@ -1,5 +1,5 @@
 // 화면에 보이는 이름. 값 자체(상태, 코드)는 API가 주는 그대로 두고, 모르는 값은 원래 이름으로 보여 준다.
-import type { AnalysisResult, IncidentState, ResponsePlan, Role, RuleChange } from "@/api";
+import type { AnalysisResult, IncidentState, NetworkChange, ResponsePlan, Role, RuleChange } from "@/api";
 
 export const stateLabel: Record<IncidentState, string> = {
   DETECTED: "탐지됨",
@@ -111,6 +111,28 @@ export const ruleChangeLabel: Record<RuleChange["action"], string> = {
   COUNT: "차단 → 관측",
 };
 
+/** 바꾸기 전 정책이 네임스페이스의 모든 Pod를 허용하던 것(control-plane의 NetworkPolicyAdapter). */
+export const ALL_PODS = "*";
+
+/** 라벨 값에는 =와 빈칸을 쓸 수 없다. 있으면 이름이 아니라 셀렉터다. */
+const isSelector = (source: string) => /[= ]/.test(source);
+
+/** 정책이 허용하는 출발지마다 바뀌는 것. 바뀌는 것을 먼저 둔다. */
+export function sourceChanges({ sourcesBefore, sourcesAfter }: NetworkChange) {
+  const removed = sourcesBefore.filter((source) => !sourcesAfter.includes(source));
+  // 모든 Pod를 허용했으면 남길 출발지도 이미 허용하던 것이다. 추가로 보이면 새로 여는 것으로 읽힌다.
+  const isKept = (source: string) => sourcesBefore.includes(source) || sourcesBefore.includes(ALL_PODS);
+  // 셀렉터가 어떤 Pod를 골랐는지는 여기서 알 수 없다.
+  const note = removed.some(isSelector) ? "(제거할 셀렉터가 이미 허용했을 수 있음)" : "";
+  return [
+    ...removed.map((source) => ({ source, result: "제거", changes: true })),
+    ...sourcesAfter
+      .filter((source) => !isKept(source))
+      .map((source) => ({ source, result: `추가${note}`, changes: true })),
+    ...sourcesAfter.filter(isKept).map((source) => ({ source, result: "그대로 둠", changes: false })),
+  ];
+}
+
 // CRS 규칙 번호의 앞 세 자리는 규칙 파일이고, 파일마다 찾는 공격이 하나다.
 const ruleKinds: Record<string, string> = {
   911: "허용하지 않는 메서드",
@@ -190,14 +212,37 @@ export function actorLabel(actor: string): string {
   return actors[actor] ?? actor;
 }
 
+/** 대상 자산이 WAF인지 네트워크 정책인지에 따라 다른 말. */
+const wafWords = {
+  policyActive: "WAF에 켜진 것을 확인",
+  plannedAgain:
+    "그 사이 WAF 정책이나 정상 요청 기준이 바뀌어, 승인한 대응안을 적용하지 않고 규칙을 다시 정했습니다. 다시 승인해야 적용됩니다.",
+  approvalExample: "예: 근거 로그와 대상 규칙 세트를 확인함",
+  closingExample: "예: 요청 로그를 확인하고 차단 규칙을 직접 추가함",
+};
+
+const networkWords: typeof wafWords = {
+  policyActive: "네트워크 정책이 켜진 것을 확인",
+  plannedAgain:
+    "그 사이 네트워크 정책이나 허용 목록이 바뀌어, 승인한 대응안을 적용하지 않고 출발지를 다시 정했습니다. 다시 승인해야 적용됩니다.",
+  approvalExample: "예: 남길 출발지 말고는 이 서비스를 쓰지 않는 것을 확인함",
+  closingExample: "예: Pod 라벨을 고치고 허용되지 않은 통신이 막힌 것을 확인함",
+};
+
+export type ResponseWords = typeof wafWords;
+
+/** 대상 자산의 종류로 대응을 가른다. control-plane의 ResponseJobs와 같은 기준이다. */
+export function wordsFor(targetKind: string | undefined): ResponseWords {
+  return targetKind === "K8S_NAMESPACE" ? networkWords : wafWords;
+}
+
 const actions: Record<string, string> = {
   PLAN_APPROVED: "대응안 승인",
   PLAN_REJECTED: "대응안 반려",
-  POLICY_ACTIVE: "WAF에 켜진 것을 확인",
 };
 
-export function actionLabel(action: string): string {
-  return actions[action] ?? action;
+export function actionLabel(action: string, words: ResponseWords): string {
+  return action === "POLICY_ACTIVE" ? words.policyActive : (actions[action] ?? action);
 }
 
 // 검증기 규칙 코드(control-plane의 Violation.Code). 감사 기록의 사유에 코드로 남는다.

@@ -9,6 +9,7 @@ import io.github.gumwoo.defenseloop.incident.IncidentViews.HistoryEntry;
 import io.github.gumwoo.defenseloop.incident.IncidentViews.IncidentDetail;
 import io.github.gumwoo.defenseloop.incident.IncidentViews.IncidentList;
 import io.github.gumwoo.defenseloop.incident.IncidentViews.IncidentSummary;
+import io.github.gumwoo.defenseloop.incident.IncidentViews.NetworkChange;
 import io.github.gumwoo.defenseloop.incident.IncidentViews.ResponsePlan;
 import io.github.gumwoo.defenseloop.incident.IncidentViews.RuleAction;
 import io.github.gumwoo.defenseloop.incident.IncidentViews.RuleChange;
@@ -93,12 +94,14 @@ class IncidentQueries {
                                s.id AS source_id, s.name AS source_name, s.kind AS source_kind,
                                t.id AS target_id, t.name AS target_name, t.kind AS target_kind,
                                a.id AS plan_id, a.received_at, a.target_asset_id AS plan_target, a.raw, a.analyzer,
-                               c.rule_action, c.rule_ids, c.kept_rule_ids, c.uncovered_requests
+                               c.rule_action, c.rule_ids, c.kept_rule_ids, c.uncovered_requests,
+                               n.policy_name, n.destination, n.port, n.sources_before, n.sources_after
                         FROM incident i
                         LEFT JOIN asset s ON s.id = i.source_asset_id
                         LEFT JOIN asset t ON t.id = i.target_asset_id
                         LEFT JOIN analysis_result a ON a.id = i.analysis_result_id
                         LEFT JOIN policy_change c ON c.analysis_result_id = a.id
+                        LEFT JOIN network_policy_change n ON n.analysis_result_id = a.id
                         WHERE i.id = :id
                         """)
                 .param("id", id)
@@ -159,7 +162,8 @@ class IncidentQueries {
                 rs.getString("plan_target"),
                 raw,
                 analysis(raw).orElse(null),
-                change(rs));
+                change(rs),
+                networkChange(rs));
     }
 
     private static RuleChange change(ResultSet rs) throws SQLException {
@@ -171,6 +175,18 @@ class IncidentQueries {
                         strings(rs, "rule_ids"),
                         strings(rs, "kept_rule_ids"),
                         rs.getInt("uncovered_requests"));
+    }
+
+    private static NetworkChange networkChange(ResultSet rs) throws SQLException {
+        String policy = rs.getString("policy_name");
+        return policy == null
+                ? null
+                : new NetworkChange(
+                        policy,
+                        rs.getString("destination"),
+                        rs.getInt("port"),
+                        strings(rs, "sources_before"),
+                        strings(rs, "sources_after"));
     }
 
     private static List<String> strings(ResultSet rs, String column) throws SQLException {

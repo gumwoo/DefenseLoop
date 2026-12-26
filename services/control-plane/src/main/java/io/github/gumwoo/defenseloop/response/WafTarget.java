@@ -143,8 +143,8 @@ class WafTarget implements ResponseTarget {
 
         /** 정책이 켜지지 않아 재검증까지 가지 못했으면, 켜지지 않은 원인을 사람이 봐야 한다. */
         @Override
-        public boolean needsPersonAfterRollback(Progress progress) {
-            return progress.retestId() == null;
+        public Optional<String> unfinishedAfterRollback(Progress progress) {
+            return progress.retestId() == null ? Optional.of("원인 확인 필요") : Optional.empty();
         }
 
         /** 앞서 되돌린 정책이 아직 켜지지 않았을 수 있다. WAF가 지금 정책으로 검사하는 것을 확인한 뒤에 잰다. */
