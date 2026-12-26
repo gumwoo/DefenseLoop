@@ -3,6 +3,8 @@ package io.github.gumwoo.defenseloop;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.sql.SQLException;
 import java.time.Duration;
 import java.util.List;
@@ -16,6 +18,7 @@ import org.flywaydb.core.Flyway;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.MethodSource;
@@ -85,6 +88,29 @@ class DatabaseRolesTest {
                         .query(String.class)
                         .single())
                 .isEqualTo("defenseloop_log_collector");
+    }
+
+    /** Flyway는 마이그레이션이 도는 동안 다른 연결의 트랜잭션으로 잠금을 쥐고 있다. 앱의 연결에 거는 시간 제한이 걸리면 둘 다 끊긴다. */
+    @Test
+    void aMigrationMayTakeLongerThanTheLimitsOfTheApp(@TempDir Path migrations) throws Exception {
+        Files.writeString(migrations.resolve("V2__slow.sql"), "SELECT pg_sleep(3);");
+
+        MigrateDatabase.main(new String[] {
+            "--spring.datasource.url=" + database.url(),
+            "--spring.datasource.username=" + database.ownerName(),
+            "--spring.datasource.password=" + database.ownerPassword(),
+            "--spring.datasource.hikari.data-source-properties.socketTimeout=1",
+            "--spring.datasource.hikari.data-source-properties.options=-c idle_in_transaction_session_timeout=1s",
+            "--spring.flyway.locations=filesystem:" + migrations,
+            "--spring.flyway.table=slow_history",
+            "--spring.flyway.baseline-on-migrate=true"
+        });
+
+        assertThat(owner.sql("SELECT success FROM slow_history WHERE version = '2'")
+                        .query(Boolean.class)
+                        .single())
+                .isTrue();
+        owner.sql("DROP TABLE slow_history").update();
     }
 
     /** 권한을 더하거나 빼면 여기서 드러난다. 열마다 준 권한은 열 이름까지 본다. */

@@ -717,7 +717,7 @@ def source() -> dict[str, Any]:
 
 
 def settings(run: Run) -> dict[str, Any]:
-    """끊긴 연결을 알아채는 데 쓰는 설정. 비어 있으면 기본값이다."""
+    """끊긴 연결을 알아채는 데 쓰는 설정. 비어 있으면 이미지의 application.yaml을 따른다(02006b2까지는 값이 없었다)."""
     role = run.db.rows("SELECT rolconfig FROM pg_roles WHERE rolname = 'defenseloop_waf_executor'")[0]["rolconfig"]
     env = "jsonpath={.spec.template.spec.containers[0].env[?(@.name=='DB_URL')].value}"
     return {"role": role, "db_url": kubectl("-n", "defenseloop", "get", "deployment", "waf-executor", "-o", env)}

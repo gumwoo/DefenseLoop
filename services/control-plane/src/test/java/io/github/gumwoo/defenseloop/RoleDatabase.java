@@ -52,6 +52,14 @@ final class RoleDatabase implements AutoCloseable {
         return postgres.getJdbcUrl();
     }
 
+    String ownerName() {
+        return postgres.getUsername();
+    }
+
+    String ownerPassword() {
+        return postgres.getPassword();
+    }
+
     JdbcClient owner() {
         return JdbcClient.create(owner);
     }
