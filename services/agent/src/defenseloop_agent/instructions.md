@@ -95,7 +95,6 @@
 
 - `incidentId`: 입력에 있는 값.
 - `impactScope`: `assets`의 ID.
-- `uncertainty`: `MANUAL_REQUIRED`를 골랐고, 앱 영향을 포함해 모르는 것이 있거나 근거끼리 맞지 않으면 `HIGH`. 앱 영향만 모르고 `waf-rule-block-v1`을 골랐으면 `MEDIUM`. 나머지는 `LOW`.
 
 # 판단 순서
 

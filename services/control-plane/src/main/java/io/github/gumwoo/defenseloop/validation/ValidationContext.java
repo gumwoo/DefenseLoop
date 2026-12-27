@@ -10,9 +10,14 @@ import java.util.Set;
  * @param providedEvidenceIds 이 사건 분석에 제공한 근거(incident_evidence)
  * @param registeredAssetIds 등록된 자산(asset)
  * @param target 대응을 적용할 자산(incident.target_asset_id). 정해지지 않았으면 null. 등록된 자산이 아니면 예외를 던진다
+ * @param logUnclear 사건의 WAF 로그만으로 판단할 수 없는지(분류하지 않은 규칙에 걸렸거나 읽을 수 없는 로그가 있음). 참이면 대응을 거절한다
  */
 public record ValidationContext(
-        String incidentId, Set<String> providedEvidenceIds, Set<String> registeredAssetIds, TargetAsset target) {
+        String incidentId,
+        Set<String> providedEvidenceIds,
+        Set<String> registeredAssetIds,
+        TargetAsset target,
+        boolean logUnclear) {
 
     public ValidationContext {
         Objects.requireNonNull(incidentId, "incidentId");

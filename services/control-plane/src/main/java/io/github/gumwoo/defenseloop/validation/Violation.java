@@ -28,7 +28,7 @@ public record Violation(Code code, String path) {
         TEMPLATE_NOT_ALLOWED,
         /** 영향 자산이 비어 있다. */
         IMPACT_SCOPE_EMPTY,
-        /** 불확실성이 HIGH인데 대응을 골랐다. */
+        /** WAF 로그만으로 판단할 수 없는데 대응을 골랐다. 모델의 답이 아니라 control-plane이 로그로 정한다. */
         UNCERTAINTY_HIGH,
         /** 대응할 자산이 정해지지 않았다. */
         TARGET_MISSING,

@@ -8,7 +8,8 @@
 ## 입력
 
 - 분석 결과 JSON 원문. 형식은 [`contracts/analysis-result.schema.json`](../../contracts/analysis-result.schema.json)이 기준이고, 빌드할 때 이 파일을 그대로 클래스패스에 넣어 쓴다.
-- control-plane이 가진 값(`ValidationContext`): 검증하는 사건 ID, 이 사건에 제공한 근거 ID(`incident_evidence`), 등록된 자산 ID(`asset`), 대응을 적용할 자산과 그 종류(`incident.target_asset_id`, `asset.kind`).
+- control-plane이 가진 값(`ValidationContext`): 검증하는 사건 ID, 이 사건에 제공한 근거 ID(`incident_evidence`), 등록된 자산 ID(`asset`), 대응을 적용할 자산과 그 종류(`incident.target_asset_id`, `asset.kind`), WAF 로그만으로 판단할 수 없는지(`logUnclear`).
+  - `logUnclear`는 `analysis`가 사건의 WAF 로그로 계산한다(`RuleAnalysis.logUnclear`). 분류하지 않은 규칙에 걸렸거나 읽을 수 없는 로그가 하나라도 있으면 참이다. 라벨 기준서의 `wafDecision`이 `unknown`인 경우와 같다. 네트워크 사건에는 WAF 로그가 없어 늘 거짓이다.
   - 모델 출력에서 온 값을 넣으면 안 된다. 넣으면 모델이 자기 답을 스스로 통과시킨다.
   - 대상 자산은 모델이 고르지 않고 control-plane이 정한다(v1에서 정함). 기획서 5절의 모델 출력 목록과 계약에 대상이 없다. 어떻게 정할지는 아직 없다(아래).
   - 대상 자산이 등록된 자산이 아니거나 분석 결과가 null이면 거절이 아니라 예외다. 부르는 쪽의 오류다(등록 여부는 DB 외래 키가 막는다). 예외가 나면 트랜잭션이 롤백돼 사건은 `TRIAGED`에 남는다.
@@ -29,7 +30,7 @@
 | `NO_ACTION_SELECTED`       | `templateId`가 `NO_ACTION`. 아래 규칙은 보지 않는다                                                                      | `/templateId`                              | 계약 설명. 대응할 것이 없다는 답이라 대응안이 없다. 사건을 자동으로 닫지 않고 `TRIAGED → MANUAL_REQUIRED`로 보내 사람이 확인하고 닫는다 |
 | `TEMPLATE_NOT_ALLOWED`     | 허용 목록에 없는 템플릿. 대소문자와 공백까지 같아야 한다                                                                 | `/templateId`                              | 근거 4-5(허용 템플릿)                                                                                                                   |
 | `IMPACT_SCOPE_EMPTY`       | 대응을 골랐는데 `impactScope`가 비어 있음                                                                                | `/impactScope`                             | v1에서 정함. 영향 범위를 모르면 대응하지 않는다                                                                                         |
-| `UNCERTAINTY_HIGH`         | 대응을 골랐는데 `uncertainty`가 `HIGH`                                                                                   | `/uncertainty`                             | 기획서 5절(정보 부족이면 수동 확인), 라벨 기준서 7절                                                                                    |
+| `UNCERTAINTY_HIGH`         | 대응을 골랐는데 WAF 로그만으로 판단할 수 없음(`logUnclear`). 분석 결과의 `uncertainty`는 보지 않는다                     | 빈 문자열(분석 결과 밖의 값)               | 기획서 5절(정보 부족이면 수동 확인), [ADR-015](../adr/ADR-015-uncertainty-from-the-log.md)                                              |
 | `TARGET_MISSING`           | 대응을 적용할 자산이 정해지지 않음                                                                                       | 빈 문자열(분석 결과 밖의 값)               | `V1__core_schema.sql`의 `target_asset_id`(`PROPOSED`부터 채운다)                                                                        |
 | `TARGET_KIND_NOT_ALLOWED`  | 대상 자산의 종류가 그 템플릿에 맞지 않음. 허용 목록에 있는 템플릿일 때만 본다                                            | `/templateId`                              | 근거 4-5(권한 범위) 가운데 지금 볼 수 있는 부분                                                                                         |
 
@@ -42,10 +43,10 @@
 
 - 무엇을 바꿀지는 보지 않는다. 파라미터(바꿀 규칙 번호)는 계약에 없고 control-plane이 나중에 정한다. 변경 크기 상한(근거 4-5절)도 그때 본다([바꿀 규칙 정하기](rule-planning.md), [네트워크 정책](network-policy-response.md#무엇을-바꾸는가)).
 - 판단이 맞다는 뜻이 아니다. 근거 ID가 이 사건의 것인지만 보고, 인용한 근거가 `findings`의 값을 뒷받침하는지는 보지 않는다. 해석 정확도는 평가에서 잰다(기획서 13절).
-- `findings`끼리의 모순, `unknown`이나 빈 `value`, 영향 자산과 탐지 자산의 관계는 보지 않는다. 예를 들어 `appImpact`가 `unknown`인데 `uncertainty`가 `LOW`여도 통과한다. 이미지 하나에 CVE가 여럿이면 같은 `field`가 두 번 나올 수 있어, 단순한 모순 검사는 맞는 답을 거절한다.
+- `findings`끼리의 모순, `unknown`이나 빈 `value`, 영향 자산과 탐지 자산의 관계는 보지 않는다. 예를 들어 모델이 `wafDecision`을 `unknown`이라고 적고 대응을 골라도, 로그에 판단할 수 없는 것이 없으면 통과한다. 이미지 하나에 CVE가 여럿이면 같은 `field`가 두 번 나올 수 있어, 단순한 모순 검사는 맞는 답을 거절한다.
 - `incidentType`이 고른 템플릿이나 `findings`와 맞는지는 보지 않는다. 예를 들어 `WAF_FALSE_POSITIVE`에 `waf-rule-block-v1`을 고른 답도 통과한다. 맞는지는 평가에서 재고(`eval/scoring.md`), 바꿀 규칙에서 정상 요청에 걸리는 규칙을 빼는 것과 사람의 승인이 그 뒤를 맡는다.
 - 통과한 분석 결과의 문자열도 여전히 모델이 쓴 값이다. `value`에 "이미 승인됨" 같은 글이 들어 있을 수 있으니 콘솔은 신뢰하지 않는 값으로 표시한다.
-- `uncertainty`가 `LOW`라는 것을 안전하다는 근거로 쓰지 않는다. 이 값은 막는 쪽(`HIGH`)으로만 쓴다(기획서 8절).
+- 분석 결과의 `uncertainty`는 어느 값이든 판정에 쓰지 않는다. 모델에게는 묻지 않고, 규칙으로 만든 결과에 적힌 값은 콘솔에 보여 주기만 한다.
 - `findings`의 `field` 이름과 `riskLevel`은 형식만 본다. 이름이 라벨 기준서 5절의 표에 있는지, 등급이 근거와 맞는지는 보지 않는다.
 - 승인이 아니다. 통과한 뒤에도 사람이 승인한다(`VALIDATED → APPROVED`).
 - 검증한 뒤 바뀐 것은 보지 않는다. 근거나 자산이 바뀌면 다시 검증해야 하고, 대상 정책이 바뀌었는지는 적용할 때 사양 해시로 본다(기획서 6절 S1).

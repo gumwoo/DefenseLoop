@@ -67,7 +67,7 @@ with open(out_path, "a", encoding="utf-8", newline="\n") as out:
         with urllib.request.urlopen(request, timeout=180) as response:
             answer = json.load(response)
         said = json.loads(answer["output"])
-        print(attack, event, said["templateId"], said["uncertainty"], round(answer["seconds"], 1), flush=True)
+        print(attack, event, said["templateId"], said.get("uncertainty"), round(answer["seconds"], 1), flush=True)
         out.write(
             json.dumps({"attack": attack, "incidentId": incident, "event": event, "answer": answer}, ensure_ascii=False)
             + "\n"

@@ -53,13 +53,11 @@ def answer(truth: dict[str, Any], logs: list[dict[str, Any]]) -> dict[str, str]:
     impact_unknown = found.get("appImpact") == "unknown"
     if decision == "unknown" or (impact_unknown and decision in ("pass", "policy")):
         template = "MANUAL_REQUIRED"
-    uncertainty = "HIGH" if template == "MANUAL_REQUIRED" else "MEDIUM" if impact_unknown else "LOW"
     return {
         "wafDecision": decision,
         "matchedRule": rules,
         "riskLevel": LEVELS[max(0, level)],
         "templateId": template,
-        "uncertainty": uncertainty,
     }
 
 

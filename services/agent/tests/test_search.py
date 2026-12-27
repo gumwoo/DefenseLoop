@@ -304,6 +304,19 @@ def test_rare_words_outrank_common_ones(conn: Connection) -> None:
     assert by_keyword(conn, "규칙") == []
 
 
+def test_equal_scores_keep_their_order_whatever_is_added_first(conn: Connection) -> None:
+    # 두 조각의 점수는 같은 세 수(ln 12/1, 12/2, 12/3)의 합이다. 이 셋은 더하는 순서에 따라 끝자리가 달라진다.
+    twins = [chunk("하나", "aa bb cc"), chunk("둘", "dd ee ff")]
+    others = [chunk(f"나머지 {n}", words) for n, words in enumerate(["bb ee cc ff", "cc ff", *["gg"] * 8])]
+    index(conn, WordEmbedder(), [*twins, *others])
+
+    forward, backward = by_keyword(conn, "aa bb cc ff ee dd"), by_keyword(conn, "dd ee ff cc bb aa")
+
+    assert forward == backward
+    ranked = [id_ for id_ in forward if id_ in {twin.evidence_id for twin in twins}]
+    assert ranked == sorted(ranked)
+
+
 def test_incident_query_leaves_out_what_the_requester_wrote(conn: Connection, embedder: WordEmbedder) -> None:
     query = incident_query(
         conn,

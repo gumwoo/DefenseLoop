@@ -2,7 +2,7 @@
 
 - 날짜: 2026-12-25
 - 상태: 승인
-- 관련: [학습 레코드 s1-v1](../../training/s1-v1/README.md), [라벨 기준서](../../eval/label-guide.md) 6절, [ADR-008](ADR-008-evaluate-with-waf-logs-only.md), [ADR-010](ADR-010-same-judgment-rules-for-every-model.md)
+- 관련: [학습 레코드](../../training/s1-v2/README.md), [라벨 기준서](../../eval/label-guide.md) 6절, [ADR-008](ADR-008-evaluate-with-waf-logs-only.md), [ADR-010](ADR-010-same-judgment-rules-for-every-model.md)
 
 ## 배경
 
@@ -34,7 +34,7 @@ LoRA 학습(A5)에 쓸 사건은 정답 세트 v1의 학습 분할 295건에서 
 
 - 이유 4번 사건을 뺀다. 이유 4번으로 빠진 통과 공격은 같은 요청이 막힌 사건도 함께 뺀다. 한쪽만 빼면 그 규칙이 막힌 공격에만 남는다.
 - 값이 로그에 보이지 않는 사건, 다른 분할의 값과 비슷한 사건, 932로 시작하는 규칙에 걸린 사건을 뺀다. 932는 hold-out 계열인 명령 주입을 찾는 규칙이고, 학습 분할에서 여기에 걸린 14건이 모두 공격이다.
-- 고정한 정답 세트는 고치지 않는다. 뺀 사건과 까닭은 [`excluded.jsonl`](../../training/s1-v1/excluded.jsonl)에 남긴다.
+- 고정한 정답 세트는 고치지 않는다. 뺀 사건과 까닭은 [`excluded.jsonl`](../../training/s1-v2/excluded.jsonl)에 남긴다.
 - 정답을 정한 근거(`basis`)는 레코드에 적되 모델에게 주지 않는다. 사람이 검토할 때만 쓴다.
 
 이유 4번은 모델이 배울 것이 아니라 코드가 거를 것이다. 모델이 차단이나 관측을 골라도 `RulePlanner`가 정상 요청에 걸린 규칙과 그 규칙만 막던 시험 공격을 보고 사람에게 넘긴다([바꿀 규칙 정하기](../design/rule-planning.md)). `NO_ACTION`을 고르면 `RulePlanner`를 거치지 않으므로 사람이 사건을 닫을 때 알아채야 한다.

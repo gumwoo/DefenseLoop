@@ -192,16 +192,22 @@ def by_vector(conn: Connection, vector: Sequence[float], limit: int = CANDIDATES
 
 
 def by_keyword(conn: Connection, text: str, limit: int = CANDIDATES) -> list[str]:
-    """드문 낱말이 맞을수록 앞에 둔다. ts_rank는 '규칙'처럼 거의 모든 조각에 있는 낱말도 똑같이 센다."""
+    """드문 낱말이 맞을수록 앞에 둔다. ts_rank는 '규칙'처럼 거의 모든 조각에 있는 낱말도 똑같이 센다.
+
+    소수는 더하는 순서에 따라 끝자리가 달라진다.
+    순서를 정하지 않으면 점수가 같은 두 조각의 앞뒤가 실행 계획에 따라 바뀐다.
+    """
     return _ids(
         conn,
         """WITH active AS (SELECT evidence_id, keywords FROM knowledge_chunk WHERE retired_at IS NULL),
                 word AS (SELECT query, (SELECT count(*) FROM active WHERE keywords @@ query) AS chunks
                          FROM (SELECT quote_literal(token)::tsquery AS query FROM unnest(%s::text[]) AS token) AS asked)
-           SELECT evidence_id FROM active JOIN word ON keywords @@ query
-           GROUP BY evidence_id
-           HAVING sum(ln((SELECT count(*) FROM active)::float / chunks)) > 0
-           ORDER BY sum(ln((SELECT count(*) FROM active)::float / chunks)) DESC, evidence_id
+           SELECT evidence_id FROM (
+               SELECT evidence_id, sum(ln((SELECT count(*) FROM active)::float / chunks) ORDER BY chunks) AS score
+               FROM active JOIN word ON keywords @@ query
+               GROUP BY evidence_id) AS scored
+           WHERE score > 0
+           ORDER BY score DESC, evidence_id
            LIMIT %s""",
         [list(dict.fromkeys(tokens(text))), limit],
     )

@@ -1,11 +1,11 @@
 {
-  "version": "s1-v1",
+  "version": "s1-v2",
   "labelGuideVersion": "label-guide-v1",
-  "promptVersion": "prompt-2f6610f09796",
+  "promptVersion": "prompt-0d7a4478a358",
   "knowledge": "chunks-ebe74ab7fd99",
   "embeddingModel": "bge-m3",
   "files": {
-    "records.jsonl": "9bb9354211c48963558dfb8724da789a8d5ef80d5ea6c915b9f1ba39486871a7",
+    "records.jsonl": "bda3f0e22d58c0b7f69e11fc5cdd4e16f3dcbde635bd19f8ca8ec35c8d1ecf68",
     "documents.jsonl": "68c9e7089fbf98abee8d3fc878907053aeedd519a4cbb370f982e1f64e461506"
   },
   "records": 473,

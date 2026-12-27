@@ -18,11 +18,11 @@ import tools.jackson.databind.json.JsonMapper;
 /**
  * 학습 레코드의 답을 모델이 그대로 내면 검증기가 받아들이는지 본다. 거절되는 답으로 학습하면 모델의 대응 제안이 모두 사람에게 간다.
  *
- * <p>레코드는 training/build_records.py가 만든다.
+ * <p>레코드는 training/build_records.py가 만든다. WAF 로그로 거절하는 규칙은 analysis의 RuleAnalysisTest가 본다.
  */
 class TrainingAnswerTest {
 
-    private static final Path RECORDS = Path.of("../../training/s1-v1/records.jsonl");
+    private static final Path RECORDS = Path.of("../../training/s1-v2/records.jsonl");
     private static final JsonMapper JSON = JsonMapper.builder().build();
 
     @Test
@@ -62,6 +62,7 @@ class TrainingAnswerTest {
                 record.get("request").get("incidentId").asString(),
                 evidenceIds,
                 Set.of("asset-juice-shop", "asset-web-acl"),
-                new TargetAsset("asset-web-acl", "WAF_WEB_ACL"));
+                new TargetAsset("asset-web-acl", "WAF_WEB_ACL"),
+                false);
     }
 }

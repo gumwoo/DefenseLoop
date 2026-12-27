@@ -1,4 +1,4 @@
-"""LoRA 학습 레코드를 만든다. 무엇을 넣고 뺐는지는 s1-v1/README.md(데이터 카드)에 있다.
+"""LoRA 학습 레코드를 만든다. 무엇을 넣고 뺐는지는 s1-v2/README.md(데이터 카드)에 있다.
 
 저장소 루트에서 실행:
   uv run --project services/agent python training/build_records.py prepare       # 사건마다 줄 문서를 찾는다
@@ -35,7 +35,7 @@ from defenseloop_agent.knowledge import Chunk, load  # noqa: E402
 from defenseloop_agent.search import SOURCE, connect, index  # noqa: E402
 from postgres import migrated_database  # noqa: E402
 
-OUT = ROOT / "training" / "s1-v1"
+OUT = ROOT / "training" / "s1-v2"
 NEW_RAW = ROOT / "experiments" / "run-train-v1-local" / "results"
 EMBEDDING_URL = os.environ.get("EMBEDDING_URL", "http://127.0.0.1:11434/v1")
 ASSETS = ["asset-juice-shop"]
@@ -153,7 +153,10 @@ def request_of(case: Case) -> AnalysisRequest:
 
 
 def answer_of(incident: Labeled, evidence_ids: list[str]) -> Row:
-    """계약의 AnalysisResult. 판단은 에이전트가 정한 순서로 적고 입력에 있는 로그를 근거로 든다."""
+    """계약의 AnalysisResult. 판단은 에이전트가 정한 순서로 적고 입력에 있는 로그를 근거로 든다.
+
+    정답의 uncertainty는 모델에게 묻지 않는 값이라 넣지 않는다(ADR-015).
+    """
     label = incident.label
     findings = label["findings"]
     if unknown := findings.keys() - set(FIELDS):
@@ -169,7 +172,6 @@ def answer_of(incident: Labeled, evidence_ids: list[str]) -> Row:
         ],
         "templateId": label["templateIds"][0],
         "impactScope": label["impactScope"],
-        "uncertainty": label["uncertainty"],
     }
 
 
@@ -376,8 +378,6 @@ def prepare() -> None:
     documents: dict[str, EvidenceItem] = {}
     with migrated_database() as url, connect(url) as conn:
         indexed = index(conn, embedder, chunks)
-        # 통계가 도중에 생기면 실행 계획이 바뀌어, 점수가 같은 두 문서의 앞뒤가 사건마다 달라진다. 미리 내 둔다.
-        conn.execute("ANALYZE")
         for case in used:
             asked, result = add_knowledge(conn, embedder, request_of(case))
             given = [item for item in asked.evidence if item.source == SOURCE]

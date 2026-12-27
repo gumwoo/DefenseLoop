@@ -1,0 +1,64 @@
+{
+  "real-ids": {
+    "answers": 32,
+    "shakenCases": 5,
+    "shakenFields": {
+      "templateId": 1,
+      "wafDecision": 2,
+      "blockScope": 1,
+      "matchedRule": 1,
+      "uncertainty": 1
+    },
+    "byCase": {
+      "0": ["templateId"],
+      "1": [],
+      "2": ["wafDecision"],
+      "3": ["blockScope", "matchedRule"],
+      "4": [],
+      "5": [],
+      "6": ["uncertainty"],
+      "7": ["wafDecision"]
+    },
+    "templates": {
+      "NO_ACTION": 7,
+      "waf-rule-block-v1": 25
+    },
+    "uncertainty": {
+      "MEDIUM": 30,
+      "LOW": 2
+    },
+    "responses": 25,
+    "responsesHigh": 0
+  },
+  "alias": {
+    "answers": 32,
+    "shakenCases": 3,
+    "shakenFields": {
+      "blockScope": 1,
+      "uncertainty": 1,
+      "matchedRule": 1,
+      "templateId": 1
+    },
+    "byCase": {
+      "0": [],
+      "1": [],
+      "2": [],
+      "3": ["blockScope"],
+      "4": ["uncertainty"],
+      "5": [],
+      "6": [],
+      "7": ["matchedRule", "templateId"]
+    },
+    "templates": {
+      "waf-rule-block-v1": 30,
+      "NO_ACTION": 2
+    },
+    "uncertainty": {
+      "MEDIUM": 21,
+      "HIGH": 11
+    },
+    "responses": 30,
+    "responsesHigh": 11
+  },
+  "repeatDiffers": []
+}

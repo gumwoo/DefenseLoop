@@ -60,6 +60,7 @@ final class RuleAnalysis {
     private static final String BLOCK_RULES = "waf-rule-block-v1";
     static final String MANUAL_REQUIRED = "MANUAL_REQUIRED";
     static final String UNKNOWN = "unknown";
+    private static final String WAF_LOG = "WAF_LOG";
     private static final JsonMapper JSON = JsonMapper.builder().build();
 
     private RuleAnalysis() {}
@@ -93,6 +94,17 @@ final class RuleAnalysis {
         return new Answer(result, decisive.handedOver);
     }
 
+    /**
+     * WAF 로그만으로 판단할 수 없는 요청이 섞여 있는지. 분류하지 않은 규칙에 걸렸거나 로그를 읽을 수 없으면 그렇다.
+     *
+     * <p>막힌 요청에 분류하지 않은 규칙이 걸리면 {@link Reading}은 BLOCKED이므로 wafDecision으로 본다. WAF 로그가 아닌 근거는 보지 않는다.
+     */
+    static boolean logUnclear(List<IncidentEvidence.Item> evidence) {
+        return evidence.stream()
+                .filter(item -> item.source().equals(WAF_LOG))
+                .anyMatch(item -> read(item).wafDecision().equals(UNKNOWN));
+    }
+
     private static ReadRequest read(IncidentEvidence.Item item) {
         RequestLog log = parse(item);
         if (log == null) {
@@ -116,7 +128,7 @@ final class RuleAnalysis {
 
     /** @return WAF 로그가 아니거나 형식이 다르면 null */
     private static RequestLog parse(IncidentEvidence.Item item) {
-        if (!item.source().equals("WAF_LOG")) {
+        if (!item.source().equals(WAF_LOG)) {
             return null;
         }
         try {

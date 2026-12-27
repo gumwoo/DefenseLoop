@@ -5,7 +5,7 @@
   "description": "분석 에이전트가 사건 하나에 대해 반환하는 결과(v0 초안). 모델 구조화 출력, Python 파싱, Java 검증이 모두 이 파일을 쓴다.",
   "type": "object",
   "additionalProperties": false,
-  "required": ["incidentId", "incidentType", "riskLevel", "findings", "templateId", "impactScope", "uncertainty"],
+  "required": ["incidentId", "incidentType", "riskLevel", "findings", "templateId", "impactScope"],
   "properties": {
     "incidentId": {
       "type": "string"
@@ -40,6 +40,7 @@
       }
     },
     "uncertainty": {
+      "description": "정해 둔 규칙으로 만든 분석 결과에만 있다. 모델에게는 묻지 않고, 모델이 적어도 검증에 쓰지 않는다. 대응을 막을지는 control-plane이 WAF 로그로 정한다.",
       "type": "string",
       "enum": ["LOW", "MEDIUM", "HIGH"]
     }

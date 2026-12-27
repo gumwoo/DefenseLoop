@@ -1,6 +1,12 @@
-# 학습 레코드 s1-v1 (데이터 카드)
+# 학습 레코드 s1-v2 (데이터 카드)
 
 웹 공격 사건(S1)을 읽고 유형, 판단, 위험도, 대응을 답하게 하는 LoRA 학습(A5)용 데이터다. 사건 473건이고, 입력은 WAF 로그 한 건과 검색한 문서, 답은 사람이 확정한 정답이다. 아직 이 데이터로 학습하지 않았다.
+
+## s1-v1에서 바뀐 것
+
+- 답에서 `uncertainty`를 뺐다. 모델에게 묻지 않는 값이 됐다([ADR-015](../../docs/adr/ADR-015-uncertainty-from-the-log.md)). 지시문에서도 그 한 줄이 빠졌다.
+- 문서의 순서를 검색이 정한다. 전에는 문서를 찾기 전에 DB의 통계를 내서 맞췄다([TS-009](../../docs/troubleshooting/TS-009-same-attack-different-answer.md)). 473건의 문서와 그 순서는 `s1-v1`과 모두 같다.
+- 사건 473건과 나머지 정답, 뺀 사건은 그대로다. `s1-v1`은 로컬 QLoRA 확인에만 썼고 [그때 커밋](https://github.com/gumwoo/DefenseLoop/tree/0425e48/training/s1-v1)에 있다.
 
 ## 수
 
@@ -41,7 +47,7 @@ just training-export <새 파일>
 
 [TRL의 대화형 prompt-completion](https://huggingface.co/docs/trl/dataset_formats) 모양으로 쓴다. 메시지는 에이전트가 모델에게 물을 때 쓰는 함수로 만든다. 지시문이나 문서가 레코드를 만든 때와 다르면 멈춘다.
 
-- `SFTConfig`의 `max_length` 기본값은 1024이고 [넘으면 자른다](https://huggingface.co/docs/trl/sft_trainer). 473건은 입력과 답을 합쳐 4,381~5,577토큰이고([센 방법](../../experiments/run-qlora-local/README.md#길이)) 답이 맨 뒤에 있어, 기본값이면 답이 모두 잘린다. TRL 1.20은 답이 모두 잘린 레코드를 [빼므로](https://github.com/huggingface/trl/blob/v1.20.0/trl/trainer/sft_trainer.py) 한 건도 남지 않는다. `max_length=None`으로 두고 학습에 들어간 건수를 확인한다.
+- `SFTConfig`의 `max_length` 기본값은 1024이고 [넘으면 자른다](https://huggingface.co/docs/trl/sft_trainer). 473건은 입력과 답을 합쳐 4,306~5,501토큰([원자료](../../experiments/run-qlora-local/results/token-lengths-s1-v2.json))이고 답이 맨 뒤에 있어, 기본값이면 답이 모두 잘린다. TRL 1.20은 답이 모두 잘린 레코드를 [빼므로](https://github.com/huggingface/trl/blob/v1.20.0/trl/trainer/sft_trainer.py) 한 건도 남지 않는다. `max_length=None`으로 두고 학습에 들어간 건수를 확인한다.
 - 이 모양이면 손실은 답에만 계산하는 것이 기본이다.
 
 ## 만든 방법
@@ -49,7 +55,7 @@ just training-export <새 파일>
 1. 요청을 직접 썼다. 값은 Claude가 쓰고 사람이 확인했다. 공격인지 정상인지는 요청을 쓸 때 정했다.
 2. 로컬 Coraza(CRS 4.31.0)에 관측과 차단으로 한 번씩 보냈다. 기록은 [`run-eval-v1-local`](../../experiments/run-eval-v1-local/)과 [`run-train-v1-local`](../../experiments/run-train-v1-local/README.md)에 있다.
 3. 정답은 [라벨 기준서](../../eval/label-guide.md) `label-guide-v1`대로 로그에서 계산했다. 앞의 195건은 정답 세트의 정답 그대로다. 뒤의 278건은 계산한 제안을 사람이 표로 보고 확정했다(2026-12-25). 모델의 답은 정답으로 쓰지 않았다.
-4. 문서는 에이전트와 같은 검색으로 찾았다. 점수가 같은 두 문서의 앞뒤가 DB의 통계에 따라 바뀌어, 통계를 먼저 내고 찾았다. 그래서 질의가 같은 사건끼리는 문서의 순서도 같다.
+4. 문서는 에이전트와 같은 검색으로 찾았다. 질의가 같은 사건끼리는 문서의 순서도 같다.
 
 원래 로그와 다른 것은 둘이다.
 
@@ -135,9 +141,8 @@ just training-export <새 파일>
 ## 다시 만들기
 
 ```sh
-just training-documents   # 문서를 다시 찾는다. Docker와 Ollama(bge-m3)가 필요하다
-just training-records     # 레코드, 뺀 사건, manifest를 다시 만든다
+just training-rebuild   # 문서를 다시 찾고 레코드, 뺀 사건, manifest를 만든다. Docker와 Ollama(bge-m3)가 필요하다
 just training-check
 ```
 
-지시문이나 문서를 고치면 둘 다 다시 돌리고 폴더의 판을 올린다.
+지시문이나 문서를 고치면 다시 만들고 폴더의 판을 올린다. 정답만 고쳤으면 문서를 찾지 않는 `just training-records`로 된다.

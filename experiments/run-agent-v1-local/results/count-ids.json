@@ -1,0 +1,139 @@
+{
+  "right": {
+    "asked original": 51,
+    "asked ids-1": 48,
+    "asked ids-2": 49,
+    "dropped original": 50,
+    "dropped ids-1": 49,
+    "dropped ids-2": 44
+  },
+  "versionChanged": {
+    "original": {
+      "changed": 5,
+      "onlyFirstRight": 2,
+      "onlySecondRight": 1
+    },
+    "ids-1": {
+      "changed": 22,
+      "onlyFirstRight": 8,
+      "onlySecondRight": 9
+    },
+    "ids-2": {
+      "changed": 20,
+      "onlyFirstRight": 8,
+      "onlySecondRight": 3
+    }
+  },
+  "idsChanged": {
+    "asked": {
+      "original -> ids-1": {
+        "changed": 15,
+        "onlyFirstRight": 5,
+        "onlySecondRight": 2
+      },
+      "original -> ids-2": {
+        "changed": 16,
+        "onlyFirstRight": 5,
+        "onlySecondRight": 3
+      },
+      "ids-1 -> ids-2": {
+        "changed": 15,
+        "onlyFirstRight": 4,
+        "onlySecondRight": 5
+      }
+    },
+    "dropped": {
+      "original -> ids-1": {
+        "changed": 19,
+        "onlyFirstRight": 8,
+        "onlySecondRight": 7
+      },
+      "original -> ids-2": {
+        "changed": 20,
+        "onlyFirstRight": 10,
+        "onlySecondRight": 4
+      },
+      "ids-1 -> ids-2": {
+        "changed": 21,
+        "onlyFirstRight": 10,
+        "onlySecondRight": 5
+      }
+    }
+  },
+  "validator": {
+    "original": {
+      "askedModelDecides": {
+        "right": 23,
+        "wrong": 23,
+        "rightRefused": 2
+      },
+      "askedLogDecides": {
+        "right": 25,
+        "wrong": 22,
+        "rightRefused": 0
+      },
+      "droppedLogDecides": {
+        "right": 26,
+        "wrong": 25,
+        "rightRefused": 0
+      }
+    },
+    "ids-1": {
+      "askedModelDecides": {
+        "right": 17,
+        "wrong": 32,
+        "rightRefused": 7
+      },
+      "askedLogDecides": {
+        "right": 24,
+        "wrong": 30,
+        "rightRefused": 0
+      },
+      "droppedLogDecides": {
+        "right": 29,
+        "wrong": 31,
+        "rightRefused": 0
+      }
+    },
+    "ids-2": {
+      "askedModelDecides": {
+        "right": 20,
+        "wrong": 32,
+        "rightRefused": 5
+      },
+      "askedLogDecides": {
+        "right": 25,
+        "wrong": 31,
+        "rightRefused": 0
+      },
+      "droppedLogDecides": {
+        "right": 25,
+        "wrong": 35,
+        "rightRefused": 0
+      }
+    }
+  },
+  "modelSaysHigh": {
+    "original": {
+      "right": 2,
+      "wrong": 0
+    },
+    "ids-1": {
+      "right": 7,
+      "wrong": 0
+    },
+    "ids-2": {
+      "right": 5,
+      "wrong": 0
+    },
+    "notTheSameInAllSets": 6
+  },
+  "ruleChosenWhereNoActionIsRight": {
+    "asked original": 18,
+    "asked ids-1": 20,
+    "asked ids-2": 20,
+    "dropped original": 20,
+    "dropped ids-1": 24,
+    "dropped ids-2": 25
+  }
+}

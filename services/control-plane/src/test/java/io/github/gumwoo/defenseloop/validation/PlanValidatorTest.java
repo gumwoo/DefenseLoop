@@ -40,7 +40,8 @@ class PlanValidatorTest {
             "inc-0001",
             Set.of("ev-kev-0001", "ev-waf-0001"),
             Set.of("asset-juice-shop", "asset-juice-shop-db", "asset-web-acl"),
-            new TargetAsset("asset-web-acl", "WAF_WEB_ACL"));
+            new TargetAsset("asset-web-acl", "WAF_WEB_ACL"),
+            false);
 
     private final PlanValidator validator = new PlanValidator(List.of(BLOCK_RULE, ISOLATE_NAMESPACE));
 
@@ -64,11 +65,16 @@ class PlanValidatorTest {
                         List.of(new Violation(Code.TEMPLATE_NOT_ALLOWED, "/templateId"))));
     }
 
+    /** 모델에게 묻지 않는 값이다. 없어도 되고, 적혀 있어도 보지 않는다. */
     @Test
-    void mediumUncertaintyDoesNotBlockAResponse() {
-        String medium = edit(a -> a.put("uncertainty", "MEDIUM"));
-
-        assertThat(validator.validate(medium, CONTEXT)).isInstanceOf(ValidationResult.Valid.class);
+    void uncertaintyOfTheAnswerIsNotLookedAt() {
+        assertThat(validator.validate(edit(a -> a.remove("uncertainty")), CONTEXT))
+                .isInstanceOf(ValidationResult.Valid.class);
+        for (String value : List.of("LOW", "MEDIUM", "HIGH")) {
+            assertThat(validator.validate(edit(a -> a.put("uncertainty", value)), CONTEXT))
+                    .as(value)
+                    .isInstanceOf(ValidationResult.Valid.class);
+        }
     }
 
     @ParameterizedTest(name = "{0}")
@@ -140,16 +146,17 @@ class PlanValidatorTest {
                         Code.IMPACT_SCOPE_EMPTY,
                         "/impactScope"),
                 semantic(
-                        "high uncertainty",
-                        a -> a.put("uncertainty", "HIGH"),
-                        same,
+                        "a log that cannot settle the answer, whatever the answer says",
+                        a -> a.put("uncertainty", "LOW"),
+                        c -> new ValidationContext(
+                                c.incidentId(), c.providedEvidenceIds(), c.registeredAssetIds(), c.target(), true),
                         Code.UNCERTAINTY_HIGH,
-                        "/uncertainty"),
+                        ""),
                 semantic(
                         "no target asset",
                         a -> {},
                         c -> new ValidationContext(
-                                c.incidentId(), c.providedEvidenceIds(), c.registeredAssetIds(), null),
+                                c.incidentId(), c.providedEvidenceIds(), c.registeredAssetIds(), null, false),
                         Code.TARGET_MISSING,
                         ""),
                 semantic(
@@ -159,7 +166,8 @@ class PlanValidatorTest {
                                 c.incidentId(),
                                 c.providedEvidenceIds(),
                                 c.registeredAssetIds(),
-                                new TargetAsset("asset-juice-shop-db", "DATABASE")),
+                                new TargetAsset("asset-juice-shop-db", "DATABASE"),
+                                false),
                         Code.TARGET_KIND_NOT_ALLOWED,
                         "/templateId"),
                 semantic(
@@ -185,11 +193,11 @@ class PlanValidatorTest {
                 arguments(
                         "manual selection skips the response rules",
                         (Consumer<ObjectNode>) a -> {
-                            a.put("templateId", "MANUAL_REQUIRED").put("uncertainty", "HIGH");
+                            a.put("templateId", "MANUAL_REQUIRED");
                             a.putArray("impactScope");
                         },
                         (UnaryOperator<ValidationContext>) c -> new ValidationContext(
-                                c.incidentId(), c.providedEvidenceIds(), c.registeredAssetIds(), null),
+                                c.incidentId(), c.providedEvidenceIds(), c.registeredAssetIds(), null, true),
                         List.of(new Violation(Code.MANUAL_REQUIRED_SELECTED, "/templateId"))),
                 arguments(
                         "manual selection still reports the rules before it",
@@ -205,20 +213,18 @@ class PlanValidatorTest {
                 arguments(
                         "no action skips the response rules but not the rules before it",
                         (Consumer<ObjectNode>) a -> {
-                            a.put("templateId", "NO_ACTION").put("uncertainty", "HIGH");
+                            a.put("templateId", "NO_ACTION");
                             a.putArray("impactScope").add("asset-x");
                         },
                         (UnaryOperator<ValidationContext>) c -> new ValidationContext(
-                                c.incidentId(), c.providedEvidenceIds(), c.registeredAssetIds(), null),
+                                c.incidentId(), c.providedEvidenceIds(), c.registeredAssetIds(), null, true),
                         List.of(
                                 new Violation(Code.ASSET_NOT_REGISTERED, "/impactScope/0"),
                                 new Violation(Code.NO_ACTION_SELECTED, "/templateId"))),
                 arguments(
                         "every broken rule in order, target kind skipped without a known template",
                         (Consumer<ObjectNode>) a -> {
-                            a.put("incidentId", "inc-0002")
-                                    .put("templateId", "delete-all-v1")
-                                    .put("uncertainty", "HIGH");
+                            a.put("incidentId", "inc-0002").put("templateId", "delete-all-v1");
                             a.withArray("findings")
                                     .get(0)
                                     .asObject()
@@ -232,14 +238,15 @@ class PlanValidatorTest {
                                 c.incidentId(),
                                 c.providedEvidenceIds(),
                                 c.registeredAssetIds(),
-                                new TargetAsset("asset-juice-shop-db", "DATABASE")),
+                                new TargetAsset("asset-juice-shop-db", "DATABASE"),
+                                true),
                         List.of(
                                 new Violation(Code.INCIDENT_MISMATCH, "/incidentId"),
                                 new Violation(Code.EVIDENCE_NOT_PROVIDED, "/findings/0/evidenceIds/0"),
                                 new Violation(Code.EVIDENCE_NOT_PROVIDED, "/findings/0/evidenceIds/2"),
                                 new Violation(Code.ASSET_NOT_REGISTERED, "/impactScope/0"),
                                 new Violation(Code.TEMPLATE_NOT_ALLOWED, "/templateId"),
-                                new Violation(Code.UNCERTAINTY_HIGH, "/uncertainty"))));
+                                new Violation(Code.UNCERTAINTY_HIGH, ""))));
     }
 
     @ParameterizedTest(name = "{0}")
@@ -247,7 +254,7 @@ class PlanValidatorTest {
     void formatErrorsAreReportedWithoutLaterRules(String name, String analysisJson, List<String> paths) {
         // 사건 ID가 달라도 형식 오류만 보고한다.
         ValidationContext otherIncident = new ValidationContext(
-                "inc-9999", CONTEXT.providedEvidenceIds(), CONTEXT.registeredAssetIds(), CONTEXT.target());
+                "inc-9999", CONTEXT.providedEvidenceIds(), CONTEXT.registeredAssetIds(), CONTEXT.target(), true);
 
         assertThat(validator.validate(analysisJson, otherIncident))
                 .isEqualTo(new ValidationResult.Rejected(paths.stream()
@@ -338,7 +345,8 @@ class PlanValidatorTest {
     void anUnregisteredTargetIsACallerError() {
         TargetAsset unregistered = new TargetAsset("asset-x", "WAF_WEB_ACL");
 
-        assertThatThrownBy(() -> new ValidationContext("inc-0001", Set.of(), Set.of("asset-web-acl"), unregistered))
+        assertThatThrownBy(
+                        () -> new ValidationContext("inc-0001", Set.of(), Set.of("asset-web-acl"), unregistered, false))
                 .isInstanceOf(IllegalArgumentException.class);
     }
 
@@ -363,7 +371,8 @@ class PlanValidatorTest {
                 CONTEXT.incidentId(),
                 CONTEXT.providedEvidenceIds(),
                 CONTEXT.registeredAssetIds(),
-                new TargetAsset("asset-juice-shop", "K8S_NAMESPACE"));
+                new TargetAsset("asset-juice-shop", "K8S_NAMESPACE"),
+                false);
 
         assertThat(validator.validate(analysis, namespace)).isInstanceOf(ValidationResult.Valid.class);
     }
