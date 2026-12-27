@@ -35,7 +35,7 @@
 ## 켜기 전 확인
 
 - [ ] 학습 레코드가 확정됐다. 모델에게 묻는 형식을 바꾸면 레코드를 다시 만들어야 하므로 그 뒤에 켠다.
-- [ ] [노트북의 4B 확인](../../../experiments/run-qlora-local/README.md)을 통과했다. 서버에서 쓸 학습 코드로 돌린다. 아직 돌리지 않았다.
+- [x] [노트북의 4B 확인](../../../experiments/run-qlora-local/README.md)을 통과했다. 서버에서 쓸 학습 코드로 돌린다. 2026-12-28에 커밋 `4e19564`로 돌렸다.
 - [ ] 이 폴더, `training/`, 레코드가 모두 든 커밋이 GitHub에 있다. 서버는 그 커밋을 받아 쓴다.
 - [ ] `just training-check`가 통과한다.
 - [ ] `python scripts/aws-leftover-check.py`에 남은 것이 없다.
