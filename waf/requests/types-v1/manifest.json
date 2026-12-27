@@ -1,0 +1,38 @@
+{
+  "version": "types-v1",
+  "generator_sha256": {
+    "types_v1.py": "9600304542f6a0144a40550716fdfce476db12e5bfd40e2453459fa68eb00771",
+    "types_v1_values.py": "e5bc5e95efcf52a64531cd8f7715a368c218ce3c2e96505a5660fcf727e1fc7d",
+    "train_v1.py": "26e57b60e8e1f04b47306f326a89f12b4eb15dee938d8c41446eaf76d2bf7b00",
+    "train_v1_values.py": "5ad1198a07c75bc4f33bbb108d8e5fca7bad770c6745f4a1f9f8a20915688f26",
+    "eval_v1.py": "477b7a91e76c5459229d511c68a5f2837a804bcbc4b35a2109c5bdf0e1534d2a",
+    "eval_v1_values.py": "a1494a059625c150f1254b8ac3e3a634dccb7c0f1b39c88380c5cf8a41c03ec9",
+    "generate.py": "f46733b63cbdf867d6144941ca49ab720f2f72adf99ca48a822283a555599b7a"
+  },
+  "target_app": "bkimminich/juice-shop:v20.5.0@sha256:c9fee339f833aafdcd7da115c9b99409f2766de5e2882f0267838efafbfedd09",
+  "label_rule": "값을 쓸 때 정한다. 기준은 eval/label-guide.md 2-1절(v2)",
+  "total": 126,
+  "requests": {
+    "train attack": 40,
+    "train benign": 56,
+    "validation attack": 12,
+    "validation benign": 18
+  },
+  "categories": {
+    "attack rfi": 11,
+    "attack sensitive-path": 26,
+    "attack ssrf": 15,
+    "benign bare-localhost": 5,
+    "benign plain": 22,
+    "benign static-file": 22,
+    "benign url-ip": 5,
+    "benign url-ip+url-localhost": 5,
+    "benign url-ip+url-tail": 5,
+    "benign url-localhost": 5,
+    "benign url-tail": 5
+  },
+  "index": {
+    "file": "requests.jsonl",
+    "sha256": "7fcd9b86d6f530be5594a93f4ca22bed2eeebcdf7ade28138c460981f77bcb0b"
+  }
+}

@@ -33,10 +33,11 @@ decide control-plane "^(services/control-plane/|docs/design/|scripts/console-log
 # 요청 세트 생성기와 정상 요청에 걸린 규칙 목록은 agent의 uv 환경으로 검사한다(just reqset-check). 목록은 측정 기록, WAF 이미지,
 # 미니 스택의 관리형 규칙 그룹 버전과 대조한다. 평가 채점기(eval/)도 같은 환경으로 검사한다(just eval-check). 채점기 테스트는 A2의 점수표가 그대로인지 본다.
 # 학습 레코드는 요청 세트, 정답 세트, 보낸 기록에서 다시 만들어 견준다(just training-check).
+# 새 유형 세트를 보내는 스크립트는 앞의 두 run.py를 가져다 쓴다(just reqset-check).
 # 로그 폭주 시험 도구와 통신 시험용 프로브도 같은 환경으로 검사한다(just flood-check, just probe-check).
 # agent 테스트는 control-plane의 마이그레이션으로 DB를 만들고(postgres.py), 규칙 설명이 AWS 규칙 목록을 모두 다루는지 본다(test_knowledge.py).
 migrations='services/control-plane/src/main/resources/db/migration/'
-decide agent "^(services/agent/|$migrations|$aws_rules|waf/requests/|eval/|training/|policies/|deploy/base/shop/|deploy/overlays/local/coraza\.yaml$|infra/terraform/mini-stack/variables\.tf$|$eval_records|$train_records|experiments/run-agent-v1-local/inputs/|experiments/run-eval-v1-local/a2-validation/|experiments/run-log-flood-local/|$rule_measurements|$aws_measurements)"
+decide agent "^(services/agent/|$migrations|$aws_rules|waf/requests/|eval/|training/|policies/|deploy/base/shop/|deploy/overlays/local/coraza\.yaml$|infra/terraform/mini-stack/variables\.tf$|$eval_records|$train_records|experiments/run-agent-v1-local/inputs/|experiments/run-eval-v1-local/a2-validation/|experiments/run-log-flood-local/|experiments/run-types-v1-local/|experiments/run-(eval|train)-v1-local/run\.py$|$rule_measurements|$aws_measurements)"
 # prettier는 저장소 전체를 보므로 console 작업에서 항상 돈다. 여기서는 eslint·tsc·next build만 정한다.
 decide console '^(apps/console/|package\.json$|package-lock\.json$)'
 # mini-stack은 Juice Shop 이미지를 deploy/base에서 읽는다.

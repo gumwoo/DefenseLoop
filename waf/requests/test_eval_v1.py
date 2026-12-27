@@ -13,12 +13,13 @@ from urllib.parse import parse_qsl, unquote
 import eval_v1
 import pytest
 import train_v1
+import types_v1
 from eval_v1 import SLOTS, Item, build_items, problems
 
 
 def written() -> list[Item]:
-    """직접 쓴 값이 든 요청 전부. 평가용 세트와 학습용 세트다."""
-    return [*build_items(), *train_v1.build_items()]
+    """직접 쓴 값이 든 요청 전부. 평가용 세트, 학습용 세트, 새 유형 세트다."""
+    return [*build_items(), *train_v1.build_items(), *types_v1.build_items()]
 
 
 def attack(split: str, category: str, slot: str, value: object) -> Item:
@@ -244,6 +245,7 @@ def test_normal_values_keep_the_label_rules() -> None:
         "sql-function",
         *("php-word", "js-object", "java-name", "url-ip", "url-tail"),
         *("http-word", "header-line", "unicode-escape"),
+        *("static-file", "url-localhost", "bare-localhost"),
     }
     for item in written():
         if item.label == "benign":
@@ -294,7 +296,11 @@ def test_attack_values_do_not_change_data_wait_or_reach_a_real_host() -> None:
             hosts = re.findall(
                 r"(?://|jndi:\w+:/)([a-z0-9.-]+)", re.sub(r"\$\{(?!jndi)[^}]*\}", "x", text), re.IGNORECASE
             )
-            assert all(host.lower().endswith(".invalid") for host in hosts), text
+            if item.category in types_v1.URLS:
+                # 새 유형은 예약된 IP 주소와 자기 자신도 쓴다. 정한 모양인지는 그 생성기가 본다.
+                assert types_v1.value_problems(item) == []
+            else:
+                assert all(host.lower().endswith(".invalid") for host in hosts), text
 
 
 @pytest.mark.parametrize("value", ["주스 <b>", "a\nb"], ids=["hangul", "newline"])
@@ -328,6 +334,8 @@ def sent_value(item: Item) -> object:
         before, after = str(template).split(eval_v1.VALUE)
         return text.removeprefix(before).removesuffix(after)
 
+    if types_v1.is_path(item):
+        return spec["uri"]
     if slot.header:
         return inner(slot.header_value, dict(spec["headers"])[slot.header])  # type: ignore[call-overload]
     for name, template in (slot.body or {}).items():
