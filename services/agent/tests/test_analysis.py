@@ -58,7 +58,7 @@ def test_requester_text_stays_out_of_the_instructions() -> None:
 def test_instructions_name_every_field_and_template() -> None:
     for name in (
         *FIELDS,
-        *AnalysisResult.model_fields,
+        *response_schema(ASKED)["properties"],
         "waf-rule-block-v1",
         "waf-rule-count-v1",
         "NO_ACTION",
@@ -76,6 +76,14 @@ def test_schema_only_offers_what_this_incident_was_given() -> None:
     assert schema["properties"]["impactScope"]["items"]["enum"] == ["asset-juice-shop"]
     assert finding["evidenceIds"]["items"]["enum"] == ["ev-waf-1"]
     assert finding["field"]["enum"] == list(FIELDS)
+
+
+def test_uncertainty_is_not_asked() -> None:
+    schema = response_schema(ASKED)
+
+    assert "uncertainty" not in json.dumps([messages(ASKED), schema]).lower()
+    assert schema["additionalProperties"] is False
+    assert "uncertainty" in AnalysisResult.model_fields
 
 
 def test_types_of_other_scenarios_are_not_offered() -> None:
@@ -146,7 +154,7 @@ def test_prompt_version_does_not_depend_on_the_incident() -> None:
 def test_prompt_version_changes_only_on_purpose() -> None:
     # 문서를 로그 앞에 둔 점수(experiments/run-agent-v1-local)를 낸 프롬프트다.
     # 지시문이나 답의 모양을 일부러 바꿀 때만 고친다.
-    assert prompt_version() == "prompt-2f6610f09796"
+    assert prompt_version() == "prompt-0d7a4478a358"
 
 
 def test_prompt_version_changes_when_documents_move_behind_the_logs(monkeypatch: pytest.MonkeyPatch) -> None:

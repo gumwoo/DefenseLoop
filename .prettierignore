@@ -25,6 +25,6 @@ experiments/run-types-v1-local/results/
 experiments/run-agent-v1-local/results/
 experiments/run-train-v1-local/results/
 # 학습 레코드 생성기가 만든 파일. 출력 그대로 둔다.
-training/s1-v1/*.jsonl
-training/s1-v1/manifest.json
-training/s1-v1/retrieval.json
+training/s1-v2/*.jsonl
+training/s1-v2/manifest.json
+training/s1-v2/retrieval.json

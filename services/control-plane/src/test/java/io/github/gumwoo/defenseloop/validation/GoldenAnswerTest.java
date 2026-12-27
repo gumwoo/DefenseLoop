@@ -23,7 +23,7 @@ import tools.jackson.databind.json.JsonMapper;
 /**
  * 대응을 고르는 것이 정답인 사건에서, 정답 그대로 답하면 검증기를 통과하는지 본다. 거절되는 정답으로 학습하면 모델의 대응 제안이 모두 사람에게 간다.
  *
- * <p>고정 테스트와 hold-out은 거절된 것이 있는지만 알린다. 사건과 건수는 보이지 않는다.
+ * <p>고정 테스트와 hold-out은 거절된 것이 있는지만 알린다. 사건과 건수는 보이지 않는다. WAF 로그로 거절하는 규칙은 analysis의 RuleAnalysisTest가 본다.
  */
 class GoldenAnswerTest {
 
@@ -87,8 +87,7 @@ class GoldenAnswerTest {
                 "riskLevel", incident.get("riskLevel"),
                 "findings", findings,
                 "templateId", template,
-                "impactScope", incident.get("impactScope"),
-                "uncertainty", incident.get("uncertainty")));
+                "impactScope", incident.get("impactScope")));
     }
 
     private static ValidationContext context(JsonNode incident) {
@@ -98,6 +97,7 @@ class GoldenAnswerTest {
                 incident.get("incidentId").asString(),
                 evidenceIds,
                 Set.of("asset-juice-shop", "asset-web-acl"),
-                new TargetAsset("asset-web-acl", "WAF_WEB_ACL"));
+                new TargetAsset("asset-web-acl", "WAF_WEB_ACL"),
+                false);
     }
 }

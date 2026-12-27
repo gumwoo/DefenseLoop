@@ -833,8 +833,9 @@ class ApprovalFlowTest {
         String target = newAsset("WAF_WEB_ACL");
         String evidence = "ev-" + UUID.randomUUID();
         jdbc.sql("INSERT INTO evidence (id, source, source_ref, content, content_sha256, collected_at)"
-                        + " VALUES (?, 'WAF_LOG', 'test', 'test', repeat('0', 64), now())")
-                .param(evidence)
+                        + " VALUES (?, 'WAF_LOG', 'test', ?, repeat('0', 64), now())")
+                .params(evidence, """
+                        {"action": "ALLOW", "stoppedBy": null, "matchedRules": ["942100"]}""")
                 .update();
         UUID id = jdbc.sql("INSERT INTO incident (dedup_key, title, state, target_asset_id)"
                         + " VALUES (?, 'test', 'TRIAGED', ?) RETURNING id")

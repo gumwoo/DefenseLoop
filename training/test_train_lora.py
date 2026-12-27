@@ -2,6 +2,10 @@ import copy
 import json
 import math
 import re
+import sys
+import tomllib
+from collections import Counter
+from pathlib import Path
 from typing import Any
 
 import build_records
@@ -64,10 +68,45 @@ def test_adapter_problems(change: dict[str, Any]) -> None:
     assert len(lora.adapter_problems({**PEFT_CONFIG, **change})) == 1
 
 
+@pytest.fixture(scope="module")
+def source() -> list[dict[str, Any]]:
+    return read_jsonl(build_records.OUT / "records.jsonl")
+
+
+def test_groups_come_from_the_records_that_were_exported(
+    exported: list[dict[str, Any]], source: list[dict[str, Any]]
+) -> None:
+    assert lora.groups_of(exported, source) == [record["group"] for record in source]
+    changed = copy.deepcopy(source)
+    changed[-1]["answer"]["riskLevel"] = "?"
+    for other in (source[1:], changed):
+        with pytest.raises(SystemExit):
+            lora.groups_of(exported, other)
+
+
+def test_hold_out_keeps_groups_together_and_covers_every_response(source: list[dict[str, Any]]) -> None:
+    groups = [record["group"] for record in source]
+    held = lora.hold_out(groups)
+    assert {groups[i] for i in held}.isdisjoint(groups[i] for i in range(len(groups)) if i not in held)
+    assert len(groups) * lora.VALIDATION_SHARE * 0.8 <= len(held) <= round(len(groups) * lora.VALIDATION_SHARE)
+    # 검증용에 없는 대응이 있으면 그 대응을 못 배워도 검증 손실로는 모른다.
+    assert {source[i]["answer"]["templateId"] for i in held} == {record["answer"]["templateId"] for record in source}
+
+
+def test_hold_out_does_not_depend_on_the_order() -> None:
+    groups = [name for name, size in (("a", 3), ("b", 5), ("c", 2), ("d", 40)) for _ in range(size)]
+    held = Counter(groups[i] for i in lora.hold_out(groups))
+    groups.reverse()
+    assert held and Counter(groups[i] for i in lora.hold_out(groups)) == held
+
+
 def passing() -> tuple[dict[str, Any], dict[str, Any]]:
-    steps = lora.RECORDS * lora.EPOCHS
+    steps = lora.RECORDS * lora.CHECK.epochs
     learned = {"logprobs": [-0.1, -0.2], "text": "{}"}
     trained = {
+        "settings": {"epochs": lora.CHECK.epochs, "accumulation": lora.CHECK.accumulation},
+        "data": {"used": lora.RECORDS},
+        "validationLosses": [],
         "trainedRecords": lora.RECORDS,
         "answerOnly": True,
         "onlyLora": True,
@@ -102,6 +141,31 @@ def test_judge(change: dict[str, Any], failed: set[str]) -> None:
     assert {name for name, passed in checks.items() if not passed} == failed
 
 
+@pytest.mark.parametrize(
+    ("change", "failed"),
+    [
+        ({}, set()),
+        ({"validationLosses": [0.5, 0.5, 0.6, 0.7]}, {"검증 손실이 학습하기 전보다 낮음"}),
+        ({"validationLosses": [0.5, 0.1]}, {"NaN 없이 끝까지 돎", "검증 손실이 학습하기 전보다 낮음"}),
+        ({"validationLosses": [0.5, 0.1, math.nan, 0.2]}, {"NaN 없이 끝까지 돎", "검증 손실이 학습하기 전보다 낮음"}),
+        ({"losses": [1.0] * 6}, {"NaN 없이 끝까지 돎", "검증 손실이 학습하기 전보다 낮음"}),
+    ],
+)
+def test_judge_full_run(change: dict[str, Any], failed: set[str]) -> None:
+    """20건을 8건씩 모으면 한 에폭이 세 걸음이다."""
+    trained, reloaded = passing()
+    trained |= {
+        "settings": {"epochs": 3, "accumulation": 8},
+        "data": {"used": 20},
+        "trainedRecords": 20,
+        "losses": [1.0] * 9,
+        "gradNorms": [1.0] * 9,
+        "validationLosses": [0.5, 0.2, 0.1, 0.3],
+    }
+    checks = lora.judge({**trained, **change}, reloaded)
+    assert {name for name, passed in checks.items() if not passed} == failed
+
+
 def test_judge_does_not_pass_nan_after_reloading() -> None:
     trained, reloaded = passing()
     reloaded["withAdapter"]["logprobs"][1] = math.nan
@@ -116,6 +180,20 @@ def test_failure_leaves_a_record(tmp_path: Any, monkeypatch: pytest.MonkeyPatch)
     with pytest.raises(RuntimeError):
         lora.train(lora.PRESETS["desktop-0.6b"], tmp_path, tmp_path)
     assert json.loads((tmp_path / "train.json").read_text(encoding="utf-8"))["error"] == "RuntimeError: CUDA error"
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="Windows에서는 psutil을 쓰고, 에이전트 환경에는 psutil이 없다")
+def test_host_memory_outside_windows() -> None:
+    assert 0.001 < lora.host_memory()["ramPeakGB"] < 100
+
+
+def test_lock_has_what_pytorch_needs_on_linux() -> None:
+    """이미 있는 잠금 파일에 Linux를 더하면 빠진다(pyproject.toml의 설명)."""
+    lock = tomllib.loads((Path(lora.__file__).parent / "uv.lock").read_text(encoding="utf-8"))
+    torch = next(package for package in lock["package"] if package["name"] == "torch")
+    needed = {dependency["name"] for dependency in torch["dependencies"]}
+    assert {"triton", "cuda-toolkit", "nvidia-cudnn-cu13"} <= needed
+    assert any("manylinux" in wheel["url"] for wheel in torch["wheels"])
 
 
 def test_models_are_pinned() -> None:

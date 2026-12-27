@@ -1,6 +1,6 @@
 # 로컬 QLoRA 확인
 
-클라우드 GPU에서 bf16 LoRA를 학습하기 전에, [학습 레코드 s1-v1](../../training/s1-v1/README.md)로 학습이 돌아가는지 개인 PC에서 본다. 데이터 형식, 학습 루프, 어댑터 저장과 로드, 실제 메모리를 확인한다.
+클라우드 GPU에서 bf16 LoRA를 학습하기 전에, [학습 레코드 s1-v1](https://github.com/gumwoo/DefenseLoop/blob/0425e48/training/s1-v1/README.md)로 학습이 돌아가는지 개인 PC에서 본다. 데이터 형식, 학습 루프, 어댑터 저장과 로드, 실제 메모리를 확인한다.
 
 **데스크톱(0.6B)은 2026-12-26에 돌려 9개 기준을 모두 통과했다. 노트북(4B)은 아직 돌리지 않았다.** 기준과 예측은 돌리기 전에 정한 그대로고, 방법은 첫 실행이 멈춘 뒤 `USE_HUB_KERNELS=NO` 하나를 더했다. 모델의 답이 좋아졌는지는 재지 않고, 여기서 만든 어댑터는 비교군 A5로 쓰지 않는다. 평가 세트는 열지 않는다.
 
@@ -104,7 +104,7 @@ just qlora-download desktop-0.6b
 just qlora-check desktop-0.6b <저장소 밖의 새 폴더>
 ```
 
-노트북에서는 `desktop-0.6b`를 `laptop-4b`로 바꾼다. NVIDIA 드라이버는 [580 이상](https://docs.nvidia.com/cuda/cuda-toolkit-release-notes/index.html)이어야 하고(데스크톱은 610.88), `uv`, `just`, Git Bash(`sh`가 PATH에 있어야 한다)가 있어야 한다. 레코드를 뽑을 때 에이전트 환경(`services/agent`)도 쓰므로, 처음 쓰는 PC면 그 패키지와 Python 3.13, 3.14를 `uv`가 더 받는다. 돌리기 전에 Ollama와 Docker를 끄고 RAM과 VRAM을 비운다. 네트워크는 `qlora-download`와 처음 패키지를 설치할 때만 쓴다.
+노트북에서는 `desktop-0.6b`를 `laptop-4b`로 바꾼다. 저장소를 받는 것부터의 순서는 [노트북에서 4B 확인하기](laptop.md)에 있다. 데스크톱은 `s1-v1`로 돌렸지만 노트북은 지금 레코드인 [`s1-v2`](../../training/s1-v2/README.md)로 돈다. 473건으로 같고, 입력과 답을 합쳐 4,306~5,501토큰이다. NVIDIA 드라이버는 [580 이상](https://docs.nvidia.com/cuda/cuda-toolkit-release-notes/index.html)이어야 하고(데스크톱은 610.88), `uv`, `just`, Git Bash(`sh`가 PATH에 있어야 한다)가 있어야 한다. 레코드를 뽑을 때 에이전트 환경(`services/agent`)도 쓰므로, 처음 쓰는 PC면 그 패키지와 Python 3.13, 3.14를 `uv`가 더 받는다. 돌리기 전에 Ollama와 Docker를 끄고 RAM과 VRAM을 비운다. 네트워크는 `qlora-download`와 처음 패키지를 설치할 때만 쓴다.
 
 끝나면 폴더의 `result.json`을 `results/<프리셋>.json`으로 옮긴다. 어댑터는 커밋하지 않는다.
 

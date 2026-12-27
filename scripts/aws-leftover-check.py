@@ -40,6 +40,7 @@ CHECKS = {
         "rds describe-db-cluster-snapshots",
         "DBClusterSnapshots[].DBClusterSnapshotIdentifier",
     ),
+    "S3 버킷": ("s3api list-buckets", "Buckets[].Name"),
     "로그 그룹": ("logs describe-log-groups", "logGroups[].logGroupName"),
 }
 

@@ -154,8 +154,9 @@ public final class PlanValidator {
         if (result.getImpactScope().isEmpty()) {
             violations.add(new Violation(Code.IMPACT_SCOPE_EMPTY, "/impactScope"));
         }
-        if (result.getUncertainty() == AnalysisResult.Uncertainty.HIGH) {
-            violations.add(new Violation(Code.UNCERTAINTY_HIGH, "/uncertainty"));
+        // 분석 결과의 uncertainty는 보지 않는다. 모델은 같은 로그에 ID만 달라져도 이 값을 바꿨다(ADR-015).
+        if (context.logUnclear()) {
+            violations.add(new Violation(Code.UNCERTAINTY_HIGH, ""));
         }
         if (context.target() == null) {
             violations.add(new Violation(Code.TARGET_MISSING, ""));
