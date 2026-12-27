@@ -104,7 +104,7 @@ just qlora-download desktop-0.6b
 just qlora-check desktop-0.6b <저장소 밖의 새 폴더>
 ```
 
-노트북에서는 `desktop-0.6b`를 `laptop-4b`로 바꾼다. NVIDIA 드라이버는 [580 이상](https://docs.nvidia.com/cuda/cuda-toolkit-release-notes/index.html)이어야 하고(데스크톱은 610.88), `uv`, `just`, Git Bash(`sh`가 PATH에 있어야 한다)가 있어야 한다. 레코드를 뽑을 때 에이전트 환경(`services/agent`)도 쓰므로, 처음 쓰는 PC면 그 패키지와 Python 3.13, 3.14를 `uv`가 더 받는다. 돌리기 전에 Ollama와 Docker를 끄고 RAM과 VRAM을 비운다. 네트워크는 `qlora-download`와 처음 패키지를 설치할 때만 쓴다.
+노트북에서는 `desktop-0.6b`를 `laptop-4b`로 바꾼다. 저장소를 받는 것부터의 순서는 [노트북에서 4B 확인하기](laptop.md)에 있다. 데스크톱은 `s1-v1`로 돌렸지만 노트북은 지금 레코드인 [`s1-v2`](../../training/s1-v2/README.md)로 돈다. 473건으로 같고, 입력과 답을 합쳐 4,306~5,501토큰이다. NVIDIA 드라이버는 [580 이상](https://docs.nvidia.com/cuda/cuda-toolkit-release-notes/index.html)이어야 하고(데스크톱은 610.88), `uv`, `just`, Git Bash(`sh`가 PATH에 있어야 한다)가 있어야 한다. 레코드를 뽑을 때 에이전트 환경(`services/agent`)도 쓰므로, 처음 쓰는 PC면 그 패키지와 Python 3.13, 3.14를 `uv`가 더 받는다. 돌리기 전에 Ollama와 Docker를 끄고 RAM과 VRAM을 비운다. 네트워크는 `qlora-download`와 처음 패키지를 설치할 때만 쓴다.
 
 끝나면 폴더의 `result.json`을 `results/<프리셋>.json`으로 옮긴다. 어댑터는 커밋하지 않는다.
 

@@ -480,7 +480,7 @@ def main() -> None:
         command.add_argument("data", type=Path, help="just training-export로 만든 파일")
         command.add_argument("out", type=Path)
         if name == "fit":
-            command.add_argument("source", type=Path, help="data를 만든 레코드. 예: training/s1-v1/records.jsonl")
+            command.add_argument("source", type=Path, help="data를 만든 레코드. 예: training/s1-v2/records.jsonl")
     args = parser.parse_args()
     os.environ["HF_HUB_DISABLE_TELEMETRY"] = "1"
     preset = PRESETS[args.preset]

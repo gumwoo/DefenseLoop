@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # GPU 서버에서 회차의 한 단계를 돌린다. 순서와 멈출 조건은 infra/terraform/gpu-standalone/README.md에 있다.
 #   gpu-round.sh check                  레코드 8건으로 학습하고, 그 어댑터를 vLLM에 올려 본다
-#   gpu-round.sh full training/s1-v1    레코드 전부로 학습하고 vLLM에 올려 본다. check를 통과해야 시작한다
+#   gpu-round.sh full training/s1-v2    레코드 전부로 학습하고 vLLM에 올려 본다. check를 통과해야 시작한다
 # 하나라도 실패하면 거기서 멈춘다. 어떻게 끝나든 기록을 S3에 올리고 30분 뒤 서버를 끈다(취소: sudo shutdown -c).
 set -euo pipefail
 
