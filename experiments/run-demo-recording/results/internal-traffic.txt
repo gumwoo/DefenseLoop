@@ -1,0 +1,71 @@
+window 1942 1091 dpr 1.5 inner 1280 633 top 130
+term (1568, 710) (2, 45) (11, 45, 1575, 708)
+05:58:33 PS> Test-Link web ledger 5432 web -> ledger:5432 막힘(TimeoutError)
+05:58:39 PS> kubectl --context kind-defenseloop -n shop patch networkpolicy ledger-ingress --type=merge --patch-file open-web-to-ledger.yaml networkpolicy.networking.k8s.io/ledger-ingress patched
+05:58:45 PS> Test-Link web ledger 5432 web -> ledger:5432 연결됨
+05:58:49 콘솔에서 기다림
+05:59:46 사건이 목록에 나타남
+05:59:51 분석 끝: 승인 대기
+06:00:08 바꿀 출발지 봄
+06:00:15 승인: d36fd77f-829c-47ec-aeef-c82b367ceeb8 허용되지 않은 내부 통신: web → ledger:5432
+06:00:49 끝난 상태: 해결됨
+기록
+12월 27일 (일) 05:59
+사건 ID
+d36fd77f-829c-47ec-aeef-c82b367ceeb8
+대응안 규칙 분석
+받은 시각 12월 27일 (일) 05:59
+사건 유형
+허용되지 않은 내부 통신
+대응
+네트워크 정책을 허용 목록대로 복구
+network-policy-restore-v1
+영향 자산
+asset-shop
+위험도
+높음
+불확실성
+낮음
+판단 항목	값	근거
+허용되지 않은 통신	web -> ledger:5432	
+ev-net-5e9f3a91-543e-43a7-90fd-e056850e3ea8-web-to-ledger
+받은 원문
+네트워크 정책에서 바꿀 출발지 허용 목록으로 계산
+정책
+ledger-ingress
+목적지
+ledger
+포트
+TCP 5432
+출발지	변경
+web	제거
+orders	그대로 둠
+기록
+05:59:45
+탐지됨 → 분석 대기 · 탐지
+막혀 있어야 할 통신이 잇따른 시험 두 번에서 모두 열림(web → ledger:5432)
+05:59:49
+분석 대기 → 대응 준비 중 · 규칙 분석
+분석 결과 수신. WAF 로그가 없는 사건이라 에이전트에게 묻지 않음
+05:59:50
+대응 준비 중 → 승인 대기 · 대응 워커
+ledger-ingress에 출발지 orders만 남기기로 함
+06:00:15
+승인 대기 → 승인됨 · demo-operator
+대응안 승인: 허용 목록에 없는 web 출발지를 확인함
+06:00:16
+승인됨 → 적용 중 · 대응 워커
+적용 시작
+06:00:25
+적용 중 → 적용 확인 중 · 대응 워커
+네트워크 정책 변경. 켜지기를 기다림
+06:00:39
+네트워크 정책이 켜진 것을 확인 · 대응 워커
+정책을 쓴 지 약 14초 뒤에 확인
+06:00:48
+적용 확인 중 → 해결됨 · 대응 워커
+재검증 통과: 필수 통신은 열려 있고 막혀 있어야 할 통신은 막힘(orders-to-ledger, web-to-ledger)
+06:01:05 PS> Test-Link web ledger 5432 web -> ledger:5432 막힘(TimeoutError)
+06:01:11 PS> Test-Link web orders 8080 web -> orders:8080 연결됨
+06:01:17 PS> Test-Link orders ledger 5432 orders -> ledger:5432 연결됨
+frames 51 sec 177.3
