@@ -1,0 +1,23 @@
+SET
+    id    |    t     |        actor         |       action        | from_state | to_state  |                                                reason                                                 
+----------+----------+----------------------+---------------------+------------+-----------+-------------------------------------------------------------------------------------------------------
+ 586e2f8d | 05:57:04 | user:demo-operator   | PLAN_APPROVED       |            |           | 근거 로그와 바꿀 규칙 3개를 확인함
+ a08b79f3 | 05:57:04 | user:demo-operator   | INCIDENT_TRANSITION | VALIDATED  | APPROVED  | 근거 로그와 바꿀 규칙 3개를 확인함
+ a08b79f3 | 05:56:34 | system:analysis      | INCIDENT_TRANSITION | TRIAGED    | PROPOSED  | analysis result 586e2f8d-7871-4051-8684-b063bf7e3be2
+ a08b79f3 | 05:56:35 | system:response      | INCIDENT_TRANSITION | PROPOSED   | VALIDATED | 바꿀 규칙 3개를 정함
+ a08b79f3 | 05:57:05 | system:response      | INCIDENT_TRANSITION | APPROVED   | APPLYING  | 적용 시작
+ a08b79f3 | 05:57:10 | system:response      | INCIDENT_TRANSITION | APPLYING   | VERIFYING | WAF 정책 변경. 켜지기를 기다림
+ a08b79f3 | 05:57:28 | system:response      | POLICY_ACTIVE       |            |           | 정책을 쓴 지 약 15초 뒤에 확인
+ a08b79f3 | 05:55:44 | system:detection     | INCIDENT_TRANSITION | DETECTED   | TRIAGED   | 요청 1건(서로 다른 요청 1가지) 가운데 1건을 근거로 붙이고 0건은 붙이지 않음
+ a08b79f3 | 05:57:28 | system:response      | INCIDENT_TRANSITION | VERIFYING  | RESOLVED  | 재검증 통과: 정상 요청 194건 모두 통과, 공격 요청 48건 가운데 차단 0 → 6건
+ a0c6a2fa | 06:00:15 | user:demo-operator   | PLAN_APPROVED       |            |           | 허용 목록에 없는 web 출발지를 확인함
+ d36fd77f | 06:00:48 | system:response      | INCIDENT_TRANSITION | VERIFYING  | RESOLVED  | 재검증 통과: 필수 통신은 열려 있고 막혀 있어야 할 통신은 막힘(orders-to-ledger, web-to-ledger)
+ d36fd77f | 05:59:45 | system:detection     | INCIDENT_TRANSITION | DETECTED   | TRIAGED   | 막혀 있어야 할 통신이 잇따른 시험 두 번에서 모두 열림(web → ledger:5432)
+ d36fd77f | 05:59:49 | system:rule-analysis | INCIDENT_TRANSITION | TRIAGED    | PROPOSED  | analysis result a0c6a2fa-ce37-4545-82d2-640501007fec. WAF 로그가 없는 사건이라 에이전트에게 묻지 않음
+ d36fd77f | 05:59:50 | system:response      | INCIDENT_TRANSITION | PROPOSED   | VALIDATED | ledger-ingress에 출발지 orders만 남기기로 함
+ d36fd77f | 06:00:15 | user:demo-operator   | INCIDENT_TRANSITION | VALIDATED  | APPROVED  | 허용 목록에 없는 web 출발지를 확인함
+ d36fd77f | 06:00:16 | system:response      | INCIDENT_TRANSITION | APPROVED   | APPLYING  | 적용 시작
+ d36fd77f | 06:00:25 | system:response      | INCIDENT_TRANSITION | APPLYING   | VERIFYING | 네트워크 정책 변경. 켜지기를 기다림
+ d36fd77f | 06:00:39 | system:response      | POLICY_ACTIVE       |            |           | 정책을 쓴 지 약 14초 뒤에 확인
+(18 rows)
+
