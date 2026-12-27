@@ -112,6 +112,8 @@ tasks.withType<Test> {
     inputs.file("../../infra/terraform/mini-stack/request-form-rules.json")
     inputs.dir("../../experiments/run-eval-v1-local/results")
     inputs.dir("../../experiments/run-train-v1-local/results")
+    inputs.dir("../../experiments/run-types-v1-local/results")
     inputs.dir("../../eval/golden-v1")
     inputs.dir("../../training/s1-v2")
+    inputs.dir("../../training/s1-v3")
 }

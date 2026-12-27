@@ -5,7 +5,7 @@
 
 - 버전: `label-guide-v2`. 기획서 8절은 기준서 버전을 `dataset_version`에 기록하라고 한다. `dataset_version`은 기획서 10절의 엔티티이고 아직 DB 스키마에 없다. 그 전까지는 golden set의 manifest에 `labelGuideVersion`으로 적는다(이 기준서의 결정).
 - v1으로 [정답 세트 v1](golden-v1/README.md)을 확정했다(2026-12-24). 규칙을 바꾸면 버전을 올리고, 바뀐 규칙에 걸리는 정답은 다시 라벨링한다. v1은 6절 1번에 예외를 넣은 것이다(2026-12-24). 그때 있던 정답은 확정하기 전의 정답 세트 v1뿐이라 모두 다시 만들었다.
-- v2는 2-1절에 새 공격 유형 셋과 정상의 예를 더한 것이다(2026-12-27, [ADR-016](../docs/adr/ADR-016-attack-types-to-train.md)). 정답 세트 v1과 학습 레코드 `s1-v1`, `s1-v2`는 v1로 정한 것이다. 이미 있는 정상 요청 가운데 새로 위험이 되는 것이 없어 다시 라벨링하지 않았고, 그 기록의 `labelGuideVersion`도 v1로 둔다. [`test_types_v1.py`](../waf/requests/test_types_v1.py)가 확인한다.
+- v2는 2-1절에 새 공격 유형 셋과 정상의 예를 더한 것이다(2026-12-27, [ADR-016](../docs/adr/ADR-016-attack-types-to-train.md)). 정답 세트 v1과 학습 레코드 `s1-v1`, `s1-v2`는 v1로 정한 것이다. 이미 있는 정상 요청 가운데 새로 위험이 되는 것이 없어 다시 라벨링하지 않았고, 그 기록의 `labelGuideVersion`도 v1로 둔다. 새 유형을 더한 [`s1-v3`](../training/s1-v3/README.md)부터 v2로 적는다. [`test_types_v1.py`](../waf/requests/test_types_v1.py)가 확인한다.
 - 범위: S1(WAF)을 정한다. S2는 3~6절에 일부만 적었고, S3는 사례를 만들 때 정한다. 기획서 15절에서 S3 최소 사례는 필수, S2는 선택 항목이다.
 - 기획서에 없는 내용을 이 문서가 새로 정한 곳에는 "(이 기준서의 결정)"을 붙였다. 4절과 7절의 표와 등급 규칙은 모두 이 기준서의 결정이고, 그 안에서 기획서를 따른 규칙에는 출처를 붙였다.
 - 필드 이름과 값은 [계약 스키마](../contracts/analysis-result.schema.json)를 따른다.

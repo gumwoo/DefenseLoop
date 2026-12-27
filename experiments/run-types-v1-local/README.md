@@ -48,5 +48,5 @@ uv run --project services/agent python experiments/run-types-v1-local/run.py <�
 
 - 규칙을 노려 쓴 값이다. 막힌 비율은 이 유형을 WAF가 얼마나 잡는지를 말해 주지 않는다.
 - 앱에 직접 보내지 않았다. 정답은 WAF 로그만 쓴다([ADR-008](../../docs/adr/ADR-008-evaluate-with-waf-logs-only.md)).
-- 정답을 붙이거나 학습 레코드를 만들지는 않았다.
+- 여기서는 정답을 붙이지 않았다. 학습 분할의 기록으로 만든 레코드와 정답은 [`s1-v3`](../../training/s1-v3/README.md)에 있다. 검증 분할의 정답은 아직 없다.
 - 실제 AWS WAF의 결과가 아니다.

@@ -1,6 +1,6 @@
 # 학습 레코드 s1-v2 (데이터 카드)
 
-웹 공격 사건(S1)을 읽고 유형, 판단, 위험도, 대응을 답하게 하는 LoRA 학습(A5)용 데이터다. 사건 473건이고, 입력은 WAF 로그 한 건과 검색한 문서, 답은 사람이 확정한 정답이다. 아직 이 데이터로 학습하지 않았다.
+웹 공격 사건(S1)을 읽고 유형, 판단, 위험도, 대응을 답하게 하는 LoRA 학습(A5)용 데이터다. 사건 473건이고, 입력은 WAF 로그 한 건과 검색한 문서, 답은 사람이 확정한 정답이다. 아직 이 데이터로 학습하지 않았다. 공격 유형 셋을 더한 것은 [`s1-v3`](../s1-v3/README.md)다. 둘을 견주려고 이 폴더도 그대로 둔다.
 
 ## s1-v1에서 바뀐 것
 
@@ -42,7 +42,7 @@
 ## 쓰는 법
 
 ```sh
-just training-export <새 파일>
+just training-export s1-v2 <새 파일>
 ```
 
 [TRL의 대화형 prompt-completion](https://huggingface.co/docs/trl/dataset_formats) 모양으로 쓴다. 메시지는 에이전트가 모델에게 물을 때 쓰는 함수로 만든다. 지시문이나 문서가 레코드를 만든 때와 다르면 멈춘다.
@@ -141,8 +141,8 @@ just training-export <새 파일>
 ## 다시 만들기
 
 ```sh
-just training-rebuild   # 문서를 다시 찾고 레코드, 뺀 사건, manifest를 만든다. Docker와 Ollama(bge-m3)가 필요하다
+just training-rebuild s1-v2   # 문서를 다시 찾고 레코드, 뺀 사건, manifest를 만든다. Docker와 Ollama(bge-m3)가 필요하다
 just training-check
 ```
 
-지시문이나 문서를 고치면 다시 만들고 폴더의 판을 올린다. 정답만 고쳤으면 문서를 찾지 않는 `just training-records`로 된다.
+지시문이나 문서를 고치면 다시 만들고 폴더의 판을 올린다. 정답만 고쳤으면 문서를 찾지 않는 `just training-records s1-v2`로 된다.
