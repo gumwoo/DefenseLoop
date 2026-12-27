@@ -17,8 +17,15 @@ dependencies = [
 
 [tool.uv]
 package = false
-# 지금은 개인 PC에서만 돌린다. 클라우드 GPU에서 학습할 때 Linux를 더한다.
-environments = ["sys_platform == 'win32' and platform_machine == 'AMD64'"]
+# 잠금 파일을 새로 만들어도 이날까지 나온 패키지만 고른다.
+exclude-newer = "2026-12-26T00:00:00Z"
+# 개인 PC(Windows)와 클라우드 GPU 서버(Linux).
+# uv는 PyTorch가 요구하는 패키지를 휠 하나에서만 읽는다. Windows 휠에는 CUDA 라이브러리와 Triton이 적혀 있지 않아,
+# 이미 있는 잠금 파일에 Linux를 더하면 둘이 빠진다. PyTorch를 바꿀 때는 uv.lock을 지우고 새로 만든다.
+environments = [
+    "sys_platform == 'win32' and platform_machine == 'AMD64'",
+    "sys_platform == 'linux' and platform_machine == 'x86_64'",
+]
 
 [tool.uv.sources]
 torch = { index = "pytorch-cu130" }

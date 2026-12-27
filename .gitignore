@@ -35,6 +35,11 @@ CLAUDE.local.md
 # 시연 녹화 원본. 용량이 커서 고른 결과만 docs/demo에 둔다.
 recordings/
 
+# MLflow 기록. 어댑터까지 들어 있어 저장소 밖에 둔다.
+mlflow.db
+mlruns/
+mlartifacts/
+
 # 도구 산출물
 .jscpd-baseline.json
 jscpd-report/

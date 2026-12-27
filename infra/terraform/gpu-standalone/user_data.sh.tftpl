@@ -1,0 +1,66 @@
+#!/bin/bash
+# GPU 서버를 처음 켤 때 한 번 돈다. 학습에 쓸 것을 모두 받아 둔다. 기록은 /var/log/cloud-init-output.log에 남는다.
+set -euo pipefail
+
+# 켜 둔 채 잊어도 멈추게 가장 먼저 건다. 켤 때마다 다시 센다.
+cat >/etc/systemd/system/defenseloop-stop.service <<'UNIT'
+[Unit]
+Description=Stop the GPU server
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/systemctl poweroff
+UNIT
+cat >/etc/systemd/system/defenseloop-stop.timer <<'UNIT'
+[Unit]
+Description=Stop the GPU server ${max_hours} hours after boot
+
+[Timer]
+OnBootSec=${max_hours}h
+
+[Install]
+WantedBy=timers.target
+UNIT
+systemctl daemon-reload
+systemctl enable --now defenseloop-stop.timer
+
+mkdir -p /opt/defenseloop-runs
+cat >/etc/defenseloop-gpu.env <<'ENV'
+export HOME=/root
+export PATH=$PATH:/snap/bin
+export BUCKET=${bucket}
+export RUNS=/opt/defenseloop-runs
+ENV
+source /etc/defenseloop-gpu.env
+
+# 받기가 잠깐 실패해도 처음부터 다시 켜지 않게 한다.
+retry() {
+  for attempt in 1 2 3 4; do
+    "$@" && return
+    sleep 15
+  done
+  "$@"
+}
+
+nvidia-smi
+docker info >/dev/null
+command -v aws >/dev/null || retry snap install aws-cli --classic
+
+cd /tmp
+retry curl -fsSLO https://github.com/astral-sh/uv/releases/download/0.13.0/uv-x86_64-unknown-linux-gnu.tar.gz
+echo "1468ebd5a5541121837c5a2817b9972ba6090fa6caa3d142620850a47fb75154  uv-x86_64-unknown-linux-gnu.tar.gz" | sha256sum -c -
+tar -xzf uv-x86_64-unknown-linux-gnu.tar.gz --strip-components=1 -C /usr/local/bin
+
+retry git clone --quiet https://github.com/gumwoo/DefenseLoop.git /opt/defenseloop
+cd /opt/defenseloop
+git checkout --quiet --detach ${commit}
+
+retry uv sync --frozen --project services/agent
+image=$(uv run --frozen --project services/agent python training/vllm_check.py image)
+retry docker pull --quiet "$image" &
+pulling=$!
+retry uv sync --frozen --project training
+retry uv run --frozen --project training python training/train_lora.py download cloud-4b
+wait "$pulling"
+df -h /
+echo "준비가 끝났다."
