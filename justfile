@@ -178,6 +178,10 @@ qlora-check preset folder:
     uv run --project training python training/train_lora.py train {{preset}} "{{folder}}/records.jsonl" "{{folder}}"
     uv run --project training python training/train_lora.py reload {{preset}} "{{folder}}/records.jsonl" "{{folder}}"
 
+# GPU 서버에서 받은 결과 폴더를 이 PC의 MLflow에 적는다. store는 저장소 밖의 폴더다. 처음에는 MLflow(0.2GB)를 받는다
+training-record folder store:
+    uv run --script training/record_mlflow.py "{{folder}}" "{{store}}"
+
 # 학습 레코드 생성기와 학습 스크립트 검사, 커밋된 레코드가 만든 결과와 같은지 검사. 학습 라이브러리는 받지 않는다
 training-check:
     #!/usr/bin/env bash
@@ -188,6 +192,7 @@ training-check:
     # 생성기가 가져다 쓰는 파일도 함께 준다. 폴더가 나뉘어 있어 이름만으로는 찾지 못한다.
     uv run --project {{agent}} mypy --strict training/build_records.py training/test_build_records.py \
       training/train_lora.py training/test_train_lora.py \
+      training/vllm_check.py training/test_vllm_check.py training/record_mlflow.py training/test_record_mlflow.py \
       eval/app_impact.py eval/golden.py eval/build_golden.py {{agent}}/tests/postgres.py \
       waf/requests/generate.py waf/requests/eval_v1.py waf/requests/eval_v1_values.py \
       waf/requests/train_v1.py waf/requests/train_v1_values.py

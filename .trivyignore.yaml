@@ -16,6 +16,14 @@ misconfigurations:
     paths:
       - "infra/terraform/mini-stack/app.tf"
     statement: NAT Gateway 없이 인스턴스가 패키지·컨테이너 이미지·SSM에 닿도록 443 송신만 연다. 수신은 ALB 보안 그룹에서 오는 3000번만 허용한다.
+  - id: AWS-0104
+    paths:
+      - "infra/terraform/gpu-standalone/main.tf"
+    statement: 서버가 패키지·모델·컨테이너 이미지·S3·SSM에 닿도록 443 송신만 연다. 수신은 하나도 열지 않는다.
+  - id: AWS-0132
+    paths:
+      - "infra/terraform/gpu-standalone/main.tf"
+    statement: 학습 결과를 몇 시간 두었다가 받고 지우는 버킷이다. S3의 기본 암호화(SSE-S3)로 충분하고, KMS 키를 따로 만들면 비용과 지울 것이 늘어난다.
   - id: KSV-0056
     paths:
       - "deploy/base/network-policy-executor/permissions.yaml"

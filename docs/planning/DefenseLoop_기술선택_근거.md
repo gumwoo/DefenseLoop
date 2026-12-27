@@ -109,7 +109,8 @@
   - g4dn(T4 16GB): 가장 싸지만 bf16을 지원하지 않는 세대라 bf16 서빙·학습 비교가 어렵다(예측, 실험 전 확인 필요).
   - g6e(L40S 48GB): 4B 모델에는 과하고 시간당 2.3배 비싸다.
 - **성능 주의(예측)**: 디코딩은 메모리 대역폭에 크게 좌우된다. L4 300GB/s, A10G 계열 600GB/s(NVIDIA 공식, llm-stack.md 인용)라 g5가 시간당 비싸도 처리량이 높아 건당 비용이 비슷하거나 낮을 수 있다. 그래서 실험 C에서 두 인스턴스를 "성공한 분석 1건당 비용"으로 비교하고 고른다.
-- **쿼터**: EC2 "Running On-Demand G and VT instances" 기본값은 0 vCPU다(확인, EC2 문서). 실험 계정의 서울 리전 적용값은 8 vCPU다(확인, 2026-12-25 Service Quotas 조회). 처음에는 0 vCPU였고(확인, 2026-12-20 조회), 그날 요청한 8 vCPU 증가는 한 번 거절됐다가(확인, 2026-12-22 AWS 답신) 사용 사례를 자세히 적어 케이스를 다시 연 뒤 2026-12-24에 승인됐다. `g6.xlarge`와 `g5.xlarge`는 한 대가 4 vCPU라(확인, 2026-12-25 EC2 API 조회) 합쳐서 두 대까지 함께 띄울 수 있다. Spot은 쿼터가 따로 있고 적용값이 0 vCPU다(확인, 2026-12-25 조회). 쿼터가 있어도 AWS에 남은 용량이 없으면 띄우지 못한다([EC2 문서](https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/troubleshooting-launch.html)). 서울에 용량이 있는지는 회차에서 띄워 봐야 안다.
+- **쿼터**: EC2 "Running On-Demand G and VT instances" 기본값은 0 vCPU다(확인, EC2 문서). 실험 계정의 서울 리전 적용값은 8 vCPU다(확인, 2026-12-25 Service Quotas 조회). 처음에는 0 vCPU였고(확인, 2026-12-20 조회), 그날 요청한 8 vCPU 증가는 한 번 거절됐다가(확인, 2026-12-22 AWS 답신) 사용 사례를 자세히 적어 케이스를 다시 연 뒤 2026-12-24에 승인됐다. `g6.xlarge`와 `g5.xlarge`는 한 대가 4 vCPU라(확인, 2026-12-25 EC2 API 조회) 합쳐서 두 대까지 함께 띄울 수 있다. Spot은 쿼터가 따로 있고 적용값이 0 vCPU다(확인, 2026-12-25 조회). 쿼터가 있어도 AWS에 남은 용량이 없으면 띄우지 못한다([EC2 문서](https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/troubleshooting-launch.html)). 서울에 용량이 있는지는 회차에서 띄워 봐야 안다. 학습용 단독 서버는 g6.xlarge가 없으면 g6.2xlarge, g5.xlarge 순으로 바꾼다. 셋 다 VRAM 24GB 한 장이고 서울의 가용 영역 세 곳(2a, 2c, 2d)에서 제공된다(확인, 2026-12-27 EC2 API 조회).
+- **학습용 단독 서버의 이미지**: AWS의 Deep Learning Base GPU AMI(Ubuntu 24.04)를 쓴다. NVIDIA 드라이버, Docker, NVIDIA Container Toolkit이 들어 있어(확인, AWS 릴리스 노트) 켠 뒤 설치하는 시간이 줄어든다. PyTorch가 든 AMI는 쓰지 않는다. 개인 PC와 같은 `uv.lock`으로 설치해야 두 곳의 버전이 같다.
 
 ### 2-3. GPU 노드 구성: AL2023 NVIDIA AMI + NVIDIA device plugin + DCGM exporter
 
@@ -404,6 +405,7 @@
 - **이유**
   - 기술: 표준 경로다. 결과 어댑터가 vLLM `--lora-modules`에 그대로 들어간다.
   - 성능·메모리: Unsloth 가이드 기준 Qwen3.5-4B bf16 LoRA는 10GB다(확인, Unsloth 환경 수치). 24GB GPU라면 4B는 4비트 양자화 없이 학습할 수 있는 크기다(예측, 순수 PEFT 수치는 실측 필요).
+  - 버전 고정: Windows(개인 PC)와 Linux(GPU 서버)를 `training/uv.lock` 하나로 고정한다. 학습 설정을 고른 까닭은 [실험 문서](../../experiments/run-lora-gpu/README.md)에 있다.
   - 학습과 서빙 조건 일치: QLoRA는 4비트 베이스에서 학습하고 서빙은 bf16 베이스에서 한다. bf16 LoRA는 이 차이가 없다.
 - **선택하지 않은 대안**
   - QLoRA 고정: 메모리 이득이 4B에서는 필수가 아니고, Qwen3.5 계열에는 권장되지 않는다. 메모리·성능 비교군으로만 둔다.
@@ -442,6 +444,7 @@
 ### 5-8. 실험 추적: MLflow / LLM 관측: Prometheus + Grafana
 
 - **이유**: MLflow는 Apache-2.0이고 self-host 비용이 없다. 모델·데이터·프롬프트 버전과 평가 결과를 한곳에 묶는다. LLM 지표는 이미 쓰는 Prometheus로 충분하다.
+- **쓰는 방법**: 서버를 띄우지 않고 개인 PC의 SQLite 파일에 바로 적는다. GPU 서버는 회차마다 지우고 기록하는 사람도 한 명이라, 서버에서는 JSON만 남기고 내려받아 적는다([스크립트](../../training/record_mlflow.py)). MLflow는 [클라이언트가 DB에 직접 적는 것을 지원한다](https://mlflow.org/docs/latest/self-hosting/architecture/backend-store.md)(확인, 실제로 적어 보지는 않았다). 여럿이 보거나 실행이 많아지면 서버를 다시 검토한다.
 - **선택하지 않은 대안**
   - W&B: 무료 self-host 플랜이 기업 사용을 금지한다(llm-stack.md).
   - Langfuse: 저장소 4종이 필요해 1인 운영에 무겁다.
@@ -544,7 +547,7 @@ GPU를 상시 켜면 g6.xlarge만 722.41 USD로 합계가 약 두 배가 된다(
 - CPU 노드는 `t3.medium` 2대를 가정했다. 크기는 아직 정하지 않았다(2-1). `t3.large` 2대(대당 0.104 USD/시간)면 4.99 USD가 더 든다.
 - 실험 C에서 GPU 32시간 가운데 8시간을 `g5.xlarge`로 쓰면 1.98 USD가 더 들어 51.45 USD다.
 - 미니 스택은 [README](../../infra/terraform/mini-stack/README.md)의 단가로 계산했다. AWS WAF는 2027-01-31까지의 요금(월 10 USD를 730시간으로 나눔)이다. 2027-02-01부터는 0.01 USD/시간이라 0.18 USD 줄어든다. 요청 수에 붙는 요금은 뺐다.
-- 뺀 것: 디스크, 로그, 데이터 전송, 공인 IPv4, 로드밸런서 사용량(LCU), 스냅샷과 복구 확인용 DB, 학습·평가용 GPU.
+- 뺀 것: 디스크, 로그, 데이터 전송, 공인 IPv4, 로드밸런서 사용량(LCU), 스냅샷과 복구 확인용 DB, 학습·평가용 GPU. 학습·평가용 서버는 디스크와 IPv4를 더해 시간당 1.0133 USD(`g6.xlarge`), 40시간이면 40.53 USD다(계산, [항목](../../infra/terraform/gpu-standalone/README.md#비용)).
 
 ### 7-2. 로컬 개발 환경 선택
 
