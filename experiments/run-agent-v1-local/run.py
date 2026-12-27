@@ -13,9 +13,11 @@ prepare는 Docker와 Ollama(bge-m3)가, ask는 Ollama가 필요하다. 정답은
 import argparse
 import json
 import os
+import random
 import subprocess
 import sys
 import urllib.request
+import uuid
 from collections.abc import Iterable, Iterator
 from datetime import datetime
 from pathlib import Path
@@ -64,7 +66,15 @@ def prepare() -> None:
     write(folder / "snapshot.txt", [indexed.snapshot])
 
 
-def ask(split: str, group: str, name: str, limit: int | None) -> None:
+def renamed(asked: AnalysisRequest, pick: random.Random) -> tuple[AnalysisRequest, dict[str, str]]:
+    """사건 ID와 로그 ID만 운영과 같은 모양으로 새로 뽑는다. 채점할 때 되돌리려고 새 ID마다 원래 ID를 함께 준다."""
+    incident, first = str(uuid.UUID(int=pick.getrandbits(128), version=4)), pick.randrange(3000, 9900)
+    logs = [e.model_copy(update={"id": f"ev-waf-{first + n}"}) for n, e in enumerate(asked.evidence)]
+    names = {incident: asked.incidentId} | {new.id: old.id for new, old in zip(logs, asked.evidence, strict=True)}
+    return asked.model_copy(update={"incidentId": incident, "evidence": logs}), names
+
+
+def ask(split: str, group: str, name: str, limit: int | None, ids: int | None) -> None:
     model = configured()
     asks = [AnalysisRequest.model_validate(row) for row in rows(HERE / "inputs" / f"{split}.jsonl")][:limit]
     given = {e.id for asked in asks for e in asked.evidence if e.source == SOURCE}
@@ -85,6 +95,9 @@ def ask(split: str, group: str, name: str, limit: int | None) -> None:
         "seed": model.seed,
         "maxTokens": model.max_tokens,
     }
+    if ids is not None:
+        environment["ids"] = ids
+    pick = random.Random(ids)
     write(folder / "env.json", [json.dumps(environment, ensure_ascii=False, indent=2)])
 
     results, calls = [], []
@@ -92,8 +105,11 @@ def ask(split: str, group: str, name: str, limit: int | None) -> None:
         # 저장해 둔 입력의 순서와 상관없이 지금 에이전트가 두는 순서로 묻는다.
         documents = [e for e in asked.evidence if e.source == SOURCE] if group == "rag" else []
         logs = asked.model_copy(update={"evidence": [e for e in asked.evidence if e.source != SOURCE]})
+        incident, names = asked.incidentId, dict[str, str]()
+        if ids is not None:
+            logs, names = renamed(logs, pick)
         asked = with_documents(logs, documents)
-        call: dict[str, Any] = {"incidentId": asked.incidentId}
+        call: dict[str, Any] = {"incidentId": incident} | ({"askedAs": list(names)} if names else {})
         try:
             answer = analyze(model, asked)
             call |= {
@@ -103,13 +119,15 @@ def ask(split: str, group: str, name: str, limit: int | None) -> None:
                 "seconds": round(answer.seconds, 2),
             }
             output = answer.text
+            for new, old in names.items():
+                output = output.replace(json.dumps(new), json.dumps(old))
         except NoAnswer as error:
             if error.refused and not calls:  # 설정이 틀렸다. 뒤에서 거절되는 것은 그 사건의 입력이 길어서일 수 있다
                 raise
             call["error"] = str(error)
             output = None
         added = [e.id for e in documents]
-        results.append({"incidentId": asked.incidentId, "output": output, "addedEvidenceIds": added})
+        results.append({"incidentId": incident, "output": output, "addedEvidenceIds": added})
         calls.append(call)
         # 오래 걸리므로 도중에 멈춰도 받은 답이 남게 한다.
         write(folder / "results.jsonl", (json.dumps(row, ensure_ascii=False) for row in results))
@@ -164,13 +182,14 @@ def main() -> None:
     asking.add_argument("group", choices=("rag", "no-rag"))
     asking.add_argument("--name", help="결과 폴더. 없으면 <분할>-<비교군>")
     asking.add_argument("--limit", type=int)
+    asking.add_argument("--ids", type=int, help="사건 ID와 로그 ID를 이 수로 새로 뽑는다")
     args = parser.parse_args()
     if args.command == "prepare":
         prepare()
     else:
         # 일부만 물은 결과가 전체 결과를 덮지 않게 폴더를 나눈다.
         part = f"-first-{args.limit}" if args.limit else ""
-        ask(args.split, args.group, args.name or f"{args.split}-{args.group}{part}", args.limit)
+        ask(args.split, args.group, args.name or f"{args.split}-{args.group}{part}", args.limit, args.ids)
 
 
 if __name__ == "__main__":

@@ -88,6 +88,8 @@ def response_schema(asked: AnalysisRequest) -> dict[str, Any]:
         raise ValueError("근거가 없는 사건은 묻지 않는다")
     schema = AnalysisResult.model_json_schema()
     properties = schema["properties"]
+    # 같은 로그에 ID만 달라져도 바뀌던 값이라 묻지 않는다. control-plane이 WAF 로그로 정한다(ADR-015).
+    del properties["uncertainty"], schema["$defs"]["Uncertainty"]
     schema["$defs"]["IncidentType"]["enum"] = [kind.value for kind in INCIDENT_TYPES]
     properties["incidentId"] = _one_of([asked.incidentId])
     properties["templateId"] = _one_of(asked.templates)

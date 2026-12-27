@@ -53,7 +53,8 @@ def test_messages_are_what_the_agent_sends(made: list[dict[str, Any]]) -> None:
     for record in made:
         if record["source"] == "eval-v1" and len(record["testIds"]) == 1:
             given = sent[record["request"]["incidentId"]]
-            # 점수가 같은 두 문서의 앞뒤는 DB의 통계에 따라 바뀐다. 문서가 같은지만 보고 순서는 견주지 않는다.
+            # 그 입력은 낱말 점수가 같은 두 조각의 앞뒤를 고정하기 전에 만들었다(TS-009).
+            # 문서가 같은지만 보고 순서는 견주지 않는다.
             found = {item.id: item for item in given.evidence if item.source == SOURCE and same_documents}
             assert not same_documents or found.keys() == set(record["documentIds"])
             documents = [found[id_] for id_ in record["documentIds"] if same_documents]
@@ -103,6 +104,7 @@ def test_answers_fit_the_schema_given_to_the_model(made: list[dict[str, Any]]) -
     for record in made:
         answer, schema = record["answer"], response_schema(asked_of(record))
         AnalysisResult.model_validate(answer)
+        assert "uncertainty" not in answer
         choices = schema["properties"]
         finding = schema["$defs"]["Finding"]["properties"]
         assert answer["incidentId"] in choices["incidentId"]["enum"]

@@ -9,18 +9,28 @@ import io.github.gumwoo.defenseloop.contract.AnalysisResult.RiskLevel;
 import io.github.gumwoo.defenseloop.contract.AnalysisResult.Uncertainty;
 import io.github.gumwoo.defenseloop.contract.Finding;
 import io.github.gumwoo.defenseloop.evidence.IncidentEvidence.Item;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
 
 /** 규칙은 docs/design/rule-analysis.md의 판단 표. */
 class RuleAnalysisTest {
 
     private static final UUID INCIDENT = UUID.randomUUID();
     private static final String APP = "asset-juice-shop";
+    private static final JsonMapper JSON = JsonMapper.builder().build();
 
     @Test
     void attackThatPassedIsAnsweredWithBlocking() {
@@ -150,6 +160,92 @@ class RuleAnalysisTest {
         assertThat(answer.result().getFindings())
                 .extracting(Finding::getField, Finding::getValue)
                 .containsExactly(tuple("matchedRule", "unknown"), tuple("wafDecision", "unknown"));
+    }
+
+    // ---- 로그만으로 판단할 수 없으면 모델이 고른 대응도 거절한다
+
+    @ParameterizedTest
+    @CsvSource(
+            nullValues = "-",
+            value = {
+                "ALLOW, -, 942100, false",
+                "ALLOW, -, 911100, false",
+                "ALLOW, Default_Action, 949110, false",
+                "ALLOW, -, 920350, true",
+                "ALLOW, -, 942100 920350, true",
+                "BLOCK, 942100, -, false",
+                "BLOCK, 949110, 911100 942100, false",
+                "BLOCK, 200002, -, false",
+                "BLOCK, SQLi_BODY, NewRule_BODY, true",
+            })
+    void unclassifiedRuleLeavesTheLogUnclear(String action, String stoppedBy, String matched, boolean unclear) {
+        String[] rules = matched == null ? new String[0] : matched.split(" ");
+        Item log = log("ev-1", action, stoppedBy, rules);
+
+        assertThat(RuleAnalysis.logUnclear(List.of(log))).isEqualTo(unclear);
+        assertThat(RuleAnalysis.logUnclear(List.of(passed("ev-0", "942100"), log)))
+                .isEqualTo(unclear);
+    }
+
+    @Test
+    void onlyWafLogsCanBeUnclear() {
+        assertThat(RuleAnalysis.logUnclear(List.of(new Item("ev-1", "WAF_LOG", "읽을 수 없음"))))
+                .isTrue();
+        assertThat(RuleAnalysis.logUnclear(List.of(new Item("ev-1", "CONNECTIVITY", "{}"))))
+                .isFalse();
+        assertThat(RuleAnalysis.logUnclear(List.of())).isFalse();
+    }
+
+    /** 사람이 확정한 대응을 로그 때문에 거절하면 안 된다. 고정 테스트와 hold-out은 보지 않는다. */
+    @Test
+    void confirmedResponsesAreNotRefusedByTheirLogs() throws IOException {
+        Path golden = Path.of("../../eval/golden-v1/main");
+        Map<String, Item> evidence = new HashMap<>();
+        for (String line : Files.readAllLines(golden.resolve("evidence.jsonl"))) {
+            JsonNode item = JSON.readTree(line);
+            evidence.put(item.get("id").asString(), item(item));
+        }
+        List<String> refused = new ArrayList<>();
+        int responses = 0;
+        for (String line : Files.readAllLines(golden.resolve("incidents.jsonl"))) {
+            JsonNode incident = JSON.readTree(line);
+            if (!Set.of("validation", "train").contains(incident.get("split").asString())
+                    || !incident.get("templateIds").get(0).asString().startsWith("waf-")) {
+                continue;
+            }
+            responses++;
+            List<Item> logs = incident.get("evidenceIds")
+                    .valueStream()
+                    .map(id -> evidence.get(id.asString()))
+                    .toList();
+            if (RuleAnalysis.logUnclear(logs)) {
+                refused.add(incident.get("incidentId").asString());
+            }
+        }
+        for (String line : Files.readAllLines(Path.of("../../training/s1-v2/records.jsonl"))) {
+            JsonNode record = JSON.readTree(line);
+            if (!record.get("answer").get("templateId").asString().startsWith("waf-")) {
+                continue;
+            }
+            responses++;
+            JsonNode request = record.get("request");
+            if (RuleAnalysis.logUnclear(request.get("evidence")
+                    .valueStream()
+                    .map(RuleAnalysisTest::item)
+                    .toList())) {
+                refused.add(request.get("incidentId").asString());
+            }
+        }
+
+        assertThat(responses).isPositive();
+        assertThat(refused).as("로그 때문에 거절되는 확정 정답").isEmpty();
+    }
+
+    private static Item item(JsonNode item) {
+        return new Item(
+                item.get("id").asString(),
+                item.get("source").asString(),
+                item.get("content").asString());
     }
 
     /** 경로와 쿼리는 공격자가 쓴다. 답에 옮기지 않는다. */

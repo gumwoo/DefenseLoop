@@ -64,4 +64,9 @@ class AnalysisResult(BaseModel):
         str, Field(description="허용 템플릿 ID. 대응이 필요 없으면 NO_ACTION, 사람 판단이 필요하면 MANUAL_REQUIRED.")
     ]
     impactScope: Annotated[list[str], Field(description="영향받는 자산 ID 목록.")]
-    uncertainty: Uncertainty
+    uncertainty: Annotated[
+        Uncertainty | None,
+        Field(
+            description="정해 둔 규칙으로 만든 분석 결과에만 있다. 모델에게는 묻지 않고, 모델이 적어도 검증에 쓰지 않는다. 대응을 막을지는 control-plane이 WAF 로그로 정한다."
+        ),
+    ] = None

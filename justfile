@@ -163,6 +163,9 @@ training-documents:
 training-records:
     uv run --project {{agent}} python training/build_records.py build
 
+# 지시문이나 지식 문서, 정답을 고친 뒤 학습 레코드를 처음부터 다시 만든다. 준비물은 training-documents와 같다
+training-rebuild: training-documents training-records
+
 # 학습 레코드로 TRL이 읽는 파일을 만든다. 지시문이나 문서가 바뀌었으면 멈춘다. 예: just training-export <새 파일>
 training-export path:
     uv run --project {{agent}} python training/build_records.py export "{{path}}"

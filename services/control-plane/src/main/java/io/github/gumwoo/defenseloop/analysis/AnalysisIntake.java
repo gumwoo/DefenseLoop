@@ -164,7 +164,12 @@ public class AnalysisIntake {
                 .collect(Collectors.toMap(Map.Entry::getKey, Map.Entry::getValue));
         TargetAsset target =
                 targetAssetId == null ? null : new TargetAsset(targetAssetId, kindByAsset.get(targetAssetId));
-        return new ValidationContext(incidentId.toString(), evidence.idsOf(incidentId), kindByAsset.keySet(), target);
+        return new ValidationContext(
+                incidentId.toString(),
+                evidence.idsOf(incidentId),
+                kindByAsset.keySet(),
+                target,
+                RuleAnalysis.logUnclear(evidence.collectedFor(incidentId)));
     }
 
     private UUID store(UUID incidentId, String text, String targetAssetId, String analyzer) {

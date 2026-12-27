@@ -220,6 +220,32 @@ class AgentAnalysisWorkerTest extends RoleAccountTest {
         assertThat(reasonOf(incident)).contains("WAF 로그가 없는 사건이라 에이전트에게 묻지 않음");
     }
 
+    /** 같은 로그에 사건 ID와 근거 ID만 달라도 모델은 이 값을 바꿨다. 물은 적이 없는 값이고, 적어도 쓰지 않는다. */
+    @Test
+    void uncertaintyWrittenByTheModelDecidesNothing() {
+        UUID incident = triaged(passed("942100"));
+        agent = request ->
+                answered(((ObjectNode) JSON.readTree(plan(request, "waf-rule-block-v1", evidenceId(request))))
+                        .put("uncertainty", "HIGH")
+                        .toString());
+
+        worker.poll();
+
+        assertThat(stateOf(incident)).isEqualTo("PROPOSED");
+        assertThat(analyzerOf(planOf(incident))).isEqualTo("MODEL");
+    }
+
+    @Test
+    void responseIsRefusedWhenTheLogAloneCannotSettleIt() {
+        UUID incident = triaged(passed("920350"));
+
+        worker.poll();
+
+        assertThat(stateOf(incident)).isEqualTo("MANUAL_REQUIRED");
+        assertThat(analyzerOf(planOf(incident))).isEqualTo("MODEL");
+        assertThat(reasonOf(incident)).isEqualTo("rejected: UNCERTAINTY_HIGH");
+    }
+
     @Test
     void documentsGivenToTheModelCanBeCited() {
         UUID incident = triaged(passed("942100"));
@@ -554,7 +580,7 @@ class AgentAnalysisWorkerTest extends RoleAccountTest {
 
     private static String plan(JsonNode request, String template, String evidenceId) {
         return """
-                {"incidentId": "%s", "incidentType": "WAF_MISS", "riskLevel": "HIGH", "uncertainty": "LOW",
+                {"incidentId": "%s", "incidentType": "WAF_MISS", "riskLevel": "HIGH",
                  "templateId": "%s", "impactScope": ["%s"],
                  "findings": [{"field": "wafDecision", "value": "matched", "evidenceIds": ["%s"]}]}""".formatted(request.path("incidentId").asString(), template, APP, evidenceId);
     }

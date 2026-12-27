@@ -256,7 +256,7 @@ const violations: Record<string, string> = {
   NO_ACTION_SELECTED: "분석 결과가 대응 없음을 선택함",
   TEMPLATE_NOT_ALLOWED: "허용 목록에 없는 대응 템플릿",
   IMPACT_SCOPE_EMPTY: "영향 자산이 비어 있음",
-  UNCERTAINTY_HIGH: "불확실성이 높은데 대응을 선택함",
+  UNCERTAINTY_HIGH: "판단이 불확실한데 대응을 선택함",
   TARGET_MISSING: "대응할 자산이 정해지지 않음",
   TARGET_KIND_NOT_ALLOWED: "이 템플릿을 적용할 수 없는 자산 종류",
 };

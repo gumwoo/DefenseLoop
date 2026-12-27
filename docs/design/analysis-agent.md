@@ -36,7 +36,7 @@
 
 ## 지시문
 
-판단 항목의 이름과 값, 위험도 표, 대응을 고르는 조건을 모두 지시문에 적는다([ADR-010](../adr/ADR-010-same-judgment-rules-for-every-model.md)). 내용은 [라벨 기준서](../../eval/label-guide.md) 2-2절, 3~7절의 규칙이다. 기준서에 정답이 없는 `UNDETERMINED`의 위험도만 [규칙으로 하는 분석](rule-analysis.md)의 값을 쓴다. 사건이나 정답의 예는 넣지 않는다.
+판단 항목의 이름과 값, 위험도 표, 대응을 고르는 조건을 모두 지시문에 적는다([ADR-010](../adr/ADR-010-same-judgment-rules-for-every-model.md)). 내용은 [라벨 기준서](../../eval/label-guide.md) 2-2절, 3~6절의 규칙이다. 7절의 불확실성은 묻지 않으므로 적지 않는다. 기준서에 정답이 없는 `UNDETERMINED`의 위험도만 [규칙으로 하는 분석](rule-analysis.md)의 값을 쓴다. 사건이나 정답의 예는 넣지 않는다.
 
 - 모든 모델 비교군(A3~A5)에 똑같이 준다. 검색 문서에도 대응을 고르는 조건이 있어서, 지시문에 없으면 검색을 켠 쪽만 정답 규칙을 읽는다. 똑같이 주면 검색이 더하는 것은 주로 규칙과 앱 기능의 설명이다.
 - 그래서 모델 점수의 뜻은 "주어진 규칙을 사건에 맞게 적용하는 능력"이다. 규칙을 스스로 알아내는 능력이 아니다. A2(고정 규칙)와 견줄 때도 이것을 함께 적는다.
@@ -45,7 +45,7 @@
 
 지시문의 규칙을 그대로 계산해 학습·검증 분할 383건의 정답과 견줬다([`check_instructions.py`](../../experiments/run-agent-v1-local/check_instructions.py), [결과](../../experiments/run-agent-v1-local/results/instructions-check.json)). 사건 유형, 앱 영향, 차단 범위, 핵심 흐름은 정답의 값을 넣었다. `wafDecision`, `matchedRule`, `riskLevel`은 모두 같았다. `templateId`는 25건이 달랐다. 모두 고르면 정상 요청이 막히거나 다른 방어가 사라져서 정답이 `MANUAL_REQUIRED`인 사건이다(기준서 6절 4번). 그 근거가 되는 기록을 모델에게 주지 않으므로 모델이 근거를 대고 맞힐 수 없다.
 
-- 22건은 통과한 공격이고, 걸린 내용 규칙이 모두 정상 요청에도 걸린다. 모델이 차단을 골라도 운영에서는 control-plane이 [바꿀 규칙을 정할 때](rule-planning.md) 그 규칙을 빼고 사람에게 넘긴다. 이 22건은 `uncertainty`도 정답(`HIGH`)과 다르게 `MEDIUM`이 된다.
+- 22건은 통과한 공격이고, 걸린 내용 규칙이 모두 정상 요청에도 걸린다. 모델이 차단을 골라도 운영에서는 control-plane이 [바꿀 규칙을 정할 때](rule-planning.md) 그 규칙을 빼고 사람에게 넘긴다.
 - 3건은 막힌 정상 요청이다. 막은 규칙을 관측으로 내리면 그 규칙 하나가 막던 공격이 통과한다. 막은 규칙은 3건 모두 942100이고, 내리면 시험 공격 6건이 풀려난다. 모델이 관측을 골라도 control-plane이 [바꿀 규칙을 정할 때](rule-planning.md) 거르고 사람에게 넘긴다.
 
 ## 신뢰하지 않는 입력
@@ -65,6 +65,7 @@
 
 - 필드는 이름순으로 쓰게 한다. Ollama 0.40.25는 스키마에 적은 순서를 버리고 이름순으로 쓰게 한다([확인한 결과](../../experiments/run-agent-v1-local/results/probe.json)의 `answeredOrder`). 스키마의 순서를 따르는 서버로 옮겨도 같은 순서가 되도록 스키마를 이름순으로 맞췄다. 이 순서에서도 `findings`가 맨 앞이고 `incidentType`, `riskLevel`, `templateId`가 차례로 나와서, 모델은 근거를 읽은 판단을 먼저 적고 대응을 고른다. 판단 하나 안에서는 `evidenceIds`가 `field`보다 먼저다. 순서에 따라 점수가 달라지는지는 재지 않았다.
 - 들여쓰기 없이 한 줄로 쓰라고 지시문에 적는다. 들여쓰기도 토큰이라 답이 그만큼 늦어진다.
+- 불확실성(`uncertainty`)은 계약에 있지만 묻지 않는다. 같은 로그인데 사건 ID와 근거 ID만 달라도 모델이 이 값을 바꿨다. 판단할 수 없는 로그인지는 control-plane이 정한다([ADR-015](../adr/ADR-015-uncertainty-from-the-log.md)).
 - 판단 항목의 값은 좁히지 않는다. 계약에서 값은 자유로운 글이고, 지시문에 없는 값을 쓰는지도 재야 할 것이다.
 
 ### 첫 답의 실패를 가리지 않는다

@@ -26,7 +26,7 @@ class GoldenEvidenceTest {
 
     private static final Path EVIDENCE = Path.of("../../eval/golden-v1/main/evidence.jsonl");
     private static final Path RECORDS = Path.of("../../experiments/run-eval-v1-local/results");
-    private static final Path TRAINING = Path.of("../../training/s1-v1/records.jsonl");
+    private static final Path TRAINING = Path.of("../../training/s1-v2/records.jsonl");
     private static final Path TRAINING_RECORDS = Path.of("../../experiments/run-train-v1-local/results");
     private static final JsonMapper JSON = JsonMapper.builder().build();
 

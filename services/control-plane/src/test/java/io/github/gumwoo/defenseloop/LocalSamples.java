@@ -270,14 +270,28 @@ class LocalSamples {
                             WITH added AS (
                                 INSERT INTO evidence
                                     (id, source, source_ref, content, content_sha256, collected_at, waf_event_id)
-                                VALUES (?, 'WAF_LOG', 'local-sample', ?, encode(sha256(convert_to(?, 'UTF8')), 'hex'),
-                                        now(), (SELECT id FROM waf_event WHERE test_id = ?))
+                                SELECT ?, 'WAF_LOG', 'local-sample', content,
+                                       encode(sha256(convert_to(content, 'UTF8')), 'hex'), now(),
+                                       (SELECT id FROM waf_event WHERE test_id = ?)
+                                FROM (SELECT ?) AS log (content)
                                 RETURNING id
                             )
                             INSERT INTO incident_evidence (incident_id, evidence_id) SELECT ?, id FROM added
-                            """).params(evidenceId(key, i), title, title, testId, id).update();
+                            """)
+                    .params(evidenceId(key, i), testId, content(jdbc, testId), id)
+                    .update();
         }
         return id;
+    }
+
+    /** 근거의 내용에서 검증기가 보는 값. 요청이 없는 사건이면 아무 규칙에도 걸리지 않고 통과한 로그로 적는다. */
+    private static String content(JdbcClient jdbc, String testId) {
+        return jdbc.sql("""
+                        SELECT jsonb_build_object('action', action, 'stoppedBy', terminating_rule_id,
+                                                  'matchedRules', jsonb_path_query_array(matched_rules, '$[*].ruleId'))::text
+                        FROM waf_event WHERE test_id = ?
+                        """).param(testId).query(String.class).optional().orElse("""
+                        {"action": "ALLOW", "stoppedBy": null, "matchedRules": []}""");
     }
 
     /** 분석 대상으로 옮기고 분석 결과를 넣는다. 둘을 나누면 규칙 분석기(DEFENSELOOP_ANALYSIS_RULES_ENABLED)를 켰을 때 그 사이에 먼저 분석한다. */

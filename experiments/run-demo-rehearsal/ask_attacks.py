@@ -52,7 +52,7 @@ with Path(sys.argv[2]).open("a", encoding="utf-8", newline="\n") as out:
                 turn,
                 name,
                 said["templateId"],
-                said["uncertainty"],
+                said.get("uncertainty"),
                 said["incidentType"],
                 round(answer["seconds"], 1),
             ]
