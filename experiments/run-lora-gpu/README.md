@@ -1,6 +1,6 @@
 # GPU 회차의 bf16 LoRA 학습
 
-Qwen3-4B-Instruct-2507에 LoRA를 붙여 [학습 레코드](../../training/s1-v1/README.md)로 학습하고, 어댑터를 vLLM에 올린다. **아직 돌리지 않았다.** 아래 기준과 예측은 돌리기 전에 정한 것이다. 서버를 띄우고 지우는 순서는 [gpu-standalone](../../infra/terraform/gpu-standalone/README.md)에 있다.
+Qwen3-4B-Instruct-2507에 LoRA를 붙여 [학습 레코드](../../training/s1-v2/README.md)로 학습하고, 어댑터를 vLLM에 올린다. **아직 돌리지 않았다.** 아래 기준과 예측은 돌리기 전에 정한 것이다. 서버를 띄우고 지우는 순서는 [gpu-standalone](../../infra/terraform/gpu-standalone/README.md)에 있다.
 
 여기서는 학습이 됐는지와 vLLM에 올라가는지만 본다. A5가 A4보다 나은지는 8단계에서 같은 서버 설정으로 비교한다. 정답 세트의 시험용과 hold-out은 열지 않는다.
 
@@ -30,7 +30,7 @@ Qwen3-4B-Instruct-2507에 LoRA를 붙여 [학습 레코드](../../training/s1-v1
 
 레코드의 `group`이 학습과 검증으로 갈라지지 않게 그룹을 통째로 뗀다. 비슷한 요청이 양쪽에 있으면 외운 것도 맞힌 것으로 보이기 때문이다. 그룹을 이름의 해시 순서로 보면서 10%를 넘지 않는 만큼 담는다. 스크립트가 정하므로 결과를 보고 바꿀 수 없다.
 
-s1-v1이면 473건 가운데 47건, 4그룹이다. `benign @ POST /profile` 20건, `xss @ POST /api/Feedbacks comment` 16건, `benign @ GET /redirect` 7건, `traversal @ GET /redirect to` 4건이고, 정답의 대응 네 종류가 모두 들어 있다(테스트가 지킨다). 네 그룹뿐이라 검증 손실은 에폭을 고르고 학습이 망가졌는지 보는 데만 쓴다. 성능으로 적지 않는다.
+s1-v2면 473건 가운데 47건, 4그룹이다. `benign @ POST /profile` 20건, `xss @ POST /api/Feedbacks comment` 16건, `benign @ GET /redirect` 7건, `traversal @ GET /redirect to` 4건이고, 정답의 대응 네 종류가 모두 들어 있다(테스트가 지킨다). 네 그룹뿐이라 검증 손실은 에폭을 고르고 학습이 망가졌는지 보는 데만 쓴다. 성능으로 적지 않는다.
 
 ## 통과 기준
 
@@ -52,7 +52,7 @@ s1-v1이면 473건 가운데 47건, 4그룹이다. `benign @ POST /profile` 20�
 
 돌리기 전에 계산한 값이다.
 
-- VRAM: PyTorch 몫 10.6GB에 CUDA와 조각난 메모리(0.7GB로 가정)를 더해 11.3GB. 카드는 24.0GB다. 모델 8.0GB, LoRA와 기울기와 Adam 0.5GB, 체크포인트에 남기는 층의 입력 1.0GB, 층 하나를 다시 계산할 때 1.0GB를 더했다. 가장 긴 레코드(5,577토큰) 기준이다. 같은 계산이 데스크톱의 0.6B에서는 2.4GB였고 [잰 값은 2.35GB](../run-qlora-local/README.md#결과-데스크톱-06b)였다.
+- VRAM: PyTorch 몫 10.6GB에 CUDA와 조각난 메모리(0.7GB로 가정)를 더해 11.3GB. 카드는 24.0GB다. 모델 8.0GB, LoRA와 기울기와 Adam 0.5GB, 체크포인트에 남기는 층의 입력 1.0GB, 층 하나를 다시 계산할 때 1.0GB를 더했다. `s1-v1`의 가장 긴 레코드(5,577토큰) 기준이다. `s1-v2`는 5,501토큰이라 조금 덜 든다. 같은 계산이 데스크톱의 0.6B에서는 2.4GB였고 [잰 값은 2.35GB](../run-qlora-local/README.md#결과-데스크톱-06b)였다.
 - 시간: 한 건에 3.5~5초. 426건을 3에폭이면 75~106분이다. L4의 121 TFLOPS에서 25~35%가 나온다고 가정했다. 이 비율에는 근거가 없어 `check`에서 재고 다시 계산한다.
 
 ## 내려받는 것

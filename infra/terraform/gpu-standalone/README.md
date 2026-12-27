@@ -104,10 +104,10 @@ journalctl -fu round
 
 ### 4. 본 학습
 
-`training/s1-v1`은 그 회차에 쓸 레코드 폴더로 바꾼다. `training/build_records.py`가 만드는 폴더와 다르면 스크립트가 멈춘다.
+`training/s1-v2`는 그 회차에 쓸 레코드 폴더로 바꾼다. `training/build_records.py`가 만드는 폴더와 다르면 스크립트가 멈춘다.
 
 ```sh
-systemd-run --unit=round --collect bash /opt/defenseloop/training/gpu-round.sh full training/s1-v1
+systemd-run --unit=round --collect bash /opt/defenseloop/training/gpu-round.sh full training/s1-v2
 journalctl -fu round
 ```
 
