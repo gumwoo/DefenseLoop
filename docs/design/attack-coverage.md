@@ -65,7 +65,7 @@
 - [Wordfence 2026년 1분기](https://www.wordfence.com/blog/2026/06/quarterly-wordpress-threat-intelligence-report-q1-2026/): WordPress만 센 것이다. 많이 노린 취약점 10개에 RFI(580만 건)와 파일 업로드(320만 건)가 있고, 나머지는 대부분 권한 상승과 인증·권한 우회다.
 - [OffSeq 허니팟, 2026년 6~7월](https://offseq.com/en/research/connection-is-not-an-exploit/): CVE가 붙은 이벤트 545만 건 가운데 실제 공격 값이 든 것은 3,572건(0.066%)이다. 큰 숫자는 대부분 두드려 본 것이다.
 - [Verizon DBIR 2026](https://www.verizon.com/about/news/breach-industry-wide-dbir-finds): 침해 사고의 31%가 취약점 악용으로 시작했다. 요청이 아니라 사고를 센 것이다.
-- KISA 2026년 상반기: 신고된 침해사고 1,236건 가운데 서버 해킹이 487건(39.4%)이다([뉴시스](https://www.newsis.com/view/NISX20260730_0003729364)). 웹셸 비율은 찾지 못했다.
+- KISA 2026년 상반기: 신고된 침해사고 1,236건 가운데 서버 해킹이 487건(39.4%)이다([뉴시스](https://www.newsis.com/view/NISX20260730_0003729364)). 웹셸 비율은 찾지 못했다. 가까운 값으로, KISA의 사고 원인분석을 맡은 플레인비트가 원인이 확인된 사고를 나눠 보니 웹 취약점이 39.7%였고, 그 가운데 파일 업로드 취약점이 39.1%로 가장 많았다(2026년 1월~12월 8일에 맡은 1,653건, [테크M](https://www.techm.kr/news/articleView.html?idxno=158185)). 웹셸이 올라간 비율은 아니다.
 
 여기서 말할 수 있는 것:
 

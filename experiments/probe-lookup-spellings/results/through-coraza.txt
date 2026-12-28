@@ -13,3 +13,71 @@
  2026-12-28 12:03:29.744752+00 | ALLOW  | http:///%5Cx/rest/user/security-question |                   |              | []
 (4 rows)
 
+
+# 고친 코드(커밋 088ade2)를 올린 뒤 보낸 17건. 상태 코드, 앱이 답한 질문({}는 가입되지 않은 이메일), 주소 순서다.
+# twelve unregistered는 이메일 12개를 늘 같은 순서로 쓰고 진짜 email의 자리만 옮긴 것이다.
+start 12:46:17
+== three registered
+200 2 /rest/user/security-question?email=admin%40juice-sh.op&%65mail[]%ff=jim%40juice-sh.op&%65mail[]%ff=bender%40juice-sh.op
+200 1 /rest/user/security-question?%65mail[]%ff=admin%40juice-sh.op&email=jim%40juice-sh.op&%65mail[]%ff=bender%40juice-sh.op
+200 10 /rest/user/security-question?%65mail[]%ff=admin%40juice-sh.op&%65mail[]%ff=jim%40juice-sh.op&email=bender%40juice-sh.op
+== twelve unregistered
+200 {} /rest/user/security-question?email=moved-01%40example.com&%6... (453 chars)
+200 {} /rest/user/security-question?%65mail[]%ff=moved-01%40example... (453 chars)
+200 {} /rest/user/security-question?%65mail[]%ff=moved-01%40example... (453 chars)
+200 {} /rest/user/security-question?%65mail[]%ff=moved-01%40example... (453 chars)
+200 {} /rest/user/security-question?%65mail[]%ff=moved-01%40example... (453 chars)
+200 {} /rest/user/security-question?%65mail[]%ff=moved-01%40example... (453 chars)
+200 {} /rest/user/security-question?%65mail[]%ff=moved-01%40example... (453 chars)
+200 {} /rest/user/security-question?%65mail[]%ff=moved-01%40example... (453 chars)
+200 {} /rest/user/security-question?%65mail[]%ff=moved-01%40example... (453 chars)
+200 {} /rest/user/security-question?%65mail[]%ff=moved-01%40example... (453 chars)
+200 {} /rest/user/security-question?%65mail[]%ff=moved-01%40example... (453 chars)
+200 {} /rest/user/security-question?%65mail[]%ff=moved-01%40example... (453 chars)
+== same person twice
+200 2 /rest/user/security-question?email=admin%40juice-sh.op
+200 2 /REST/USER/SECURITY-QUESTION/?%65mail=admin%40juice-sh.op
+end 12:46:35
+
+# 보내기 전 lookup_incident_client
+  client   | request_count | value_count |            last_at
+-----------+---------------+-------------+-------------------------------
+ 127.0.0.1 |            25 |          12 | 2026-12-28 12:03:28.704119+00
+(1 row)
+
+# 보낸 뒤
+== waf_event
+      at      | action |             path              |                                           query                                            |    value     | pending |   rules
+--------------+--------+-------------------------------+--------------------------------------------------------------------------------------------+--------------+---------+------------
+ 12:46:17.686 | ALLOW  | /rest/user/security-question  | email=admin%40juice-sh.op&%65mail[]%ff=jim%40juice-sh.op&%65mail[]%ff=bender%40juice-sh.op | f2a312b1bd11 | f       | ["920250"]
+ 12:46:18.747 | ALLOW  | /rest/user/security-question  | %65mail[]%ff=admin%40juice-sh.op&email=jim%40juice-sh.op&%65mail[]%ff=bender%40juice-sh.op | 9772f0cb6057 | f       | ["920250"]
+ 12:46:19.774 | ALLOW  | /rest/user/security-question  | %65mail[]%ff=admin%40juice-sh.op&%65mail[]%ff=jim%40juice-sh.op&email=bender%40juice-sh.op | 4ec7905c2ecb | f       | ["920250"]
+ 12:46:20.806 | ALLOW  | /rest/user/security-question  | email=moved-01%40example.com&%65ma...                                                      | 8c3fcc2f13c1 | f       | ["920250"]
+ 12:46:21.859 | ALLOW  | /rest/user/security-question  | %65mail[]%ff=moved-01%40example.co...                                                      | 3b1494f88fbf | f       | ["920250"]
+ 12:46:22.901 | ALLOW  | /rest/user/security-question  | %65mail[]%ff=moved-01%40example.co...                                                      | 74ad0ee2914a | f       | ["920250"]
+ 12:46:23.948 | ALLOW  | /rest/user/security-question  | %65mail[]%ff=moved-01%40example.co...                                                      | e1a6ff6dcc4b | f       | ["920250"]
+ 12:46:24.982 | ALLOW  | /rest/user/security-question  | %65mail[]%ff=moved-01%40example.co...                                                      | b4273a10c0d3 | f       | ["920250"]
+ 12:46:26.017 | ALLOW  | /rest/user/security-question  | %65mail[]%ff=moved-01%40example.co...                                                      | c58d0c60c3a0 | f       | ["920250"]
+ 12:46:27.048 | ALLOW  | /rest/user/security-question  | %65mail[]%ff=moved-01%40example.co...                                                      | f853079f7d3f | f       | ["920250"]
+ 12:46:28.098 | ALLOW  | /rest/user/security-question  | %65mail[]%ff=moved-01%40example.co...                                                      | 77c388e3713f | f       | ["920250"]
+ 12:46:29.164 | ALLOW  | /rest/user/security-question  | %65mail[]%ff=moved-01%40example.co...                                                      | 1a5bb0ea3e4a | f       | ["920250"]
+ 12:46:30.212 | ALLOW  | /rest/user/security-question  | %65mail[]%ff=moved-01%40example.co...                                                      | e363d680164c | f       | ["920250"]
+ 12:46:31.248 | ALLOW  | /rest/user/security-question  | %65mail[]%ff=moved-01%40example.co...                                                      | 8758d6381531 | f       | ["920250"]
+ 12:46:32.277 | ALLOW  | /rest/user/security-question  | %65mail[]%ff=moved-01%40example.co...                                                      | b48c2537a546 | f       | ["920250"]
+ 12:46:33.311 | ALLOW  | /rest/user/security-question  | email=admin%40juice-sh.op                                                                  | 6f9073139703 | f       | []
+ 12:46:34.341 | ALLOW  | /REST/USER/SECURITY-QUESTION/ | %65mail=admin%40juice-sh.op                                                                | 6f9073139703 | f       | []
+(17 rows)
+
+== per test
+        test         | requests | values | pending
+---------------------+----------+--------+---------
+ same person twice   |        2 |      1 |       0
+ three registered    |        3 |      3 |       0
+ twelve unregistered |       12 |     12 |       0
+(3 rows)
+
+== lookup_incident_client
+  client   | request_count | value_count |            last_at
+-----------+---------------+-------------+-------------------------------
+ 127.0.0.1 |            42 |          28 | 2026-12-28 12:46:34.341236+00
+(1 row)
