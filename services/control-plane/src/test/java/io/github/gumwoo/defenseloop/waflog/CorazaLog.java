@@ -38,13 +38,18 @@ public final class CorazaLog {
 
     /** 로그 한 줄. 막혔으면 rules의 마지막이 막은 규칙이다. */
     public static String line(Instant at, boolean blocked, String method, String uri, String testId, String... rules) {
+        return lineFrom("192.0.2.1", at, blocked, method, uri, testId, rules);
+    }
+
+    public static String lineFrom(
+            String clientIp, Instant at, boolean blocked, String method, String uri, String testId, String... rules) {
         List<Map<String, String>> messages = new ArrayList<>();
         for (int i = 0; i < rules.length; i++) {
             boolean stopped = blocked && i == rules.length - 1;
             messages.add(Map.of(
                     "error_message",
-                    "[client \"192.0.2.1\"] Coraza: %s [id \"%s\"]"
-                            .formatted(stopped ? "Access denied" : "Warning", rules[i])));
+                    "[client \"%s\"] Coraza: %s [id \"%s\"]"
+                            .formatted(clientIp, stopped ? "Access denied" : "Warning", rules[i])));
         }
         return JSON.writeValueAsString(Map.of(
                 "transaction",
@@ -56,7 +61,7 @@ public final class CorazaLog {
                         "is_interrupted",
                         blocked,
                         "client_ip",
-                        "192.0.2.1",
+                        clientIp,
                         "request",
                         Map.of(
                                 "method",

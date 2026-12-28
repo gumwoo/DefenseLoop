@@ -1,0 +1,80 @@
+[
+  {
+    "load": {
+      "name": "not-listed",
+      "listed": false,
+      "clients": 1,
+      "values": 10,
+      "hoursBefore": 0
+    },
+    "requests": 120000,
+    "groupMillis": [205, 198, 199, 230, 230, 197, 204, 202, 212, 211],
+    "countMillis": [3, 2, 3, 4, 3, 3, 2, 3, 2, 2],
+    "clientsListed": 0
+  },
+  {
+    "load": {
+      "name": "one-client-ten-values",
+      "listed": true,
+      "clients": 1,
+      "values": 10,
+      "hoursBefore": 0
+    },
+    "requests": 120000,
+    "groupMillis": [619, 636, 706, 655, 683, 705, 659, 640, 633, 658],
+    "countMillis": [280, 255, 277, 307, 250, 295, 274, 286, 253, 268],
+    "clientsListed": 0
+  },
+  {
+    "load": {
+      "name": "one-client-new-value-each-time",
+      "listed": true,
+      "clients": 1,
+      "values": 0,
+      "hoursBefore": 0
+    },
+    "requests": 120000,
+    "groupMillis": [670, 707, 712, 691, 710, 3618, 733, 680, 690, 708],
+    "countMillis": [687, 621, 589, 553, 561, 549, 605, 564, 586, 623],
+    "clientsListed": 1
+  },
+  {
+    "load": {
+      "name": "12000-clients-ten-values",
+      "listed": true,
+      "clients": 12000,
+      "values": 10,
+      "hoursBefore": 0
+    },
+    "requests": 120000,
+    "groupMillis": [619, 619, 634, 645, 649, 636, 643, 638, 660, 676],
+    "countMillis": [863, 1171, 877, 915, 926, 1028, 1112, 1049, 1091, 1026],
+    "clientsListed": 0
+  },
+  {
+    "load": {
+      "name": "1000-clients-new-value-each-time",
+      "listed": true,
+      "clients": 1000,
+      "values": 0,
+      "hoursBefore": 0
+    },
+    "requests": 120000,
+    "groupMillis": [678, 657, 656, 709, 669, 720, 675, 767, 962, 763],
+    "countMillis": [2585, 587, 636, 642, 692, 661, 679, 2002, 1252, 727],
+    "clientsListed": 1000
+  },
+  {
+    "load": {
+      "name": "1000-clients-after-a-day",
+      "listed": true,
+      "clients": 1000,
+      "values": 10,
+      "hoursBefore": 24
+    },
+    "requests": 120000,
+    "groupMillis": [649, 708, 685, 712, 642, 683, 1316, 697, 1723, 733],
+    "countMillis": [4058, 2636, 2803, 3322, 2559, 2761, 2762, 2946, 3075, 2838],
+    "clientsListed": 0
+  }
+]

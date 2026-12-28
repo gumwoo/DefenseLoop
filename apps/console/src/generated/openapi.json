@@ -214,7 +214,7 @@
           },
           "incidentType" : {
             "type" : "string",
-            "enum" : [ "WEB_ATTACK_BLOCKED", "WAF_MISS", "WAF_FALSE_POSITIVE", "UNDETERMINED", "NETWORK_POLICY_VIOLATION" ]
+            "enum" : [ "WEB_ATTACK_BLOCKED", "WAF_MISS", "WAF_FALSE_POSITIVE", "UNDETERMINED", "NETWORK_POLICY_VIOLATION", "LOOKUP_ENUMERATION" ]
           },
           "riskLevel" : {
             "type" : "string",
@@ -336,6 +336,9 @@
             "type" : "string",
             "format" : "uuid"
           },
+          "lookupClients" : {
+            "$ref" : "#/components/schemas/LookupClients"
+          },
           "plan" : {
             "$ref" : "#/components/schemas/ResponsePlan"
           },
@@ -401,6 +404,55 @@
           }
         },
         "required" : [ "id", "state", "stateChangedAt", "title" ]
+      },
+      "LookupClient" : {
+        "type" : "object",
+        "properties" : {
+          "client" : {
+            "type" : "string"
+          },
+          "exceededAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "lastAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "limitSeconds" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "limitValues" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "requests" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "values" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        },
+        "required" : [ "client", "exceededAt", "lastAt", "limitSeconds", "limitValues", "requests", "values" ]
+      },
+      "LookupClients" : {
+        "type" : "object",
+        "properties" : {
+          "clients" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/LookupClient"
+            }
+          },
+          "total" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        },
+        "required" : [ "clients", "total" ]
       },
       "NetworkChange" : {
         "type" : "object",

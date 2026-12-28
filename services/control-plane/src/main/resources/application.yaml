@@ -30,7 +30,9 @@ spring:
   application:
     name: control-plane
   config:
-    import: classpath:policies/response-templates.yaml # 저장소의 policies/. 빌드할 때 넣는다
+    import: # 저장소의 policies/. 빌드할 때 넣는다
+      - classpath:policies/response-templates.yaml
+      - classpath:policies/lookup-endpoints.yaml
   modulith:
     events:
       jdbc:

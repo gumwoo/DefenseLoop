@@ -68,6 +68,7 @@ class ControlPlaneApplicationTests {
         return new ValidationContext(
                 "inc-0001",
                 Set.of("ev-kev-0001"),
+                Set.of("KEV"),
                 Set.of("asset-juice-shop", "asset-acl"),
                 new TargetAsset("asset-acl", kind),
                 false);

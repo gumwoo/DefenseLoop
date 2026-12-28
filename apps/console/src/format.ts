@@ -24,6 +24,14 @@ export function formatTime(iso: string): string {
   return time.format(new Date(iso));
 }
 
+/** 예: 30분, 24시간 */
+export function formatDuration(seconds: number): string {
+  if (seconds % 60 !== 0) {
+    return `${seconds}초`;
+  }
+  return seconds % 3600 === 0 ? `${seconds / 3600}시간` : `${seconds / 60}분`;
+}
+
 /** 목록용. 1시간 안이면 "n분 전", 아니면 날짜와 시각. */
 export function formatAgo(iso: string, now: number): string {
   const minutes = Math.floor((now - new Date(iso).getTime()) / 60_000);

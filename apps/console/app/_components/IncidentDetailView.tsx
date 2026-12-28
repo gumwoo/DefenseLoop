@@ -4,6 +4,7 @@ import {
   type Csrf,
   type HistoryEntry,
   type IncidentDetail,
+  type LookupClients,
   type NetworkChange,
   type ResponsePlan,
   type Role,
@@ -14,7 +15,7 @@ import {
 import { DecisionForm } from "./DecisionForm";
 import { RiskLabel } from "./RiskLabel";
 import { StateLabel } from "./StateBadge";
-import { formatDateTime, formatTime } from "@/format";
+import { formatDateTime, formatDuration, formatTime } from "@/format";
 import {
   ALL_PODS,
   type ResponseWords,
@@ -47,7 +48,7 @@ type Props = {
 
 export function IncidentDetailView({ detail, role, csrf, onDecided, onSessionEnded }: Props) {
   const plan = detail.plan;
-  const words = wordsFor(detail.target?.kind);
+  const words = wordsFor(detail);
   const targetChanged = plan !== undefined && (plan.targetAssetId ?? null) !== (detail.target?.id ?? null);
 
   return (
@@ -86,6 +87,8 @@ export function IncidentDetailView({ detail, role, csrf, onDecided, onSessionEnd
       </div>
 
       {detail.state === "MANUAL_REQUIRED" && <ManualReason history={detail.history} />}
+
+      {detail.lookupClients && <LookupClientsSection lookupClients={detail.lookupClients} />}
 
       <PlanSection plan={plan} />
 
@@ -256,6 +259,50 @@ function ManualReason({ history }: { history: HistoryEntry[] }) {
       ) : (
         <p>{entry.reason ?? "사유 기록 없음"}</p>
       )}
+    </section>
+  );
+}
+
+/** 대량 조회의 기준을 넘은 IP. 자동으로 막지 않으므로 사람이 막을 IP를 여기서 확인한다. */
+function LookupClientsSection({ lookupClients: { total, clients } }: { lookupClients: LookupClients }) {
+  return (
+    <section className="section" aria-labelledby="lookup-title">
+      <h2 id="lookup-title">
+        기준을 넘은 IP <span className="heading-note">WAF 로그로 계산</span>
+      </h2>
+      {total > clients.length && (
+        <p className="notice">
+          IP {total.toLocaleString("ko-KR")}개 가운데 서로 다른 값을 많이 조회한 {clients.length}개만 표시합니다.
+        </p>
+      )}
+      <div className="table-scroll">
+        <table className="findings clients">
+          <thead>
+            <tr>
+              <th scope="col">IP</th>
+              <th scope="col">서로 다른 값</th>
+              <th scope="col">요청</th>
+              <th scope="col">넘은 기준</th>
+              <th scope="col">넘은 시각</th>
+              <th scope="col">마지막 요청</th>
+            </tr>
+          </thead>
+          <tbody>
+            {clients.map((it) => (
+              <tr key={it.client}>
+                <td className="mono">{it.client}</td>
+                <td data-label="서로 다른 값">{it.values.toLocaleString("ko-KR")}가지</td>
+                <td data-label="요청">{it.requests.toLocaleString("ko-KR")}건</td>
+                <td data-label="넘은 기준">
+                  {formatDuration(it.limitSeconds)}에 {it.limitValues}가지
+                </td>
+                <td data-label="넘은 시각">{formatDateTime(it.exceededAt)}</td>
+                <td data-label="마지막 요청">{formatDateTime(it.lastAt)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     </section>
   );
 }

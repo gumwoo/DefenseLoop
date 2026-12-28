@@ -1,0 +1,74 @@
+[
+  {
+    "load": {
+      "name": "not-listed",
+      "listed": false,
+      "clients": 1,
+      "values": 10
+    },
+    "requests": 120000,
+    "groupMillis": [198, 189, 188, 383, 221, 198, 354, 319, 217, 205],
+    "countMillis": [5, 111, 81, 90, 99, 93, 104, 109, 114, 121],
+    "clientsListed": 0
+  },
+  {
+    "load": {
+      "name": "one-client-one-value",
+      "listed": true,
+      "clients": 1,
+      "values": 1
+    },
+    "requests": 120000,
+    "groupMillis": [1278, 835, 932, 1510, 1158, 921, 1263, 1006, 742, 1017],
+    "countMillis": [628, 770, 956, 936, 1270, 1795, 1043, 1725, 2161, 1465],
+    "clientsListed": 0
+  },
+  {
+    "load": {
+      "name": "one-client-ten-values",
+      "listed": true,
+      "clients": 1,
+      "values": 10
+    },
+    "requests": 120000,
+    "groupMillis": [1477, 845, 848, 1182, 937, 1218, 852, 823, 1892, 755],
+    "countMillis": [938, 1185, 1311, 953, 1149, 1233, 1264, 1128, 1342, 1428],
+    "clientsListed": 0
+  },
+  {
+    "load": {
+      "name": "one-client-new-value-each-time",
+      "listed": true,
+      "clients": 1,
+      "values": 0
+    },
+    "requests": 120000,
+    "groupMillis": [833, 1385, 1417, 1038, 927, 802, 898, 920, 819, 851],
+    "countMillis": [1168, 1823, 1059, 1601, 1258, 1216, 1415, 2573, 1423, 1787],
+    "clientsListed": 1
+  },
+  {
+    "load": {
+      "name": "12000-clients-ten-values",
+      "listed": true,
+      "clients": 12000,
+      "values": 10
+    },
+    "requests": 120000,
+    "groupMillis": [746, 787, 846, 1542, 779, 854, 869, 848, 821, 1080],
+    "countMillis": [716, 478, 1302, 510, 1155, 600, 734, 693, 771, 946],
+    "clientsListed": 0
+  },
+  {
+    "load": {
+      "name": "12000-clients-new-value-each-time",
+      "listed": true,
+      "clients": 12000,
+      "values": 0
+    },
+    "requests": 120000,
+    "groupMillis": [883, 903, 934, 903, 899, 1036, 1070, 1191, 1405, 927],
+    "countMillis": [544, 613, 638, 648, 582, 1200, 663, 671, 708, 907],
+    "clientsListed": 0
+  }
+]

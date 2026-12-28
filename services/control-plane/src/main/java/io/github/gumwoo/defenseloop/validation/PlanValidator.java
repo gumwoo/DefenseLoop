@@ -36,6 +36,7 @@ public final class PlanValidator {
 
     private static final String SCHEMA_RESOURCE = "/contracts/analysis-result.schema.json";
     private static final String NAMESPACE = "K8S_NAMESPACE";
+    private static final String LOOKUP = "LOOKUP";
 
     // 같은 키가 두 번 나오면 읽는 쪽마다 다른 값을 고를 수 있어 거절한다.
     private static final JsonMapper JSON = JsonMapper.builder()
@@ -128,9 +129,13 @@ public final class PlanValidator {
             }
         }
         // 모델에게는 주지 않는 유형이지만, 스키마를 지키지 않는 모델 서버라면 WAF 사건에도 이렇게 답할 수 있다.
-        if (result.getIncidentType() == IncidentType.NETWORK_POLICY_VIOLATION
+        boolean network = result.getIncidentType() == IncidentType.NETWORK_POLICY_VIOLATION
                 && context.target() != null
-                && !context.target().kind().equals(NAMESPACE)) {
+                && !context.target().kind().equals(NAMESPACE);
+        // 대량 조회로 만든 사건도 대상이 WAF라 자산의 종류로는 가릴 수 없다.
+        boolean lookup = result.getIncidentType() == IncidentType.LOOKUP_ENUMERATION
+                && !context.collectedSources().contains(LOOKUP);
+        if (network || lookup) {
             violations.add(new Violation(Code.INCIDENT_TYPE_MISMATCH, "/incidentType"));
         }
         if (ResponseTemplate.MANUAL_REQUIRED.equals(result.getTemplateId())) {

@@ -1,0 +1,50 @@
+[
+  {
+    "load": {
+      "name": "not-listed",
+      "listed": false,
+      "clients": 1,
+      "values": 10
+    },
+    "requests": 120000,
+    "groupMillis": [180, 343, 189, 419, 197, 200, 215, 197, 247, 237],
+    "countMillis": [5, 8, 5, 4, 3, 6, 3, 3, 3, 3],
+    "clientsListed": 0
+  },
+  {
+    "load": {
+      "name": "one-client-ten-values",
+      "listed": true,
+      "clients": 1,
+      "values": 10
+    },
+    "requests": 120000,
+    "groupMillis": [797, 742, 811, 724, 751, 1030, 1290, 1065, 900, 952],
+    "countMillis": [307, 407, 404, 413, 435, 829, 783, 739, 845, 825],
+    "clientsListed": 0
+  },
+  {
+    "load": {
+      "name": "one-client-new-value-each-time",
+      "listed": true,
+      "clients": 1,
+      "values": 0
+    },
+    "requests": 120000,
+    "groupMillis": [871, 1185, 1454, 872, 1013, 872, 783, 1235, 818, 817],
+    "countMillis": [773, 436, 613, 685, 722, 529, 990, 790, 1908, 1004],
+    "clientsListed": 1
+  },
+  {
+    "load": {
+      "name": "12000-clients-ten-values",
+      "listed": true,
+      "clients": 12000,
+      "values": 10
+    },
+    "requests": 120000,
+    "groupMillis": [768, 1114, 1058, 932, 777, 907, 1007, 824, 1022, 821],
+    "countMillis": [476, 502, 581, 577, 533, 748, 627, 849, 826, 719],
+    "clientsListed": 0
+  }
+]

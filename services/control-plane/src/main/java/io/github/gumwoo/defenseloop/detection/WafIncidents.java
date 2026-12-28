@@ -9,6 +9,8 @@ import io.github.gumwoo.defenseloop.waflog.IncidentRequests;
 import io.github.gumwoo.defenseloop.waflog.IncidentRequests.Picked;
 import io.github.gumwoo.defenseloop.waflog.IncidentRequests.Selection;
 import io.github.gumwoo.defenseloop.waflog.IncidentRequests.Ungrouped;
+import io.github.gumwoo.defenseloop.waflog.LookupRequests;
+import io.github.gumwoo.defenseloop.waflog.LookupRequests.Lookup;
 import io.github.gumwoo.defenseloop.waflog.WafEvent;
 import io.github.gumwoo.defenseloop.waflog.WafLogFormat;
 import java.time.Duration;
@@ -28,6 +30,8 @@ import tools.jackson.databind.json.JsonMapper;
 
 /**
  * WAF 하나의 저장된 로그를 사건으로 묶고, 요청이 모이면 그 가운데 일부를 근거로 붙인다. 규칙은 docs/design/waf-incident.md를 따른다.
+ *
+ * <p>요청마다 한 번만 보므로 {@link LookupIncidents}가 셀 조회 값도 여기서 뽑아 적는다. 규칙에 걸리지 않은 요청도 적는다.
  *
  * <p>여러 곳에서 동시에 불러도 된다. WAF마다 하나씩만 돈다.
  */
@@ -69,7 +73,9 @@ class WafIncidents {
 
     private final Waf waf;
     private final Limits limits;
+    private final LookupValues lookupValues;
     private final IncidentRequests requests;
+    private final LookupRequests lookupRequests;
     private final IncidentEvidence evidence;
     private final DetectedIncidents incidents;
     private final IncidentTransitions transitions;
@@ -79,7 +85,9 @@ class WafIncidents {
     WafIncidents(
             Waf waf,
             Limits limits,
+            LookupValues lookupValues,
             IncidentRequests requests,
+            LookupRequests lookupRequests,
             IncidentEvidence evidence,
             DetectedIncidents incidents,
             IncidentTransitions transitions,
@@ -87,7 +95,9 @@ class WafIncidents {
             TransactionTemplate transaction) {
         this.waf = waf;
         this.limits = limits;
+        this.lookupValues = lookupValues;
         this.requests = requests;
+        this.lookupRequests = lookupRequests;
         this.evidence = evidence;
         this.incidents = incidents;
         this.transitions = transitions;
@@ -126,9 +136,13 @@ class WafIncidents {
         Map<RequestGroup, Latest> latest = new HashMap<>();
         Map<UUID, List<Long>> counted = new HashMap<>();
         List<Long> ignored = new ArrayList<>();
+        List<Lookup> lookups = new ArrayList<>();
         for (Ungrouped request : batch) {
             // 재검증 요청의 시험 ID는 보낸 뒤에는 남이 베낄 수 있다. 가장 이른 하나만 재검증 요청으로 본다.
             boolean replay = request.firstOfTestId() && replayed.contains(request.testId());
+            if (!replay) {
+                lookupValues.of(request).ifPresent(lookups::add);
+            }
             Optional<RequestGroup> group =
                     replay || used.contains(request.id()) ? Optional.empty() : RequestGroup.of(request);
             if (group.isEmpty()) {
@@ -137,6 +151,9 @@ class WafIncidents {
                 counted.computeIfAbsent(incidentOf(group.get(), request, latest), id -> new ArrayList<>())
                         .add(request.id());
             }
+        }
+        if (!lookups.isEmpty()) {
+            lookupRequests.mark(lookups);
         }
         if (!ignored.isEmpty()) {
             requests.markGrouped(ignored, null);

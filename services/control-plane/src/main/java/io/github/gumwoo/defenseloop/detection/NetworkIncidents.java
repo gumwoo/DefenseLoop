@@ -6,7 +6,6 @@ import io.github.gumwoo.defenseloop.connectivity.ConnectivityRuns;
 import io.github.gumwoo.defenseloop.evidence.ConnectivityFact;
 import io.github.gumwoo.defenseloop.evidence.IncidentEvidence;
 import io.github.gumwoo.defenseloop.incident.DetectedIncidents;
-import io.github.gumwoo.defenseloop.incident.IncidentState;
 import io.github.gumwoo.defenseloop.incident.IncidentTransitions;
 import java.time.Instant;
 import java.time.ZoneOffset;
@@ -113,25 +112,13 @@ class NetworkIncidents {
                 .map(check -> fact(run, check))
                 .toList();
         evidence.attachConnectivity(id, facts);
-        move(id, "막혀 있어야 할 통신이 잇따른 시험 두 번에서 모두 열림(" + connection + ")");
-    }
-
-    private void move(UUID id, String summary) {
-        boolean hasTarget = jdbc.sql("SELECT target_asset_id IS NOT NULL FROM incident WHERE id = :id")
-                .param("id", id)
-                .query(Boolean.class)
-                .single();
-        IncidentTransitions.Result result = hasTarget
-                ? transitions.transition(id, IncidentState.DETECTED, IncidentState.TRIAGED, ACTOR, summary)
-                : transitions.transition(
-                        id,
-                        IncidentState.DETECTED,
-                        IncidentState.MANUAL_REQUIRED,
-                        ACTOR,
-                        "대상 네임스페이스가 등록된 자산이 아님(" + connectivity.assetId() + "). " + summary);
-        if (result != IncidentTransitions.Result.APPLIED) {
-            throw new IllegalStateException("incident " + id + " was not moved: " + result);
-        }
+        Triage.move(
+                jdbc,
+                transitions,
+                id,
+                ACTOR,
+                "대상 네임스페이스가 등록된 자산이 아님(" + connectivity.assetId() + ")",
+                "막혀 있어야 할 통신이 잇따른 시험 두 번에서 모두 열림(" + connection + ")");
     }
 
     private static ConnectivityFact fact(ConnectivityRun run, Check check) {

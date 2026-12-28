@@ -9,6 +9,8 @@ import io.github.gumwoo.defenseloop.incident.IncidentViews.HistoryEntry;
 import io.github.gumwoo.defenseloop.incident.IncidentViews.IncidentDetail;
 import io.github.gumwoo.defenseloop.incident.IncidentViews.IncidentList;
 import io.github.gumwoo.defenseloop.incident.IncidentViews.IncidentSummary;
+import io.github.gumwoo.defenseloop.incident.IncidentViews.LookupClient;
+import io.github.gumwoo.defenseloop.incident.IncidentViews.LookupClients;
 import io.github.gumwoo.defenseloop.incident.IncidentViews.NetworkChange;
 import io.github.gumwoo.defenseloop.incident.IncidentViews.ResponsePlan;
 import io.github.gumwoo.defenseloop.incident.IncidentViews.RuleAction;
@@ -38,6 +40,9 @@ class IncidentQueries {
 
     /** 목록에 담는 사건 수. 넘으면 상태가 바뀐 지 오래된 것부터 뺀다. */
     static final int LIST_LIMIT = 200;
+
+    /** 상세에 담는 IP 수. 넘으면 서로 다른 값을 적게 조회한 것부터 뺀다. */
+    static final int LOOKUP_CLIENT_LIMIT = 100;
 
     private static final String INCIDENT = "incident";
     private static final String RESPONSE_PLAN = "response_plan";
@@ -124,7 +129,39 @@ class IncidentQueries {
                 row.source(),
                 row.target(),
                 row.plan(),
+                lookupClients(row.id()),
                 history(row.id())));
+    }
+
+    /** @return 대량 조회의 사건이 아니면 null */
+    private LookupClients lookupClients(UUID incidentId) {
+        int total = jdbc.sql("SELECT count(*) FROM lookup_incident_client WHERE incident_id = :id")
+                .param("id", incidentId)
+                .query(Integer.class)
+                .single();
+        if (total == 0) {
+            return null;
+        }
+        return new LookupClients(
+                total,
+                jdbc.sql("""
+                                SELECT client, value_count, request_count, exceeded_at, limit_seconds, limit_values, last_at
+                                FROM lookup_incident_client
+                                WHERE incident_id = :id
+                                ORDER BY value_count DESC, exceeded_at, client
+                                LIMIT :limit
+                                """)
+                        .param("id", incidentId)
+                        .param("limit", LOOKUP_CLIENT_LIMIT)
+                        .query((rs, row) -> new LookupClient(
+                                rs.getString("client"),
+                                rs.getLong("value_count"),
+                                rs.getLong("request_count"),
+                                instant(rs, "exceeded_at"),
+                                rs.getInt("limit_seconds"),
+                                rs.getInt("limit_values"),
+                                instant(rs, "last_at")))
+                        .list());
     }
 
     /** 사건의 기록(전이, 반영 확인)과, 이 사건이 받은 모든 대응안의 승인·반려 기록. 지금 대응안이 아닌 옛 대응안의 기록도 담는다. */
