@@ -1,0 +1,196 @@
+{
+  "sources": {
+    "zenodo": {
+      "droppedBeforeSending": {
+        "그 서버의 로그에서 쓸 유형의 규칙에 걸리지 않음": 94472,
+        "숫자만 다른 요청": 49453,
+        "익명 토큰이 있음": 5818,
+        "개인정보나 토큰으로 보이는 것이 있음": 255,
+        "보낼 수 없는 주소": 0
+      },
+      "sent": 1847,
+      "droppedAfterSending": {
+        "학습이나 검증에 쓴 종류의 파일": 1117,
+        "한 IP나 한 사이트에서 정한 수를 넘음": 349,
+        "내용 규칙이 아닌 규칙에 걸림": 201,
+        "자료의 유형과 다르거나 유형을 하나로 정하지 못함": 48,
+        "다른 후보와 비슷함": 43,
+        "규칙에 걸리지 않음": 21,
+        "학습이나 검증의 값과 비슷함": 13,
+        "관측인데 이미지의 기본 설정이 막음": 7,
+        "명령 주입 규칙(932)에 걸림": 3,
+        "로그가 길어 모델에 넣을 수 없음": 1
+      },
+      "candidates": 44
+    },
+    "httpparams": {
+      "droppedBeforeSending": {
+        "정상이거나 명령 주입": 19393,
+        "보낼 수 없는 주소": 0
+      },
+      "sent": 11674,
+      "droppedAfterSending": {
+        "후보가 이미 넉넉함": 9497,
+        "다른 후보와 비슷함": 1336,
+        "명령 주입 규칙(932)에 걸림": 225,
+        "학습이나 검증의 값과 비슷함": 140,
+        "규칙에 걸리지 않음": 137,
+        "내용 규칙이 아닌 규칙에 걸림": 27,
+        "자료의 유형과 다르거나 유형을 하나로 정하지 못함": 17
+      },
+      "candidates": 295
+    },
+    "gotestwaf": {
+      "droppedBeforeSending": {
+        "정상 글이거나 크기만 부풀린 파일": 16,
+        "읽지 못한 파일": 3,
+        "보낼 수 없는 주소": 0
+      },
+      "sent": 106,
+      "droppedAfterSending": {
+        "규칙에 걸리지 않음": 35,
+        "명령 주입 규칙(932)에 걸림": 22,
+        "자료의 유형과 다르거나 유형을 하나로 정하지 못함": 7,
+        "다른 후보와 비슷함": 5,
+        "학습이나 검증의 값과 비슷함": 4
+      },
+      "candidates": 33
+    },
+    "crs-tests": {
+      "droppedBeforeSending": {
+        "걸리지 않아야 하는 시험이거나 날 요청": 186,
+        "설계할 때 본 시험": 2,
+        "보낼 수 없는 주소": 0
+      },
+      "sent": 1765,
+      "droppedAfterSending": {
+        "규칙에 걸리지 않음": 712,
+        "다른 후보와 비슷함": 502,
+        "내용 규칙이 아닌 규칙에 걸림": 128,
+        "명령 주입 규칙(932)에 걸림": 68,
+        "걸린 값이 로그에 보이지 않음": 39,
+        "자료의 유형과 다르거나 유형을 하나로 정하지 못함": 23,
+        "학습이나 검증에 쓴 종류의 주소": 14,
+        "학습이나 검증의 값과 비슷함": 4,
+        "학습이나 검증에 쓴 종류의 파일": 3
+      },
+      "candidates": 272
+    },
+    "nuclei": {
+      "droppedBeforeSending": {
+        "GET이 아니거나 변수가 든 경로": 37,
+        "보낼 수 없는 주소": 0
+      },
+      "sent": 678,
+      "droppedAfterSending": {
+        "규칙에 걸리지 않음": 436,
+        "내용 규칙이 아닌 규칙에 걸림": 96,
+        "다른 후보와 비슷함": 43,
+        "학습이나 검증에 쓴 종류의 파일": 16,
+        "학습이나 검증의 값과 비슷함": 8
+      },
+      "candidates": 79
+    },
+    "wcp": {
+      "droppedBeforeSending": {
+        "숫자만 다른 요청": 395057,
+        "개인정보나 토큰으로 보이는 것이 있음": 301944,
+        "사이트마다 정한 수를 넘음": 199452,
+        "본문이 커서 사람이 읽을 수 없음": 8628,
+        "보낼 수 없는 주소": 0
+      },
+      "sent": 135161,
+      "droppedAfterSending": {
+        "규칙에 걸리지 않음": 125714,
+        "내용 규칙이 아닌 규칙에 걸림": 4982,
+        "명령 주입 규칙(932)에 걸림": 3595,
+        "다른 후보와 비슷함": 561,
+        "한 IP나 한 사이트에서 정한 수를 넘음": 106,
+        "관측인데 이미지의 기본 설정이 막음": 46,
+        "학습이나 검증에 쓴 종류의 파일": 11,
+        "로그가 길어 모델에 넣을 수 없음": 5,
+        "로그가 하나가 아님": 2
+      },
+      "candidates": 139
+    }
+  },
+  "buckets": {
+    "sqli": {
+      "target": 15,
+      "candidates": 168,
+      "origins": 10,
+      "by": {
+        "sqli gotestwaf": 11,
+        "sqli httpparams": 150,
+        "sqli zenodo": 7
+      }
+    },
+    "xss": {
+      "target": 15,
+      "candidates": 160,
+      "origins": 8,
+      "by": {
+        "xss crs-tests": 1,
+        "xss gotestwaf": 19,
+        "xss httpparams": 136,
+        "xss zenodo": 4
+      }
+    },
+    "path": {
+      "target": 10,
+      "candidates": 19,
+      "origins": 7,
+      "by": {
+        "path crs-tests": 5,
+        "path gotestwaf": 1,
+        "path httpparams": 9,
+        "path zenodo": 4
+      }
+    },
+    "file": {
+      "target": 20,
+      "candidates": 126,
+      "origins": 89,
+      "by": {
+        "file crs-tests": 20,
+        "file nuclei": 79,
+        "file zenodo": 27
+      }
+    },
+    "remote": {
+      "target": 20,
+      "candidates": 19,
+      "origins": 6,
+      "by": {
+        "rfi crs-tests": 10,
+        "ssrf crs-tests": 9
+      }
+    },
+    "unseen": {
+      "target": 40,
+      "candidates": 231,
+      "origins": 34,
+      "by": {
+        "java crs-tests": 48,
+        "nodejs crs-tests": 42,
+        "php crs-tests": 117,
+        "php zenodo": 2,
+        "ssti crs-tests": 11,
+        "ssti gotestwaf": 2,
+        "xxe crs-tests": 9
+      }
+    },
+    "benign": {
+      "target": 120,
+      "candidates": 139,
+      "origins": 105,
+      "by": {
+        "930 wcp": 39,
+        "931 wcp": 19,
+        "941 wcp": 11,
+        "942 wcp": 69,
+        "943 wcp": 1
+      }
+    }
+  }
+}

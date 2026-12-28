@@ -99,6 +99,10 @@ reqset:
     uv run --project {{agent}} python waf/requests/train_v1.py
     uv run --project {{agent}} python waf/requests/types_v1.py
 
+# 저장소 밖에 받아 둔 외부 요청을 외부와 끊긴 Coraza로 보내고 시험 후보를 고른다. 결과 폴더도 저장소 밖에 둔다
+external-send folder out:
+    uv run --project {{agent}} python -I experiments/run-external-v1-local/run.py "{{folder}}" "{{out}}"
+
 # 정상 요청에 걸린 규칙 목록(policies/)을 측정 기록에서 만든다
 normal-request-rules:
     uv run --project {{agent}} python waf/requests/normal_request_rules.py
@@ -116,12 +120,13 @@ reqset-check: reqset
       waf/requests/types_v1.py waf/requests/types_v1_values.py waf/requests/test_types_v1.py
     uv run --project {{agent}} pytest -q -p no:cacheprovider waf/requests
     uv run --project {{agent}} python waf/requests/normal_request_rules.py --check
-    # 새 유형 세트를 보내는 스크립트. 여기서는 보내지 않는다.
-    sender=experiments/run-types-v1-local
-    uv run --project {{agent}} ruff format --check --config "$cfg" "$sender"
-    uv run --project {{agent}} ruff check --config "$cfg" "$sender"
-    MYPYPATH="$sender" uv run --project {{agent}} mypy --strict "$sender/run.py" "$sender/test_run.py"
-    uv run --project {{agent}} pytest -q -p no:cacheprovider "$sender"
+    # 새 유형 세트와 외부 요청을 보내는 스크립트. 여기서는 보내지 않는다.
+    for sender in experiments/run-types-v1-local experiments/run-external-v1-local; do
+      uv run --project {{agent}} ruff format --check --config "$cfg" "$sender"
+      uv run --project {{agent}} ruff check --config "$cfg" "$sender"
+      MYPYPATH="$sender" uv run --project {{agent}} mypy --strict "$sender"/*.py
+      uv run --project {{agent}} pytest -q -p no:cacheprovider "$sender"
+    done
     dirs=(waf/requests/generated waf/requests/eval-v1 waf/requests/train-v1 waf/requests/types-v1)
     if ! git diff --quiet -- "${dirs[@]}" || [ -n "$(git ls-files --others --exclude-standard -- "${dirs[@]}")" ]; then
       echo "요청 세트가 생성기 결과와 다르다. just reqset 결과를 커밋한다." >&2
