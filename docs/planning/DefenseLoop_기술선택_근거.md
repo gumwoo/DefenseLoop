@@ -84,7 +84,8 @@
 ### 2-1. 컴퓨트: EKS Standard + Managed Node Group
 
 - **결정**: EKS Standard 클러스터, CPU 노드 MNG 2대 + GPU 노드 MNG. GPU MNG는 평소 desired 0, 실험 시간에만 수동이나 스케줄로 1.
-  - CPU 노드가 2대인 것은 정책을 바꾸는 중에 노드가 죽어도 다른 노드에서 이어받는지 시험하려는 것이다(2-9). 그래서 한 대가 죽어도 남은 한 대가 필수 작업을 감당하는 크기여야 한다. 크기는 Pod마다 리소스 requests를 정하고 재 본 뒤 고른다. 비용은 `t3.medium` 2대를 가정한 계산이다. `t3.medium`의 메모리는 4GiB라(확인, 2026-12-24, [EC2 문서](https://docs.aws.amazon.com/ec2/latest/instancetypes/gp.html)) 한 대로는 모자랄 것으로 본다(예측).
+  - CPU 노드가 2대인 것은 정책을 바꾸는 중에 노드가 죽어도 다른 노드에서 이어받는지 시험하려는 것이다(2-9). 그래서 한 대가 죽어도 남은 한 대가 필수 작업을 감당하는 크기여야 한다. 크기는 Pod마다 리소스 requests를 정하고 재 본 뒤 고른다. 비용은 `t3.medium` 2대를 가정한 계산이다. `t3.medium`의 메모리는 4GiB라(확인, 2026-12-24, [EC2 문서](https://docs.aws.amazon.com/ec2/latest/instancetypes/gp.html)) 한 대로는 모자랄 것으로 본다(예측). 후보는 8GiB인 `t3.large`와 `m6i.large`다. 노드 사이의 암호화가 갈린다(2-9).
+  - CPU 노드 두 대는 한 가용 영역에 둔다(2026-12-28). NAT Gateway, RDS와 같은 곳이다. AZ 장애는 다루지 않으므로(2-10) 나눠도 얻는 것이 없다.
 - **이유**
   - 기술: 첫째 이유는 S3다. S3의 대응은 DefenseLoop가 Kubernetes NetworkPolicy를 직접 바꾸는 것이다. ECS에는 NetworkPolicy라는 리소스가 없다. 그래서 S3 최소 사례를 필수로 둔다(기획서 15절).
   - EKS를 고른 이유가 아닌 것: 권한 분리, 통신 제한, 장애 복구. ECS도 작업(task)마다 IAM 역할과 보안 그룹을 줄 수 있어(확인, 2026-12-24, [작업 역할](https://docs.aws.amazon.com/AmazonECS/latest/developerguide/task-iam-roles.html), [awsvpc 네트워크](https://docs.aws.amazon.com/AmazonECS/latest/developerguide/task-networking-awsvpc.html)) 이 셋은 ECS로도 할 수 있다.
@@ -115,6 +116,7 @@
 ### 2-3. GPU 노드 구성: AL2023 NVIDIA AMI + NVIDIA device plugin + DCGM exporter
 
 - **이유**: AL2023 NVIDIA AMI에 드라이버와 toolkit이 이미 있다. device plugin만 추가하면 GPU 1장을 Pod 1개에 할당할 수 있다. DCGM exporter로 GPU 메모리·사용률을 Prometheus에 넣는다.
+- **노드 그룹은 하나다(2026-12-28)**: `g6.xlarge`와 `g5.xlarge`는 같은 때 쓰지 않는다. 변수로 유형을 바꾸면 노드 그룹을 새로 만든다. taint를 걸어 GPU 노드에 두기로 한 Pod(vLLM, 임베딩 서버, 모델 파일을 받는 Job, DCGM exporter)만 뜬다.
 - **선택하지 않은 대안**
   - NVIDIA GPU Operator: 드라이버·toolkit을 다시 관리하므로 EKS AMI와 겹친다.
   - NVIDIA DRA driver: AWS가 K8s 1.34 이상 신규 배포에 권장한다(llm-stack.md). 이 프로젝트는 GPU 1장을 Pod 1개가 통째로 쓰므로 DRA의 장점(세밀한 할당)이 없다. 이 판단을 ADR에 남긴다.
@@ -177,13 +179,13 @@
 
 ### 2-7. 워크로드 ID·시크릿: EKS Pod Identity + Kubernetes Secret
 
-- **결정(2026-12-24 변경)**: 시크릿은 ASCP 대신 Kubernetes Secret으로 넣는다. 사람이 회차를 시작할 때 만들고, 값은 Git에 올리지 않는다. 지금 `deploy/overlays/aws/vllm.yaml`이 게이트웨이 키를 받는 방법과 같다. AWS 권한은 Pod Identity로 준다.
+- **결정(2026-12-24 변경)**: 시크릿은 ASCP 대신 Kubernetes Secret으로 넣는다. 사람이 회차를 시작할 때 만들고, 값은 Git에 올리지 않는다. 지금 `deploy/overlays/aws/vllm.yaml`이 게이트웨이 키를 받는 방법과 같다. RDS 소유 계정의 비밀번호만 RDS가 만들어 Secrets Manager에 둔다(2026-12-28, [문서](https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/rds-secrets-manager.html)). AWS 권한은 Pod Identity로 준다.
 - **이유**
   - 안전: executor 서비스 계정을 WAF / GitOps(S2를 할 때) / NetworkPolicy로 나누고 각각 다른 권한을 준다. Pod 하나에는 서비스 계정을 하나만 붙일 수 있으므로 실행기도 셋을 각각 다른 Pod로 띄운다. 지금 코드에 있는 것은 WAF executor(AWS WAF, Coraza)와 NetworkPolicy executor다. EKS에서 WAF executor는 특정 Web ACL ARN의 `GetWebACL`·`UpdateWebACL`과, 재검증이 읽을 WAF 로그 그룹 하나의 `FilterLogEvents`만 갖는다. 관리형 규칙 그룹을 쓰면 `managedruleset` 리소스의 `UpdateWebACL`도 필요하다([공개 사례](https://github.com/aws-samples/amazon-cloudfront-waf-secretsmanager/issues/3), 미니 스택 회차에서 확인).
   - Pod Identity는 세션 태그(네임스페이스·서비스 계정)로 IAM 조건을 걸 수 있다. 역할이 잘못 공유돼도 권한이 넓어지지 않는다(확인, EKS 문서).
   - NetworkPolicy executor는 정해 둔 네임스페이스에서 이름을 정한 NetworkPolicy만 읽고 고치고([매니페스트](../../deploy/base/network-policy-executor/permissions.yaml)) AWS 권한이 없다. GitOps executor는 배포 저장소의 Git 쓰기만 갖는다. AWS 권한도 Kubernetes 변경 권한도 없고, 실제 배포는 Argo CD가 한다. WAF executor는 EKS에서 Kubernetes 권한이 없다. 로컬 kind에서는 Coraza 정책이 든 ConfigMap 하나를 읽고 고치는 권한과, 재검증에 쓸 Pod 로그를 읽는 권한을 갖는다([ConfigMap](../../deploy/overlays/local/waf-executor.yaml), [로그](../../deploy/overlays/local/roles/waf-executor.yaml)).
   - 시크릿이 DB 비밀번호, 콘솔 계정의 비밀번호 해시, 게이트웨이 키, S2를 하면 배포 저장소의 Git 자격 증명 정도다. EKS는 Kubernetes 1.28부터 API 데이터를 모두 기본으로 봉투 암호화해 etcd에 넣는다(확인, 2026-12-24, [EKS 문서](https://docs.aws.amazon.com/eks/latest/userguide/envelope-encryption.html)).
-- **노드 자격 증명 막기**: Pod Identity를 써도 Pod는 노드의 인스턴스 역할을 물려받을 수 있다. 노드의 IMDS를 IMDSv2만 받게 하고 hop limit을 1로 둔다(확인, 2026-12-24, [EKS 모범 사례](https://docs.aws.amazon.com/eks/latest/best-practices/identity-and-access-management.html)). `hostNetwork` Pod에는 이 제한이 듣지 않으므로 우리 Pod에는 쓰지 않는다.
+- **노드 자격 증명 막기**: Pod Identity를 써도 Pod는 노드의 인스턴스 역할을 물려받을 수 있다. 노드의 IMDS를 IMDSv2만 받게 하고 hop limit을 1로 둔다(확인, 2026-12-24, [EKS 모범 사례](https://docs.aws.amazon.com/eks/latest/best-practices/identity-and-access-management.html)). `hostNetwork` Pod에는 이 제한이 듣지 않으므로 우리 Pod에는 쓰지 않는다. EBS 드라이버는 hop limit 1에서 노드 정보를 읽게 `hostNetwork`를 켠다([문서](https://docs.aws.amazon.com/eks/latest/userguide/ebs-csi.html)).
 - **한계**: 봉투 암호화는 etcd에 저장된 값을 지킨다. Kubernetes API로 Secret을 읽을 권한이 있는 계정에는 그대로 보인다. 그래서 어느 역할의 서비스 계정에도 Secret 읽기 권한을 주지 않고, 필요한 Secret만 Pod에 마운트한다.
 - **선택하지 않은 대안**: ASCP는 시크릿을 파일로 마운트해 Kubernetes Secret 사본을 남기지 않는다. 대신 시크릿을 받는 Pod의 서비스 계정마다 IAM 역할이 있어야 해서([AWS 문서](https://docs.aws.amazon.com/secretsmanager/latest/userguide/ascp-pod-identity-integration.html)), 게이트웨이 키를 받는 vLLM Pod에도 역할이 붙는다. 모델에 클라우드 권한을 주지 않는다는 원칙(기획서 4절)과 어긋난다. IRSA는 세션 태그를 지원하지 않는다. External Secrets Operator는 K8s Secret으로 동기화하고, 2025-08 유지보수 인력 부족으로 릴리스를 멈춘 이력이 있다(현재 재개).
 - **제외**: 노드 인스턴스 역할에 권한 부여. 노드의 모든 Pod가 같은 권한을 갖게 된다.
@@ -200,13 +202,17 @@
 
 ### 2-9. 네트워크·프로세스·DB의 배치 (2026-12-24)
 
-구성과 역할별 권한은 기획서 4절에 있다. 여기에는 그렇게 나눈 이유를 적는다. 앱이 역할을 나누는 설정은 만들었다([역할별로 나눠 띄우기](../design/process-roles.md)). 로컬 kind에는 역할별 Pod로 나눠 띄운다. EKS·RDS·VPC 연결과 GitOps 실행기는 아직 만들지 않았다. NetworkPolicy 실행기는 시험용 kind에 띄워 봤다([결과](../../experiments/run-kind-network-policy/README.md#결과)).
+구성과 역할별 권한은 기획서 4절에 있다. 여기에는 그렇게 나눈 이유를 적는다. 앱이 역할을 나누는 설정은 만들었다([역할별로 나눠 띄우기](../design/process-roles.md)). 로컬 kind에는 역할별 Pod로 나눠 띄운다. EKS·RDS·VPC 연결은 Terraform과 매니페스트만 있고 AWS에 띄워 보지 않았다([순서와 비용](../../infra/terraform/eks-stack/README.md)). GitOps 실행기는 만들지 않았다. NetworkPolicy 실행기는 시험용 kind에 띄워 봤다([결과](../../experiments/run-kind-network-policy/README.md#결과)).
 
 - **전제**: DefenseLoop에는 사용자 요청이 지나가지 않는다. 인프라를 정하는 것은 트래픽이 아니라 권한 격리, 사건 유실 방지, 정책을 바꾸는 중의 장애 복구, GPU 비용이다.
 - **공격받는 앱은 EKS 밖에 둔다**: 미니 스택(Internal ALB + AWS WAF → Juice Shop)을 그대로 쓴다. 일부러 취약하게 만든 앱을 관리 VPC에 두지 않고, 미니 스택 1회차에서 확인한 구성을 다시 만들지 않는다.
-- **VPC 연결은 WAF 실행기가 보내는 요청에만 쓴다**: 재검증과, 정책이 켜졌는지 묻는 표지 요청이다. 지금 ALB 보안 그룹은 미니 스택 EC2에서 온 요청만 받으므로 새로 열어야 한다.
+- **VPC 연결은 WAF 실행기가 보내는 요청에만 쓴다**: 재검증과, 정책이 켜졌는지 묻는 표지 요청이다. 미니 스택의 ALB 보안 그룹은 미니 스택 EC2에서 온 요청만 받으므로 새로 열어야 한다.
   - 보안 그룹만으로는 WAF 실행기 Pod를 가려낼 수 없다. Pod가 다른 VPC로 보내는 요청은 기본으로 노드의 주소로 나가고(확인, 2026-12-24, [EKS 문서](https://docs.aws.amazon.com/eks/latest/userguide/external-snat.html)), Pod마다 보안 그룹을 주는 기능은 t 계열 인스턴스를 지원하지 않는다(확인, 2026-12-24, [EKS 문서](https://docs.aws.amazon.com/eks/latest/userguide/security-groups-for-pods.html)). ALB는 노드에서 온 것까지만 가리고, 어느 Pod가 보낼 수 있는지는 NetworkPolicy와 ClusterNetworkPolicy로 막는다.
-  - 연결 방식은 정하지 않았다. 비용은 만드는 요금이 없는 VPC 피어링으로 계산했다(확인, 2026-12-24, [VPC 문서](https://docs.aws.amazon.com/vpc/latest/peering/what-is-vpc-peering.html)).
+  - VPC 피어링으로 잇는다(2026-12-28). VPC가 둘뿐이고 만드는 요금이 없다(확인, 2026-12-24, [VPC 문서](https://docs.aws.amazon.com/vpc/latest/peering/what-is-vpc-peering.html)). Transit Gateway는 연결마다 시간당 요금이 나온다(확인, 2026-12-28, [문서](https://docs.aws.amazon.com/vpc/latest/tgw/what-is-transit-gateway.html)).
+  - ALB는 EKS 노드에 붙인 보안 그룹에서 온 요청만 받는다(2026-12-28). 이 그룹은 규칙이 없는 표지이고 `mgmt-base`에 둔다. EKS가 만드는 보안 그룹은 클러스터를 다시 만들면 바뀐다. 서브넷 주소로 열면 그 서브넷에 있는 것이 모두 들어온다.
+- **콘솔은 `kubectl port-forward`로 연다(2026-12-28)**: 쓰는 사람이 한 명이라 로드밸런서와 인증서를 두지 않는다. API 서버는 이 PC의 공인 IP(/32)와 VPC 안에서만 열린다.
+- **노드 사이의 암호화는 정하지 않았다**: 에이전트와 Model Gateway 사이는 HTTP다. EC2는 양쪽이 지원하는 유형이면 같은 VPC의 인스턴스 사이 트래픽을 저절로 암호화한다(확인, 2026-12-28, [EC2 문서](https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/data-protection.html)). `g6.xlarge`, `g5.xlarge`, `m6i.large`는 지원하고 t3 계열은 지원하지 않는다(확인, 2026-12-28 EC2 API 조회). CPU 노드를 `m6i.large`로 하면 인증서를 관리하지 않아도 된다. CPU 노드 크기와 함께 정한다.
+- **스택끼리는 상태 파일의 출력을 읽는다(2026-12-28)**: 상태가 모두 한 PC에 있다. 값을 손으로 옮겨 적지 않는다. 만들 때는 `mini-stack`, `mgmt-base`, `eks-stack` 순이고 지울 때는 반대다.
 - **같은 이미지를 역할별로 따로 띄운다**: control-plane, 로그 수집기, 실행기들은 코드를 여러 서비스로 쪼개지 않고 설정(프로필)만 바꿔 띄운다. Pod Identity는 서비스 계정 하나에 역할 하나라(확인, [EKS 문서](https://docs.aws.amazon.com/eks/latest/userguide/pod-identities.html)), 한 프로세스로 띄우면 콘솔 API까지 Web ACL을 바꾸는 권한을 갖는다. 서비스를 쪼개면 사건 전이와 작업 완료를 한 트랜잭션에 묶은 구조(4-4)를 다시 만들어야 한다.
 - **취약점 수집은 네 번째 역할로 둔다(2026-12-24)**: KEV·EPSS·CVE List·NVD를 받으려면 인터넷에 나가야 한다. 로그 수집기에 합치면 WAF 로그를 읽는 권한을 가진 Pod에, control-plane에 두면 승인을 받는 Pod에 인터넷을 열게 된다. S1 루프에는 필요 없어 로컬 기본 구성에는 띄우지 않는다.
 - **실행기는 노드마다 하나씩 두 개를 띄운다**: 노드가 갑자기 끊기면 Kubernetes는 그것을 알아챈 뒤 기본으로 5분(`tolerationSeconds=300`)을 기다렸다가 Pod를 옮긴다(확인, 2026-12-24, [Kubernetes 문서](https://kubernetes.io/docs/concepts/scheduling-eviction/taint-and-toleration/)). 작업 큐는 lease 30초가 지나면 다른 워커가 이어받으므로, 다른 노드에 이미 떠 있는 실행기가 있어야 5분을 기다리지 않는다. 두 Pod가 서로 다른 노드에 놓이도록 배치 규칙을 건다.
@@ -267,7 +273,7 @@
   - Cilium(VPC CNI chaining): L7 정책과 Hubble 가시성이 매력이지만 chaining 모드에서는 L7 정책과 IPsec이 제한된다(확인, Cilium 문서).
   - Calico: VPC CNI의 정책 기능과 충돌한다고 문서에 적혀 있다. 둘 중 하나만 써야 한다.
 - **주의(확인)**: VPC CNI v1.21.1 이상 사용(문서 간 표기 차이로 높은 쪽 선택). EC2 Linux 노드만 지원, Pod 이름 접두사 공유 문제, 서드파티 정책 엔진과 동시 사용 금지.
-- **strict 모드**: 표준 모드에서는 새 Pod가 정책이 걸리기 전까지 모든 통신이 열린 채로 뜬다. strict 모드는 모두 막힌 채로 뜬다. 대신 CoreDNS를 포함해 Pod가 닿아야 하는 곳마다 정책이 있어야 한다(확인, 2026-12-24, [EKS 문서](https://docs.aws.amazon.com/eks/latest/userguide/cni-network-policy-configure.html)). 쓸지는 EKS 회차를 준비할 때 정한다.
+- **strict 모드**: 표준 모드에서는 새 Pod가 정책이 걸리기 전까지 모든 통신이 열린 채로 뜬다. strict 모드는 모두 막힌 채로 뜬다. 대신 CoreDNS를 포함해 Pod가 닿아야 하는 곳마다 정책이 있어야 한다(확인, 2026-12-24, [EKS 문서](https://docs.aws.amazon.com/eks/latest/userguide/cni-network-policy-configure.html)). 표준 모드로 정했다(2026-12-28). strict 모드는 CoreDNS와 EBS 드라이버처럼 AWS가 관리하는 것에도 정책을 직접 써야 해서, 48시간 회차의 첫머리에서 막힐 위험이 크다. 대신 새 Pod가 뜬 직후 잠깐은 통신이 열려 있을 수 있다.
 - **kind에서의 차이**: EKS의 ClusterNetworkPolicy는 `networking.k8s.aws/v1alpha1`이다(확인, 2026-12-24, [EKS 문서](https://docs.aws.amazon.com/eks/latest/userguide/cni-network-policy.html)). kind에는 Kubernetes SIG의 [kube-network-policies](https://github.com/kubernetes-sigs/kube-network-policies)를 따로 설치해야 하고, 그쪽 CRD는 `policy.networking.k8s.io` 그룹이다(확인, 2026-12-24). 같은 매니페스트를 두 곳에 그대로 쓸 수 없고, kind에서 통과해도 EKS에서 다시 봐야 한다. kind에 v1.2.0을 넣어 보니 네임스페이스 정책을 다 열어도 Admin tier의 Deny가 막았다(실측, 2026-12-25, [원자료](../../experiments/run-kind-isolation/README.md)). kind의 기본 CNI(kindnet)도 네임스페이스 정책을 따로 집행해서, Admin의 Accept가 네임스페이스 정책의 차단을 이기는지는 아직 모른다.
 - **한계**: Pod는 노드의 커널을 함께 쓴다. 이 정책들은 네트워크 경로를 막을 뿐, 컨테이너를 벗어난 공격까지 막지는 못한다. NetworkPolicy는 L4(포트) 단위다. HTTP 경로 제한은 할 수 없으므로 경로 제한은 프록시가 맡는다(5-2 참고).
 
@@ -544,7 +550,8 @@ GPU를 상시 켜면 g6.xlarge만 722.41 USD로 합계가 약 두 배가 된다(
 | 합계 | | 49.48 |
 
 - 합계는 반올림하기 전 값으로 더했다.
-- CPU 노드는 `t3.medium` 2대를 가정했다. 크기는 아직 정하지 않았다(2-1). `t3.large` 2대(대당 0.104 USD/시간)면 4.99 USD가 더 든다.
+- CPU 노드는 `t3.medium` 2대를 가정했다. 크기는 아직 정하지 않았다(2-1). `t3.large` 2대(대당 0.104 USD/시간)면 4.99 USD, `m6i.large` 2대(대당 0.118 USD/시간)면 6.34 USD가 더 든다.
+- 디스크, 공인 IPv4, 시크릿까지 넣고 `m6i.large`와 `g5.xlarge` 8시간으로 계산하면 59.18 USD다([항목](../../infra/terraform/eks-stack/README.md#비용)).
 - 실험 C에서 GPU 32시간 가운데 8시간을 `g5.xlarge`로 쓰면 1.98 USD가 더 들어 51.45 USD다.
 - 미니 스택은 [README](../../infra/terraform/mini-stack/README.md)의 단가로 계산했다. AWS WAF는 2027-01-31까지의 요금(월 10 USD를 730시간으로 나눔)이다. 2027-02-01부터는 0.01 USD/시간이라 0.18 USD 줄어든다. 요청 수에 붙는 요금은 뺐다.
 - 뺀 것: 디스크, 로그, 데이터 전송, 공인 IPv4, 로드밸런서 사용량(LCU), 스냅샷과 복구 확인용 DB, 학습·평가용 GPU. 학습·평가용 서버는 디스크와 IPv4를 더해 시간당 1.0133 USD(`g6.xlarge`), 40시간이면 40.53 USD다(계산, [항목](../../infra/terraform/gpu-standalone/README.md#비용)).

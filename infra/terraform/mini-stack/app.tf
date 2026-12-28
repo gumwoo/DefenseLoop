@@ -98,7 +98,7 @@ resource "aws_instance" "app" {
   tags = { Name = "${local.name}-app" }
 
   # user_data가 부팅 때 패키지와 이미지를 받으므로 인터넷 경로가 붙은 뒤에 띄운다.
-  depends_on = [aws_route_table_association.main]
+  depends_on = [aws_route.internet, aws_route_table_association.main]
 
   # AMI 파라미터는 수시로 바뀐다. 회차 중에 plan을 다시 돌려도 인스턴스를 교체하지 않는다(다음 회차는 새 AMI로 만든다).
   lifecycle {

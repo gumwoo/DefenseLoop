@@ -31,6 +31,7 @@
 - `apps/console`: Next.js 정적 export. 서버 런타임을 두지 않는다.
 - `contracts/`: 서비스 사이 데이터 형식의 원본. 타입을 손으로 다시 쓰지 않는다.
 - `policies/`: 허용 대응 템플릿, 정상 요청에 걸린 규칙 목록, 통신 매트릭스. control-plane이 빌드할 때 넣는다. 규칙 목록은 `just normal-request-rules`로 만든다.
+- `release/`: 모델 비교, 릴리스 게이트, shadow. 고정 테스트와 hold-out은 모델마다 한 번만 묻는다(`docs/design/model-release.md`)
 - `infra/`, `deploy/`: Terraform과 Kubernetes 매니페스트(필요해지는 단계에서 만든다)
 
 ## 코드에서 알 수 없는 규칙

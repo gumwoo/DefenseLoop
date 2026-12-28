@@ -11,7 +11,7 @@ misconfigurations:
   - id: AWS-0054
     paths:
       - "infra/terraform/mini-stack/alb.tf"
-    statement: 미니 스택 ALB는 내부(internal) ALB이고 요청 세트는 같은 VPC의 인스턴스를 거쳐서만 들어온다. 사설 인증서 없이 WAF 동작만 재는 실험용 스택이라 HTTP 리스너만 둔다. 매일 destroy한다.
+    statement: 미니 스택 ALB는 내부(internal) ALB이고 요청은 같은 VPC의 인스턴스와 EKS 회차의 WAF 실행기(VPC 피어링)에서만 온다. 사설 인증서 없이 WAF 동작만 재는 실험용 스택이라 HTTP 리스너만 둔다. 회차가 끝나면 destroy한다.
   - id: AWS-0104
     paths:
       - "infra/terraform/mini-stack/app.tf"
@@ -28,3 +28,11 @@ misconfigurations:
     paths:
       - "deploy/base/network-policy-executor/permissions.yaml"
     statement: 네트워크 정책을 고치는 것이 이 실행기의 일이다. 이름을 정한 정책 둘의 get과 patch만 주고 만들거나 지우지는 못한다. 같은 파일의 승인 정책이 들어오는 규칙 말고 다른 변경을 거절하게 했다.
+  - id: AWS-0039
+    paths:
+      - "infra/terraform/eks-stack/cluster.tf"
+    statement: EKS는 1.28부터 Kubernetes API 데이터를 모두 기본으로 봉투 암호화한다. 48시간 쓰는 클러스터라 KMS 키를 따로 만들지 않는다.
+  - id: AWS-0040
+    paths:
+      - "infra/terraform/eks-stack/cluster.tf"
+    statement: 이 PC에서 kubectl을 쓰려고 연다. admin_cidrs에는 /32만 넣을 수 있고, 노드는 VPC 안의 엔드포인트로 붙는다. 비공개로만 두려면 VPN이나 점프 서버가 더 필요하다.

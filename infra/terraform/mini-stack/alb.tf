@@ -22,7 +22,7 @@ resource "aws_vpc_security_group_egress_rule" "alb_to_app" {
   to_port                      = 3000
 }
 
-# 매일 destroy하는 실험용이라 삭제 보호는 켜지 않는다.
+# 회차마다 destroy하는 실험용이라 삭제 보호는 켜지 않는다.
 resource "aws_lb" "main" {
   name                       = "${local.name}-alb"
   internal                   = true
@@ -50,7 +50,7 @@ resource "aws_lb_target_group_attachment" "app" {
   port             = 3000
 }
 
-# 내부 ALB라 HTTP만 연다. 요청 세트는 VPC 안의 인스턴스를 거쳐서만 들어온다(.trivyignore.yaml에 이유를 적었다).
+# 내부 ALB라 HTTP만 연다. 요청은 VPC 안의 인스턴스와 EKS 회차의 WAF 실행기에서만 온다(.trivyignore.yaml에 이유를 적었다).
 resource "aws_lb_listener" "http" {
   load_balancer_arn = aws_lb.main.arn
   port              = 80
