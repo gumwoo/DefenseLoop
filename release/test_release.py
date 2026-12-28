@@ -1,4 +1,4 @@
-"""가짜 모델로 비교, 후보 고르기, 게이트, 전환, 되돌리기를 차례로 돌린다. 정답은 여기서 지어낸 사건이다."""
+"""가짜 모델로 비교, 후보 고르기, 게이트, 전환, 롤백을 차례로 돌린다. 정답은 여기서 지어낸 사건이다."""
 
 import json
 import random
@@ -500,7 +500,7 @@ def test_a_hand_written_choice_fails(copied: Path, golden: Path) -> None:
 
 
 def test_new_ids_are_the_ones_the_local_run_used() -> None:
-    """떼어 낸 함수가 전과 같은 ID를 만드는지, 저장해 둔 기록과 견준다."""
+    """떼어 낸 함수가 전과 같은 ID를 만드는지, 저장해 둔 기록과 비교한다."""
     pick = random.Random(1)
     asks = [question(AnalysisRequest.model_validate(row), True, pick) for row in rows(ask.SAMPLE)]
     calls = rows(ask.LOCAL / "results/validation-uncertainty-dropped-ids-1/calls.jsonl")

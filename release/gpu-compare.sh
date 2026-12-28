@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# GPU 서버에서 기본 모델과 어댑터를 견준다. 순서와 멈출 조건은 docs/design/model-release.md에 있다.
+# GPU 서버에서 기본 모델과 어댑터를 비교한다. 순서와 멈출 조건은 docs/design/model-release.md에 있다.
 #   gpu-compare.sh validation s1-v2=<어댑터 폴더> s1-v3=<어댑터 폴더>   검증 사건을 묻고 후보 하나를 고른다
 #   gpu-compare.sh final s1-v2=<어댑터 폴더> s1-v3=<어댑터 폴더>        고른 후보에게 고정 테스트와 hold-out을 묻고 판정한다
 # 도중에 멈췄으면 같은 명령을 다시 부른다. 묻던 데부터 이어 간다. 어떻게 끝나든 기록을 S3에 올리고 30분 뒤 서버를 끈다(취소: sudo shutdown -c).

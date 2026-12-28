@@ -1,8 +1,8 @@
 """배포할 Pod처럼 vLLM을 루프백에 띄우고 앞에 Model Gateway를 둔다. GPU 서버에서 release/gpu-compare.sh가 부른다.
 
-저장소 루트에서 실행. <판>=<폴더>는 학습 레코드의 판과 그 판으로 학습한 어댑터의 폴더다(예: s1-v2=/opt/runs/x/adapter).
-  uv run --project services/agent python release/serve.py names <판>=<폴더>...      # 어댑터의 이름만 적는다
-  uv run --project services/agent python release/serve.py up <회차> <판>=<폴더>...  # MODEL_API_KEY에 정한 키로 띄운다
+저장소 루트에서 실행. <버전>=<폴더>는 학습 데이터의 버전과 그 어댑터의 폴더다(예: s1-v2=/opt/runs/x/adapter).
+  uv run --project services/agent python release/serve.py names <버전>=<폴더>...      # 어댑터의 이름만 적는다
+  uv run --project services/agent python release/serve.py up <회차> <버전>=<폴더>...  # MODEL_API_KEY에 정한 키로 띄운다
   uv run --project services/agent python release/serve.py exposure <회차>           # 노출 경로 점검
   uv run --project services/agent python release/serve.py down
 
@@ -50,7 +50,7 @@ def adapter(given: str) -> dict[str, str]:
     """이름을 가중치에서 만든다. 손으로 적으면 이름과 파일이 어긋나도 알 수 없다."""
     version, _, folder = given.partition("=")
     if not re.fullmatch(r"s1-v\d+", version):
-        raise SystemExit(f"<판>=<폴더>가 아니다: {given}")
+        raise SystemExit(f"<버전>=<폴더>가 아니다: {given}")
     digest = sha256(Path(folder) / "adapter_model.safetensors")
     return {"name": f"a5-{version}-{digest[:12]}", "version": version, "sha256": digest, "folder": folder}
 

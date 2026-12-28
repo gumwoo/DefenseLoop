@@ -1,4 +1,4 @@
-"""같은 사건을 모델마다 묻고, 채점기가 읽는 결과와 환경 기록을 남긴다. 순서와 까닭은 docs/design/model-release.md.
+"""같은 사건을 모델마다 묻고, 채점기가 읽는 결과와 환경 기록을 남긴다. 순서와 이유는 docs/design/model-release.md.
 
 저장소 루트에서 실행. MODEL_URL(/v1까지)과 MODEL_API_KEY로 모델 서버를 정한다. <회차>는 inputs/와 results/가 있는 폴더.
   uv run --project services/agent python release/ask.py prepare <회차>
@@ -42,7 +42,7 @@ SETS = (1, 2, 3)  # 검증 사건의 ID를 새로 뽑는 수. 운영과 같은 �
 GOLDEN_SPLITS = ("validation", *ONCE)
 SHADOW = "shadow"
 SAMPLE = LOCAL / "inputs/validation.jsonl"
-# 이 값이 달라도 같은 조건으로 본다. 모델은 견주려는 것이고, 나머지는 잰 때마다 다르다.
+# 이 값이 달라도 같은 조건으로 본다. 모델은 비교하려는 것이고, 나머지는 잰 때마다 다르다.
 MAY_DIFFER = ("model", "served", "date", "commit", "startedAt", "startSeconds", "driver", "calls")
 PER_SPLIT = ("split", "ids", "inputsSha256")  # 같은 회차 안에서도 분할마다 다른 것
 
@@ -131,7 +131,7 @@ def environment(folder: Path, split: str, model: HttpModel, up: Row, ids: int | 
 
 
 def conditions(found: Row) -> Row:
-    """두 결과를 견주려면 같아야 하는 것."""
+    """두 결과를 비교하려면 같아야 하는 것."""
     server = {name: value for name, value in (found["server"] or {}).items() if name not in MAY_DIFFER}
     return {name: value for name, value in found.items() if name not in MAY_DIFFER} | {"server": server}
 
@@ -172,7 +172,7 @@ def resumed(out: Path, now: Row) -> tuple[list[Row], list[Row]]:
 
 
 def allowed_once(folder: Path, name: str, ids: int | None, documents: bool) -> None:
-    """고정 테스트와 hold-out은 기본 모델과, 먼저 골라 둔 후보에게만 한 벌씩 묻는다."""
+    """고정 테스트와 hold-out은 기본 모델과, 먼저 골라 둔 후보에게만 한 번씩 묻는다."""
     if ids != SETS[0] or not documents:
         raise SystemExit(f"고정 테스트와 hold-out은 문서를 붙이고 --ids {SETS[0]}로만 묻는다.")
     path = folder / "choice.json"
