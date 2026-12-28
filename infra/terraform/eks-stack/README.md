@@ -7,7 +7,7 @@
 ## 구성
 
 - EKS 1.37(표준 지원, [버전 문서](https://docs.aws.amazon.com/eks/latest/userguide/kubernetes-versions.html)). API 서버는 VPC 안과, `admin_cidrs`에 적은 이 PC의 공인 IP에서만 열린다.
-- CPU 노드 2대와 GPU 노드 0~1대. 모두 관리형 노드 그룹이고 프라이빗 서브넷에 있다. GPU 노드는 AL2023 NVIDIA AMI를 쓰고 taint `nvidia.com/gpu`가 있어 GPU 노드에 두기로 한 Pod만 뜬다.
+- CPU 노드 2대(`c5a.large`)와 GPU 노드 0~1대. CPU 노드의 크기는 [kind에서 재고](../../../experiments/run-kind-usage/README.md) 골랐다. 모두 관리형 노드 그룹이고 프라이빗 서브넷에 있다. GPU 노드는 AL2023 NVIDIA AMI를 쓰고 taint `nvidia.com/gpu`가 있어 GPU 노드에 두기로 한 Pod만 뜬다.
 - 노드의 IMDS는 IMDSv2만 받고 hop limit이 1이다. Pod는 노드의 자격 증명을 받지 못한다. 이 제한이 듣지 않는 `hostNetwork` Pod는 네임스페이스의 Pod Security(`restricted`)가 거절한다.
 - 애드온: VPC CNI(네트워크 정책 켬), kube-proxy, CoreDNS, Pod Identity Agent, EBS CSI 드라이버. 버전은 `addon_versions`에 고정했다.
 - AWS 권한(Pod Identity). 서비스 계정마다 역할 하나다.
@@ -27,7 +27,6 @@ control-plane, 네트워크 정책 실행기, 에이전트, 모델과 임베딩 
 | ------------------------- | ---------------------------------------------------------------------------------------- | ----------------------------------------------------------------------- |
 | AWS 계정 ID               | 세 스택의 `terraform.tfvars`                                                             | 처음                                                                    |
 | 이 PC의 공인 IP           | `eks-stack/terraform.tfvars`의 `admin_cidrs`                                             | 처음. 바뀌면 plan을 다시 만든다                                         |
-| CPU 노드 크기             | `eks-stack/terraform.tfvars`의 `cpu_instance_type`                                       | kind에서 사용량을 잰 뒤                                                 |
 | 이미지 digest 둘          | `deploy/overlays/aws/roles/kustomization.yaml`                                           | `just images-push`가 적는다. 커밋한다                                   |
 | 콘솔 계정의 비밀번호 해시 | `.env`                                                                                   | [콘솔 로그인](../../../docs/design/console-login.md)대로 만든 것을 쓴다 |
 | 어댑터 이름               | `deploy/overlays/aws/lora/kustomization.yaml`, `roles/kustomization.yaml`의 `MODEL_NAME` | 릴리스 게이트를 통과한 뒤                                               |
@@ -57,7 +56,8 @@ DB 비밀번호와 게이트웨이 키는 사람이 넣지 않는다. `just eks-
 8. `just eks-models`: 모델 파일 10.35GB를 볼륨에 받는다.
 9. 어댑터를 쓰면 `just eks-adapter <이름> <폴더>`로 넣고, 같은 이름을 `lora/kustomization.yaml`에 적고 루트 `kustomization.yaml`의 `components`를 켠다. 이름은 릴리스 게이트가 쓴 것 그대로다. 끝 12자리가 가중치의 sha256과 다르면 올리기 전에 멈추고, vLLM도 뜨지 않는다.
 10. `just eks-serving` → `just eks-knowledge-index` → `just eks-roles agent`. 이제 에이전트가 vLLM으로 분석한다. 기본 모델과 어댑터는 함께 떠 있고, `MODEL_NAME`을 바꿔 `just eks-roles agent`를 다시 돌리면 바뀐다. 바꾸기 전에 `kubectl --context defenseloop-eks -n serving port-forward service/model-gateway 8090:8080`을 열고, `MODEL_URL=http://127.0.0.1:8090/v1`과 `MODEL_API_KEY`(Secret `model-gateway-key`)를 넣어 `just model-ready <이름>`으로 이름을 확인한다([전환과 되돌리기](../../../docs/design/model-release.md#전환과-되돌리기)).
-11. 실험 C를 할 때 `just eks-monitoring`과 `just eks-grafana`.
+11. 정책을 적용하는 중에 Pod와 CPU 노드를 죽여 본다. 모니터링까지 한 대에 몰리면 메모리가 모자랄 수 있어 그 전에 한다([계산](../../../experiments/run-kind-usage/README.md)). 노드를 죽이는 방법은 아직 정하지 않았다. 노드 그룹이 새 노드를 먼저 띄우면 한 대에 모두 모이지 않을 수 있다(예측).
+12. 실험 C를 할 때 `just eks-monitoring`과 `just eks-grafana`.
 
 GPU를 끌 때는 먼저 `just eks-roles`로 규칙 분석으로 돌아간다. 그대로 끄면 새 사건의 분석이 모델에 닿지 못한다. 그다음 변수 없이 `just aws-plan eks-stack`을 돌려 적용한다. 기본값이 0이라 변수를 빠뜨려도 꺼지는 쪽이다. 켜 둔 채로 다른 값을 바꾸는 plan을 만들 때는 변수를 함께 준다. 모델 볼륨은 남아서 다시 켜도 받지 않는다.
 
@@ -128,20 +128,20 @@ GPU를 켜기 전에 본다. 여기서 막히면 GPU 요금이 나가지 않을 
 | 48시간, GPU 32시간                                | 단가(USD)          | 금액(USD, 계산값) |
 | ------------------------------------------------- | ------------------ | ----------------- |
 | EKS 제어면                                        | 0.10/시간          | 4.80              |
-| CPU 노드 2대(`m6i.large`로 계산)                  | 0.118 × 2/시간     | 11.33             |
+| CPU 노드 `c5a.large` 2대                          | 0.086 × 2/시간     | 8.26              |
 | NAT Gateway와 공인 IPv4                           | 0.059 + 0.005/시간 | 3.07              |
 | RDS `db.t4g.small`                                | 0.051/시간         | 2.45              |
 | GPU `g6.xlarge` 24시간, `g5.xlarge` 8시간         | 0.9896, 1.237/시간 | 33.65             |
 | EBS(CPU 노드 30GB × 2, GPU 노드 100GB, 모델 20GB) | 0.0912/GB-월       | 0.88              |
 | Secrets Manager 시크릿 1개                        | 0.40/월            | 0.03              |
 | 미니 스택                                         | 0.0620/시간        | 2.98              |
-| 합계                                              |                    | 59.18             |
+| 합계                                              |                    | 56.10             |
 
-- 합계는 반올림하기 전 값으로 더했다.
-- CPU 노드 크기는 아직 정하지 않았다. `t3.large` 2대면 합계가 57.83, `t3.medium` 2대면 52.84다.
+- 합계는 반올림하기 전 값으로 더했다. GPU 노드의 디스크 100GB는 32시간으로 계산했다.
+- CPU 노드를 `m6i.large`로 바꾸면 합계가 59.18이다.
 - NAT Gateway는 지나간 데이터 1GB에 0.059 USD를 더 받는다. vLLM 이미지(압축 10.00GB)와 모델 파일(10.35GB)을 한 번씩 받으면 1.20 USD다. GPU 노드를 새로 만들 때마다 vLLM 이미지를 다시 받는다.
 - 뺀 것: RDS 디스크와 스냅샷, 미니 스택 EC2의 디스크, 로그, 가용 영역 사이 전송, 로드밸런서 사용량(LCU), WAF 요청 수.
-- GPU를 끄면 시간당 약 0.51 USD, `g6.xlarge`를 켜면 약 1.50 USD가 나간다(계산, EBS와 시크릿 제외).
+- GPU를 끄면 시간당 약 0.45 USD, `g6.xlarge`를 켜면 약 1.44 USD가 나간다(계산, EBS와 시크릿 제외). 48시간과 GPU 32시간은 상한이다. GPU는 쓸 때만 켜고, 끝나면 일찍 지운다.
 
 ## 띄워야 알 수 있는 것
 
