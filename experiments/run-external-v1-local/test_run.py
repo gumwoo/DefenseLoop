@@ -571,7 +571,13 @@ def small(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> list[str]:
     found["crs-tests"] = ([request(uri, uri) for uri in uris], Counter({"뺌": 2}))
     normal = [request("n", "/?q=select a gift", source="wcp", label="benign", origin="site")]
     monkeypatch.setattr(sources, "collect", lambda folder, per_site: {**found, "wcp": (normal, Counter())})
-    monkeypatch.setattr(subprocess, "run", lambda *a, **k: SimpleNamespace(returncode=0))
+    real = subprocess.run
+
+    def without_docker(command: list[str], *args: Any, **kwargs: Any) -> Any:
+        # Linux의 platform.platform()도 subprocess로 uname을 부른다.
+        return SimpleNamespace(returncode=0) if command[0] == "docker" else real(command, *args, **kwargs)
+
+    monkeypatch.setattr(subprocess, "run", without_docker)
     monkeypatch.setattr(run, "learned_values", list)
     monkeypatch.setattr(run.base, "content_rules", lambda: ["942100"])
     return ["run.py", str(folder), str(tmp_path / "out")]
