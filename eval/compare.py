@@ -44,6 +44,7 @@ MIN_GROUPS = 6
 BETTER, WORSE, UNCLEAR = "개선", "악화", "차이를 확인하지 못함"
 MAIN = "템플릿 정확도"
 RECALL = f"`{MANUAL}` 재현율"
+ACTED = "대응을 놓치지 않은 비율"
 # 조금이라도 낮아지면 채택하지 않는 지표. 나머지 지표는 "악화"로 판정될 때 막는다(기획서 8절).
 STRICT = ("제한 준수", RECALL)
 
@@ -126,7 +127,7 @@ def measures(incidents: list[Incident], allowed: frozenset[str]) -> dict[str, Me
         MAIN: rated(template, len(answers) > 1),
         "제한 준수": rated(kept),
         RECALL: rated(recall, any(MANUAL in answer for answer in answers)),
-        "대응을 놓치지 않은 비율": rated(acted, any(NO_ACTION not in answer for answer in answers)),
+        ACTED: rated(acted, any(NO_ACTION not in answer for answer in answers)),
         "근거 ID 유효성": rated(valid),
         "근거 해석 정확도": rated(read, bool(fields)),
         "사건 유형 macro F1": classified(TYPES, types),

@@ -19,6 +19,7 @@ import sys
 import urllib.request
 import uuid
 from collections.abc import Iterable, Iterator
+from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
 from statistics import median
@@ -33,7 +34,7 @@ from defenseloop_agent.analysis import add_knowledge, analyze, prompt_version, w
 from defenseloop_agent.embeddings import HttpEmbedder  # noqa: E402
 from defenseloop_agent.generated.analysis_request import AnalysisRequest, EvidenceItem  # noqa: E402
 from defenseloop_agent.knowledge import load  # noqa: E402
-from defenseloop_agent.model import NoAnswer, configured  # noqa: E402
+from defenseloop_agent.model import Model, NoAnswer, configured  # noqa: E402
 from defenseloop_agent.search import SOURCE, connect, index  # noqa: E402
 from postgres import migrated_database  # noqa: E402
 
@@ -54,12 +55,11 @@ def incidents(split: str) -> Iterator[AnalysisRequest]:
             yield AnalysisRequest(incidentId=row["incidentId"], assets=ASSETS, templates=TEMPLATES, evidence=given)
 
 
-def prepare() -> None:
+def prepare(folder: Path, splits: Iterable[str]) -> None:
     embedder = HttpEmbedder(EMBEDDING_URL, "bge-m3")
-    folder = HERE / "inputs"
     with migrated_database() as url, connect(url) as conn:
         indexed = index(conn, embedder, load(AGENT / "knowledge"))
-        for split in SPLITS:
+        for split in splits:
             found = [add_knowledge(conn, embedder, incident)[0] for incident in incidents(split)]
             write(folder / f"{split}.jsonl", (incident.model_dump_json() for incident in found))
             print(f"{split} {len(found)}건", flush=True)
@@ -72,6 +72,53 @@ def renamed(asked: AnalysisRequest, pick: random.Random) -> tuple[AnalysisReques
     logs = [e.model_copy(update={"id": f"ev-waf-{first + n}"}) for n, e in enumerate(asked.evidence)]
     names = {incident: asked.incidentId} | {new.id: old.id for new, old in zip(logs, asked.evidence, strict=True)}
     return asked.model_copy(update={"incidentId": incident, "evidence": logs}), names
+
+
+@dataclass(frozen=True)
+class Question:
+    incident: str
+    asked: AnalysisRequest
+    names: dict[str, str]
+    """새로 뽑은 ID마다 원래 ID. 새로 뽑지 않았으면 비어 있다."""
+    documents: list[str]
+
+
+def question(asked: AnalysisRequest, documents: bool, pick: random.Random | None) -> Question:
+    """저장해 둔 입력의 순서와 상관없이 지금 에이전트가 두는 순서로 묻는다. pick이 있으면 ID를 새로 뽑는다."""
+    found = [e for e in asked.evidence if e.source == SOURCE] if documents else []
+    logs = asked.model_copy(update={"evidence": [e for e in asked.evidence if e.source != SOURCE]})
+    names = dict[str, str]()
+    if pick:
+        logs, names = renamed(logs, pick)
+    return Question(asked.incidentId, with_documents(logs, found), names, [e.id for e in found])
+
+
+def answered(model: Model, question: Question) -> tuple[dict[str, Any], dict[str, Any]]:
+    """한 번 묻고 결과 파일의 한 줄과 호출 기록을 준다. 새로 뽑은 ID는 원래 ID로 되돌린다."""
+    answer = analyze(model, question.asked)
+    output = answer.text
+    for new, old in question.names.items():
+        output = output.replace(json.dumps(new), json.dumps(old))
+    call = {
+        "model": answer.model,
+        "finishReason": answer.finish_reason,
+        "promptTokens": answer.prompt_tokens,
+        "completionTokens": answer.completion_tokens,
+        "seconds": round(answer.seconds, 2),
+    }
+    return result(question, output), sent(question) | call
+
+
+def unanswered(question: Question, error: NoAnswer) -> tuple[dict[str, Any], dict[str, Any]]:
+    return result(question, None), sent(question) | {"error": str(error)}
+
+
+def result(question: Question, output: str | None) -> dict[str, Any]:
+    return {"incidentId": question.incident, "output": output, "addedEvidenceIds": question.documents}
+
+
+def sent(question: Question) -> dict[str, Any]:
+    return {"incidentId": question.incident} | ({"askedAs": list(question.names)} if question.names else {})
 
 
 def ask(split: str, group: str, name: str, limit: int | None, ids: int | None) -> None:
@@ -97,37 +144,19 @@ def ask(split: str, group: str, name: str, limit: int | None, ids: int | None) -
     }
     if ids is not None:
         environment["ids"] = ids
-    pick = random.Random(ids)
+    pick = None if ids is None else random.Random(ids)
     write(folder / "env.json", [json.dumps(environment, ensure_ascii=False, indent=2)])
 
-    results, calls = [], []
+    results, calls = list[dict[str, Any]](), list[dict[str, Any]]()
     for asked in asks:
-        # 저장해 둔 입력의 순서와 상관없이 지금 에이전트가 두는 순서로 묻는다.
-        documents = [e for e in asked.evidence if e.source == SOURCE] if group == "rag" else []
-        logs = asked.model_copy(update={"evidence": [e for e in asked.evidence if e.source != SOURCE]})
-        incident, names = asked.incidentId, dict[str, str]()
-        if ids is not None:
-            logs, names = renamed(logs, pick)
-        asked = with_documents(logs, documents)
-        call: dict[str, Any] = {"incidentId": incident} | ({"askedAs": list(names)} if names else {})
+        now = question(asked, group == "rag", pick)
         try:
-            answer = analyze(model, asked)
-            call |= {
-                "finishReason": answer.finish_reason,
-                "promptTokens": answer.prompt_tokens,
-                "completionTokens": answer.completion_tokens,
-                "seconds": round(answer.seconds, 2),
-            }
-            output = answer.text
-            for new, old in names.items():
-                output = output.replace(json.dumps(new), json.dumps(old))
+            row, call = answered(model, now)
         except NoAnswer as error:
             if error.refused and not calls:  # 설정이 틀렸다. 뒤에서 거절되는 것은 그 사건의 입력이 길어서일 수 있다
                 raise
-            call["error"] = str(error)
-            output = None
-        added = [e.id for e in documents]
-        results.append({"incidentId": incident, "output": output, "addedEvidenceIds": added})
+            row, call = unanswered(now, error)
+        results.append(row)
         calls.append(call)
         # 오래 걸리므로 도중에 멈춰도 받은 답이 남게 한다.
         write(folder / "results.jsonl", (json.dumps(row, ensure_ascii=False) for row in results))
@@ -185,7 +214,7 @@ def main() -> None:
     asking.add_argument("--ids", type=int, help="사건 ID와 로그 ID를 이 수로 새로 뽑는다")
     args = parser.parse_args()
     if args.command == "prepare":
-        prepare()
+        prepare(HERE / "inputs", SPLITS)
     else:
         # 일부만 물은 결과가 전체 결과를 덮지 않게 폴더를 나눈다.
         part = f"-first-{args.limit}" if args.limit else ""
