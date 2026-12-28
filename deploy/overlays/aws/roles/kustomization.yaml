@@ -1,0 +1,189 @@
+# 역할별 Pod와 내부 통신 정책(S3)의 시험용 서비스. kind에서 시험한 매니페스트를 그대로 쓰고 AWS에서 다른 것만 바꾼다.
+# DB 주소는 바꾸지 않는다. just eks-roles가 만드는 Service postgres가 RDS를 가리킨다.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - ../../local/roles
+  - ../../local/shop
+  - network-policies.yaml
+# just images로 만든 이미지를 GHCR에 올리고 그 digest를 적는다. 0으로 채운 것은 자리다.
+images:
+  - name: defenseloop/control-plane
+    newName: ghcr.io/gumwoo/defenseloop/control-plane
+    digest: sha256:0000000000000000000000000000000000000000000000000000000000000000
+  - name: defenseloop/agent
+    newName: ghcr.io/gumwoo/defenseloop/agent
+    digest: sha256:0000000000000000000000000000000000000000000000000000000000000000
+configMapGenerator:
+  - name: log-collector
+    namespace: defenseloop
+    behavior: replace
+    files:
+      - application.yaml=config/log-collector.yaml
+  - name: waf-executor
+    namespace: defenseloop
+    behavior: replace
+    files:
+      - application.yaml=config/waf-executor.yaml
+patches:
+  # 다른 네임스페이스는 cluster/namespaces.yaml에서 건다. shop은 로컬과 같은 매니페스트를 쓰므로 여기서 더한다.
+  - target:
+      kind: Namespace
+      name: shop
+    patch: |-
+      - op: add
+        path: /metadata/labels/pod-security.kubernetes.io~1enforce
+        value: restricted
+  # kind에는 이미지를 직접 넣어서 받지 않게 해 두었다(imagePullPolicy: Never).
+  - target:
+      kind: Deployment
+      name: control-plane|log-collector|waf-executor|network-policy-executor|agent
+    patch: |-
+      - op: remove
+        path: /spec/template/spec/containers/0/imagePullPolicy
+  - target:
+      kind: Deployment
+      name: control-plane
+    patch: |-
+      - op: remove
+        path: /spec/template/spec/initContainers/0/imagePullPolicy
+  # AWS 권한은 서비스 계정에 붙은 Pod Identity로 받는다(infra/terraform/eks-stack/pod_identity.tf). Kubernetes API는 부르지 않아 토큰을 붙이지 않는다.
+  - target:
+      kind: Deployment
+      name: log-collector
+    patch: |-
+      - op: replace
+        path: /spec/template/spec/serviceAccountName
+        value: log-collector
+      - op: replace
+        path: /spec/template/spec/automountServiceAccountToken
+        value: false
+      - op: add
+        path: /spec/template/spec/containers/0/envFrom/-
+        value:
+          configMapRef:
+            name: aws-waf
+  - target:
+      kind: Deployment
+      name: waf-executor
+    patch: |-
+      - op: replace
+        path: /spec/template/spec/automountServiceAccountToken
+        value: false
+      - op: add
+        path: /spec/template/spec/containers/0/envFrom
+        value:
+          - configMapRef:
+              name: aws-waf
+      - op: add
+        path: /spec/template/spec/containers/0/volumeMounts/-
+        value:
+          name: measured
+          mountPath: /app/measured
+          readOnly: true
+      - op: add
+        path: /spec/template/spec/volumes/-
+        value:
+          name: measured
+          configMap:
+            name: waf-measured
+  # 실행기는 노드마다 하나씩 둘이다(기술선택 근거 2-9절). CPU 노드도 둘이라, 새 버전을 올릴 때는 하나를 먼저 내려야 자리가 난다.
+  - target:
+      kind: Deployment
+      name: waf-executor|network-policy-executor
+    patch: |-
+      - op: replace
+        path: /spec/replicas
+        value: 2
+      - op: add
+        path: /spec/strategy
+        value:
+          rollingUpdate:
+            maxSurge: 0
+            maxUnavailable: 1
+  - target:
+      kind: Deployment
+      name: waf-executor
+    patch: |-
+      - op: add
+        path: /spec/template/spec/affinity
+        value:
+          podAntiAffinity:
+            requiredDuringSchedulingIgnoredDuringExecution:
+              - labelSelector:
+                  matchLabels:
+                    app: waf-executor
+                topologyKey: kubernetes.io/hostname
+  - target:
+      kind: Deployment
+      name: network-policy-executor
+    patch: |-
+      - op: add
+        path: /spec/template/spec/affinity
+        value:
+          podAntiAffinity:
+            requiredDuringSchedulingIgnoredDuringExecution:
+              - labelSelector:
+                  matchLabels:
+                    app: network-policy-executor
+                topologyKey: kubernetes.io/hostname
+  # MODEL_NAME은 vLLM이 함께 올린 모델 가운데 하나를 고른다. 승인한 어댑터로 바꿀 때는 lora/에 적은 이름을 넣는다.
+  - target:
+      kind: Deployment
+      name: agent
+    patch: |-
+      apiVersion: apps/v1
+      kind: Deployment
+      metadata:
+        name: agent
+      spec:
+        template:
+          spec:
+            containers:
+              - name: agent
+                env:
+                  - name: EMBEDDING_URL
+                    value: http://embeddings.serving:8080/v1
+                  - name: MODEL_URL
+                    value: http://model-gateway.serving:8080/v1
+                  - name: MODEL_NAME
+                    value: Qwen/Qwen3-4B-Instruct-2507
+                  - name: MODEL_API_KEY
+                    valueFrom:
+                      secretKeyRef:
+                        name: model-gateway-key
+                        key: key
+  # DB는 Pod가 아니라 RDS다. NetworkPolicy에는 이름을 쓸 수 없어 mgmt-base의 프라이빗 서브넷을 적는다.
+  - target:
+      kind: NetworkPolicy
+      name: database-clients
+    patch: |-
+      - op: replace
+        path: /spec/egress/0/to
+        value:
+          - ipBlock:
+              cidr: 10.30.0.0/22
+  # 재검증 요청과 표지 요청은 Coraza가 아니라 미니 스택의 ALB로 간다. 주소는 바뀔 수 있어 ALB가 있는 서브넷 둘을 적는다.
+  - target:
+      kind: NetworkPolicy
+      name: waf-executor-to-waf
+    patch: |-
+      - op: replace
+        path: /spec/egress
+        value:
+          - to:
+              - ipBlock:
+                  cidr: 10.20.0.0/23
+            ports:
+              - port: 80
+  # kind의 Coraza 로그를 읽는 권한이다. AWS에는 lab 네임스페이스가 없다.
+  - target:
+      kind: RoleBinding
+      name: waf-executor-pod-logs
+    patch: |-
+      $patch: delete
+      apiVersion: rbac.authorization.k8s.io/v1
+      kind: RoleBinding
+      metadata:
+        name: waf-executor-pod-logs
+        namespace: lab

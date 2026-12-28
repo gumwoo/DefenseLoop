@@ -1,0 +1,10 @@
+# EKS에서 로그 수집기 Pod가 읽는 설정. AWS_WAF_*는 ConfigMap aws-waf에서 온다. 자격 증명은 Pod Identity가 준다.
+defenseloop:
+  detection:
+    waf-asset-id: asset-aws-waf
+    app-asset-id: asset-juice-shop
+  waflog:
+    aws-waf:
+      asset-id: asset-aws-waf
+      region: ${AWS_WAF_REGION}
+      log-group: ${AWS_WAF_LOG_GROUP}

@@ -1,0 +1,78 @@
+# GPU 사용률과 메모리를 내보낸다. GPU 노드가 없으면 Pod도 없다.
+# 공식 예시에서 root, SYS_ADMIN, hostPath를 뺐다. 앞의 둘은 프로파일링 지표에, hostPath는 어느 Pod가 GPU를 쓰는지 적는 데만 필요하다. GPU는 vLLM Pod 하나만 쓴다.
+# https://github.com/NVIDIA/dcgm-exporter/blob/4.10.0/deployment/examples/dcgm-exporter.yaml
+apiVersion: apps/v1
+kind: DaemonSet
+metadata:
+  name: dcgm-exporter
+  namespace: monitoring
+  labels:
+    app: dcgm-exporter
+spec:
+  selector:
+    matchLabels:
+      app: dcgm-exporter
+  template:
+    metadata:
+      labels:
+        app: dcgm-exporter
+    spec:
+      nodeSelector:
+        defenseloop/node: gpu
+      tolerations:
+        - key: nvidia.com/gpu
+          operator: Exists
+          effect: NoSchedule
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: dcgm-exporter
+          image: nvcr.io/nvidia/k8s/dcgm-exporter:4.10.0@sha256:6cb85cec88759cd5c71565db2dc9b77588ab3a43981bdc87ac5258589bdee1ed
+          env:
+            - name: DCGM_EXPORTER_LISTEN
+              value: ":9400"
+            - name: DCGM_EXPORTER_INTERVAL # 밀리초. 기본값은 30초라 Prometheus가 읽는 5초에 맞춘다
+              value: "5000"
+            - name: DCGM_EXPORTER_KUBERNETES
+              value: "false"
+            - name: NVIDIA_MIG_MONITOR_DEVICES # root가 아니면 비운다(공식 예시)
+              value: ""
+          ports:
+            - name: metrics
+              containerPort: 9400
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          resources:
+            requests:
+              cpu: 100m
+              memory: 128Mi
+            limits:
+              memory: 256Mi
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: tmp
+          emptyDir: {}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: dcgm-exporter
+  namespace: monitoring
+spec:
+  selector:
+    app: dcgm-exporter
+  ports:
+    - name: metrics
+      port: 9400
+      targetPort: metrics

@@ -1,0 +1,49 @@
+# 학습한 LoRA 어댑터를 이 PC에서 볼륨으로 옮길 때만 띄우는 Pod(just eks-adapter). 한 시간 뒤 스스로 끝난다.
+# vLLM Pod는 볼륨을 읽기 전용으로 붙여서 직접 복사해 넣지 못한다.
+apiVersion: v1
+kind: Pod
+metadata:
+  name: adapter-copy
+  namespace: serving
+  labels:
+    app: adapter-copy
+spec:
+  restartPolicy: Never
+  activeDeadlineSeconds: 3600
+  automountServiceAccountToken: false
+  enableServiceLinks: false
+  nodeSelector:
+    defenseloop/node: gpu
+  tolerations:
+    - key: nvidia.com/gpu
+      operator: Exists
+      effect: NoSchedule
+  securityContext:
+    runAsNonRoot: true
+    runAsUser: 10001
+    runAsGroup: 10001
+    fsGroup: 10001
+    seccompProfile:
+      type: RuntimeDefault
+  containers:
+    - name: copy
+      image: python:3.14.11-slim-trixie@sha256:6d1ef73b35eb9aa9e2e268517bc82e2e8ec7a74dbac397b46c70b020331084d0
+      command: ["sleep", "3600"]
+      securityContext:
+        allowPrivilegeEscalation: false
+        readOnlyRootFilesystem: true
+        capabilities:
+          drop: ["ALL"]
+      resources:
+        requests:
+          cpu: 50m
+          memory: 64Mi
+        limits:
+          memory: 256Mi
+      volumeMounts:
+        - name: model-weights
+          mountPath: /models
+  volumes:
+    - name: model-weights
+      persistentVolumeClaim:
+        claimName: model-weights

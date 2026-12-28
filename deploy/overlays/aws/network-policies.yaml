@@ -31,7 +31,7 @@ spec:
       ports:
         - port: 8080
 ---
-# 메트릭 포트는 Prometheus에게만 연다. 라벨은 Prometheus Operator가 자기가 만든 Pod에 붙이는 것이다.
+# 메트릭 포트는 Prometheus에게만 연다.
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
@@ -49,6 +49,30 @@ spec:
               kubernetes.io/metadata.name: monitoring
           podSelector:
             matchLabels:
-              app.kubernetes.io/name: prometheus
+              app: prometheus
       ports:
         - port: 8081
+---
+# 임베딩 서버에는 인증이 없다. 검색하는 에이전트와 문서를 색인하는 Job만 받는다.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: embeddings-from-agent
+  namespace: serving
+spec:
+  podSelector:
+    matchLabels:
+      app: embeddings
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: defenseloop
+          podSelector:
+            matchExpressions:
+              - key: app
+                operator: In
+                values: [agent, knowledge-index]
+      ports:
+        - port: 8080

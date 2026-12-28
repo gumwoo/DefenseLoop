@@ -1,0 +1,13 @@
+# 모델 파일이 든 볼륨과, 그것을 채우는 Job. GPU 노드를 켠 뒤 vLLM보다 먼저 적용한다(just eks-models).
+# 볼륨은 이 Job이 뜬 노드의 가용 영역에 생긴다. 지우면 파일도 사라지고, 다시 만들면 10GB쯤을 다시 받는다.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - volume.yaml
+  - download.yaml
+  - network-policy.yaml
+configMapGenerator:
+  - name: download-models
+    namespace: serving
+    files:
+      - download.py

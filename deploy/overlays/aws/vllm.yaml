@@ -1,14 +1,9 @@
 # AI 서빙 영역: vLLM과 Model Gateway(nginx)를 한 Pod에 둔다. vLLM은 루프백에만 열리고 밖에서는 nginx의 두 포트만 닿는다.
 # defenseloop 네임스페이스와 나눈다. NetworkPolicy는 더해지기만 해서, 같은 네임스페이스끼리 여는 정책이 있으면 포트별 제한이 풀린다.
 #
-# 적용하기 전에 이 네임스페이스에 있어야 하는 것(커밋하지 않는다):
-# - Secret model-gateway-clients: 키 clients.map 하나. 형식은 model-gateway.conf에 있다.
-# - PVC model-weights: Qwen3-4B-Instruct-2507 폴더에 모델 파일이 들어 있는 볼륨. Pod는 인터넷에 나가지 못해 스스로 받지 않는다.
-apiVersion: v1
-kind: Namespace
-metadata:
-  name: serving
----
+# 적용하기 전에 이 네임스페이스에 있어야 하는 것:
+# - Secret model-gateway-clients: 키 clients.map 하나. 형식은 model-gateway.conf에 있다. just eks-roles가 만들고 커밋하지 않는다.
+# - PVC model-weights: Qwen3-4B-Instruct-2507 폴더에 모델 파일이 들어 있는 볼륨(models/). Pod는 인터넷에 나가지 못해 스스로 받지 않는다.
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -18,6 +13,8 @@ metadata:
     app: vllm
 spec:
   replicas: 1
+  # 기본값은 10분이고, 넘으면 rollout status가 실패로 끝난다. 이미지(압축 10GB)를 받고 모델을 읽는 시간이 여기에 든다.
+  progressDeadlineSeconds: 1800
   # GPU가 한 장이라 새 Pod는 옛 Pod가 GPU를 놓아야 뜬다. 기본값(RollingUpdate)이면 서로 기다린다.
   strategy:
     type: Recreate
@@ -29,6 +26,12 @@ spec:
       labels:
         app: vllm
     spec:
+      nodeSelector:
+        defenseloop/node: gpu
+      tolerations:
+        - key: nvidia.com/gpu
+          operator: Exists
+          effect: NoSchedule
       automountServiceAccountToken: false
       securityContext:
         runAsNonRoot: true
@@ -62,7 +65,7 @@ spec:
               command: ["curl", "-sf", "--max-time", "4", "http://127.0.0.1:8000/health"]
             periodSeconds: 10
             timeoutSeconds: 5
-            failureThreshold: 90 # 15분. 모델을 읽는 시간은 EKS 1회차에서 재고 줄인다.
+            failureThreshold: 90 # 15분. 모델을 읽는 시간은 EKS 회차에서 재고 줄인다.
           livenessProbe:
             exec:
               command: ["curl", "-sf", "--max-time", "4", "http://127.0.0.1:8000/health"]
@@ -76,7 +79,7 @@ spec:
             readOnlyRootFilesystem: true
             capabilities:
               drop: ["ALL"]
-          # g6.xlarge(4 vCPU, 16GiB)에 맞춘 예측값이다. EKS 1회차에서 재고 고친다.
+          # g6.xlarge(4 vCPU, 16GiB)에 맞춘 예측값이다. 같은 노드에 임베딩 서버도 뜬다. EKS 회차에서 재고 고친다.
           resources:
             requests:
               cpu: "2"

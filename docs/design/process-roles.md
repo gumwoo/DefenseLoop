@@ -124,6 +124,17 @@ Kubernetes 밖에서는 프로필 이름을 틀리게 적어도(`waf_executor` �
 - 에이전트에게 물으려면 `just local-knowledge-index`로 근거 문서를 먼저 색인한다. 문서를 바꿨을 때도 돌린다. 색인이 비어 있으면 에이전트가 답하지 못하고(`SEARCH_FAILED`) 사건은 규칙으로 분석한다.
 - 컨테이너는 이름 없는 사용자(10001)로 돌고 루트 파일 시스템은 읽기 전용이다. control-plane 이미지는 `/tmp`에만 쓴다.
 
+## EKS에 띄우기
+
+[`deploy/overlays/aws/roles`](../../deploy/overlays/aws/roles/kustomization.yaml)는 kind의 매니페스트를 그대로 가져와 아래만 바꾼다. 아직 띄워 보지 않았다. 순서는 [eks-stack](../../infra/terraform/eks-stack/README.md#만들기)에 있다.
+
+- 이미지는 GHCR에서 digest로 받는다.
+- 로그 수집기와 WAF 실행기는 Kubernetes API 대신 AWS를 부른다. 권한은 서비스 계정 `log-collector`와 `waf-executor`에 붙인 Pod Identity가 준다. 토큰은 붙이지 않는다.
+- 실행기 둘은 노드마다 하나씩 두 개를 띄운다.
+- DB는 RDS다. Service `postgres`가 RDS의 주소를 가리켜서 앱의 설정은 같다. 앱은 연결을 암호화하라고 따로 적지 않는다. RDS PostgreSQL 15부터는 서버가 평문 연결을 거절하고([문서](https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/PostgreSQL.Concepts.General.SSL.html)), JDBC와 psycopg의 기본값(`prefer`)이 TLS로 붙는다. 서버의 인증서가 맞는지는 확인하지 않는다.
+- 에이전트는 클러스터 안의 Model Gateway와 임베딩 서버를 부른다.
+- 네임스페이스 정책 위에 ClusterNetworkPolicy를 한 겹 더 둔다.
+
 ## 확인한 것
 
 - [`RoleConfigurationTest`](../../services/control-plane/src/test/java/io/github/gumwoo/defenseloop/RoleConfigurationTest.java): 위 표의 거절과 필요, 틀린 역할 이름, 환경 변수로 들어온 다른 역할의 토큰, 토큰만 있는 실행기, Kubernetes에서 역할이 없을 때.

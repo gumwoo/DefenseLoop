@@ -7,6 +7,8 @@ console := "apps/console"
 # 로컬 kind의 이름. 시험용 클러스터에 같은 레시피를 쓸 때만 바꾼다: just kind_cluster=<이름> local-up
 # local-check는 스크립트에 이름이 있어 늘 defenseloop를 본다.
 kind_cluster := "defenseloop"
+# EKS 회차에서 쓰는 kubectl 컨텍스트. just eks-base가 만든다.
+eks_context := "defenseloop-eks"
 
 default:
     @just --list
@@ -549,9 +551,238 @@ aws-measure-v1 mode:
 control-plane-run-aws env=".env":
     uv run --project {{agent}} python scripts/with-mini-stack.py just control-plane-run "{{env}}" local,aws
 
+# AWS 오버레이가 렌더링되는지 본다. 로컬 매니페스트를 가져다 바꾸므로 로컬 쪽만 고쳐도 깨질 수 있다. 클러스터 없이 돈다.
+manifests-check:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    for dir in cluster db-setup roles models . monitoring; do
+      kubectl kustomize "deploy/overlays/aws/$dir" >/dev/null
+      echo "deploy/overlays/aws/$dir"
+    done
+
+# 아래 images-push와 eks-*는 EKS 회차에서 사람이 돌린다. 순서는 infra/terraform/eks-stack/README.md에 있다.
+
+# just images로 만든 이미지를 GHCR에 올리고 digest를 deploy/overlays/aws/roles에 적는다. docker login ghcr.io를 먼저 한다.
+images-push:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    file=deploy/overlays/aws/roles/kustomization.yaml
+    for name in control-plane agent; do
+      image=ghcr.io/gumwoo/defenseloop/$name
+      docker tag "defenseloop/$name:local" "$image:$(git rev-parse --short HEAD)"
+      digest=$(docker push "$image:$(git rev-parse --short HEAD)" | tee /dev/stderr | sed -n 's/.*digest: \(sha256:[0-9a-f]\{64\}\).*/\1/p')
+      [ -n "$digest" ] || { echo "digest를 읽지 못했다: $image" >&2; exit 1; }
+      sed -i "\#newName: $image\$#{n;s/sha256:[0-9a-f]*/$digest/}" "$file"
+    done
+    git diff --stat -- "$file"
+
+# kubectl 컨텍스트 defenseloop-eks를 만들고 네임스페이스와 통신 경계를 넣는다. eks-stack을 만든 뒤 가장 먼저 돌린다.
+eks-base:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    name=$(terraform -chdir=infra/terraform/eks-stack output -raw cluster_name)
+    # update-kubeconfig는 현재 컨텍스트를 바꾼다. 컨텍스트를 적지 않은 다른 명령이 EKS로 가지 않게 되돌린다.
+    before=$(kubectl config current-context 2>/dev/null || true)
+    aws eks update-kubeconfig --name "$name" --alias {{eks_context}} --region ap-northeast-2 --profile defenseloop
+    if [ -n "$before" ]; then kubectl config use-context "$before"; else kubectl config unset current-context; fi
+    kubectl --context {{eks_context}} apply -k deploy/overlays/aws/cluster
+
+# analysis는 rules(정해 둔 규칙)나 agent(vLLM의 모델). GPU를 켜기 전에는 rules로 띄우고, 서빙이 뜨면 agent로 다시 돌린다. normal은 정상 요청에 걸린 규칙 목록이고 되돌리기를 일부러 만들 때만 바꾼다.
+# 역할별 Pod와 shop을 띄운다. 비밀번호와 키는 처음 한 번 만들어 Secret에만 두고, RDS와 WAF의 값은 Terraform 출력에서 읽는다.
+eks-roles analysis="rules" env=".env" normal="policies/aws-managed-normal-request-rules.json":
+    #!/usr/bin/env bash
+    set -euo pipefail
+    # Git Bash가 /로 시작하는 값을 Windows 경로로 바꾸지 않게 한다. 비밀번호와 키도 인자로 넘긴다.
+    export MSYS_NO_PATHCONV=1
+    k() { kubectl --context {{eks_context}} -n defenseloop "$@"; }
+    put() { k create "$@" --dry-run=client -o yaml | k apply -f -; }
+    out() { terraform -chdir=infra/terraform/"$1" output -raw "$2"; }
+    random() { head -c 24 /dev/urandom | base64 | tr -d '/+='; }
+    case "{{analysis}}" in
+      rules) setting=DEFENSELOOP_ANALYSIS_RULES_ENABLED=true ;;
+      agent) setting=DEFENSELOOP_ANALYSIS_AGENT_URL=http://agent:8091 ;;
+      *) echo "analysis는 rules나 agent다: {{analysis}}" >&2; exit 1 ;;
+    esac
+    hash() { tr -d '\r' < "{{env}}" | sed -n "s/^CONSOLE_$1_PASSWORD_HASH=//p"; }
+    operator=$(hash OPERATOR)
+    auditor=$(hash AUDITOR)
+    [ -n "$operator" ] && [ -n "$auditor" ] || { echo "{{env}}에 콘솔 계정 해시가 없다. just console-login으로 만든다." >&2; exit 1; }
+    if grep -q 'sha256:0\{64\}' deploy/overlays/aws/roles/kustomization.yaml; then
+      echo "올린 이미지의 digest가 없다. just images와 just images-push를 먼저 돌린다." >&2; exit 1
+    fi
+
+    db=$(out mgmt-base db_address)
+    db_secret=$(out mgmt-base db_secret_arn)
+    region=$(out mini-stack web_acl_arn | cut -d: -f4)
+    log_group=$(out mini-stack waf_log_group)
+    acl_name=$(out mini-stack web_acl_name)
+    acl_id=$(out mini-stack web_acl_id)
+    alb=$(out mini-stack alb_dns_name)
+    owner=$(aws secretsmanager get-secret-value --secret-id "$db_secret" --query SecretString --output text --region "$region" --profile defenseloop \
+      | uv run --project {{agent}} python -c 'import json, sys; print(json.load(sys.stdin)["password"], end="")')
+    [ -n "$owner" ] || { echo "DB 소유 계정의 비밀번호를 읽지 못했다." >&2; exit 1; }
+
+    put service externalname postgres --external-name "$db"
+    put secret generic postgres-credentials --from-literal=password="$owner"
+    put secret generic console-accounts --from-literal=operator="$operator" --from-literal=auditor="$auditor"
+    put configmap analysis --from-literal="$setting"
+    put configmap aws-waf --from-literal=AWS_WAF_REGION="$region" --from-literal=AWS_WAF_LOG_GROUP="$log_group" \
+      --from-literal=AWS_WAF_WEB_ACL_NAME="$acl_name" --from-literal=AWS_WAF_WEB_ACL_ID="$acl_id" --from-literal=AWS_WAF_URL="http://$alb:80"
+    # WAF 실행기가 재검증에 쓸 것. 이미지가 아니라 이 회차에 잰 것(just aws-measure)을 쓴다.
+    sed -n 's/.*"date": "\([^"]*\)".*/재검증 기준: \1에 잰 기록. 이번 회차가 아니면 just aws-measure부터 다시 한다./p' experiments/probe-aws-waf-request-set/results/env.json
+    # ALB가 WAF 앞에서 끊어 로그가 없는 요청이 있으면 빼고 넣는다. 그대로 두면 모든 승인이 로그를 기다리다 사람에게 넘어간다.
+    requests=waf/requests/generated
+    if grep -qv '"logRecords"' experiments/probe-aws-waf-request-set/results/requests.jsonl; then
+      requests=$(cygpath -m "$(mktemp -d)")
+      PYTHONUTF8=1 uv run --project {{agent}} python experiments/probe-aws-waf-request-set/reduced_set.py "$requests" | sed -n 's/ 이 터미널에서.*//p'
+    fi
+    put configmap waf-measured --from-file="$requests" --from-file=aws-managed-normal-request-rules.json="{{normal}}"
+    for role in control-plane log-collector waf-executor network-policy-executor agent knowledge-indexer; do
+      k get secret "db-$role" >/dev/null 2>&1 || k create secret generic "db-$role" --from-literal=password="$(random)"
+    done
+    k get secret model-gateway-key >/dev/null 2>&1 || k create secret generic model-gateway-key --from-literal=key="$(random)"
+    key=$(k get secret model-gateway-key -o jsonpath='{.data.key}' | base64 -d)
+    kubectl --context {{eks_context}} -n serving create secret generic model-gateway-clients --dry-run=client -o yaml \
+      --from-literal=clients.map="\"~^Bearer $key\$\" agent;" | kubectl --context {{eks_context}} apply -f -
+
+    # 마이그레이션(V15)도 없는 계정을 만든다. 겹치지 않게 계정부터 만들고 앱을 띄운다. 자산은 스키마가 올라오면 같은 Job이 넣는다.
+    k delete job db-setup --ignore-not-found
+    kubectl --context {{eks_context}} apply -k deploy/overlays/aws/db-setup
+    for _ in $(seq 60); do
+      [[ "$(k logs job/db-setup 2>/dev/null)" == *"계정 준비됨"* ]] && ready=yes && break
+      sleep 2
+    done
+    [ -n "${ready:-}" ] || { echo "2분이 지나도 DB 계정을 만들지 못했다. Job db-setup의 로그를 본다." >&2; exit 1; }
+
+    # Secret과 ConfigMap의 이름이 그대로라, 이미 떠 있던 것은 다시 띄워야 새 값을 쓴다.
+    up() {
+      local selector=$1 running; shift
+      running=$(k get deployment "$@" -o name --ignore-not-found)
+      kubectl --context {{eks_context}} apply -k deploy/overlays/aws/roles -l "$selector"
+      [ -z "$running" ] || k rollout restart $running
+    }
+    apps="control-plane log-collector network-policy-executor agent"
+    up 'app!=waf-executor' $apps
+    just _eks-job defenseloop db-setup
+    for app in $apps; do k rollout status "deployment/$app" --timeout=300s; done
+    for service in web orders ledger; do k -n shop rollout status "deployment/$service" --timeout=300s; done
+
+    # WAF 실행기는 맨 뒤에 띄운다. 뜨자마자 남은 작업을 이어받아 시도(최대 3번)를 쓰므로, AWS에 닿지 않는 채로 띄우면 안 된다.
+    # 로그 수집기는 뜨면 바로 로그를 읽고, 실패하면 10초 안에 적는다(AwsJsonApi의 연결 3초, 읽기 7초).
+    sleep 20
+    collector=$(k logs -l app=log-collector --tail=-1 --since=1m)
+    if grep '로그를 읽지 못했다' <<< "$collector"; then
+      echo "로그 수집기가 WAF 로그를 읽지 못한다. WAF 실행기는 새로 띄우지 않았다. 권한과 네트워크를 고치고 다시 돌린다." >&2; exit 1
+    fi
+    up 'app=waf-executor' waf-executor
+    k rollout status deployment/waf-executor --timeout=300s
+
+# 모델 파일이 든 볼륨을 만들고 Hugging Face에서 받아 채운다(10.35GB). GPU 노드를 켠 뒤에 돌린다.
+eks-models:
+    @kubectl --context {{eks_context}} get nodes -l defenseloop/node=gpu -o name | grep . || { echo "GPU 노드가 없다. 먼저 켠다." >&2; exit 1; }
+    kubectl --context {{eks_context}} -n serving delete job model-files --ignore-not-found
+    kubectl --context {{eks_context}} apply -k deploy/overlays/aws/models
+    just _eks-job serving model-files
+
+# 학습한 어댑터를 볼륨에 넣는다. name은 릴리스 게이트가 쓴 이름(a5-<판>-<가중치 sha256의 앞 12자리>), folder는 adapter_config.json이 든 폴더다. just eks-models를 먼저 돌린다.
+eks-adapter name folder:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    export MSYS_NO_PATHCONV=1
+    k() { kubectl --context {{eks_context}} -n serving "$@"; }
+    files="adapter_config.json adapter_model.safetensors"
+    [[ "{{name}}" =~ ^[a-z0-9][a-z0-9.-]*$ ]] || { echo "이름은 영문 소문자, 숫자, 점, 하이픈만 쓴다: {{name}}" >&2; exit 1; }
+    want=$(cd "{{folder}}" && sha256sum --text $files)
+    weights=$(sed -n 's/ .*adapter_model.safetensors$//p' <<< "$want")
+    name="{{name}}"
+    [ "${name##*-}" = "${weights:0:12}" ] || { echo "이름의 끝이 가중치의 sha256과 다르다: $name (가중치 ${weights:0:12})" >&2; exit 1; }
+    # 앞서 돌린 것이 지워지는 중이거나 도중에 실패해 남아 있으면 없어질 때까지 기다린다.
+    k delete pod adapter-copy --ignore-not-found
+    k apply -f deploy/overlays/aws/models/adapter-copy.yaml
+    k wait --for=condition=Ready pod/adapter-copy --timeout=300s
+    k exec adapter-copy -- mkdir -p "/models/adapters/{{name}}"
+    tar -C "{{folder}}" -cf - $files | k exec -i adapter-copy -- tar -C "/models/adapters/{{name}}" -xf -
+    got=$(k exec adapter-copy -- sh -c "cd /models/adapters/{{name}} && sha256sum $files")
+    k delete pod adapter-copy --wait=false
+    [ "$want" = "$got" ] || { echo "옮긴 파일이 원본과 다르다." >&2; exit 1; }
+    echo "$got"
+
+# vLLM과 Model Gateway, 임베딩 서버를 띄운다. just eks-roles와 just eks-models를 먼저 돌린다.
+eks-serving:
+    @! kubectl kustomize deploy/overlays/aws | grep ADAPTER_NAME || { echo "lora/kustomization.yaml에 어댑터 이름을 적지 않았다." >&2; exit 1; }
+    kubectl --context {{eks_context}} apply -k deploy/overlays/aws
+    kubectl --context {{eks_context}} -n serving rollout status deployment/embeddings --timeout=600s
+    kubectl --context {{eks_context}} -n serving rollout status deployment/vllm --timeout=1800s
+
+# 근거 문서를 RDS에 색인한다. 임베딩 서버가 떠 있어야 한다. 로컬 색인과 모델 이름이 달라 새 DB에서는 처음 한 번 돌려야 한다.
+eks-knowledge-index:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    k() { kubectl --context {{eks_context}} -n defenseloop "$@"; }
+    image=$(k get deployment agent -o jsonpath='{.spec.template.spec.containers[0].image}')
+    job=$(sed -e "s#defenseloop/agent:local#$image#" -e '/imagePullPolicy: Never/d' -e 's#host.docker.internal:11434#embeddings.serving:8080#' \
+      -e 's#activeDeadlineSeconds: 600#activeDeadlineSeconds: 3600#' \
+      deploy/overlays/local/roles/knowledge-index.yaml | k create -f - -o name)
+    just _eks-job defenseloop "${job#job.batch/}"
+
+# Prometheus, Grafana, DCGM exporter를 띄운다. 실험 C를 할 때만 쓴다.
+eks-monitoring:
+    kubectl --context {{eks_context}} apply -k deploy/overlays/aws/monitoring
+    kubectl --context {{eks_context}} -n monitoring rollout status deployment/prometheus --timeout=300s
+    kubectl --context {{eks_context}} -n monitoring rollout status deployment/grafana --timeout=300s
+
+# RDS에 소유 계정으로 psql을 연다. \q로 나가면 Pod도 지운다. 되돌리기를 세우거나 남은 기록을 볼 때 쓴다.
+eks-psql:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    k() { kubectl --context {{eks_context}} -n defenseloop "$@"; }
+    k delete pod psql --ignore-not-found
+    k apply -f deploy/overlays/aws/db-setup/psql.yaml
+    trap 'k delete pod psql --wait=false' EXIT
+    k wait --for=condition=Ready pod/psql --timeout=120s
+    k exec -it psql -- psql
+
+# EKS의 콘솔을 http://127.0.0.2:8080에 연다. 끄려면 Ctrl+C.
+eks-console:
+    kubectl --context {{eks_context}} -n defenseloop port-forward --address 127.0.0.2 service/control-plane 8080:8080
+
+# EKS의 Grafana를 http://127.0.0.1:3000에 연다. 끄려면 Ctrl+C.
+eks-grafana:
+    kubectl --context {{eks_context}} -n monitoring port-forward service/grafana 3000:3000
+
+# 서빙과 모델 볼륨을 지운다. eks-stack을 destroy하기 전에 돌린다. 볼륨은 클러스터 안의 드라이버만 지울 수 있어 먼저 하지 않으면 AWS에 남는다.
+eks-volumes-down:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    k() { kubectl --context {{eks_context}} "$@"; }
+    k delete -k deploy/overlays/aws --ignore-not-found
+    k -n serving delete pod adapter-copy --ignore-not-found
+    k delete -k deploy/overlays/aws/models --ignore-not-found --timeout=300s
+    for _ in $(seq 60); do
+      left=$(k get persistentvolume -o name)
+      [ -n "$left" ] || { echo "볼륨이 남지 않았다."; exit 0; }
+      sleep 5
+    done
+    echo "5분이 지나도 볼륨이 남아 있다: $left" >&2
+    exit 1
+
+# Job이 끝날 때까지 기다려 로그를 보인다. 실패하면 멈춘다.
+[private]
+_eks-job namespace job:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    k() { kubectl --context {{eks_context}} -n {{namespace}} "$@"; }
+    k get job {{job}} >/dev/null
+    until state=$(k get job {{job}} -o jsonpath='{.status.conditions[*].type}') && [[ "$state" =~ Complete|Failed ]]; do
+      [ "$SECONDS" -lt 4000 ] || { echo "한 시간이 넘어도 끝나지 않았다: {{namespace}}/{{job}}" >&2; exit 1; }
+      sleep 3
+    done
+    k logs job/{{job}} || true
+    [[ "$state" != *Failed* ]] || { echo "실패했다: {{namespace}}/{{job}}" >&2; exit 1; }
+
 # AWS에 남은 리소스를 찾는다(조회만). terraform destroy 뒤에 돌린다.
 aws-leftover-check:
     uv run --project {{agent}} python scripts/aws-leftover-check.py
 
 # CI 필수 검사와 같은 내용
-check: fmt-check lint test gen-check reqset-check eval-check training-check release-check flood-check probe-check tf-check dup
+check: fmt-check lint test gen-check reqset-check eval-check training-check release-check flood-check probe-check tf-check manifests-check dup

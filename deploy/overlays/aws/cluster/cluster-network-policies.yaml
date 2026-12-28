@@ -1,0 +1,205 @@
+# 네임스페이스 정책으로는 뒤집지 못하는 통신. VPC CNI의 네트워크 정책 컨트롤러가 집행한다(기술선택 근거 3-2절).
+#
+# 순서는 Admin의 이 정책들 → 네임스페이스의 NetworkPolicy다. action마다 하는 일이 다르다.
+# - Accept: 꼭 지킬 통신. 네임스페이스 정책이 막아도 열린다.
+# - Deny: 꼭 막을 통신. 네임스페이스 정책이 열어도 막힌다.
+# - Pass: 여기서 정하지 않고 네임스페이스 정책에 넘긴다.
+#
+# priority가 작은 것이 이기고, 같으면 Deny가 이긴다. 그래서 "몇 곳만 빼고 모두 막기"는 정책 둘로 나누고 번호를 다르게 준다.
+# 한 정책에 함께 적으면 모두 막힌다. kind에서 쓴 정책(experiments/run-kind-isolation)은 적은 순서대로 봐서 한 정책에 적었다.
+# https://github.com/aws/aws-network-policy-agent/blob/v1.6.0/test/integration/clusternetworkpolicy/rules_preceedence_test.go
+
+# 통신 시험은 위반을 찾는 눈이다. shop의 정책이 잘못 바뀌어도 시험은 계속 돼야 한다.
+apiVersion: networking.k8s.aws/v1alpha1
+kind: ClusterNetworkPolicy
+metadata:
+  name: shop-probes
+spec:
+  tier: Admin
+  priority: 10
+  subject:
+    namespaces:
+      matchLabels:
+        kubernetes.io/metadata.name: shop
+  ingress:
+    - name: connectivity-tests
+      action: Accept
+      from:
+        - pods:
+            namespaceSelector:
+              matchLabels:
+                kubernetes.io/metadata.name: defenseloop
+            podSelector:
+              matchExpressions:
+                - key: app
+                  operator: In
+                  values: [log-collector, network-policy-executor]
+      ports:
+        - portNumber:
+            protocol: TCP
+            port: 9090
+---
+# 네트워크 정책 실행기가 고칠 수 있는 것은 shop 안의 통신뿐이다. 실행기가 뚫려도 다른 네임스페이스에서 들어오는 길은 열지 못한다.
+apiVersion: networking.k8s.aws/v1alpha1
+kind: ClusterNetworkPolicy
+metadata:
+  name: shop-boundary
+spec:
+  tier: Admin
+  priority: 100
+  subject:
+    namespaces:
+      matchLabels:
+        kubernetes.io/metadata.name: shop
+  ingress:
+    - name: other-namespaces
+      action: Deny
+      from:
+        - namespaces:
+            matchExpressions:
+              - key: kubernetes.io/metadata.name
+                operator: NotIn
+                values: [shop]
+---
+# 에이전트는 신뢰하지 않는 입력(공격 로그)을 읽고 모델의 답을 받는다. 나갈 수 있는 곳을 셋으로 묶고, 그 안에서는 네임스페이스 정책이 정한다.
+apiVersion: networking.k8s.aws/v1alpha1
+kind: ClusterNetworkPolicy
+metadata:
+  name: agent-destinations
+spec:
+  tier: Admin
+  priority: 10
+  subject:
+    pods:
+      namespaceSelector:
+        matchLabels:
+          kubernetes.io/metadata.name: defenseloop
+      podSelector:
+        matchLabels:
+          app: agent
+  egress:
+    - name: database
+      action: Pass
+      to:
+        - networks: ["10.30.0.0/22"] # mgmt-base의 프라이빗 서브넷. RDS가 여기 있다
+      ports:
+        - portNumber:
+            protocol: TCP
+            port: 5432
+    - name: dns
+      action: Pass
+      to:
+        - pods:
+            namespaceSelector:
+              matchLabels:
+                kubernetes.io/metadata.name: kube-system
+            podSelector:
+              matchLabels:
+                k8s-app: kube-dns
+      ports:
+        - portNumber:
+            protocol: UDP
+            port: 53
+        - portNumber:
+            protocol: TCP
+            port: 53
+    - name: model-gateway
+      action: Pass
+      to:
+        - pods:
+            namespaceSelector:
+              matchLabels:
+                kubernetes.io/metadata.name: serving
+            podSelector:
+              matchLabels:
+                app: vllm
+      ports:
+        - portNumber:
+            protocol: TCP
+            port: 8080
+    - name: embeddings
+      action: Pass
+      to:
+        - pods:
+            namespaceSelector:
+              matchLabels:
+                kubernetes.io/metadata.name: serving
+            podSelector:
+              matchLabels:
+                app: embeddings
+      ports:
+        - portNumber:
+            protocol: TCP
+            port: 8080
+---
+apiVersion: networking.k8s.aws/v1alpha1
+kind: ClusterNetworkPolicy
+metadata:
+  name: agent-boundary
+spec:
+  tier: Admin
+  priority: 100
+  subject:
+    pods:
+      namespaceSelector:
+        matchLabels:
+          kubernetes.io/metadata.name: defenseloop
+      podSelector:
+        matchLabels:
+          app: agent
+  egress:
+    - name: everything-else
+      action: Deny
+      to:
+        - networks: ["0.0.0.0/0"]
+---
+# 모델과 임베딩 서버는 어디로도 먼저 연결하지 않는다. 받은 요청에 답하는 것은 막히지 않는다.
+# 모델 파일을 받는 Job만 뺀다. 이름을 적어 빼므로, 새로 넣는 Pod는 처음부터 막힌다.
+apiVersion: networking.k8s.aws/v1alpha1
+kind: ClusterNetworkPolicy
+metadata:
+  name: serving-boundary
+spec:
+  tier: Admin
+  priority: 100
+  subject:
+    pods:
+      namespaceSelector:
+        matchLabels:
+          kubernetes.io/metadata.name: serving
+      podSelector:
+        matchExpressions:
+          - key: app
+            operator: NotIn
+            values: [model-files]
+  egress:
+    - name: everything
+      action: Deny
+      to:
+        - networks: ["0.0.0.0/0"]
+---
+# 클라우드 자격 증명을 주는 주소 둘(노드의 IMDS 169.254.169.254, Pod Identity 에이전트 169.254.170.23). AWS를 부르는 두 역할만 뺀다.
+apiVersion: networking.k8s.aws/v1alpha1
+kind: ClusterNetworkPolicy
+metadata:
+  name: cloud-credentials
+spec:
+  tier: Admin
+  priority: 100
+  subject:
+    pods:
+      namespaceSelector:
+        matchExpressions:
+          - key: kubernetes.io/metadata.name
+            operator: In
+            values: [defenseloop, serving, monitoring, shop]
+      podSelector:
+        matchExpressions:
+          - key: app
+            operator: NotIn
+            values: [log-collector, waf-executor]
+  egress:
+    - name: link-local
+      action: Deny
+      to:
+        - networks: ["169.254.0.0/16"]

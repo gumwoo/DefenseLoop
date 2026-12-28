@@ -1,0 +1,23 @@
+# 실험 C에서 vLLM과 GPU를 재는 Prometheus와 Grafana. 회차 동안에만 띄운다(기술선택 근거 2-8절).
+# 볼 곳이 둘로 정해져 있어 Prometheus Operator를 두지 않는다. Kubernetes API를 부르지 않으므로 권한도 없다.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - prometheus.yaml
+  - grafana.yaml
+  - dcgm-exporter.yaml
+  - network-policies.yaml
+configMapGenerator:
+  - name: prometheus
+    namespace: monitoring
+    files:
+      - prometheus.yml
+  - name: grafana-provisioning
+    namespace: monitoring
+    files:
+      - datasource.yaml
+      - dashboards.yaml
+  - name: grafana-dashboards
+    namespace: monitoring
+    files:
+      - serving.json

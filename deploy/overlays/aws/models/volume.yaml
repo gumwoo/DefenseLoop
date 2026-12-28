@@ -1,0 +1,25 @@
+# EKS는 gp3 StorageClass를 만들어 두지 않는다.
+apiVersion: storage.k8s.io/v1
+kind: StorageClass
+metadata:
+  name: gp3
+provisioner: ebs.csi.aws.com
+volumeBindingMode: WaitForFirstConsumer
+reclaimPolicy: Delete
+parameters:
+  type: gp3
+  encrypted: "true"
+  csi.storage.k8s.io/fstype: ext4
+---
+# Qwen3-4B 8.06GB와 bge-m3 2.28GB에 어댑터가 들어간다. GPU 노드가 하나라 ReadWriteOnce로도 vLLM과 임베딩 서버가 함께 붙는다.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: model-weights
+  namespace: serving
+spec:
+  storageClassName: gp3
+  accessModes: [ReadWriteOnce]
+  resources:
+    requests:
+      storage: 20Gi

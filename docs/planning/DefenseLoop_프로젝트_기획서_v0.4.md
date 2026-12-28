@@ -56,9 +56,9 @@ flowchart TD
       EXEC[WAF 실행기 ×2: 정책 변경·재검증·롤백]
       NPEXEC[NetworkPolicy 실행기 ×2]
       ORCH[Python 분석 에이전트]
-      TEI[임베딩 서버 TEI]
       subgraph GPU[GPU 노드 0↔1]
         GW[Model Gateway nginx] --> MODEL[vLLM: Base / 승인된 LoRA 모델]
+        TEI[임베딩 서버 TEI]
       end
       S3[S3 시험용 서비스: 별도 네임스페이스]
       GITEXEC[GitOps 실행기: S2를 할 때]
@@ -112,7 +112,7 @@ flowchart TD
 - **관리 VPC**
   - EKS Standard + Managed Node Group. 노드는 프라이빗 서브넷에 두고 NAT Gateway는 1개다.
   - CPU 노드 2대. 정책을 바꾸는 중에 노드가 죽어도 다른 노드에서 이어받는지 시험하려는 것이다. 한 대가 죽어도 남은 한 대가 필수 작업을 감당하는 크기여야 한다. 리소스 requests를 정하고 재 본 뒤 고른다. 비용표는 `t3.medium` 2대를 가정한 계산이다.
-  - GPU 노드 0↔1대. 실험 시간에만 수동이나 스케줄로 켠다. nginx → vLLM이 여기서 돈다. 모델 파일은 PVC에 미리 넣는다(넣는 방법은 아직 없다).
+  - GPU 노드 0↔1대. 실험 시간에만 수동이나 스케줄로 켠다. nginx → vLLM과 임베딩 서버(CPU로 계산)가 여기서 돈다. 모델 파일은 클러스터 안의 Job이 정해 둔 리비전을 받아 해시를 확인해 PVC에 넣고, 학습한 어댑터는 사람이 PC에서 복사한다.
   - control-plane, 로그 수집기, 실행기, 에이전트, 임베딩 서버(TEI)를 따로 띄운다. 앞의 셋과 취약점 수집기는 같은 이미지를 설정(프로필)만 바꿔 띄운다. 코드를 여러 서비스로 쪼개지 않는다.
   - 실행기는 WAF, NetworkPolicy(S3), GitOps(S2를 할 때) 셋이고 각각 다른 Pod다. Pod 하나에는 서비스 계정을 하나만 붙일 수 있어서, 권한을 나누려면 Pod도 나눠야 한다.
   - 실행기는 노드마다 하나씩 두 개를 띄운다. 노드가 갑자기 끊기면 Kubernetes는 기본으로 5분을 기다린 뒤에야 Pod를 옮기는데, 작업 큐는 lease 30초가 지나면 다른 워커가 이어받는다. 끊긴 노드의 실행기가 계속 돌 때 무엇까지 막는지는 근거 문서 2-9절에 있다.
@@ -345,7 +345,7 @@ NVD 수집 및 보강 누락 대응:
 | 취약점 데이터 | CISA KEV, FIRST EPSS, cvelistV5(CISA-ADP), NVD 2.0·OSV·GHSA(보조) |
 | Cloud Security | AWS WAF(Internal ALB), VPC, IAM, EKS Pod Identity, Kubernetes Secret, VPC CNI NetworkPolicy + ClusterNetworkPolicy, ValidatingAdmissionPolicy |
 | IaC/GitOps | Terraform, GitHub Actions(OIDC, Action은 커밋 SHA·이미지는 digest 고정), Infracost, Argo CD(S2에서만) |
-| Observability | kube-prometheus-stack(Prometheus, Grafana[AGPL-3.0]), CloudWatch Logs(WAF 로그) |
+| Observability | Prometheus, Grafana[AGPL-3.0], CloudWatch Logs(WAF 로그) |
 | 모델 실험 추적·평가 | MLflow, 자체 golden set + pytest, promptfoo, garak(1회) |
 | 후속 선택 | SGLang 비교, Coraza 이식성 실험, KServe/llm-d, KEDA, EKS Auto Mode, ASCP, Temporal, Qdrant, Kyverno, Falco, 필요 시 메시지 브로커 |
 

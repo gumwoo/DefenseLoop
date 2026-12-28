@@ -1,0 +1,118 @@
+# 로컬 매니페스트에 없는 것: 들어오는 통신의 기본 차단과, AWS에서만 필요한 나가는 길.
+# 주소는 Terraform이 정한 값이다. 미니 스택 10.20.0.0/16, 관리 VPC 10.30.0.0/16, 클러스터 안의 Service 172.20.0.0/16.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: log-collector
+  namespace: defenseloop
+automountServiceAccountToken: false
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: waf-executor
+  namespace: defenseloop
+automountServiceAccountToken: false
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: default-deny-ingress
+  namespace: defenseloop
+spec:
+  podSelector: {}
+  policyTypes: [Ingress]
+---
+# CloudWatch Logs와 WAF의 API는 공인 주소라 443을 연다. 사설 주소와 노드의 IMDS는 뺀다. 169.254.170.23은 자격 증명을 주는 Pod Identity 에이전트다.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: aws-api-clients
+  namespace: defenseloop
+spec:
+  podSelector:
+    matchExpressions:
+      - key: app
+        operator: In
+        values: [log-collector, waf-executor]
+  policyTypes: [Egress]
+  egress:
+    - to:
+        - ipBlock:
+            cidr: 0.0.0.0/0
+            except: ["10.0.0.0/8", "172.16.0.0/12", "169.254.0.0/16"]
+      ports:
+        - port: 443
+    - to:
+        - ipBlock:
+            cidr: 169.254.170.23/32
+      ports:
+        - port: 80
+---
+# kubernetes.default.svc는 172.20.0.1이고, 그 뒤의 API 서버 주소는 프라이빗 서브넷에 있다. 정책이 둘 가운데 어느 쪽을 보는지는 EKS에서 확인하고 하나를 지운다.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: network-policy-executor-to-api-server
+  namespace: defenseloop
+spec:
+  podSelector:
+    matchLabels:
+      app: network-policy-executor
+  policyTypes: [Egress]
+  egress:
+    - to:
+        - ipBlock:
+            cidr: 172.20.0.1/32
+        - ipBlock:
+            cidr: 10.30.0.0/22
+      ports:
+        - port: 443
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: agent-to-models
+  namespace: defenseloop
+spec:
+  podSelector:
+    matchLabels:
+      app: agent
+  policyTypes: [Egress]
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: serving
+          podSelector:
+            matchLabels:
+              app: vllm
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: serving
+          podSelector:
+            matchLabels:
+              app: embeddings
+      ports:
+        - port: 8080
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: knowledge-index-to-embeddings
+  namespace: defenseloop
+spec:
+  podSelector:
+    matchLabels:
+      app: knowledge-index
+  policyTypes: [Egress]
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: serving
+          podSelector:
+            matchLabels:
+              app: embeddings
+      ports:
+        - port: 8080
