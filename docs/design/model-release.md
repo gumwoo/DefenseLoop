@@ -79,10 +79,10 @@ just shadow-ask <폴더> <후보의 이름>              # MODEL_URL, MODEL_API_
 
 ### 배포 설정에 필요한 값
 
-`deploy/overlays/aws/vllm.yaml`에는 아직 없다. 어댑터를 채택하면 넣는다.
+EKS에서는 [`deploy/overlays/aws/lora/`](../../deploy/overlays/aws/lora/kustomization.yaml)에 있고 꺼 두었다. 어댑터를 채택하면 이름을 채우고 켠다.
 
 - 인자: `--enable-lora`, `--max-loras=<어댑터 수>`, `--lora-modules <이름>=/adapters/<이름> ...`. `--max-lora-rank`는 기본값 16이 학습한 rank와 같아 넣지 않는다. `--max-loras`는 기본값이 1이라 그대로 두면 GPU에 어댑터를 하나만 둔다([소스](https://github.com/vllm-project/vllm/blob/v0.35.0/vllm/config/lora.py)).
-- 어댑터를 둔 볼륨(읽기 전용)과, 시작하기 전에 `adapter_model.safetensors`의 sha256이 이름과 맞는지 보는 initContainer.
+- 어댑터를 둔 볼륨(읽기 전용)과, 시작하기 전에 `adapter_model.safetensors`의 sha256이 이름과 맞는지 보는 initContainer. EKS에서는 기본 모델과 같은 볼륨에 두어 경로가 `/models/adapters/<이름>`이다.
 
 ## GPU 회차 순서
 
