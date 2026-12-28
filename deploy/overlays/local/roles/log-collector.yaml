@@ -74,10 +74,11 @@ spec:
               drop: ["ALL"]
           # kind에서 사건 셋을 처리하는 동안 잰 최대는 276MiB다(experiments/run-local-roles). Coraza 로그가 몰릴 때는 재지 않았다.
           # 가짜 CloudWatch 로그를 초당 200건씩 10분 읽을 때는 312MiB였다(experiments/run-kind-log-flood).
+          # 이틀 떠 있던 Pod는 332MiB를 썼다(experiments/run-kind-usage). requests를 넘기지 않게 잡는다.
           resources:
             requests:
               cpu: 100m
-              memory: 320Mi
+              memory: 384Mi
             limits:
               memory: 512Mi
           volumeMounts:

@@ -1,0 +1,42 @@
+# 2026-12-28에 kind의 DB를 읽기 전용으로 조회한 것. 시각은 UTC.
+
+## 이번에 보낸 사건
+WAF를 통과한 요청: GET /rest/products/search 규칙 920350, 942100, 942190 외 2개
+2026-12-28 08:29:39 | defenseloop_log_collector | DETECTED -> TRIAGED | 요청 1건(서로 다른 요청 1가지) 가운데 1건을 근거로 붙이고 0건은 붙이지 않음
+2026-12-28 08:31:29 | defenseloop_control_plane | TRIAGED -> MANUAL_REQUIRED | 공격을 찾는 규칙과 함께, 무엇을 찾는지 분류하지 않은 규칙에 걸림. 3번 시도했지만 에이전트의 분석을 마치지 못함
+
+모델 호출(시도, 결과, 이유)
+1 | NO_ANSWER | MODEL_UNAVAILABLE
+2 | NO_ANSWER | MODEL_UNAVAILABLE
+3 | NO_ANSWER | MODEL_UNAVAILABLE
+
+## 컨테이너가 뜬 뒤(2026-12-26 11:16) 승인까지 간 사건
+2026-12-26 11:41:50 | 820f8b1f | defenseloop_control_plane | VALIDATED -> APPROVED
+2026-12-26 11:41:50 | 820f8b1f | defenseloop_network_policy_executor | APPROVED -> APPLYING
+2026-12-26 11:41:59 | 820f8b1f | defenseloop_network_policy_executor | APPLYING -> VERIFYING
+2026-12-26 11:42:23 | 820f8b1f | defenseloop_network_policy_executor | VERIFYING -> RESOLVED
+2026-12-26 11:43:13 | d59b9a32 | defenseloop_control_plane | MANUAL_REQUIRED -> RESOLVED
+2026-12-26 11:48:31 | c41cab8d | defenseloop_control_plane | VALIDATED -> APPROVED
+2026-12-26 11:48:32 | c41cab8d | defenseloop_waf_executor | APPROVED -> APPLYING
+2026-12-26 11:48:38 | c41cab8d | defenseloop_waf_executor | APPLYING -> VERIFYING
+2026-12-26 11:49:22 | c41cab8d | defenseloop_waf_executor | VERIFYING -> RESOLVED
+2026-12-26 11:59:09 | 6aebd729 | defenseloop_control_plane | VALIDATED -> APPROVED
+2026-12-26 11:59:10 | 6aebd729 | defenseloop_network_policy_executor | APPROVED -> APPLYING
+2026-12-26 11:59:19 | 6aebd729 | defenseloop_network_policy_executor | APPLYING -> VERIFYING
+2026-12-26 11:59:42 | 6aebd729 | defenseloop_network_policy_executor | VERIFYING -> RESOLVED
+2026-12-26 13:31:45 | 75cd37d0 | defenseloop_control_plane | VALIDATED -> APPROVED
+2026-12-26 13:31:45 | 75cd37d0 | defenseloop_waf_executor | APPROVED -> APPLYING
+2026-12-26 13:31:49 | 75cd37d0 | defenseloop_waf_executor | APPLYING -> VERIFYING
+2026-12-26 13:32:03 | 75cd37d0 | defenseloop_waf_executor | VERIFYING -> RESOLVED
+2026-12-26 13:34:44 | ed75c94e | defenseloop_control_plane | VALIDATED -> APPROVED
+2026-12-26 13:34:45 | ed75c94e | defenseloop_network_policy_executor | APPROVED -> APPLYING
+2026-12-26 13:34:54 | ed75c94e | defenseloop_network_policy_executor | APPLYING -> VERIFYING
+2026-12-26 13:35:17 | ed75c94e | defenseloop_network_policy_executor | VERIFYING -> RESOLVED
+2026-12-26 20:57:05 | a08b79f3 | defenseloop_control_plane | VALIDATED -> APPROVED
+2026-12-26 20:57:05 | a08b79f3 | defenseloop_waf_executor | APPROVED -> APPLYING
+2026-12-26 20:57:11 | a08b79f3 | defenseloop_waf_executor | APPLYING -> VERIFYING
+2026-12-26 20:57:29 | a08b79f3 | defenseloop_waf_executor | VERIFYING -> RESOLVED
+2026-12-26 21:00:15 | d36fd77f | defenseloop_control_plane | VALIDATED -> APPROVED
+2026-12-26 21:00:16 | d36fd77f | defenseloop_network_policy_executor | APPROVED -> APPLYING
+2026-12-26 21:00:25 | d36fd77f | defenseloop_network_policy_executor | APPLYING -> VERIFYING
+2026-12-26 21:00:48 | d36fd77f | defenseloop_network_policy_executor | VERIFYING -> RESOLVED

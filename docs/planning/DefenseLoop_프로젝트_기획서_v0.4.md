@@ -111,7 +111,7 @@ flowchart TD
 - **VPC 연결**: WAF 실행기가 보내는 재검증 요청과 표지 요청(정책이 켜졌는지 묻는 요청)만 내부 ALB로 지나간다.
 - **관리 VPC**
   - EKS Standard + Managed Node Group. 노드는 프라이빗 서브넷에 두고 NAT Gateway는 1개다.
-  - CPU 노드 2대. 정책을 바꾸는 중에 노드가 죽어도 다른 노드에서 이어받는지 시험하려는 것이다. 한 대가 죽어도 남은 한 대가 필수 작업을 감당하는 크기여야 한다. 리소스 requests를 정하고 재 본 뒤 고른다. 비용표는 `t3.medium` 2대를 가정한 계산이다.
+  - CPU 노드 2대. 정책을 바꾸는 중에 노드가 죽어도 다른 노드에서 이어받는지 시험하려는 것이다. 한 대가 죽어도 남은 한 대가 필수 작업을 감당하는 크기여야 한다. kind에서 재고 `c5a.large`로 정했다(근거 문서 2-1).
   - GPU 노드 0↔1대. 실험 시간에만 수동이나 스케줄로 켠다. nginx → vLLM과 임베딩 서버(CPU로 계산)가 여기서 돈다. 모델 파일은 클러스터 안의 Job이 정해 둔 리비전을 받아 해시를 확인해 PVC에 넣고, 학습한 어댑터는 사람이 PC에서 복사한다.
   - control-plane, 로그 수집기, 실행기, 에이전트, 임베딩 서버(TEI)를 따로 띄운다. 앞의 셋과 취약점 수집기는 같은 이미지를 설정(프로필)만 바꿔 띄운다. 코드를 여러 서비스로 쪼개지 않는다.
   - 실행기는 WAF, NetworkPolicy(S3), GitOps(S2를 할 때) 셋이고 각각 다른 Pod다. Pod 하나에는 서비스 계정을 하나만 붙일 수 있어서, 권한을 나누려면 Pod도 나눠야 한다.
@@ -278,7 +278,7 @@ NVD 수집 및 보강 누락 대응:
 
 ### vLLM 기반 Private Serving
 - EKS GPU 노드 그룹에서 기본 모델과 승인된 LoRA 어댑터를 서빙하고 내부 Model Gateway로 통합한다.
-- 초기에는 단일 추론 Deployment와 내부 Service로 운영한다. 인증 프록시, TLS, 네트워크 정책, 요청 크기/시간/동시성 제한, 적절한 GPU 리소스 요청을 둔다.
+- 초기에는 단일 추론 Deployment와 내부 Service로 운영한다. 인증 프록시, 전송 구간 암호화(EKS에서는 TLS 대신 EC2의 노드 사이 암호화, 근거 문서 2-9), 네트워크 정책, 요청 크기/시간/동시성 제한, 적절한 GPU 리소스 요청을 둔다.
 - 어댑터 로드: 승인 저장소의 어댑터만 서버 시작 시 `--lora-modules`로 로드한다. 런타임 어댑터 교체(`VLLM_ALLOW_RUNTIME_LORA_UPDATING`)는 끈다. 이 기능은 vLLM 문서가 격리·완전 신뢰 환경 외 사용을 권장하지 않으며, 켜면 `POST /adapters`·`DELETE /adapters/{name}`이 `--api-key`와 무관하게 인증 없이 열린다. 어댑터 교체는 새 Deployment 배포로만 한다. `VLLM_SERVER_DEV_MODE`도 켜지 않는다.
 - Gateway(사이드카 프록시) 경로 허용 목록: vLLM은 루프백에만 바인딩하고, 프록시가 추론 포트로 `/v1/chat/completions`·`/v1/models`만, 메트릭 포트로 `/metrics`만 전달한다. `/invocations`, `/tokenize`, `/score`, `/pooling`, `/load`, `/version` 등은 어떤 포트로도 노출하지 않는다. 포트별 접근 주체는 NetworkPolicy로 제한한다(4절). 릴리스 게이트에서 노출 경로를 자동 점검한다(허용 목록 밖 경로 요청이 모두 거부되는지).
 - 임베딩 모델(bge-m3)은 HF TEI로 별도 Deployment에서 서빙해 생성 모델 장애가 검색까지 멈추지 않게 한다.
@@ -502,14 +502,14 @@ NVD 수집 및 보강 누락 대응:
 
 ### 비용 (계산, 실측 아님)
 
-가정: EKS 회차 한 번(48시간), CPU 노드는 t3.medium 2대(크기는 아직 정하지 않았다), GPU는 g6.xlarge 온디맨드 0.9896 USD/시간, 서울 리전. GPU 외 기반 비용은 48시간에 17.81 USD다. 관리 VPC(EKS 제어면, t3.medium 2대, NAT Gateway, RDS db.t4g.small) 15.07 USD와 미니 스택(ALB, t4g.small, Web ACL과 규칙 5개) 2.74 USD를 더한 값이고, 항목별 단가는 [기술 선택 근거](DefenseLoop_기술선택_근거.md) 7-1절에 있다.
+가정: EKS 회차 한 번(48시간), CPU 노드는 c5a.large 2대, GPU는 g6.xlarge 온디맨드 0.9896 USD/시간, 서울 리전. GPU 외 기반 비용은 48시간에 21.07 USD다. 관리 VPC(EKS 제어면, c5a.large 2대, NAT Gateway, RDS db.t4g.small) 18.34 USD와 미니 스택(ALB, t4g.small, Web ACL과 규칙 5개) 2.74 USD를 반올림하기 전 값으로 더했고, 항목별 단가는 [기술 선택 근거](DefenseLoop_기술선택_근거.md) 7-1절에 있다.
 
 | GPU 사용 시간 | AWS 비용(USD, 계산값) |
 |---|---|
-| 32시간(EKS 회차만) | 49.48 |
-| 48시간 | 65.31 |
-| 72시간(EKS 회차 32시간 + 학습·평가 40시간) | 89.06 |
-| 120시간 | 136.56 |
+| 32시간(EKS 회차만) | 52.74 |
+| 48시간 | 68.57 |
+| 72시간(EKS 회차 32시간 + 학습·평가 40시간) | 92.32 |
+| 120시간 | 139.82 |
 
 - 포함하지 않은 것: EKS 회차 밖의 미니 스택 비용, g5 비교 차액(g5.xlarge는 g6.xlarge보다 시간당 0.2474 USD 비싸 8시간이면 1.98 USD), 스토리지·데이터 전송·로그, 공인 IPv4, 스냅샷과 복구 확인용 DB, GPU 대여 서비스 비용.
 - 학습 실패와 재실험이 생길 수 있으므로 GPU 24시간을 목표로 잡지 않고 48~72시간을 예산으로 둔다.
@@ -611,7 +611,7 @@ v0.3 미확인 4건 결과:
 - PostgreSQL FTS 한국어 처리 품질
 - 서울 g6.xlarge Spot 가용성
 - EKS에서 ClusterNetworkPolicy(Admin tier)의 동작. kind에 따로 설치한 것으로는 Admin Deny가 네임스페이스 정책을 이기는 것을 확인했다([결과](../../experiments/run-kind-isolation/README.md)). EKS와 API 그룹이 달라 다시 확인해야 한다(근거 문서 3-2). Admin Accept가 네임스페이스 정책의 차단을 이기는지는 kind에서도 보지 않았다
-- 역할별 Pod와 임베딩 서버의 메모리 사용량, 노드 한 대가 죽어도 버티는 CPU 노드 크기
+- EKS 애드온과 임베딩 서버의 메모리 사용량, 노드 한 대가 죽었을 때 실제로 버티는지. 역할별 Pod는 kind에서 쟀다([결과](../../experiments/run-kind-usage/README.md))
 - 로그가 초당 200건씩 들어올 때 주기 조회로 유실 없이 따라가는지(13절 인프라 검증). 로컬 PC에서 앱 하나로([결과](../../experiments/run-log-flood-local/README.md#결과)), kind에서 로그 수집기 이미지로([결과](../../experiments/run-kind-log-flood/README.md)) 확인했다. EKS 시험이 남았다
 - Ollama와 vLLM이 같은 `response_format`(`type: json_schema`) 요청을 같은 방식으로 처리하는지
 
