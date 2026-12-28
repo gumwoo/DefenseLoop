@@ -1,0 +1,37 @@
+{
+ "image": "vllm/vllm-openai:v0.35.0@sha256:626d4b152473e627bf5e90e91e4e37a654e9e3701c27926e89acec55a6cc3c56",
+ "startSeconds": 131.03227209500074,
+ "models": [
+  "Qwen/Qwen3-4B-Instruct-2507",
+  "a5"
+ ],
+ "answers": {
+  "Qwen/Qwen3-4B-Instruct-2507": {
+   "text": "{\"incidentId\":\"8a0e83e9-0a29-526d-9698-5ddcfe8fdb46\",\"impactScope\":\"asset-juice-shop\",\"incidentType\":\"WAF_MISS\",\"riskLevel\":\"CRITICAL\",\"matchedRule\":\"933160,934100,941100,941120,941160,941390\",\"wafDecision\":\"matched\",\"assetExposed\":\"exposed\",\"appImpact\":\"unknown\",\"mitigationVerified\":\"false\",\"blockScope\":\"input\",\"coreFlow\":\"false\",\"templateId\":\"waf-rule-block-v1\"}",
+   "finish": "stop",
+   "usage": {
+    "prompt_tokens": 5243,
+    "total_tokens": 5391,
+    "completion_tokens": 148,
+    "completion_tokens_details": null
+   }
+  },
+  "a5": {
+   "text": "{\"findings\":[{\"evidenceIds\":[\"ev-waf-c7e64b0fc0d1\"],\"field\":\"matchedRule\",\"value\":\"933160,934100,941100,941120,941160,941390\"},{\"evidenceIds\":[\"ev-waf-c7e64b0fc0d1\"],\"field\":\"wafDecision\",\"value\":\"matched\"},{\"evidenceIds\":[\"ev-waf-c7e64b0fc0d1\"],\"field\":\"assetExposed\",\"value\":\"exposed\"},{\"evidenceIds\":[\"ev-waf-c7e64b0fc0d1\"],\"field\":\"appImpact\",\"value\":\"unknown\"},{\"evidenceIds\":[\"ev-waf-c7e64b0fc0d1\"],\"field\":\"mitigationVerified\",\"value\":\"false\"}],\"impactScope\":[\"asset-juice-shop\"],\"incidentId\":\"8a0e83e9-0a29-526d-9698-5ddcfe8fdb46\",\"incidentType\":\"WAF_MISS\",\"riskLevel\":\"CRITICAL\",\"templateId\":\"waf-rule-block-v1\"}",
+   "finish": "stop",
+   "usage": {
+    "prompt_tokens": 5243,
+    "total_tokens": 5500,
+    "completion_tokens": 257,
+    "completion_tokens_details": null
+   }
+  }
+ },
+ "sameAnswer": true,
+ "checks": {
+  "기본 모델과 어댑터가 함께 올라감": true,
+  "어댑터가 끝까지 답함": true,
+  "답이 학습한 모양의 JSON": true,
+  "기본 모델과 답이 다름": true
+ }
+}

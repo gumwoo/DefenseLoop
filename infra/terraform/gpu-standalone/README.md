@@ -1,6 +1,6 @@
 # gpu-standalone
 
-개발계획 7단계의 GPU 학습 회차와 8단계의 A4·A5 비교에서 쓰는 GPU 서버 한 대다. **아직 띄운 적이 없다.** 2026-12-27에 `terraform plan`까지만 했다(추가 9). 아래의 시간과 비용은 모두 예측이다.
+개발계획 7단계의 GPU 학습 회차와 8단계의 A4·A5 비교에서 쓰는 GPU 서버 한 대다. 2026-12-28에 처음 띄워 `s1-v2`와 `s1-v3`를 학습했다([회차 기록](#회차-기록)). 순서표의 시간과 비용은 그 전에 적은 예측 그대로다.
 
 ## 구성
 
@@ -30,7 +30,7 @@
 | `g6.2xlarge` | 1.20208        | 1.2258           | 3.68  | 7.35  | 49.03  |
 | `g5.xlarge`  | 1.237          | 1.2607           | 3.78  | 7.56  | 50.43  |
 
-7~8단계를 합친 상한은 GPU 40시간이다. 레코드 한 판을 학습하는 회차는 약 3시간으로 예측하고 6시간을 넘기지 않는다. 두 판을 함께 학습하면 더 걸린다([아래](#두-판을-모두-학습할-때)).
+7~8단계를 합친 상한은 GPU 40시간이다. 데이터 버전 하나를 학습하는 회차는 약 3시간으로 예측하고 6시간을 넘기지 않는다. 두 버전을 함께 학습하면 8시간을 넘기지 않는다([아래](#두-버전을-모두-학습할-때)).
 
 ## 켜기 전 확인
 
@@ -39,8 +39,8 @@
 - [ ] 이 폴더, `training/`, 레코드가 모두 든 커밋이 GitHub에 있다. 서버는 그 커밋을 받아 쓴다.
 - [ ] `just training-check`가 통과한다.
 - [ ] `python scripts/aws-leftover-check.py`에 남은 것이 없다.
-- [ ] Session Manager 플러그인이 있다(`session-manager-plugin --version`).
-- [ ] 앞으로 4시간쯤 볼 수 있다. 두 판을 학습하면 7시간쯤이다.
+- [ ] Session Manager 플러그인이 있다. PowerShell에서 `session-manager-plugin --version`으로 본다.
+- [ ] 앞으로 4시간쯤 볼 수 있다. 두 버전을 학습하면 7시간쯤이다.
 
 ## 회차 순서표
 
@@ -50,29 +50,34 @@
 | ---------------------------- | ---------- | ---------------------------- | --------------------------------------------------- |
 | 1. 띄우기                    | 5분        | 0.1 USD                      | plan이 "추가 9"가 아니다. 세 종류 모두 재고가 없다  |
 | 2. 준비 기다리기             | 15~25분    | 0.5 USD                      | `error`로 끝난다. 45분이 지나도 안 끝난다           |
-| 3. 짧은 확인(8건, 40걸음)    | 10~15분    | 0.8 USD                      | 하나라도 실패한다. 한 건에 8초가 넘는다             |
-| 4. 본 학습과 vLLM 확인       | 95~125분   | 2.9 USD                      | 하나라도 실패한다. 손실이 NaN이면 스크립트가 멈춘다 |
+| 3. `check`(8건, 40 step)     | 10~15분    | 0.8 USD                      | 하나라도 실패한다. 레코드당 8초가 넘는다            |
+| 4. `full`과 vLLM 확인        | 95~125분   | 2.9 USD                      | 하나라도 실패한다. loss가 NaN이면 스크립트가 멈춘다 |
 | 5. 결과 내려받기             | 5분        | 3.0 USD                      | 아래의 파일이 다 없으면 지우지 않는다               |
 | 6. 지우기와 남은 리소스 확인 | 10분       | 3.1 USD                      | 남은 것이 없다고 나올 때까지 끝난 것이 아니다       |
 
 누적 비용은 시간을 긴 쪽으로 잡아 더했다. 멈춘다는 것은 다음 단계로 가지 않고, 기록을 받고, 서버를 지운다는 뜻이다. 원인이 뻔하면 30분까지는 켠 채로 고친다("고친 코드로 다시"). 넘으면 지우고 PC에서 고친다.
 
-### 두 판을 모두 학습할 때
+### 두 버전을 모두 학습할 때
 
-표는 `s1-v2` 한 판의 것이다. [`s1-v3`](../../../training/s1-v3/README.md)까지 한 회차에 학습할지는 아직 정하지 않았다. 한다면 `s1-v2`로 3~4단계를 끝낸 뒤 판 이름만 바꿔 3~4단계를 되풀이한다. 짧은 확인도 판마다 통과해야 한다. 앞 단계가 끝나고 30분 안에 다음 단계를 시작하지 않으면 서버가 꺼진다.
+표는 `s1-v2` 하나의 것이다. [`s1-v3`](../../../training/s1-v3/README.md)까지 한 회차에 학습하려면 `s1-v2`로 3~4단계를 끝낸 뒤 버전 이름만 바꿔 3~4단계를 되풀이한다. `check`도 버전마다 통과해야 한다. 앞 단계가 끝나고 30분 안에 다음 단계를 시작하지 않으면 서버가 꺼진다. 2026-12-28에는 이렇게 두 버전을 모두 학습했다.
 
-| 더하는 단계                   | 시간(예측) |
-| ----------------------------- | ---------- |
-| `s1-v3`의 짧은 확인           | 10~15분    |
-| `s1-v3`의 본 학습과 vLLM 확인 | 115~160분  |
+| 더하는 단계              | 시간(예측) |
+| ------------------------ | ---------- |
+| `check s1-v3`            | 10~15분    |
+| `full s1-v3`와 vLLM 확인 | 115~160분  |
 
-- 회차 전체는 4시간 25분~6시간, 긴 쪽으로 6.1 USD다(예측, `g6.xlarge`). 학습 건수(548건)에 `s1-v2`와 같은 한 건 3.5~5초를 곱하고, 학습 말고 드는 시간은 `s1-v2`와 같은 20분으로 뒀다.
-- **`max_hours`를 8로 올리고 띄운다.** 기본값 6시간은 켜진 때부터 세는데, 결과를 받을 때까지 긴 쪽으로 5시간 45분이라 여유가 15분뿐이다. 위의 6시간 상한도 이때는 다시 정해야 한다.
-- `s1-v2`의 본 학습에서 실제로 걸린 시간으로 둘째 학습의 시간을 다시 계산하고 시작한다. 남은 시간이 모자라면 `s1-v2`의 결과만 받고 지운다.
+- 회차 전체는 4시간 25분~6시간, 긴 쪽으로 6.1 USD다(예측, `g6.xlarge`). 학습 건수(548건)에 `s1-v2`와 같은 레코드당 3.5~5초를 곱하고, 학습 말고 드는 시간은 `s1-v2`와 같은 20분으로 뒀다.
+- **`max_hours`를 8로 올리고 띄운다.** 기본값 6시간은 켜진 때부터 세는데, 결과를 받을 때까지 긴 쪽으로 5시간 45분이라 여유가 15분뿐이다.
+- **두 버전을 다 할지는 첫 `check`의 속도로 정한다.** 레코드당 7초 이하면 둘 다 하고, 7초를 넘고 8초 이하면 `s1-v2`만 한다. 8초로 둘 다 돌리면 긴 쪽으로 8시간을 몇 분 넘어, 자동 정지에 걸려 둘째 학습이 중간에 꺼질 수 있다(계산).
+- 7초 이하면 남은 세 단계를 한 번에 건다. 앞의 것이 실패하면 다음으로 가지 않고 30분 뒤 서버가 꺼진다.
+
+  ```sh
+  systemd-run --unit=round --collect bash -c 'cd /opt/defenseloop/training && bash gpu-round.sh full s1-v2 && bash gpu-round.sh check s1-v3 && bash gpu-round.sh full s1-v3'
+  ```
 
 ### 1. 띄우기
 
-1. `terraform.tfvars.example`을 `terraform.tfvars`로 복사해 계정 ID와 커밋을 넣는다. 두 판을 학습하면 `max_hours = 8`도 한 줄 넣는다. 이 파일은 git에 올라가지 않는다.
+1. `terraform.tfvars.example`을 `terraform.tfvars`로 복사해 계정 ID와 커밋을 넣는다. 두 버전을 학습하면 `max_hours = 8`도 한 줄 넣는다. 이 파일은 git에 올라가지 않는다.
 2. `aws login --profile defenseloop`
 3. `just aws-plan gpu-standalone`. 추가 9, 변경 0, 삭제 0이어야 한다.
 4. 사람이 plan을 검토하고 적용한다.
@@ -90,7 +95,9 @@ TF_VAR_instance_type=g6.2xlarge just aws-plan gpu-standalone   # 그다음은 g5
 
 ### 2. 준비 기다리기
 
-```sh
+이 명령은 Git Bash가 아니라 PowerShell에서 돌린다. Session Manager 플러그인은 Windows에서 [PowerShell과 명령 프롬프트만 지원한다](https://docs.aws.amazon.com/systems-manager/latest/userguide/install-plugin-windows.html).
+
+```powershell
 aws ssm start-session --profile defenseloop --region ap-northeast-2 --target <instance_id>
 ```
 
@@ -104,27 +111,27 @@ tail -n 30 /var/log/cloud-init-output.log    # 맨 끝이 "준비가 끝났다."
 
 SSM 세션은 [20분 동안 입력이 없으면 끊긴다](https://docs.aws.amazon.com/systems-manager/latest/userguide/session-preferences-timeout.html). 준비는 서버가 혼자 하므로 끊겨도 계속된다. 다시 붙어 같은 명령을 돌리면 된다. 아래 단계도 systemd가 돌려 멈추지 않는다. 다시 붙어 `journalctl -fu round`로 본다.
 
-### 3. 짧은 확인
+### 3. `check`
 
 ```sh
 systemd-run --unit=round --collect bash /opt/defenseloop/training/gpu-round.sh check s1-v2
 journalctl -fu round
 ```
 
-레코드 8건으로 40걸음을 학습하고, 어댑터를 새 프로세스에서 다시 부르고, vLLM에 올려 한 번 묻는다. 학습 코드가 Linux에서 도는 것도, 4B를 4비트로 줄이지 않고 학습하는 것도 여기가 처음이다. "모두 통과했다."로 끝나야 하고, 그 앞줄에 한 건에 걸린 시간이 나온다. 예측은 3.5~5초다. 8초면 본 학습의 학습만 약 170분이라, 넘으면 멈추고 다시 계산한다.
+레코드 8건으로 40 step을 학습하고, 어댑터를 새 프로세스에서 다시 로드하고, vLLM에 올려 한 번 묻는다. 학습 코드가 Linux에서 도는지, 4B를 4비트 양자화 없이 학습할 수 있는지를 여기서 본다. "모두 통과했다."로 끝나야 하고, 그 앞줄에 레코드당 학습 시간이 나온다. 예측은 3.5~5초다. 8초면 `full`의 학습만 약 170분이라, 넘으면 멈추고 다시 계산한다. 두 버전을 학습할 때의 기준은 [위](#두-버전을-모두-학습할-때)에 있다.
 
 통과하지 않으면 4단계는 시작하지 않는다. 통과한 뒤에 코드나 레코드를 바꿔도 다시 통과해야 한다.
 
-### 4. 본 학습
+### 4. `full`
 
-`s1-v2`는 레코드의 판이다(`training/` 아래의 폴더 이름). 같은 판의 짧은 확인을 통과해야 시작한다. 내보낸 데이터와 폴더가 서로 다른 판이면 스크립트가 멈춘다.
+`s1-v2`는 데이터 버전이다(`training/` 아래의 폴더 이름). 같은 버전의 `check`를 통과해야 시작한다. 내보낸 데이터와 폴더의 버전이 다르면 스크립트가 멈춘다.
 
 ```sh
 systemd-run --unit=round --collect bash /opt/defenseloop/training/gpu-round.sh full s1-v2
 journalctl -fu round
 ```
 
-걸음마다 손실이, 에폭마다 검증 손실이 나온다. 설정과 통과 기준은 [`run-lora-gpu`](../../../experiments/run-lora-gpu/README.md)에 있다.
+step마다 training loss가, epoch마다 validation loss가 나온다. 설정과 통과 기준은 [`run-lora-gpu`](../../../experiments/run-lora-gpu/README.md)에 있다.
 
 ### 5. 결과 내려받기
 
@@ -134,20 +141,22 @@ journalctl -fu round
 aws s3 sync s3://<bucket>/ <저장소 밖의 폴더> --profile defenseloop --region ap-northeast-2
 ```
 
-`full-<판>-<시각>` 폴더에 아래가 모두 있는지 본다.
+`full-<버전>-<시각>` 폴더에 아래가 모두 있는지 본다.
 
 - `adapter/adapter_model.safetensors`(약 0.13GB, 계산), `adapter/adapter_config.json`
-- `result.json`(학습 기록과 판정), `vllm.json`과 `vllm.log`(vLLM 확인), `log.txt`(전체 출력), `gpu.csv`(5초마다의 GPU 사용량), `records.jsonl`
+- `train.json`(학습 기록. MLflow에 적을 때 읽는다), `result.json`(학습 기록과 판정), `vllm.json`과 `vllm.log`(vLLM 확인), `log.txt`(전체 출력), `gpu.csv`(5초마다의 GPU 사용량), `records.jsonl`
 
 MLflow에 적는다. 서버를 띄우지 않고 이 PC의 SQLite 파일에 쓴다.
 
 ```sh
-just training-record <받은 폴더>/full-<판>-<시각> <저장소 밖의 MLflow 폴더>
+just training-record <받은 폴더>/full-<버전>-<시각> <저장소 밖의 MLflow 폴더>
 ```
 
-보려면 그 폴더에서 `uvx mlflow==3.19.0 ui --backend-store-uri sqlite:///mlflow.db`를 돌린다. 어댑터는 커밋하지 않는다. `result.json`과 `vllm.json`은 `experiments/run-lora-gpu/results/`에 옮긴다.
+보려면 그 폴더에서 `uvx mlflow==3.19.0 ui --backend-store-uri sqlite:///mlflow.db`를 돌린다. 어댑터는 커밋하지 않는다. `result.json`, `vllm.json`, `gpu.csv`는 `experiments/run-lora-gpu/results/`에 단계와 버전을 앞에 붙여 옮긴다(예: `full-s1-v2-result.json`). 이름이 같아 그냥 옮기면 서로 덮어쓴다.
 
 ### 6. 지우기
+
+8단계에서 이 서버를 이어 쓸 때는 지우지 않고 꺼 둔다. 새 서버에는 어댑터를 다시 보내야 하는데, 서버의 역할은 S3에 올리기만 할 수 있어 받는 방법을 따로 정해야 한다. 꺼 두는 동안 디스크 요금이 하루에 약 0.45 USD 나오고(예측), 다시 켤 때 재고가 없을 수 있다. 결과는 그래도 5단계대로 먼저 받아 둔다. **꺼 둔 동안 Terraform을 적용하지 않는다.** 커밋이나 `max_hours`를 바꿔 적용하면 서버를 지우고 새로 만들어, 디스크의 어댑터도 사라진다.
 
 버킷에 파일이 남아 있으면 `destroy`가 버킷에서 멈춘다. 받지 않은 결과를 지우지 않게 일부러 그렇게 두었다. 받은 것을 확인한 뒤 비운다.
 
@@ -160,20 +169,45 @@ cd - && python scripts/aws-leftover-check.py
 
 남은 것이 없다고 나와야 끝이다. 켠 시각과 지운 시각을 적고, 40시간에서 뺀다.
 
+## 회차 기록
+
+### 2026-12-28, `s1-v2`와 `s1-v3` 학습
+
+`g6.xlarge`를 `max_hours = 8`로 띄웠고 `ap-northeast-2c`에 떴다. 켜진 시각은 AWS의 인스턴스 기록이고, 단계의 시각은 [`gpu.csv`](../../../experiments/run-lora-gpu/results)의 처음과 끝이다(CSV는 UTC, 표는 KST). 결과는 [실험 문서](../../../experiments/run-lora-gpu/README.md#결과)에 있다.
+
+| 단계          | 시작(KST) | 걸린 시간 | 예측      |
+| ------------- | --------- | --------- | --------- |
+| 켜짐          | 11:05     |           |           |
+| 준비          | 11:05     | 10분      | 15~25분   |
+| `check s1-v2` | 11:17     | 14분      | 10~15분   |
+| `full s1-v2`  | 11:37     | 121분     | 95~125분  |
+| `check s1-v3` | 13:38     | 8분       | 10~15분   |
+| `full s1-v3`  | 13:46     | 154분     | 115~160분 |
+| 네 단계 끝    | 16:20     |           |           |
+
+- 켜진 때부터 네 단계가 끝날 때까지 5시간 15분, 5.3 USD다(단가로 계산. 청구서로 확인한 값이 아니다).
+- 끝난 뒤의 30분 자동 정지는 16:43에 취소하고 켜 뒀다. 켜진 지 8시간이 되면 꺼지는 타이머는 그대로 뒀다. 끈 시각과 40시간에서 뺄 값은 끈 뒤에 적는다.
+- 준비에 걸린 시간은 서버 화면에서 봤고 파일로 남기지 않았다.
+- **처음 적어 둔 규칙을 바꿔서 했다.** 원래는 `full s1-v2`에 실제로 걸린 시간을 보고 둘째 학습을 정하기로 했다. 서버를 켜기 전에 7초 기준을 정했고, 첫 `check`가 레코드당 5.6초라 남은 세 단계를 한 번에 걸었다. 위의 두 버전 부분도 여기에 맞춰 고쳤다.
+- 서버는 8단계에서 이어 쓰려고 지우지 않았다. 꺼도 지울 때까지 디스크 요금은 나온다.
+- 고친 코드는 없다. 네 단계 모두 커밋 `6c62f50`으로 돌았다.
+
 ## 고친 코드로 다시
 
-짧은 확인에서 멈췄고 고칠 곳이 분명할 때만 한다. 고친 커밋을 GitHub의 브랜치에 올리고 서버에서 받는다.
+`check`에서 멈췄고 고칠 곳이 분명할 때만 한다. 고친 커밋을 GitHub의 브랜치에 올리고 서버에서 받는다.
 
 ```sh
 cd /opt/defenseloop && git fetch origin <커밋> && git checkout --detach <커밋>
 ```
 
-그리고 3단계부터 다시 한다. `terraform.tfvars`의 커밋을 바꿔 적용하면 서버를 지우고 새로 만들어 준비 시간을 다시 쓴다.
+그리고 3단계부터 다시 한다. `terraform.tfvars`의 커밋이나 `max_hours`를 바꿔 적용하면 서버를 지우고 새로 만들어 준비 시간을 다시 쓴다.
 
 자동 정지로 꺼졌으면 `aws ec2 start-instances`로 다시 켠다(사람이 한다). 디스크에 받아 둔 것은 남아 있다. 이때도 재고가 없으면 켜지지 않는다.
 
 ## 확인하지 못한 것
 
-- 서울에 재고가 있는지. 띄워 봐야 안다. 2026-12-27에 조회한 것은 세 종류 모두 서울의 2a, 2c, 2d에서 제공된다는 것까지다. G·VT 쿼터는 8 vCPU라 셋 가운데 어느 것이든 한 대는 띄울 수 있다.
-- `user_data`와 `gpu-round.sh`가 서버에서 끝까지 도는지. `user_data`는 문법만 봤다. `gpu-round.sh`는 학습, GPU, S3, 종료 명령을 가짜로 바꿔 멈추고 이어지는 순서만 봤다.
-- AMI에 AWS CLI가 들어 있는지. AWS의 릴리스 노트에서 찾지 못해, 없으면 [snap으로 설치하게](https://docs.aws.amazon.com/cli/latest/userguide/getting-started-install.html) 했다.
+- 다음에도 서울에 재고가 있는지. 2026-12-28에는 `g6.xlarge`가 떴다. 2026-12-27에 조회한 것은 세 종류 모두 서울의 2a, 2c, 2d에서 제공된다는 것까지다. G·VT 쿼터는 8 vCPU라 셋 가운데 어느 것이든 한 대는 띄울 수 있다.
+- 꺼진 서버를 다시 켜서 이어 쓰는 것. 아직 해 보지 않았다.
+- `gpu-round.sh`가 도중에 실패했을 때의 동작. 서버에서는 네 단계가 모두 성공했고, 멈추는 것은 가짜 명령으로만 봤다.
+- 지우는 것(`destroy`)과 남은 리소스 확인.
+- AMI에 AWS CLI가 들어 있는지. S3에 올라갔으므로 서버에는 있었지만, 원래 있던 것인지 새로 깔린 것인지는 보지 않았다. 없으면 [snap으로 설치하게](https://docs.aws.amazon.com/cli/latest/userguide/getting-started-install.html) 했다.

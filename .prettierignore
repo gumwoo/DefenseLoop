@@ -24,6 +24,7 @@ experiments/run-eval-v1-local/a2-validation/
 experiments/run-types-v1-local/results/
 experiments/run-agent-v1-local/results/
 experiments/run-train-v1-local/results/
+experiments/run-lora-gpu/results/
 # 학습 레코드 생성기가 만든 파일. 출력 그대로 둔다.
 training/s1-v*/*.jsonl
 training/s1-v*/manifest.json

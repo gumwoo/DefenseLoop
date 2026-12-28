@@ -2,7 +2,7 @@
 
 이 저장소를 처음 받는 노트북(RTX 4070 Laptop 8GB, RAM 32GB, Windows)에서 `laptop-4b` 확인을 끝내는 순서다. 무엇을 왜 보는지, 통과 기준, 예측은 [README](README.md)에 있다. 여기에는 할 일만 적는다.
 
-**하는 일**: Qwen3-4B를 4비트로 불러 레코드 8건으로 40걸음 학습하고, 어댑터를 저장했다가 새 프로세스에서 다시 부른다. 성능을 재는 일이 아니고, 만든 어댑터는 쓰지 않는다.
+**하는 일**: Qwen3-4B를 4비트로 불러 레코드 8건으로 40 step 학습하고, 어댑터를 저장했다가 새 프로세스에서 다시 부른다. 성능을 재는 일이 아니고, 만든 어댑터는 쓰지 않는다.
 
 **끝나면 옮길 것**: 홈 폴더의 `qlora-laptop-4b/result.json`, `qlora-laptop-4b-gpu.csv`, `qlora-laptop-4b-log.txt`.
 
@@ -107,10 +107,10 @@ print("시작할 때 빈 VRAM(GB)", round(train["environment"]["vramFreeGB"], 2)
 print("학습 때 최대 VRAM(GB)", round(train["memory"]["vramReservedPeakGB"], 2))
 print("다시 불렀을 때 최대 VRAM(GB)", round(reload["memory"]["vramReservedPeakGB"], 2))
 print("최대 RAM(GB)", round(train["memory"]["ramPeakGB"], 2))
-print("한 걸음(초)", round(min(train["stepSeconds"]), 1), "~", round(max(train["stepSeconds"]), 1))
-print("40걸음(초)", round(sum(train["stepSeconds"])))
+print("step당(초)", round(min(train["stepSeconds"]), 1), "~", round(max(train["stepSeconds"]), 1))
+print("40 step(초)", round(sum(train["stepSeconds"])))
 losses = train["losses"]
-print("에폭 평균 손실", round(statistics.fmean(losses[:8]), 3), "->", round(statistics.fmean(losses[-8:]), 3))
+print("epoch 평균 loss", round(statistics.fmean(losses[:8]), 3), "->", round(statistics.fmean(losses[-8:]), 3))
 PY
 ```
 
