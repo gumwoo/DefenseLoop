@@ -1,12 +1,12 @@
 # mini-stack
 
-개발계획 3단계의 미니 스택 회차에서 쓰는 AWS 스택이다. Internal ALB 앞에 AWS WAF를 붙이고 뒤에 Juice Shop 인스턴스 하나를 둔다. EKS·NAT Gateway·RDS·GPU는 없다.
+개발계획 3단계의 미니 스택 회차에서 쓰는 AWS 스택이다. Internal ALB 앞에 AWS WAF를 붙이고 뒤에 Juice Shop 인스턴스 하나를 둔다. EKS·NAT Gateway·RDS·GPU는 없다. EKS 회차(9단계)에서도 이 스택을 그대로 쓴다. 그때는 [`mgmt-base`](../mgmt-base/README.md)가 VPC 피어링과 경로, ALB 규칙 하나를 더하고, 지울 때 함께 거둔다.
 
 ## 구성
 
 - VPC 1개, 서로 다른 가용 영역의 서브넷 2개(ALB 요구 사항), 인터넷 게이트웨이. NAT Gateway는 두지 않는다.
 - EC2 1대(기본 `t4g.small`, Amazon Linux 2023). Docker로 Juice Shop을 띄우고, 이 PC가 ALB에 붙을 때 거쳐 가는 자리이기도 하다. 이미지는 `deploy/base/juice-shop.yaml`의 digest를 그대로 읽는다. 접속은 SSH 없이 SSM Session Manager로만 한다.
-- Internal ALB(HTTP 80) → 인스턴스 3000번. 보안 그룹은 인스턴스 ↔ ALB 사이(ALB → 인스턴스 3000, 인스턴스 → ALB 80)만 열고, 그 밖에 인스턴스가 밖으로 나가는 연결은 443만 허용한다.
+- Internal ALB(HTTP 80) → 인스턴스 3000번. 보안 그룹은 인스턴스 ↔ ALB 사이(ALB → 인스턴스 3000, 인스턴스 → ALB 80)만 열고, 그 밖에 인스턴스가 밖으로 나가는 연결은 443만 허용한다. EKS 회차에서는 EKS 노드의 보안 그룹에서 오는 80도 ALB가 받는다.
 - WAF Web ACL(REGIONAL, 기본 허용)에 표지 규칙과 AWS 관리형 규칙 그룹 4개를 넣어 ALB에 연결한다. 표지 규칙은 WAF executor가 바꾼 정책이 켜졌는지 묻는 데 쓴다([WAF 어댑터](../../../docs/design/waf-adapter.md)). 로그는 CloudWatch Logs `aws-waf-logs-defenseloop-mini`에 7일 남는다.
 - WAF executor가 쓸 IAM 역할 `defenseloop-mini-waf-executor`. 이 Web ACL 하나를 읽고 바꾸는 권한만 있다(관리형 규칙 그룹 리소스 권한이 더 있는 이유는 `waf_executor.tf`). ARN은 출력값 `waf_executor_role_arn`이다.
 - control-plane이 WAF 로그를 읽을 IAM 역할 `defenseloop-mini-waf-log-reader`. 이 로그 그룹 하나의 `FilterLogEvents` 권한만 있다. ARN은 출력값 `waf_log_reader_role_arn`이다.

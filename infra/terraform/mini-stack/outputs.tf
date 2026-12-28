@@ -35,3 +35,27 @@ output "app_instance_id" {
   description = "SSM Session Manager 접속 대상"
   value       = aws_instance.app.id
 }
+
+output "waf_log_group_arn" {
+  description = "eks-stack이 로그 읽기 권한을 이 그룹 하나로 좁힐 때 쓴다."
+  value       = aws_cloudwatch_log_group.waf.arn
+}
+
+output "vpc_id" {
+  description = "mgmt-base가 피어링할 VPC"
+  value       = aws_vpc.main.id
+}
+
+output "vpc_cidr" {
+  value = aws_vpc.main.cidr_block
+}
+
+output "route_table_id" {
+  description = "mgmt-base가 관리 VPC로 돌아가는 경로를 넣을 라우트 테이블"
+  value       = aws_route_table.main.id
+}
+
+output "alb_security_group_id" {
+  description = "mgmt-base가 EKS 노드에서 오는 연결을 여는 보안 그룹"
+  value       = aws_security_group.alb.id
+}

@@ -43,12 +43,14 @@ resource "aws_subnet" "main" {
 resource "aws_route_table" "main" {
   vpc_id = aws_vpc.main.id
 
-  route {
-    cidr_block = "0.0.0.0/0"
-    gateway_id = aws_internet_gateway.main.id
-  }
-
   tags = { Name = local.name }
+}
+
+# 라우트 테이블 안에 적지 않는다. 안에 적으면 관리 VPC로 가는 경로(mgmt-base/mini_stack.tf)를 이 스택이 지운다.
+resource "aws_route" "internet" {
+  route_table_id         = aws_route_table.main.id
+  destination_cidr_block = "0.0.0.0/0"
+  gateway_id             = aws_internet_gateway.main.id
 }
 
 resource "aws_route_table_association" "main" {
