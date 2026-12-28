@@ -85,7 +85,9 @@
 ### 2-1. 컴퓨트: EKS Standard + Managed Node Group
 
 - **결정**: EKS Standard 클러스터, CPU 노드 MNG 2대 + GPU 노드 MNG. GPU MNG는 평소 desired 0, 실험 시간에만 수동이나 스케줄로 1.
-  - CPU 노드가 2대인 것은 정책을 바꾸는 중에 노드가 죽어도 다른 노드에서 이어받는지 시험하려는 것이다(2-9). 그래서 한 대가 죽어도 남은 한 대가 필수 작업을 감당하는 크기여야 한다. 크기는 Pod마다 리소스 requests를 정하고 재 본 뒤 고른다. 비용은 `t3.medium` 2대를 가정한 계산이다. `t3.medium`의 메모리는 4GiB라(확인, 2026-12-24, [EC2 문서](https://docs.aws.amazon.com/ec2/latest/instancetypes/gp.html)) 한 대로는 모자랄 것으로 본다(예측). 후보는 8GiB인 `t3.large`와 `m6i.large`다. 노드 사이의 암호화가 갈린다(2-9).
+  - CPU 노드가 2대인 것은 정책을 바꾸는 중에 노드가 죽어도 다른 노드에서 이어받는지 시험하려는 것이다(2-9). 그래서 한 대가 죽어도 남은 한 대가 필수 작업을 감당하는 크기여야 한다. 그때 남은 한 대에 Pod 15개와 메모리 requests 2,012MiB가 모인다. 모니터링까지 떠 있으면 17개와 2,332MiB다(kind에서 재고 계산, [측정](../../experiments/run-kind-usage/README.md)).
+  - **크기는 `c5a.large`(2 vCPU, 4GiB)다(2026-12-28)**: 4GiB에 들어가고 노드 사이의 암호화를 지원한다(2-9). `t3.medium`은 48시간에 3.26 USD 싸지만 암호화를 지원하지 않는다. Pod도 17개까지만 받아 모니터링까지 떠 있으면 자리가 남지 않는다. `m6i.large`(8GiB)는 requests가 31%뿐이라 남고 48시간에 3.07 USD 더 든다(계산).
+  - Spot은 쓰지 않는다. 노드를 일부러 죽여 보는 회차라 AWS가 회수한 것과 구분하기 어렵다. 아끼는 돈은 48시간에 5.49 USD다(2026-12-28 시세로 계산).
   - CPU 노드 두 대는 한 가용 영역에 둔다(2026-12-28). NAT Gateway, RDS와 같은 곳이다. AZ 장애는 다루지 않으므로(2-10) 나눠도 얻는 것이 없다.
 - **이유**
   - 기술: 첫째 이유는 S3다. S3의 대응은 DefenseLoop가 Kubernetes NetworkPolicy를 직접 바꾸는 것이다. ECS에는 NetworkPolicy라는 리소스가 없다. 그래서 S3 최소 사례를 필수로 둔다(기획서 15절).
@@ -209,11 +211,11 @@
 - **전제**: DefenseLoop에는 사용자 요청이 지나가지 않는다. 인프라를 정하는 것은 트래픽이 아니라 권한 격리, 사건 유실 방지, 정책을 바꾸는 중의 장애 복구, GPU 비용이다.
 - **공격받는 앱은 EKS 밖에 둔다**: 미니 스택(Internal ALB + AWS WAF → Juice Shop)을 그대로 쓴다. 일부러 취약하게 만든 앱을 관리 VPC에 두지 않고, 미니 스택 1회차에서 확인한 구성을 다시 만들지 않는다.
 - **VPC 연결은 WAF 실행기가 보내는 요청에만 쓴다**: 재검증과, 정책이 켜졌는지 묻는 표지 요청이다. 미니 스택의 ALB 보안 그룹은 미니 스택 EC2에서 온 요청만 받으므로 새로 열어야 한다.
-  - 보안 그룹만으로는 WAF 실행기 Pod를 가려낼 수 없다. Pod가 다른 VPC로 보내는 요청은 기본으로 노드의 주소로 나가고(확인, 2026-12-24, [EKS 문서](https://docs.aws.amazon.com/eks/latest/userguide/external-snat.html)), Pod마다 보안 그룹을 주는 기능은 t 계열 인스턴스를 지원하지 않는다(확인, 2026-12-24, [EKS 문서](https://docs.aws.amazon.com/eks/latest/userguide/security-groups-for-pods.html)). ALB는 노드에서 온 것까지만 가리고, 어느 Pod가 보낼 수 있는지는 NetworkPolicy와 ClusterNetworkPolicy로 막는다.
+  - 보안 그룹만으로는 WAF 실행기 Pod를 가려낼 수 없다. Pod가 다른 VPC로 보내는 요청은 기본으로 노드의 주소로 나가고(확인, 2026-12-24, [EKS 문서](https://docs.aws.amazon.com/eks/latest/userguide/external-snat.html)), Pod마다 보안 그룹을 주는 기능을 써도 같다. Pod Identity와 함께 쓰려면 `standard` 모드여야 하고, 이 모드에서는 VPC 밖으로 가는 요청에 노드의 보안 그룹이 적용된다(확인, 2026-12-28, [EKS 문서](https://docs.aws.amazon.com/eks/latest/userguide/security-groups-for-pods.html)). ALB는 노드에서 온 것까지만 가리고, 어느 Pod가 보낼 수 있는지는 NetworkPolicy와 ClusterNetworkPolicy로 막는다.
   - VPC 피어링으로 잇는다(2026-12-28). VPC가 둘뿐이고 만드는 요금이 없다(확인, 2026-12-24, [VPC 문서](https://docs.aws.amazon.com/vpc/latest/peering/what-is-vpc-peering.html)). Transit Gateway는 연결마다 시간당 요금이 나온다(확인, 2026-12-28, [문서](https://docs.aws.amazon.com/vpc/latest/tgw/what-is-transit-gateway.html)).
   - ALB는 EKS 노드에 붙인 보안 그룹에서 온 요청만 받는다(2026-12-28). 이 그룹은 규칙이 없는 표지이고 `mgmt-base`에 둔다. EKS가 만드는 보안 그룹은 클러스터를 다시 만들면 바뀐다. 서브넷 주소로 열면 그 서브넷에 있는 것이 모두 들어온다.
 - **콘솔은 `kubectl port-forward`로 연다(2026-12-28)**: 쓰는 사람이 한 명이라 로드밸런서와 인증서를 두지 않는다. API 서버는 이 PC의 공인 IP(/32)와 VPC 안에서만 열린다.
-- **노드 사이의 암호화는 정하지 않았다**: 에이전트와 Model Gateway 사이는 HTTP다. EC2는 양쪽이 지원하는 유형이면 같은 VPC의 인스턴스 사이 트래픽을 저절로 암호화한다(확인, 2026-12-28, [EC2 문서](https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/data-protection.html)). `g6.xlarge`, `g5.xlarge`, `m6i.large`는 지원하고 t3 계열은 지원하지 않는다(확인, 2026-12-28 EC2 API 조회). CPU 노드를 `m6i.large`로 하면 인증서를 관리하지 않아도 된다. CPU 노드 크기와 함께 정한다.
+- **노드 사이의 암호화는 EC2에 맡긴다(2026-12-28)**: 에이전트와 Model Gateway 사이는 HTTP다. EC2는 양쪽이 지원하는 유형이면 같은 VPC의 인스턴스 사이 트래픽을 저절로 암호화한다(확인, 2026-12-28, [EC2 문서](https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/data-protection.html)). CPU 노드로 고른 `c5a.large`(2-1)와 `g6.xlarge`, `g5.xlarge`가 모두 지원한다(확인, 2026-12-28 EC2 API 조회와 [유형 사양](https://docs.aws.amazon.com/ec2/latest/instancetypes/co.html)). 앞의 EC2 문서에 있는 유형 목록에는 C5a가 없어 AWS 문서끼리 어긋난다. 로드밸런서 같은 네트워크 장치를 지나는 트래픽은 해당하지 않는데, 이 구간은 ClusterIP Service라 지나지 않는다. 그래서 TLS 인증서를 따로 관리하지 않는다. CPU 노드의 유형을 바꿀 때는 지원하는지 먼저 본다. t3 계열은 지원하지 않는다.
 - **앱 이미지는 GHCR에 공개로 둔다(2026-12-28)**: 코드가 공개라 이미지에도 숨길 것이 없고, 공개 패키지는 요금이 없다(확인, [GitHub 문서](https://docs.github.com/en/billing/concepts/product-billing/github-packages)). ECR을 쓰면 지울 것이 하나 는다. 매니페스트에는 digest를 적는다.
 - **스택끼리는 상태 파일의 출력을 읽는다(2026-12-28)**: 상태가 모두 한 PC에 있다. 값을 손으로 옮겨 적지 않는다. 만들 때는 `mini-stack`, `mgmt-base`, `eks-stack` 순이고 지울 때는 반대다.
 - **같은 이미지를 역할별로 따로 띄운다**: control-plane, 로그 수집기, 실행기들은 코드를 여러 서비스로 쪼개지 않고 설정(프로필)만 바꿔 띄운다. Pod Identity는 서비스 계정 하나에 역할 하나라(확인, [EKS 문서](https://docs.aws.amazon.com/eks/latest/userguide/pod-identities.html)), 한 프로세스로 띄우면 콘솔 API까지 Web ACL을 바꾸는 권한을 갖는다. 서비스를 쪼개면 사건 전이와 작업 완료를 한 트랜잭션에 묶은 구조(4-4)를 다시 만들어야 한다.
@@ -545,18 +547,17 @@ GPU를 상시 켜면 g6.xlarge만 722.41 USD로 합계가 약 두 배가 된다(
 | EKS 회차 48시간 | 단가(USD/시간) | 금액(USD, 계산값·실측 아님) |
 |---|---|---|
 | EKS 제어면 | 0.10 | 4.80 |
-| `t3.medium` 2대 | 0.052 × 2 | 4.99 |
+| `c5a.large` 2대 | 0.086 × 2 | 8.26 |
 | NAT Gateway(시간분) | 0.059 | 2.83 |
 | RDS `db.t4g.small` | 0.051 | 2.45 |
 | GPU 32시간(`g6.xlarge`로 계산) | 0.9896 | 31.67 |
-| 관리 VPC와 GPU 합계 | | 46.74 |
+| 관리 VPC와 GPU 합계 | | 50.00 |
 | 미니 스택(ALB, `t4g.small`, Web ACL과 규칙 5개) | 0.0570 | 2.74 |
-| 합계 | | 49.48 |
+| 합계 | | 52.74 |
 
 - 합계는 반올림하기 전 값으로 더했다.
-- CPU 노드는 `t3.medium` 2대를 가정했다. 크기는 아직 정하지 않았다(2-1). `t3.large` 2대(대당 0.104 USD/시간)면 4.99 USD, `m6i.large` 2대(대당 0.118 USD/시간)면 6.34 USD가 더 든다.
-- 디스크, 공인 IPv4, 시크릿까지 넣고 `m6i.large`와 `g5.xlarge` 8시간으로 계산하면 59.18 USD다([항목](../../infra/terraform/eks-stack/README.md#비용)).
-- 실험 C에서 GPU 32시간 가운데 8시간을 `g5.xlarge`로 쓰면 1.98 USD가 더 들어 51.45 USD다.
+- 디스크, 공인 IPv4, 시크릿까지 넣고 `g5.xlarge` 8시간으로 계산하면 56.10 USD다([항목](../../infra/terraform/eks-stack/README.md#비용)).
+- 실험 C에서 GPU 32시간 가운데 8시간을 `g5.xlarge`로 쓰면 1.98 USD가 더 들어 54.72 USD다.
 - 미니 스택은 [README](../../infra/terraform/mini-stack/README.md)의 단가로 계산했다. AWS WAF는 2027-01-31까지의 요금(월 10 USD를 730시간으로 나눔)이다. 2027-02-01부터는 0.01 USD/시간이라 0.18 USD 줄어든다. 요청 수에 붙는 요금은 뺐다.
 - 뺀 것: 디스크, 로그, 데이터 전송, 공인 IPv4, 로드밸런서 사용량(LCU), 스냅샷과 복구 확인용 DB, 학습·평가용 GPU. 학습·평가용 서버는 디스크와 IPv4를 더해 시간당 1.0133 USD(`g6.xlarge`), 40시간이면 40.53 USD다(계산, [항목](../../infra/terraform/gpu-standalone/README.md#비용)).
 

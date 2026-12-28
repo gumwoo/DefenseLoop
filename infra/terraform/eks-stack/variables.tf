@@ -50,8 +50,9 @@ variable "addon_versions" {
 }
 
 variable "cpu_instance_type" {
-  description = "CPU 노드의 크기. kind에서 역할별 사용량을 잰 뒤 정한다. 그때까지 기본값을 두지 않는다."
+  description = "CPU 노드의 크기. kind에서 재고 골랐다(experiments/run-kind-usage). 메모리가 모자라면 m6i.large로 바꾼다. 노드 그룹을 새로 만든다."
   type        = string
+  default     = "c5a.large"
 }
 
 variable "gpu_instance_type" {
