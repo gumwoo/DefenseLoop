@@ -1,0 +1,15 @@
+# 로컬 Coraza(CRS 4.31.0, 막지 않고 기록만 하는 설정)에 보낸 넷. 앞의 번호는 앱이 답한 질문이고, -는 조회로 답하지 않은 것이다.
+2 GET /rest/user/security-question?email=admin%40juice-sh.op&%65mail[]%ff=jim%40juice-sh.op&%65mail[]%ff=bender%40juice-sh.op
+1 GET /rest/user/security-question?%65mail[]%ff=admin%40juice-sh.op&email=jim%40juice-sh.op&%65mail[]%ff=bender%40juice-sh.op
+10 GET /rest/user/security-question?%65mail[]%ff=admin%40juice-sh.op&%65mail[]%ff=jim%40juice-sh.op&email=bender%40juice-sh.op
+- GET http:///\x/rest/user/security-question?email=admin%40juice-sh.op
+
+# 고치기 전 코드(커밋 130a320)가 남긴 waf_event
+          occurred_at          | action |                   path                   |    lookup_api     |    value     |   rules
+-------------------------------+--------+------------------------------------------+-------------------+--------------+------------
+ 2026-12-28 12:03:26.418599+00 | ALLOW  | /rest/user/security-question             | security-question | a06707a8ea21 | ["920250"]
+ 2026-12-28 12:03:27.65168+00  | ALLOW  | /rest/user/security-question             | security-question | a06707a8ea21 | ["920250"]
+ 2026-12-28 12:03:28.704119+00 | ALLOW  | /rest/user/security-question             | security-question | a06707a8ea21 | ["920250"]
+ 2026-12-28 12:03:29.744752+00 | ALLOW  | http:///%5Cx/rest/user/security-question |                   |              | []
+(4 rows)
+

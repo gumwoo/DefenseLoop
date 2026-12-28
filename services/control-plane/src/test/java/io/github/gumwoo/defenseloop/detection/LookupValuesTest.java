@@ -11,8 +11,11 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.stream.Collectors;
+import java.util.stream.IntStream;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
@@ -27,7 +30,10 @@ class LookupValuesTest {
     private final LookupValues values =
             new LookupValues(List.of(new Endpoint("security-question", "GET", PATH, "email")));
 
-    /** 로컬의 Juice Shop에 보내 모두 같은 답을 받았거나, Coraza를 거쳐 앱에 같은 요청으로 간 것이다. 역슬래시는 주소 끝에 #이 있을 때만 답했다. */
+    /**
+     * 로컬의 Juice Shop에 보내 같은 답을 받았거나 Coraza를 거쳐 앱에 같은 요청으로 간 것이다. 역슬래시가 들고 {@code /}로 시작하는 둘은 주소 끝에 {@code #}이 있을
+     * 때만 답했다. {@code %2D}는 500으로 답했지만 시도한 조회라 센다.
+     */
     @ParameterizedTest
     @CsvSource({
         "GET, /rest/user/security-question, email=a@b.c",
@@ -51,6 +57,9 @@ class LookupValuesTest {
         "GET, /rest/user/security-question, %65mail[]%EF%BF%BD=a@b.c",
         "GET, /rest/user/security-question, [%65mail]%EF%BF%BD=a@b.c",
         "GET, /rest\\user\\security-question, email=a@b.c",
+        "GET, http:///\\x/rest/user/security-question, email=a@b.c",
+        "GET, x:///\\u@h/rest/user/security-question/, email=a@b.c",
+        "GET, /\\u@h/rest/user/security-question, email=a@b.c",
         "GET, /rest/user/security-question, x=1&&email=a@b.c&y",
     })
     void sameLookupWrittenDifferently(String method, String path, String query) {
@@ -63,14 +72,24 @@ class LookupValuesTest {
     /** 무작위로 다르게 쓴 요청 가운데 실제 Juice Shop이 알아듣고 답한 것(experiments/probe-lookup-spellings). 하나라도 놓치면 그 모양으로 세기를 피할 수 있다. */
     @Test
     void everythingTheShopUnderstoodIsCounted() throws IOException {
-        List<String> answered =
-                Files.readAllLines(Path.of("../../experiments/probe-lookup-spellings/results/answered.txt"));
+        List<String> answered = probed("answered.txt");
         assertThat(answered).hasSizeGreaterThan(900);
-        assertThat(answered).allSatisfy(request -> {
-            String[] line = request.split(" ", 2);
-            String[] uri = line[1].split("\\?", 2);
-            assertThat(lookup(line[0], uri[0], uri[1], IP)).as(request).isPresent();
-        });
+        assertThat(answered)
+                .allSatisfy(request -> assertThat(lookup(request)).as(request).isPresent());
+    }
+
+    /** 이메일 셋을 늘 같은 순서로 쓰고 이름만 바꿔 보낸 것이다. 줄 앞의 번호는 앱이 답한 질문이고 사람마다 다르다. 다른 사람을 조회했는데 같은 값이면 그만큼 덜 센다. */
+    @Test
+    void requestsAnsweredForDifferentPeopleAreDifferentValues() throws IOException {
+        List<String> answered = probed("several.txt");
+        assertThat(answered).hasSizeGreaterThan(900);
+        Map<String, Set<String>> peopleByValue = answered.stream()
+                .map(line -> line.split(" ", 2))
+                .collect(Collectors.groupingBy(
+                        line -> lookup(line[1]).orElseThrow().valueSha256(),
+                        Collectors.mapping(line -> line[0], Collectors.toSet())));
+        assertThat(peopleByValue.values())
+                .allSatisfy(people -> assertThat(people).hasSize(1));
     }
 
     @ParameterizedTest
@@ -131,6 +150,53 @@ class LookupValuesTest {
         assertThat(both).isNotEqualTo(lookup("GET", PATH, "email=ab", IP).orElseThrow());
     }
 
+    /**
+     * 앱이 email로 읽지 않는 인자를 섞고 진짜 이름의 자리만 옮긴 것이다. 앱은 매번 다른 사람을 조회하므로 매번 다른 값이어야 한다. 마지막 둘은 Java로 디코딩하면
+     * 진짜와 가짜가 같은 글자다.
+     */
+    @ParameterizedTest
+    @CsvSource({
+        "email, %65mail[]%ff",
+        "email, %65mail[]%+1",
+        "email, [%65mail]%ff",
+        "%65mail[]%01, %65mail[]%+1",
+        "[%65mail]%01, [%65mail]%+1",
+    })
+    void movingTheRealNameAmongFakesIsCountedEachTime(String real, String fake) {
+        List<String> people = IntStream.range(0, 100).mapToObj(i -> i + "@b.c").toList();
+        assertThat(IntStream.range(0, people.size())
+                        .mapToObj(at -> IntStream.range(0, people.size())
+                                .mapToObj(i -> (i == at ? real : fake) + "=" + people.get(i))
+                                .collect(Collectors.joining("&")))
+                        .map(query ->
+                                lookup("GET", PATH, query, IP).orElseThrow().valueSha256()))
+                .doesNotHaveDuplicates();
+    }
+
+    /** 호스트까지 쓴 주소는 끝이 같은 API로 본다. 끝이 겹치는 API가 있으면 조회 값이 있는 것 가운데 더 긴 쪽이다. */
+    @ParameterizedTest
+    @CsvSource({
+        "/users, id=1&name=1, users",
+        "/api/users, id=1&name=1, api-users",
+        "/api/users, id=1,",
+        "/v2/users, id=1,",
+        "http://shop.example/users, id=1&name=1, users",
+        "http://shop.example/api/users, id=1&name=1, api-users",
+        "x:///\\api/users, id=1, users",
+        "http://shop.example/, id=1, home",
+        "/, id=1, home",
+        "/other, id=1,",
+    })
+    void theLongerPathWins(String path, String query, String api) {
+        LookupValues several = new LookupValues(List.of(
+                new Endpoint("home", "GET", "/", "id"),
+                new Endpoint("users", "GET", "/users", "id"),
+                new Endpoint("api-users", "GET", "/api/users", "name")));
+        assertThat(several.of(request("GET", path, query, IP, new Request("ALLOW", null, Set.of())))
+                        .map(Lookup::api))
+                .isEqualTo(Optional.ofNullable(api));
+    }
+
     @ParameterizedTest
     @CsvSource({
         "2001:db8:1:2:3:4:5:6, 2001:db8:1:2:0:0:0:0/64",
@@ -144,6 +210,17 @@ class LookupValuesTest {
     })
     void ipv6IsCountedByNetwork(String ip, String client) {
         assertThat(lookup("GET", PATH, "email=a", ip).orElseThrow().client()).isEqualTo(client);
+    }
+
+    private static List<String> probed(String file) throws IOException {
+        return Files.readAllLines(Path.of("../../experiments/probe-lookup-spellings/results/" + file));
+    }
+
+    /** @param request {@code GET /path?query} */
+    private Optional<Lookup> lookup(String request) {
+        String[] line = request.split(" ", 2);
+        String[] uri = line[1].split("\\?", 2);
+        return lookup(line[0], uri[0], uri[1], IP);
     }
 
     private Optional<Lookup> lookup(String method, String path, String query, String ip) {

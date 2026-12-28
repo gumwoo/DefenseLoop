@@ -192,7 +192,7 @@ class AgentAnalysisWorkerTest extends RoleAccountTest {
         assertThat(reasonOf(unknown)).contains("TARGET_MISSING");
     }
 
-    /** 문서 검색을 끈 에이전트는 WAF 로그가 없는 사건도 거절하지 않고 모델에게 묻는다. */
+    /** 문서 검색을 끈 에이전트는 WAF 규칙에 걸려 생기지 않은 사건도 거절하지 않고 모델에게 묻는다. */
     @Test
     void incidentWithoutWafLogsIsNeverSentToTheAgent() {
         namespace();
@@ -217,7 +217,7 @@ class AgentAnalysisWorkerTest extends RoleAccountTest {
         assertThat(jobsOf(incident)).containsExactly("SUCCEEDED");
         assertThat(stateOf(incident)).isEqualTo("PROPOSED");
         assertThat(analyzerOf(planOf(incident))).isEqualTo("RULES");
-        assertThat(reasonOf(incident)).contains("WAF 로그가 없는 사건이라 에이전트에게 묻지 않음");
+        assertThat(reasonOf(incident)).contains("WAF 규칙에 걸려 생긴 사건이 아니라서 에이전트에게 묻지 않음");
     }
 
     /** 같은 로그에 사건 ID와 근거 ID만 달라도 모델은 이 값을 바꿨다. 물은 적이 없는 값이고, 적어도 쓰지 않는다. */

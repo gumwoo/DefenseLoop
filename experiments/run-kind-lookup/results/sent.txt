@@ -1,0 +1,11 @@
+11:33:39 1 GET /rest/user/security-question?email=lookup-check-01%40example.com 200 2
+11:33:39 2 GET /rest/user/security-question?email=lookup-check-02%40example.com 200 2
+11:33:39 3 HEAD /rest/user/security-question?email=lookup-check-03%40example.com 200 0
+11:33:39 4 GET /REST/User/Security-Question?email=lookup-check-04%40example.com 200 2
+11:33:39 5 GET /rest/user/security-question/?email=lookup-check-05%40example.com 200 2
+11:33:39 6 GET /rest/user/security-question?%65mail=lookup-check-06%40example.com 200 2
+11:33:39 7 GET /rest/user/security-question?email[]=lookup-check-07%40example.com 200 2
+11:33:39 8 GET /rest/user/security-question?[email]=lookup-check-08%40example.com 200 2
+11:33:40 9 GET /rest/user/security-question?a=1&email=lookup-check-09%40example.com 200 2
+11:33:40 10 GET http://shop.local/rest/user/security-question?email=lookup-check-10%40example.com 200 2
+11:34:44 11 GET /rest/user/security-question?email=lookup-check-11%40example.com 200 2

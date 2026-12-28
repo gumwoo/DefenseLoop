@@ -1,0 +1,52 @@
+== waf_event
+          occurred_at          |          ingested_at          | http_method |                     path                      |    lookup_api     | lookup_client |    value     | matched_rules
+-------------------------------+-------------------------------+-------------+-----------------------------------------------+-------------------+---------------+--------------+---------------
+ 2026-12-28 11:33:39.168497+00 | 2026-12-28 11:34:24.458261+00 | GET         | /rest/user/security-question                  | security-question | 127.0.0.1     | 374260761ffb | []
+ 2026-12-28 11:33:39.380675+00 | 2026-12-28 11:34:24.458261+00 | GET         | /rest/user/security-question                  | security-question | 127.0.0.1     | 374260761ffb | []
+ 2026-12-28 11:33:39.44172+00  | 2026-12-28 11:34:24.458261+00 | GET         | /rest/user/security-question                  | security-question | 127.0.0.1     | 9cdc4ff2ac85 | []
+ 2026-12-28 11:33:39.485529+00 | 2026-12-28 11:34:24.458261+00 | GET         | /rest/user/security-question                  | security-question | 127.0.0.1     | 9cdc4ff2ac85 | []
+ 2026-12-28 11:33:39.517675+00 | 2026-12-28 11:34:24.458261+00 | HEAD        | /rest/user/security-question                  | security-question | 127.0.0.1     | 47cb50d16ad9 | []
+ 2026-12-28 11:33:39.566577+00 | 2026-12-28 11:34:24.458261+00 | HEAD        | /rest/user/security-question                  | security-question | 127.0.0.1     | 47cb50d16ad9 | []
+ 2026-12-28 11:33:39.614779+00 | 2026-12-28 11:34:24.458261+00 | GET         | /REST/User/Security-Question                  | security-question | 127.0.0.1     | 943c4b688b27 | []
+ 2026-12-28 11:33:39.64063+00  | 2026-12-28 11:34:24.458261+00 | GET         | /REST/User/Security-Question                  | security-question | 127.0.0.1     | 943c4b688b27 | []
+ 2026-12-28 11:33:39.668264+00 | 2026-12-28 11:34:24.458261+00 | GET         | /rest/user/security-question/                 | security-question | 127.0.0.1     | f8e508ff02b5 | []
+ 2026-12-28 11:33:39.70417+00  | 2026-12-28 11:34:24.458261+00 | GET         | /rest/user/security-question/                 | security-question | 127.0.0.1     | f8e508ff02b5 | []
+ 2026-12-28 11:33:39.73161+00  | 2026-12-28 11:34:24.458261+00 | GET         | /rest/user/security-question                  | security-question | 127.0.0.1     | 32ea350e0697 | []
+ 2026-12-28 11:33:39.760624+00 | 2026-12-28 11:34:24.458261+00 | GET         | /rest/user/security-question                  | security-question | 127.0.0.1     | 32ea350e0697 | []
+ 2026-12-28 11:33:39.795997+00 | 2026-12-28 11:34:24.458261+00 | GET         | /rest/user/security-question                  | security-question | 127.0.0.1     | 7980995dde6c | []
+ 2026-12-28 11:33:39.861841+00 | 2026-12-28 11:34:24.458261+00 | GET         | /rest/user/security-question                  | security-question | 127.0.0.1     | 7980995dde6c | []
+ 2026-12-28 11:33:39.91291+00  | 2026-12-28 11:34:24.458261+00 | GET         | /rest/user/security-question                  | security-question | 127.0.0.1     | 7eb49f22c009 | []
+ 2026-12-28 11:33:39.936703+00 | 2026-12-28 11:34:24.458261+00 | GET         | /rest/user/security-question                  | security-question | 127.0.0.1     | 7eb49f22c009 | []
+ 2026-12-28 11:33:39.958514+00 | 2026-12-28 11:34:24.458261+00 | GET         | /rest/user/security-question                  | security-question | 127.0.0.1     | 9c1d459239ff | []
+ 2026-12-28 11:33:39.996747+00 | 2026-12-28 11:34:24.458261+00 | GET         | /rest/user/security-question                  | security-question | 127.0.0.1     | 9c1d459239ff | []
+ 2026-12-28 11:33:40.022018+00 | 2026-12-28 11:34:24.458261+00 | GET         | http://shop.local/rest/user/security-question | security-question | 127.0.0.1     | b7c88dc67f41 | []
+ 2026-12-28 11:33:40.045283+00 | 2026-12-28 11:34:24.458261+00 | GET         | http://shop.local/rest/user/security-question | security-question | 127.0.0.1     | b7c88dc67f41 | []
+ 2026-12-28 11:34:44.386348+00 | 2026-12-28 11:35:24.543584+00 | GET         | /rest/user/security-question                  | security-question | 127.0.0.1     | b472860d6353 | []
+ 2026-12-28 11:34:44.411231+00 | 2026-12-28 11:35:24.543584+00 | GET         | /rest/user/security-question                  | security-question | 127.0.0.1     | b472860d6353 | []
+(22 rows)
+
+== lookup_incident_client
+             incident_id              |  client   |          exceeded_at          | limit_seconds | limit_values |         counted_after         |            last_at            | request_count | value_count
+--------------------------------------+-----------+-------------------------------+---------------+--------------+-------------------------------+-------------------------------+---------------+-------------
+ 43590f35-26b0-4e21-b802-0ac54e411c9f | 127.0.0.1 | 2026-12-28 11:34:44.386348+00 |          1800 |           10 | 2026-12-28 11:04:44.386348+00 | 2026-12-28 11:34:44.411231+00 |            22 |          11
+(1 row)
+
+== incident
+                  id                  |                    title                    |      state      |          created_at           |       state_changed_at        | analyzer | model_calls
+--------------------------------------+---------------------------------------------+-----------------+-------------------------------+-------------------------------+----------+-------------
+ 43590f35-26b0-4e21-b802-0ac54e411c9f | 대량 조회: GET /rest/user/security-question | MANUAL_REQUIRED | 2026-12-28 11:35:24.554441+00 | 2026-12-28 11:35:27.726124+00 | RULES    |           0
+(1 row)
+
+== audit_log
+          occurred_at          |        actor         |        db_account         | from_state |    to_state     |                                                                     reason
+-------------------------------+----------------------+---------------------------+------------+-----------------+------------------------------------------------------------------------------------------------------------------------------------------------
+ 2026-12-28 11:35:24.554441+00 | system:detection     | defenseloop_log_collector | DETECTED   | TRIAGED         | IP 하나가 30분 안에 서로 다른 값을 10가지 넘게 조회함
+ 2026-12-28 11:35:27.726124+00 | system:rule-analysis | defenseloop_control_plane | TRIAGED    | MANUAL_REQUIRED | 대량 조회에는 자동으로 적용할 대응이 없음. 기준을 넘은 IP와 앱의 조회 권한을 직접 확인해야 함. WAF 로그가 없는 사건이라 에이전트에게 묻지 않음
+(2 rows)
+
+== seconds
+ request_to_incident | incident_to_person
+---------------------+--------------------
+                40.2 |                3.2
+(1 row)
+
