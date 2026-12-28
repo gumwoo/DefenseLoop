@@ -6,7 +6,7 @@ WAF 규칙에 걸리지 않는 조회 요청이라도 서로 다른 대상을 �
 - 구현은 `detection` 모듈이다. [`LookupValues`](../../services/control-plane/src/main/java/io/github/gumwoo/defenseloop/detection/LookupValues.java)가 요청에서 조회 값을 뽑고, [`LookupIncidents`](../../services/control-plane/src/main/java/io/github/gumwoo/defenseloop/detection/LookupIncidents.java)가 세어 사건을 만든다. 규칙 사건과 같은 [`WafLogWatch`](../../services/control-plane/src/main/java/io/github/gumwoo/defenseloop/detection/WafLogWatch.java)가 1분마다 부른다.
 - 볼 API와 기준값은 [`policies/lookup-endpoints.yaml`](../../policies/lookup-endpoints.yaml)에, 테이블은 [`V18__lookup_incident.sql`](../../services/control-plane/src/main/resources/db/migration/V18__lookup_incident.sql)에 있다.
 - 탐지(`defenseloop.detection.enabled`)를 켜면 함께 켜진다. 따로 켜는 설정은 없다.
-- 2026-12-28에 만들었다. 자동 테스트로만 확인했고, kind에서 실제 요청을 보내 사건이 생기는 것은 아직 보지 않았다([확인한 것](#확인한-것)).
+- 2026-12-28에 만들었다. 자동 테스트로 확인했고, kind의 Coraza에 요청을 보내 사건이 생기는 것도 봤다([확인한 것](#확인한-것)).
 
 ## 왜 필요한가
 
@@ -95,14 +95,15 @@ IP를 여럿이 쓰는 경우도 따져 봤다. [대형 온라인 서비스의 �
 - 경로의 대소문자를 바꾼 것(`/REST/User/Security-Question`), 끝에 `/`를 붙이거나 `//`로 쓴 것, 주소 끝에 `#`을 붙이고 `/` 대신 `\`로 쓴 것
 - 쿼리 이름을 인코딩한 것(`?%65mail=`), 배열로 쓴 것(`?email[]=`, `?email[0]=`), 대괄호로 감싼 것(`?[email]=`), 인코딩한 대괄호 뒤에 풀 수 없는 글자를 붙인 것(`?%5Bemail%5D%ff=`), 앞에 다른 인자를 붙인 것
 - `HEAD`로 보낸 것. 본문은 없지만 응답 길이가 달라 가입 여부를 알 수 있다. `GET`으로 적은 API는 `HEAD`도 센다
-- 주소를 통째로 쓴 것(`GET http://호스트/rest/...`). Coraza를 거치면 앱에는 경로만 가지만 로그에는 호스트까지 남는다. 앱에 바로 보내면 `GET http://rest/user/...`처럼 호스트 자리에 쓴 `rest`도 경로로 읽는다
+- 주소를 통째로 쓴 것(`GET http://호스트/rest/...`). Coraza를 거치면 앱에는 경로만 가지만 로그에는 호스트까지 남는다. 앱에 바로 보내면 `GET http://rest/user/...`처럼 호스트 자리에 쓴 `rest`도 경로로 읽고, `GET http:///\x/rest/...`에서는 `x`를 떼고 읽는다. 어디까지 호스트인지 맞히지 않고, 통째로 쓰거나 역슬래시가 든 주소는 끝이 같으면 그 API로 본다
 
-떠올린 모양만으로는 빠지는 것이 있어, 무작위로 고쳐 쓴 요청 15,000건을 앱에 보내 답한 것을 모두 세는지도 테스트한다([기록](../../experiments/probe-lookup-spellings/README.md)).
+떠올린 모양만으로는 빠지는 것이 있어, 무작위로 고쳐 쓴 요청 20,000건을 앱에 보내 답한 것을 모두 세는지, 다른 사람을 조회한 것은 다른 값으로 세는지도 테스트한다([기록](../../experiments/probe-lookup-spellings/README.md)).
 
 그 밖에 지킬 것은 다음과 같다.
 
 - **디코딩에 실패해도 예외를 내지 않고 원문을 값으로 쓴다.** `?email=%zz`는 WAF를 통과해 로그에 남는다. 묶기는 1,000건이 한 트랜잭션이라, 예외가 나면 매분 같은 요청에서 멈춰 규칙 사건까지 만들지 못한다.
 - 요청 하나는 값 하나로 센다. 이름이 같은 인자가 여럿이면 합쳐서 한 값으로 본다. 모두 따로 세면 요청 하나로 사건을 만들 수 있다.
+- **합칠 때는 디코딩하지 않고 이름까지 받은 글자 그대로 잇는다.** 앱은 그 가운데 일부만 이 이름으로 읽을 수 있다. 값만 합치면 `%65mail[]%ff=`처럼 앱이 읽지 않는 인자에 다른 이메일을 넣어 두고 진짜 `email=`의 자리만 옮겨도, 매번 다른 사람을 조회하면서 한 가지로 세어진다.
 - **WAF가 막은 요청은 세지 않는다**(`action`이 `ALLOW`인 것만). 앱에 닿지 않아 조회가 아니다. 규칙에 걸렸어도 통과한 요청은 센다.
 - [재검증](reverification.md)이 보낸 요청은 지금처럼 뺀다.
 - IPv6는 `/64`로 묶어 센다. 한 사람이 주소를 많이 쓸 수 있어서다. [앞의 측정](https://theory.stanford.edu/~dfreeman/papers/ipv6.pdf)도 보안 용도에는 전체 주소나 `/64`가 알맞다고 한다.
@@ -146,6 +147,7 @@ AWS WAF의 [속도 기반 규칙](https://docs.aws.amazon.com/waf/latest/develop
 | 같은 이메일로 2,000번(요청 시각은 17분 안)                            | 0건, `lookup_minute`는 17줄           |
 | 4번에 적은 바꾼 요청으로 11가지                                       | 1건                                   |
 | 무작위로 고쳐 쓴 요청 가운데 Juice Shop이 답한 1,374가지              | 모두 센다                             |
+| 세 사람의 이메일을 섞은 요청 가운데 Juice Shop이 답한 1,203건         | 다른 사람이면 다른 값이다             |
 | 디코딩할 수 없는 값이 섞인 묶음                                       | 규칙 사건도 그대로 생긴다             |
 | 인자 하나를 20번 쓴 요청 1건                                          | 0건                                   |
 | WAF가 막은 요청으로 20가지                                            | 0건                                   |
@@ -160,13 +162,16 @@ AWS WAF의 [속도 기반 규칙](https://docs.aws.amazon.com/waf/latest/develop
 
 세는 API로 초당 200건이 10분 이어지는 것도 쟀다([기록](../../experiments/measure-lookup-count/README.md)). 1분 치 12,000건을 세는 데 2.6초를 넘지 않았고, IP 1,000개가 앞서 하루 동안 1분에 한 번씩 조회했던 가장 느린 조건에서 4.1초까지 걸렸다. 초당 200건이 하루 내내 이어지는 경우는 재지 않았다. 로그를 읽어 넣는 시간은 뺀 값이다.
 
-**아직 하지 않은 것**: kind의 실제 Coraza에 이메일을 바꿔 가며 요청을 보내, 사건이 생길 때까지 걸리는 시간을 재는 것. AWS WAF 로그로도 해 보지 않았다.
+kind의 Coraza에 이메일을 바꿔 가며 보냈을 때도 10가지까지는 사건이 없었고, 11번째를 보낸 뒤 40.2초에 생겼다([기록](../../experiments/run-kind-lookup/README.md)). 한 번 잰 값이다.
+
+**아직 하지 않은 것**: AWS WAF 로그로는 해 보지 않았다.
 
 ## 한계
 
 - **조회에 성공했는지, 권한이 있는 조회였는지는 모른다.** AWS WAF 로그에는 앱의 응답이 없다. 사람이 앱 로그를 봐야 한다.
 - **조회 값이 요청 본문에 있으면 세지 못한다.** 본문은 저장하지 않는다.
 - 목록에 적지 않은 API는 보지 않는다.
+- 로그가 빠지면 그만큼 세지 못한다. 로컬 Coraza는 1분 사이에 로그 파일이 바뀌면 앞 파일의 남은 로그를 읽지 못하고, [요청을 많이 보내 일부러 바꾸게 할 수도 있다](waf-incident.md#한계).
 - **IP를 많이 바꾸면 찾지 못한다.** IP 하나가 하루 50가지까지는 사건이 되지 않는다. [IP 약 220만 개로 하루 15번씩 시도한 로그인 공격](https://blog.castle.io/anatomy-of-a-6-day-credential-stuffing-attack-from-2-2m-residential-ips/)이 실제로 있었다.
 - **오탐은 실제 트래픽으로 재지 않았다.** 로컬 환경의 로그에는 실제 이용자의 요청이 없어 재는 데 쓸 수 없다.
 - IP 하나를 여러 사람이 함께 쓰면 정상 이용도 사건이 될 수 있다. 학교나 통신사처럼 이용자가 많은 IP가 그렇다. 앞에 다른 프록시가 있으면 모두 한 IP로 보인다. 로컬 kind가 그렇다. 여기서 IP를 바꾸는 시험은 만든 로그로만 할 수 있다.
@@ -177,4 +182,6 @@ AWS WAF의 [속도 기반 규칙](https://docs.aws.amazon.com/waf/latest/develop
 - 요청 수는 1분 단위로 더해서, 세기 시작한 시각과 같은 1분에 앞서 보낸 요청이 섞일 수 있다. 사건을 닫은 뒤 1분 안에 기준을 넘으면 처음 넘은 시각도 최대 1분 늦게 적힌다. 서로 다른 값의 수와 기준을 넘었는지는 정확하다.
 - **기준을 넘지 않는 IP 1,000개가 하루 내내 1분마다 이메일 10가지씩을 되풀이하면, 1분 치를 세는 데 1분 가까이 걸릴 수 있다(예측).** 그동안 다음 로그를 읽고 묶는 일도 늦어진다.
 - `lookup_minute`는 지우지 않아 계속 쌓인다. 요청마다 값을 바꾸면 요청 하나가 한 줄이다.
+- 통째로 쓴 주소는 끝만 비교하므로 `http://호스트/v2/users`도 `/users`로 센다. `/`를 목록에 적으면 통째로 쓴 주소를 모두 센다. 일반 브라우저는 앱에 이렇게 보내지 않는다.
+- 앱이 알아듣는 모양을 모두 안다고 할 수는 없다. 대조한 앱은 Juice Shop 하나다. 볼 API를 더하면 그 앱으로 다시 대조한다.
 - 경로를 `%2D`처럼 인코딩한 요청은 디코딩해서 세지만 Juice Shop은 500으로 답했다. 실패한 조회도 센다.

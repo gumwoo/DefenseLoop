@@ -11,6 +11,7 @@ import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.Arrays;
+import java.util.Comparator;
 import java.util.HexFormat;
 import java.util.List;
 import java.util.Locale;
@@ -26,8 +27,6 @@ import java.util.regex.Pattern;
  */
 class LookupValues {
 
-    private static final Pattern SCHEME_AND_HOST = Pattern.compile("^[a-zA-Z][a-zA-Z0-9+.-]*://[^/]*");
-    private static final Pattern SCHEME = Pattern.compile("^[a-zA-Z][a-zA-Z0-9+.-]*:[/\\\\]+");
     private static final Pattern SLASHES = Pattern.compile("/{2,}");
     private static final Pattern ENCODED_OPEN = Pattern.compile("%5b", Pattern.CASE_INSENSITIVE);
     private static final Pattern ENCODED_CLOSE = Pattern.compile("%5d", Pattern.CASE_INSENSITIVE);
@@ -39,7 +38,11 @@ class LookupValues {
     private final List<Endpoint> endpoints;
 
     LookupValues(List<Endpoint> endpoints) {
-        this.endpoints = endpoints;
+        // samePath가 끝만 비교할 때가 있어 긴 경로부터 본다.
+        this.endpoints = endpoints.stream()
+                .sorted(Comparator.comparingInt(
+                        endpoint -> -normalized(endpoint.path()).length()))
+                .toList();
     }
 
     /** @return 목록의 API가 아니거나, 앱에 닿지 않았거나, 조회 값이나 IP가 없으면 빈 값 */
@@ -50,43 +53,55 @@ class LookupValues {
                 || request.clientIp() == null) {
             return Optional.empty();
         }
-        // Juice Shop은 이어진 /를 하나로 합친 뒤에 주소를 읽어서, http://rest/user/...의 rest도 경로로 본다.
-        List<String> paths = List.of(
-                normalized(request.path()),
-                normalized(SCHEME.matcher(request.path()).replaceFirst("/")));
         return endpoints.stream()
-                .filter(endpoint ->
-                        sameMethod(endpoint.method(), request.method()) && paths.contains(normalized(endpoint.path())))
-                .findFirst()
+                .filter(endpoint -> sameMethod(endpoint.method(), request.method())
+                        && samePath(normalized(endpoint.path()), request.path()))
                 .flatMap(endpoint -> value(request.query(), endpoint.query())
                         .map(value ->
-                                new Lookup(request.id(), endpoint.id(), client(request.clientIp()), sha256(value))));
+                                new Lookup(request.id(), endpoint.id(), client(request.clientIp()), sha256(value)))
+                        .stream())
+                .findFirst();
     }
 
     private static boolean sameMethod(String expected, String method) {
         return expected.equals(method) || expected.equals("GET") && "HEAD".equals(method);
     }
 
-    /** 앱이 같은 경로로 받는 것은 같은 글자가 된다. */
+    /**
+     * 주소를 통째로 쓰거나 역슬래시를 섞으면 어디까지를 호스트로 읽는지가 앱마다 다르다. Juice Shop은 {@code http://rest/user}의 {@code rest}는 경로로,
+     * {@code http:///\x/rest}의 {@code x}는 호스트로 읽는다. 맞히지 않고 끝이 같으면 같은 경로로 본다.
+     */
+    private static boolean samePath(String expected, String path) {
+        boolean hostUnclear = !path.startsWith("/") || path.indexOf('\\') >= 0;
+        return hostUnclear
+                ? normalized(path).endsWith(expected)
+                : normalized(path).equals(expected);
+    }
+
+    /** 앱이 같은 경로로 받는 것은 같은 글자가 된다. 끝의 /는 없앤다. */
     static String normalized(String path) {
-        // Node는 주소에 #이 있으면 역슬래시를 /로 읽는다.
-        String withoutHost = SCHEME_AND_HOST.matcher(path).replaceFirst("").replace('\\', '/');
         // 경로에서 +는 공백이 아니라 그 글자다.
-        String merged =
-                SLASHES.matcher(decoded(withoutHost.replace("+", "%2B"))).replaceAll("/");
-        String trimmed =
-                merged.length() > 1 && merged.endsWith("/") ? merged.substring(0, merged.length() - 1) : merged;
+        String merged = SLASHES.matcher(decoded(path.replace('\\', '/').replace("+", "%2B")))
+                .replaceAll("/");
+        String trimmed = merged.endsWith("/") ? merged.substring(0, merged.length() - 1) : merged;
         return trimmed.toLowerCase(Locale.ROOT);
     }
 
-    /** 이름이 같은 인자가 여럿이면 합쳐서 한 값으로 본다. 따로 세면 요청 하나로 기준을 넘길 수 있다. */
+    /**
+     * 이름이 같은 인자가 여럿이면 합쳐서 한 값으로 본다. 따로 세면 요청 하나로 기준을 넘길 수 있다.
+     *
+     * <p>여럿이면 디코딩하지 않고 이름까지 받은 글자 그대로 합친다. 앱은 그 가운데 일부만 이 이름으로 읽을 수 있어({@code %65mail[]%ff}), 값만 합치면 진짜 이름의
+     * 자리를 옮기며 다른 사람을 조회해도 같은 값이 된다.
+     */
     private static Optional<String> value(String query, String name) {
-        List<String> values = Arrays.stream(query.split("&"))
-                .map(pair -> pair.split("=", 2))
-                .filter(pair -> parameter(pair[0]).equals(name))
-                .map(pair -> pair.length == 2 ? decoded(pair[1]) : "")
+        List<String> pairs = Arrays.stream(query.split("&"))
+                .filter(pair -> parameter(pair.split("=", 2)[0]).equals(name))
                 .toList();
-        return values.isEmpty() ? Optional.empty() : Optional.of(String.join("\0", values));
+        if (pairs.size() != 1) {
+            return pairs.isEmpty() ? Optional.empty() : Optional.of(String.join("&", pairs));
+        }
+        String[] only = pairs.getFirst().split("=", 2);
+        return Optional.of(only.length == 2 ? decoded(only[1]) : "");
     }
 
     /**
