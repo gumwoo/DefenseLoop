@@ -90,7 +90,8 @@ def test_types_of_other_scenarios_are_not_offered() -> None:
     offered = response_schema(ASKED)["$defs"]["IncidentType"]["enum"]
 
     assert offered == ["WEB_ATTACK_BLOCKED", "WAF_MISS", "WAF_FALSE_POSITIVE", "UNDETERMINED"]
-    assert "NETWORK_POLICY_VIOLATION" in AnalysisResult.model_json_schema()["$defs"]["IncidentType"]["enum"]
+    known = AnalysisResult.model_json_schema()["$defs"]["IncidentType"]["enum"]
+    assert {"NETWORK_POLICY_VIOLATION", "LOOKUP_ENUMERATION"} <= set(known)
 
 
 def test_judgments_are_written_before_the_type_and_the_response() -> None:

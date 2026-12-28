@@ -760,6 +760,11 @@ textarea.input {
   width: 40%;
 }
 
+.clients td {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
 /* 근거 ID는 중간에서 끊지 않고 하나씩 줄을 나눈다. */
 .findings .evidence {
   display: block;
@@ -1010,5 +1015,11 @@ details summary {
   .findings td:first-child {
     color: var(--text-3);
     font-size: var(--fs-caption);
+  }
+
+  /* 숫자와 시각만 쌓이면 무엇인지 알 수 없다. */
+  .clients td[data-label]::before {
+    content: attr(data-label) " ";
+    color: var(--text-3);
   }
 }

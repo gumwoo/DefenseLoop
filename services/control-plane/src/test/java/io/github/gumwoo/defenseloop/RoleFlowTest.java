@@ -322,6 +322,42 @@ class RoleFlowTest {
                 .isEmpty();
     }
 
+    /** 규칙에 하나도 걸리지 않는 요청이라, 세지 않으면 사건이 되지 않는다. */
+    @Test
+    void bulkLookupsGoToAPersonWithTheClientsThatMadeThem() throws Exception {
+        ConsoleLogin operator = new ConsoleLogin(console());
+        assertThat(operator.login("operator", ConsoleLogin.PASSWORD)).isEqualTo(204);
+
+        for (int i = 0; i < 11; i++) {
+            assertThat(send("/rest/user/security-question?email=user" + i + "%40shop.example", "benign-0002"))
+                    .isEqualTo(200);
+        }
+        await().atMost(Duration.ofSeconds(60))
+                .until(() -> owner.sql("SELECT i.state FROM incident i JOIN lookup_incident l ON l.incident_id = i.id")
+                        .query(String.class)
+                        .list()
+                        .equals(List.of("MANUAL_REQUIRED")));
+
+        UUID incident = owner.sql("SELECT incident_id FROM lookup_incident")
+                .query(UUID.class)
+                .single();
+        assertThat(read(operator, "incidents/" + incident))
+                .contains(
+                        "대량 조회: GET /rest/user/security-question",
+                        "LOOKUP_ENUMERATION",
+                        "대량 조회에는 자동으로 적용할 대응이 없음",
+                        """
+                        "lookupClients":{"total":1,"clients":[{"client":"192.0.2.1","values":11,"requests":11,""",
+                        """
+                        "limitSeconds":1800,"limitValues":10,""")
+                .doesNotContain("shop.example");
+        assertThat(owner.sql("SELECT count(*) FROM job").query(Integer.class).single())
+                .as("실행기에 맡긴 일이 없다")
+                .isZero();
+        assertThat(decide(operator, "incidents/" + incident + "/close")).isEqualTo(204);
+        assertThat(policies).isEmpty();
+    }
+
     static List<Cut> cuts() {
         return CUT_SECONDS == null ? List.of(Cut.SAVING) : List.of(Cut.values());
     }
@@ -537,10 +573,14 @@ class RoleFlowTest {
     }
 
     private int attack(String path) throws IOException, InterruptedException {
+        return send(path + "?q=x", "attack-0001");
+    }
+
+    private int send(String uri, String requestId) throws IOException, InterruptedException {
         try (HttpClient client = HttpClient.newHttpClient()) {
             return client.send(
-                            HttpRequest.newBuilder(waf.url().resolve(path + "?q=x"))
-                                    .header("X-DefenseLoop-Test-Id", UUID.randomUUID() + "-attack-0001")
+                            HttpRequest.newBuilder(waf.url().resolve(uri))
+                                    .header("X-DefenseLoop-Test-Id", UUID.randomUUID() + "-" + requestId)
                                     .build(),
                             BodyHandlers.discarding())
                     .statusCode();

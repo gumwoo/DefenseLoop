@@ -131,6 +131,8 @@ public final class SimulatedWaf implements AutoCloseable {
                         System.currentTimeMillis() * 1_000_000,
                         "is_interrupted",
                         blocked,
+                        "client_ip",
+                        "192.0.2.1",
                         "request",
                         Map.of(
                                 "method",

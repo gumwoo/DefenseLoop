@@ -62,6 +62,7 @@ class TrainingAnswerTest {
         return new ValidationContext(
                 record.get("request").get("incidentId").asString(),
                 evidenceIds,
+                Set.of("WAF_LOG"),
                 Set.of("asset-juice-shop", "asset-web-acl"),
                 new TargetAsset("asset-web-acl", "WAF_WEB_ACL"),
                 false);

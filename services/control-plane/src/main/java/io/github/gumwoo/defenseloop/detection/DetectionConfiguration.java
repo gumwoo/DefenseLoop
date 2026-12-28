@@ -6,6 +6,7 @@ import io.github.gumwoo.defenseloop.evidence.IncidentEvidence;
 import io.github.gumwoo.defenseloop.incident.DetectedIncidents;
 import io.github.gumwoo.defenseloop.incident.IncidentTransitions;
 import io.github.gumwoo.defenseloop.waflog.IncidentRequests;
+import io.github.gumwoo.defenseloop.waflog.LookupRequests;
 import io.github.gumwoo.defenseloop.waflog.WafLogSource;
 import java.time.Duration;
 import java.time.InstantSource;
@@ -23,7 +24,7 @@ import org.springframework.util.Assert;
 /** WAF 하나의 로그로 사건을 만든다. defenseloop.detection.enabled가 true일 때만 돈다. */
 @Configuration(proxyBeanMethods = false)
 @ConditionalOnProperty("defenseloop.detection.enabled")
-@EnableConfigurationProperties(DetectionConfiguration.Properties.class)
+@EnableConfigurationProperties({DetectionConfiguration.Properties.class, LookupProperties.class})
 class DetectionConfiguration {
 
     /**
@@ -58,17 +59,21 @@ class DetectionConfiguration {
     @Bean
     WafIncidents wafIncidents(
             Properties properties,
+            LookupProperties lookups,
             List<WafLogSource> logs,
             IncidentRequests requests,
+            LookupRequests lookupRequests,
             IncidentEvidence evidence,
             DetectedIncidents incidents,
             IncidentTransitions transitions,
             JdbcClient jdbc,
             TransactionTemplate transaction) {
         return new WafIncidents(
-                new Waf(source(properties, logs).format(), properties.wafAssetId(), properties.appAssetId()),
+                waf(properties, logs),
                 new Limits(properties.gathering(), properties.maxEvidence(), properties.maxOpenPaths()),
+                new LookupValues(lookups.endpoints()),
                 requests,
+                lookupRequests,
                 evidence,
                 incidents,
                 transitions,
@@ -76,11 +81,40 @@ class DetectionConfiguration {
                 transaction);
     }
 
+    @Bean
+    LookupIncidents lookupIncidents(
+            Properties properties,
+            LookupProperties lookups,
+            List<WafLogSource> logs,
+            LookupRequests requests,
+            IncidentEvidence evidence,
+            DetectedIncidents incidents,
+            IncidentTransitions transitions,
+            JdbcClient jdbc,
+            TransactionTemplate transaction) {
+        return new LookupIncidents(
+                waf(properties, logs), lookups, requests, evidence, incidents, transitions, jdbc, transaction);
+    }
+
     /** 재검증도 같은 로그를 읽는다. 서로 읽던 자리를 잃거나 기다리지 않게 따로 읽는다. */
     @Bean
-    WafLogWatch wafLogWatch(Properties properties, List<WafLogSource> logs, WafIncidents incidents, JdbcClient jdbc) {
+    WafLogWatch wafLogWatch(
+            Properties properties,
+            List<WafLogSource> logs,
+            WafIncidents incidents,
+            LookupIncidents lookups,
+            JdbcClient jdbc) {
         return new WafLogWatch(
-                source(properties, logs).newReader(), incidents, properties.interval(), jdbc, InstantSource.system());
+                source(properties, logs).newReader(),
+                incidents,
+                lookups,
+                properties.interval(),
+                jdbc,
+                InstantSource.system());
+    }
+
+    private static Waf waf(Properties properties, List<WafLogSource> logs) {
+        return new Waf(source(properties, logs).format(), properties.wafAssetId(), properties.appAssetId());
     }
 
     /** 읽을 로그가 없으면 시작하지 않는다. 켜 두었는데 사건이 조용히 안 생기는 일을 막는다. */

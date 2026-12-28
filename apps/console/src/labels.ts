@@ -1,5 +1,13 @@
 // 화면에 보이는 이름. 값 자체(상태, 코드)는 API가 주는 그대로 두고, 모르는 값은 원래 이름으로 보여 준다.
-import type { AnalysisResult, IncidentState, NetworkChange, ResponsePlan, Role, RuleChange } from "@/api";
+import type {
+  AnalysisResult,
+  IncidentDetail,
+  IncidentState,
+  NetworkChange,
+  ResponsePlan,
+  Role,
+  RuleChange,
+} from "@/api";
 
 export const stateLabel: Record<IncidentState, string> = {
   DETECTED: "탐지됨",
@@ -62,6 +70,7 @@ export const incidentTypeLabel: Record<IncidentType, string> = {
   WAF_FALSE_POSITIVE: "오탐(정상 요청)",
   UNDETERMINED: "판단 못 함",
   NETWORK_POLICY_VIOLATION: "허용되지 않은 내부 통신",
+  LOOKUP_ENUMERATION: "대량 조회",
 };
 
 export const riskLabel: Record<RiskLevel, string> = {
@@ -161,6 +170,7 @@ const findingFields: Record<string, string> = {
   requestCount: "요청 수",
   wafDecision: "WAF 판정",
   disallowedConnection: "허용되지 않은 통신",
+  enumeratedLookup: "대량 조회한 API",
   kevListed: "KEV 등재",
   affectedVersion: "영향받는 버전",
   assetExposed: "자산 노출",
@@ -174,6 +184,7 @@ export function findingLabel(field: string): string {
 const findingValues: Record<string, Record<string, string>> = {
   matchedRule: { none: "없음", unknown: "알 수 없음" },
   disallowedConnection: { none: "없음", unknown: "알 수 없음" },
+  enumeratedLookup: { unknown: "알 수 없음" },
   wafDecision: {
     content: "막힘(공격 탐지 규칙에 걸림)",
     policy: "막힘(요청 형태를 보는 규칙에 걸림)",
@@ -229,11 +240,20 @@ const networkWords: typeof wafWords = {
   closingExample: "예: Pod 라벨을 고치고 허용되지 않은 통신이 막힌 것을 확인함",
 };
 
+/** 대량 조회의 대상도 WAF지만 규칙으로 대응하지 않는다. */
+const lookupWords: typeof wafWords = {
+  ...wafWords,
+  closingExample: "예: 조회한 IP를 차단하고 앱에 조회 권한 확인을 추가함",
+};
+
 export type ResponseWords = typeof wafWords;
 
 /** 대상 자산의 종류로 대응을 가른다. control-plane의 ResponseJobs와 같은 기준이다. */
-export function wordsFor(targetKind: string | undefined): ResponseWords {
-  return targetKind === "K8S_NAMESPACE" ? networkWords : wafWords;
+export function wordsFor({ target, lookupClients }: IncidentDetail): ResponseWords {
+  if (lookupClients) {
+    return lookupWords;
+  }
+  return target?.kind === "K8S_NAMESPACE" ? networkWords : wafWords;
 }
 
 const actions: Record<string, string> = {
@@ -251,7 +271,7 @@ const violations: Record<string, string> = {
   INCIDENT_MISMATCH: "다른 사건의 분석 결과",
   EVIDENCE_NOT_PROVIDED: "이 사건에 제공하지 않은 근거를 인용함",
   ASSET_NOT_REGISTERED: "등록되지 않은 자산을 영향 범위에 넣음",
-  INCIDENT_TYPE_MISMATCH: "대상 자산에 맞지 않는 사건 유형",
+  INCIDENT_TYPE_MISMATCH: "이 사건에 맞지 않는 사건 유형",
   MANUAL_REQUIRED_SELECTED: "분석 결과가 수동 조치를 선택함",
   NO_ACTION_SELECTED: "분석 결과가 대응 없음을 선택함",
   TEMPLATE_NOT_ALLOWED: "허용 목록에 없는 대응 템플릿",

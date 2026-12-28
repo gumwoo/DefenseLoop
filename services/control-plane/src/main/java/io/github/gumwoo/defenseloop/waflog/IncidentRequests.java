@@ -21,6 +21,7 @@ public class IncidentRequests {
      * @param id {@code waf_event.id}
      * @param testId 시험 ID. 없으면 null
      * @param firstOfTestId 같은 시험 ID의 이벤트 가운데 가장 이르면 true. 시험 ID가 없으면 false
+     * @param clientIp 요청을 보낸 IP. 없으면 null
      */
     public record Ungrouped(
             long id,
@@ -30,6 +31,7 @@ public class IncidentRequests {
             String method,
             String path,
             String query,
+            String clientIp,
             RequestRules.Request rules) {}
 
     /**
@@ -62,7 +64,8 @@ public class IncidentRequests {
 
     /** 이른 요청부터 limit개. */
     public List<Ungrouped> ungrouped(WafLogFormat source, int limit) {
-        return jdbc.sql("SELECT e.id, e.occurred_at, e.test_id, e.http_method, e.path, e.query, " + RequestRules.COLUMNS
+        return jdbc.sql("SELECT e.id, e.occurred_at, e.test_id, e.http_method, e.path, e.query, e.client_ip, "
+                        + RequestRules.COLUMNS
                         + """
                         , e.test_id IS NOT NULL AND NOT EXISTS (
                             SELECT 1 FROM waf_event o
@@ -83,6 +86,7 @@ public class IncidentRequests {
                         rs.getString("http_method"),
                         rs.getString("path"),
                         rs.getString("query"),
+                        rs.getString("client_ip"),
                         RequestRules.request(rs)))
                 .list();
     }

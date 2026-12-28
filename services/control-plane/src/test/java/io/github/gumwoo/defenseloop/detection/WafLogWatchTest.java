@@ -82,6 +82,7 @@ class WafLogWatchTest {
 
     private final Logs logs = new Logs();
     private final WafIncidents incidents = mock();
+    private final LookupIncidents lookups = mock();
 
     @BeforeEach
     void forgetEarlierTests() {
@@ -232,6 +233,19 @@ class WafLogWatchTest {
         verify(incidents, times(2)).update();
     }
 
+    /** 조회를 세지 못해도 로그 읽기와 규칙에 걸린 요청의 사건은 이어진다. */
+    @Test
+    void failureToCountLookupsStopsNothingElse() {
+        doThrow(new IllegalStateException("cannot count")).when(lookups).update();
+        logs.partsLeft = 1;
+        try (WafLogWatch watch = watch(MINUTE)) {
+            watch.run();
+        }
+        assertThat(logs.read).hasSize(2);
+        verify(incidents, times(2)).update();
+        verify(lookups, times(2)).update();
+    }
+
     /** 묶다가 실패해도 다음 주기에 다시 돈다. */
     @Test
     void timerSurvivesAFailure() {
@@ -243,7 +257,7 @@ class WafLogWatchTest {
     }
 
     private WafLogWatch watch(Duration interval) {
-        return new WafLogWatch(logs, incidents, interval, jdbc, () -> now);
+        return new WafLogWatch(logs, incidents, lookups, interval, jdbc, () -> now);
     }
 
     private void pass(Duration time) {

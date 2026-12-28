@@ -39,11 +39,23 @@ class PlanValidatorTest {
     private static final ValidationContext CONTEXT = new ValidationContext(
             "inc-0001",
             Set.of("ev-kev-0001", "ev-waf-0001"),
+            Set.of("KEV", "WAF_LOG"),
             Set.of("asset-juice-shop", "asset-juice-shop-db", "asset-web-acl"),
             new TargetAsset("asset-web-acl", "WAF_WEB_ACL"),
             false);
 
     private final PlanValidator validator = new PlanValidator(List.of(BLOCK_RULE, ISOLATE_NAMESPACE));
+
+    /** 대상 자산과 로그로 판단할 수 있는지만 바꾼 사건. */
+    private static UnaryOperator<ValidationContext> with(TargetAsset target, boolean logUnclear) {
+        return c -> new ValidationContext(
+                c.incidentId(),
+                c.providedEvidenceIds(),
+                c.collectedSources(),
+                c.registeredAssetIds(),
+                target,
+                logUnclear);
+    }
 
     @Test
     void theContractExampleIsValidForItsIncident() {
@@ -148,26 +160,14 @@ class PlanValidatorTest {
                 semantic(
                         "a log that cannot settle the answer, whatever the answer says",
                         a -> a.put("uncertainty", "LOW"),
-                        c -> new ValidationContext(
-                                c.incidentId(), c.providedEvidenceIds(), c.registeredAssetIds(), c.target(), true),
+                        with(CONTEXT.target(), true),
                         Code.UNCERTAINTY_HIGH,
                         ""),
-                semantic(
-                        "no target asset",
-                        a -> {},
-                        c -> new ValidationContext(
-                                c.incidentId(), c.providedEvidenceIds(), c.registeredAssetIds(), null, false),
-                        Code.TARGET_MISSING,
-                        ""),
+                semantic("no target asset", a -> {}, with(null, false), Code.TARGET_MISSING, ""),
                 semantic(
                         "target of a kind the template does not cover",
                         a -> {},
-                        c -> new ValidationContext(
-                                c.incidentId(),
-                                c.providedEvidenceIds(),
-                                c.registeredAssetIds(),
-                                new TargetAsset("asset-juice-shop-db", "DATABASE"),
-                                false),
+                        with(new TargetAsset("asset-juice-shop-db", "DATABASE"), false),
                         Code.TARGET_KIND_NOT_ALLOWED,
                         "/templateId"),
                 semantic(
@@ -196,8 +196,7 @@ class PlanValidatorTest {
                             a.put("templateId", "MANUAL_REQUIRED");
                             a.putArray("impactScope");
                         },
-                        (UnaryOperator<ValidationContext>) c -> new ValidationContext(
-                                c.incidentId(), c.providedEvidenceIds(), c.registeredAssetIds(), null, true),
+                        with(null, true),
                         List.of(new Violation(Code.MANUAL_REQUIRED_SELECTED, "/templateId"))),
                 arguments(
                         "manual selection still reports the rules before it",
@@ -216,8 +215,7 @@ class PlanValidatorTest {
                             a.put("templateId", "NO_ACTION");
                             a.putArray("impactScope").add("asset-x");
                         },
-                        (UnaryOperator<ValidationContext>) c -> new ValidationContext(
-                                c.incidentId(), c.providedEvidenceIds(), c.registeredAssetIds(), null, true),
+                        with(null, true),
                         List.of(
                                 new Violation(Code.ASSET_NOT_REGISTERED, "/impactScope/0"),
                                 new Violation(Code.NO_ACTION_SELECTED, "/templateId"))),
@@ -234,12 +232,7 @@ class PlanValidatorTest {
                                     .add("ev-y");
                             a.putArray("impactScope").add("asset-x");
                         },
-                        (UnaryOperator<ValidationContext>) c -> new ValidationContext(
-                                c.incidentId(),
-                                c.providedEvidenceIds(),
-                                c.registeredAssetIds(),
-                                new TargetAsset("asset-juice-shop-db", "DATABASE"),
-                                true),
+                        with(new TargetAsset("asset-juice-shop-db", "DATABASE"), true),
                         List.of(
                                 new Violation(Code.INCIDENT_MISMATCH, "/incidentId"),
                                 new Violation(Code.EVIDENCE_NOT_PROVIDED, "/findings/0/evidenceIds/0"),
@@ -254,7 +247,12 @@ class PlanValidatorTest {
     void formatErrorsAreReportedWithoutLaterRules(String name, String analysisJson, List<String> paths) {
         // 사건 ID가 달라도 형식 오류만 보고한다.
         ValidationContext otherIncident = new ValidationContext(
-                "inc-9999", CONTEXT.providedEvidenceIds(), CONTEXT.registeredAssetIds(), CONTEXT.target(), true);
+                "inc-9999",
+                CONTEXT.providedEvidenceIds(),
+                CONTEXT.collectedSources(),
+                CONTEXT.registeredAssetIds(),
+                CONTEXT.target(),
+                true);
 
         assertThat(validator.validate(analysisJson, otherIncident))
                 .isEqualTo(new ValidationResult.Rejected(paths.stream()
@@ -345,8 +343,8 @@ class PlanValidatorTest {
     void anUnregisteredTargetIsACallerError() {
         TargetAsset unregistered = new TargetAsset("asset-x", "WAF_WEB_ACL");
 
-        assertThatThrownBy(
-                        () -> new ValidationContext("inc-0001", Set.of(), Set.of("asset-web-acl"), unregistered, false))
+        assertThatThrownBy(() -> new ValidationContext(
+                        "inc-0001", Set.of(), Set.of(), Set.of("asset-web-acl"), unregistered, false))
                 .isInstanceOf(IllegalArgumentException.class);
     }
 
@@ -370,11 +368,31 @@ class PlanValidatorTest {
         ValidationContext namespace = new ValidationContext(
                 CONTEXT.incidentId(),
                 CONTEXT.providedEvidenceIds(),
+                Set.of("CONNECTIVITY"),
                 CONTEXT.registeredAssetIds(),
                 new TargetAsset("asset-juice-shop", "K8S_NAMESPACE"),
                 false);
 
         assertThat(validator.validate(analysis, namespace)).isInstanceOf(ValidationResult.Valid.class);
+    }
+
+    /** 대상이 둘 다 WAF라 자산의 종류로는 가릴 수 없다. 근거가 나온 곳으로 가린다. */
+    @Test
+    void enumerationIsOnlyForIncidentsMadeByCountingLookups() {
+        String analysis = edit(a -> a.put("incidentType", "LOOKUP_ENUMERATION").put("templateId", "MANUAL_REQUIRED"));
+        ValidationContext counted = new ValidationContext(
+                CONTEXT.incidentId(),
+                CONTEXT.providedEvidenceIds(),
+                Set.of("LOOKUP"),
+                CONTEXT.registeredAssetIds(),
+                CONTEXT.target(),
+                false);
+        Violation handedOver = new Violation(Code.MANUAL_REQUIRED_SELECTED, "/templateId");
+
+        assertThat(validator.validate(analysis, counted)).isEqualTo(new ValidationResult.Rejected(List.of(handedOver)));
+        assertThat(validator.validate(analysis, CONTEXT))
+                .isEqualTo(new ValidationResult.Rejected(
+                        List.of(new Violation(Code.INCIDENT_TYPE_MISMATCH, "/incidentType"), handedOver)));
     }
 
     @Test

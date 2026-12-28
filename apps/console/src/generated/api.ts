@@ -125,7 +125,7 @@ export interface components {
             impactScope?: string[];
             incidentId?: string;
             /** @enum {string} */
-            incidentType?: "WEB_ATTACK_BLOCKED" | "WAF_MISS" | "WAF_FALSE_POSITIVE" | "UNDETERMINED" | "NETWORK_POLICY_VIOLATION";
+            incidentType?: "WEB_ATTACK_BLOCKED" | "WAF_MISS" | "WAF_FALSE_POSITIVE" | "UNDETERMINED" | "NETWORK_POLICY_VIOLATION" | "LOOKUP_ENUMERATION";
             /** @enum {string} */
             riskLevel?: "LOW" | "MEDIUM" | "HIGH" | "CRITICAL";
             templateId?: string;
@@ -169,6 +169,7 @@ export interface components {
             history: components["schemas"]["HistoryEntry"][];
             /** Format: uuid */
             id: string;
+            lookupClients?: components["schemas"]["LookupClients"];
             plan?: components["schemas"]["ResponsePlan"];
             source?: components["schemas"]["AssetRef"];
             /** @enum {string} */
@@ -193,6 +194,26 @@ export interface components {
             stateChangedAt: string;
             target?: components["schemas"]["AssetRef"];
             title: string;
+        };
+        LookupClient: {
+            client: string;
+            /** Format: date-time */
+            exceededAt: string;
+            /** Format: date-time */
+            lastAt: string;
+            /** Format: int32 */
+            limitSeconds: number;
+            /** Format: int32 */
+            limitValues: number;
+            /** Format: int64 */
+            requests: number;
+            /** Format: int64 */
+            values: number;
+        };
+        LookupClients: {
+            clients: components["schemas"]["LookupClient"][];
+            /** Format: int32 */
+            total: number;
         };
         NetworkChange: {
             destination: string;

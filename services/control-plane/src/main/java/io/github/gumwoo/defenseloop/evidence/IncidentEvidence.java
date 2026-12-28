@@ -110,6 +110,21 @@ public class IncidentEvidence {
         }
     }
 
+    /**
+     * 대량 조회의 요약을 근거로 넣고 사건에 붙인다. 사건마다 하나이고 근거 ID는 ev-lookup-&lt;사건 ID&gt;다.
+     *
+     * @param collectedAt 센 요청 가운데 마지막 것의 시각
+     */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void attachLookup(UUID incidentId, String content, Instant collectedAt) {
+        attach(
+                incidentId,
+                new Item("ev-lookup-" + incidentId, "LOOKUP", content),
+                incidentId.toString(),
+                collectedAt,
+                null);
+    }
+
     private void attach(UUID incidentId, Item item, String sourceRef, Instant collectedAt, Long wafEventId) {
         jdbc.sql("""
                         WITH added AS (

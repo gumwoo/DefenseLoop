@@ -2,7 +2,7 @@
 
 저장한 WAF 로그(`waf_event`, [WAF 로그 수집](waf-log-ingest.md))를 사건으로 묶고, 그 로그를 사건의 근거로 붙이는 규칙이다.
 
-- 서비스 사이 통신을 시험해 만드는 사건의 규칙은 [따로 있다](network-incident.md).
+- 서비스 사이 통신을 시험해 만드는 사건의 규칙은 [따로 있다](network-incident.md). 규칙에 걸리지 않아도 [서로 다른 값을 많이 조회한 요청](lookup-incident.md)으로 만드는 사건도 따로 있다.
 - 구현은 `detection` 모듈이다. [`RequestGroup`](../../services/control-plane/src/main/java/io/github/gumwoo/defenseloop/detection/RequestGroup.java)이 묶는 기준을, [`WafIncidents`](../../services/control-plane/src/main/java/io/github/gumwoo/defenseloop/detection/WafIncidents.java)가 사건 만들기와 근거 붙이기를, [`WafLogWatch`](../../services/control-plane/src/main/java/io/github/gumwoo/defenseloop/detection/WafLogWatch.java)가 로그를 주기마다 읽는 일을 한다. 테이블은 [`V9__waf_incident.sql`](../../services/control-plane/src/main/resources/db/migration/V9__waf_incident.sql)이다.
 - 기본으로 꺼져 있다. 환경 변수 `DEFENSELOOP_DETECTION_ENABLED=true`를 주고 띄우면 켜진다. [역할을 나눠 띄우면](process-roles.md) 로그 수집기만 켤 수 있다. 설정에 적은 WAF 하나의 로그를 읽는다. `local` 프로필은 로컬 Coraza를, 함께 켜는 `aws` 프로필은 미니 스택의 AWS WAF를 적는다.
 - 근거를 붙인 사건은 `TRIAGED`에서 분석을 기다린다. [분석 에이전트](analysis-agent.md#control-plane과-잇기)나 [규칙으로 하는 분석](rule-analysis.md)을 켜면 이어서 분석하고, 둘 다 꺼 두면 거기서 멈춘다. CVE 근거는 붙이지 않는다.
@@ -45,7 +45,7 @@
 - 정책이 켜졌는지 묻는 표지 요청.
   - 정책이 켜진 뒤에는 표지 규칙에만 걸려서 "걸린 탐지 규칙이 없는 요청"이 된다.
   - 켜지기 전에는 표지 규칙에 걸리지 않고 지나간다. 이때 WAF를 IP로 부르면(로컬 kind) `Host`가 IP라서 CRS `920350`에 걸린다. 그래서 쿼리 없는 `GET /`가 `920350`에만 걸린 것은 뺀다. 표지 헤더가 있는지로 가리면 누구나 그 헤더를 붙여 공격을 숨길 수 있다.
-- 걸린 탐지 규칙이 없는 요청.
+- 걸린 탐지 규칙이 없는 요청. 조회를 세기로 한 API로 온 것이면 여기서 조회 값을 뽑아 두고, [대량 조회](lookup-incident.md)인지는 따로 센다.
 - 이미 어떤 사건의 근거로 쓴 요청. 로컬 샘플처럼 다른 곳에서 넣은 것이다.
 
 사람이 요청 세트를 직접 보내거나(시험 ID가 `attack-0001` 그대로인 요청) `just local-check`를 돌리면 사건이 된다. 재검증이 보낸 것이 아니다.

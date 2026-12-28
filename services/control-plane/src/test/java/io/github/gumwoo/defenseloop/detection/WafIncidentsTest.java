@@ -11,6 +11,7 @@ import io.github.gumwoo.defenseloop.incident.DetectedIncidents;
 import io.github.gumwoo.defenseloop.incident.IncidentTransitions;
 import io.github.gumwoo.defenseloop.waflog.CorazaLog;
 import io.github.gumwoo.defenseloop.waflog.IncidentRequests;
+import io.github.gumwoo.defenseloop.waflog.LookupRequests;
 import io.github.gumwoo.defenseloop.waflog.WafLogFormat;
 import io.github.gumwoo.defenseloop.waflog.WafLogIngest;
 import java.io.BufferedReader;
@@ -73,6 +74,9 @@ class WafIncidentsTest {
 
     @Autowired
     IncidentRequests requests;
+
+    @Autowired
+    LookupRequests lookupRequests;
 
     @Autowired
     IncidentEvidence evidence;
@@ -242,7 +246,7 @@ class WafIncidentsTest {
     @Test
     void replayedRequestsAreLeftOutButCopiesOfTheirIdAreNot() {
         String replayed = UUID.randomUUID() + "-attack-0001";
-        replayRequest(replayed);
+        replayRequest(jdbc, WAF, replayed);
         String notReplayed = UUID.randomUUID() + "-attack-0001";
         send(false, "GET", "/a", replayed, "942100");
         group();
@@ -260,7 +264,7 @@ class WafIncidentsTest {
     @Test
     void onlyTheEarliestRequestWithAReplayedIdIsLeftOut() {
         String replayed = UUID.randomUUID() + "-attack-0001";
-        replayRequest(replayed);
+        replayRequest(jdbc, WAF, replayed);
         ingest(CorazaLog.line(START.plusSeconds(1), false, "GET", "/copied", replayed, "942100"));
         ingest(CorazaLog.line(START, false, "GET", "/replayed", replayed, "942100"));
         group();
@@ -478,7 +482,16 @@ class WafIncidentsTest {
 
     private WafIncidents incidents(Waf waf, Duration gathering) {
         return new WafIncidents(
-                waf, new Limits(gathering, 20, 10), requests, evidence, incidents, transitions, jdbc, transaction);
+                waf,
+                new Limits(gathering, 20, 10),
+                new LookupValues(List.of()),
+                requests,
+                lookupRequests,
+                evidence,
+                incidents,
+                transitions,
+                jdbc,
+                transaction);
     }
 
     private void run(Duration gathering) {
@@ -516,6 +529,11 @@ class WafIncidentsTest {
     }
 
     private void ingest(String log) {
+        store(ingest, log);
+    }
+
+    /** 로그를 넣고 모두 저장됐는지 본다. */
+    static void store(WafLogIngest ingest, String log) {
         try {
             assertThat(ingest.ingest(WafLogFormat.CORAZA_AUDIT_JSON, new BufferedReader(new StringReader(log)))
                             .stored())
@@ -536,7 +554,7 @@ class WafIncidentsTest {
                 .collect(Collectors.toMap(CorazaLog.Measured::testId, CorazaLog.Measured::uri));
     }
 
-    private void replayRequest(String testId) {
+    static void replayRequest(JdbcClient jdbc, String wafAssetId, String testId) {
         jdbc.sql("""
                         WITH revision AS (
                             INSERT INTO policy_revision (asset_id, kind, spec, spec_sha256)
@@ -547,7 +565,7 @@ class WafIncidentsTest {
                         )
                         INSERT INTO replay_request (replay_id, request_id, test_id, attack)
                         SELECT id, 'attack-0001', :testId, true FROM sent
-                        """).param("asset", WAF).param("testId", testId).update();
+                        """).param("asset", wafAssetId).param("testId", testId).update();
     }
 
     private void end(Incident incident, String state, Instant at) {

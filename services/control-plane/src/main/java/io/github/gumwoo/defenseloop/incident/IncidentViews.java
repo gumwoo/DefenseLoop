@@ -40,6 +40,7 @@ final class IncidentViews {
      * @param source 탐지된 자산
      * @param target 대응을 적용할 자산
      * @param plan 지금 대응안(가장 최근에 받은 분석 결과)
+     * @param lookupClients 대량 조회로 만든 사건에만 있다
      * @param history 이 사건과 그 대응안들에 대한 감사 기록. 기록한 순서다
      */
     @JsonInclude(JsonInclude.Include.NON_NULL)
@@ -52,7 +53,32 @@ final class IncidentViews {
             AssetRef source,
             AssetRef target,
             ResponsePlan plan,
+            LookupClients lookupClients,
             @NotNull List<HistoryEntry> history) {}
+
+    /**
+     * 대량 조회의 기준을 넘은 IP(docs/design/lookup-incident.md). 수는 사건이 열려 있는 동안 늘어난다.
+     *
+     * @param total 기준을 넘은 IP의 수
+     * @param clients 서로 다른 값을 많이 조회한 것부터 최대 {@link IncidentQueries#LOOKUP_CLIENT_LIMIT}개
+     */
+    record LookupClients(@NotNull int total, @NotNull List<LookupClient> clients) {}
+
+    /**
+     * @param client IPv4 주소 또는 IPv6 /64 네트워크
+     * @param values 서로 다른 값의 수
+     * @param exceededAt 기준을 처음 넘긴 요청의 시각
+     * @param limitSeconds 넘은 기준의 시간
+     * @param limitValues 넘은 기준의 값의 수. 이보다 많이 조회했다
+     */
+    record LookupClient(
+            @NotNull String client,
+            @NotNull long values,
+            @NotNull long requests,
+            @NotNull Instant exceededAt,
+            @NotNull int limitSeconds,
+            @NotNull int limitValues,
+            @NotNull Instant lastAt) {}
 
     /**
      * 대응안. {@code raw}와 {@code analysis}는 {@code analyzer}가 쓴 값이다. 모델이 썼으면 신뢰하지 않는 값이다. 나머지는 control-plane이 정한 값이다.

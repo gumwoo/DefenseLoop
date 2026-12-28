@@ -73,6 +73,9 @@ final class RuleAnalysis {
         if (evidence.stream().allMatch(item -> item.source().equals(NetworkRuleAnalysis.SOURCE))) {
             return NetworkRuleAnalysis.of(incidentId, attackedAssetId, evidence);
         }
+        if (evidence.stream().allMatch(item -> item.source().equals(LookupRuleAnalysis.SOURCE))) {
+            return LookupRuleAnalysis.of(incidentId, attackedAssetId, evidence);
+        }
         List<ReadRequest> requests = evidence.stream().map(RuleAnalysis::read).toList();
         Reading decisive = requests.stream()
                 .map(ReadRequest::reading)

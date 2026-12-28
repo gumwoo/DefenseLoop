@@ -19,16 +19,24 @@ class WafLogWatch extends Watch {
 
     private final WafLogSource logs;
     private final WafIncidents incidents;
+    private final LookupIncidents lookups;
     private final JdbcClient jdbc;
     private final InstantSource clock;
 
     /** 마지막으로 다 읽은 뒤 처음 읽으려 한 시각. 다 읽었으면 null이다. */
     private Instant readingSince;
 
-    WafLogWatch(WafLogSource logs, WafIncidents incidents, Duration interval, JdbcClient jdbc, InstantSource clock) {
+    WafLogWatch(
+            WafLogSource logs,
+            WafIncidents incidents,
+            LookupIncidents lookups,
+            Duration interval,
+            JdbcClient jdbc,
+            InstantSource clock) {
         super("waf-log-watch", interval);
         this.logs = logs;
         this.incidents = incidents;
+        this.lookups = lookups;
         this.jdbc = jdbc;
         this.clock = clock;
     }
@@ -71,7 +79,19 @@ class WafLogWatch extends Watch {
             }
         }
         incidents.update();
+        countLookups();
         return more;
+    }
+
+    /** 세다가 실패해도 로그 읽기와 규칙에 걸린 요청의 사건은 멈추지 않게 한다. 세지 못한 요청은 표시가 남지 않아 다음에 다시 센다. */
+    private void countLookups() {
+        try {
+            lookups.update();
+        } catch (RuntimeException e) {
+            if (!Thread.currentThread().isInterrupted()) {
+                log.warn("{}의 조회를 세지 못했다. 다음에 다시 센다", logs.assetId(), e);
+            }
+        }
     }
 
     /**

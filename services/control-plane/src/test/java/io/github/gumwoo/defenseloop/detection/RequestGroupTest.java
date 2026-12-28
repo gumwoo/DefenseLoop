@@ -70,7 +70,7 @@ class RequestGroupTest {
         assertThat(passed("POST", "/", "920350")).isPresent();
         assertThat(passed("GET", "/login", "920350")).isPresent();
         Ungrouped withQuery = new Ungrouped(
-                1, Instant.EPOCH, null, false, "GET", "/", "q=1", new Request("ALLOW", null, Set.of("920350")));
+                1, Instant.EPOCH, null, false, "GET", "/", "q=1", null, new Request("ALLOW", null, Set.of("920350")));
         assertThat(RequestGroup.of(withQuery)).isPresent();
     }
 
@@ -112,6 +112,6 @@ class RequestGroupTest {
 
     private static Ungrouped request(String method, String path, String action, String endedBy, String... rules) {
         return new Ungrouped(
-                1, Instant.EPOCH, null, false, method, path, null, new Request(action, endedBy, Set.of(rules)));
+                1, Instant.EPOCH, null, false, method, path, null, null, new Request(action, endedBy, Set.of(rules)));
     }
 }
