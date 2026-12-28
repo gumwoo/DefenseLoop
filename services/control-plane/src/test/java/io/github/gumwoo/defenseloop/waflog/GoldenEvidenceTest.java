@@ -13,6 +13,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 import tools.jackson.databind.node.ObjectNode;
@@ -26,8 +28,8 @@ class GoldenEvidenceTest {
 
     private static final Path EVIDENCE = Path.of("../../eval/golden-v1/main/evidence.jsonl");
     private static final Path RECORDS = Path.of("../../experiments/run-eval-v1-local/results");
-    private static final Path TRAINING = Path.of("../../training/s1-v2/records.jsonl");
     private static final Path TRAINING_RECORDS = Path.of("../../experiments/run-train-v1-local/results");
+    private static final Path NEW_TYPE_RECORDS = Path.of("../../experiments/run-types-v1-local/results");
     private static final JsonMapper JSON = JsonMapper.builder().build();
 
     @Test
@@ -55,14 +57,16 @@ class GoldenEvidenceTest {
     }
 
     /** 학습 레코드는 시각만 바꿔 적는다. 나머지는 서버가 붙이는 것과 같아야 한다. */
-    @Test
-    void trainingInputIsWhatTheServerWouldAttach() throws IOException {
+    @ParameterizedTest
+    @ValueSource(strings = {"s1-v2", "s1-v3"})
+    void trainingInputIsWhatTheServerWouldAttach(String version) throws IOException {
         Set<JsonNode> expected = new HashSet<>();
         CorazaAuditLogParser parser = new CorazaAuditLogParser();
         for (String run : List.of("observe", "block")) {
             for (Path folder : List.of(
                     RECORDS.resolve(run).resolve("train"),
-                    TRAINING_RECORDS.resolve(run).resolve("train-v1"))) {
+                    TRAINING_RECORDS.resolve(run).resolve("train-v1"),
+                    NEW_TYPE_RECORDS.resolve(run).resolve("types-v1-train"))) {
                 for (String line : Files.readAllLines(folder.resolve("audit.jsonl"))) {
                     expected.add(withoutTime(content(parser.parse(line).orElseThrow())));
                 }
@@ -70,7 +74,7 @@ class GoldenEvidenceTest {
         }
 
         List<String> different = new ArrayList<>();
-        List<String> records = Files.readAllLines(TRAINING);
+        List<String> records = Files.readAllLines(Path.of("../../training", version, "records.jsonl"));
         for (String line : records) {
             JsonNode request = JSON.readTree(line).get("request");
             for (JsonNode item : request.get("evidence")) {

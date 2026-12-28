@@ -24,11 +24,19 @@ PEFT_CONFIG = {
 }
 
 
+def records_of(version: str) -> list[dict[str, Any]]:
+    return read_jsonl(build_records.VERSIONS[version].folder / "records.jsonl")
+
+
+@pytest.fixture(scope="module", params=build_records.VERSIONS)
+def version(request: pytest.FixtureRequest) -> str:
+    return str(request.param)
+
+
 @pytest.fixture(scope="module")
-def exported() -> list[dict[str, Any]]:
-    documents = build_records.read_documents()
-    records = read_jsonl(build_records.OUT / "records.jsonl")
-    return [build_records.conversation(record, documents) for record in records]
+def exported(version: str) -> list[dict[str, Any]]:
+    documents = build_records.read_documents(build_records.VERSIONS[version])
+    return [build_records.conversation(record, documents) for record in records_of(version)]
 
 
 def test_choose_takes_the_longest_and_every_kind_of_answer(exported: list[dict[str, Any]]) -> None:
@@ -69,17 +77,18 @@ def test_adapter_problems(change: dict[str, Any]) -> None:
 
 
 @pytest.fixture(scope="module")
-def source() -> list[dict[str, Any]]:
-    return read_jsonl(build_records.OUT / "records.jsonl")
+def source(version: str) -> list[dict[str, Any]]:
+    return records_of(version)
 
 
 def test_groups_come_from_the_records_that_were_exported(
-    exported: list[dict[str, Any]], source: list[dict[str, Any]]
+    version: str, exported: list[dict[str, Any]], source: list[dict[str, Any]]
 ) -> None:
     assert lora.groups_of(exported, source) == [record["group"] for record in source]
     changed = copy.deepcopy(source)
     changed[-1]["answer"]["riskLevel"] = "?"
-    for other in (source[1:], changed):
+    others = [records_of(name) for name in build_records.VERSIONS if name != version]
+    for other in (source[1:], changed, *others):
         with pytest.raises(SystemExit):
             lora.groups_of(exported, other)
 

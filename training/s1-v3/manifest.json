@@ -1,0 +1,80 @@
+{
+  "version": "s1-v3",
+  "labelGuideVersion": "label-guide-v2",
+  "promptVersion": "prompt-0d7a4478a358",
+  "knowledge": "chunks-ebe74ab7fd99",
+  "embeddingModel": "bge-m3",
+  "files": {
+    "records.jsonl": "804e3864f35b1b6b70cdbb484a56f42ecb09d0cdc8ec4f5c70663249d281702e",
+    "documents.jsonl": "3855b66f1c4312c95225440e7186487ffa4317956ca24f82adfbe3d7918d7fed"
+  },
+  "records": 609,
+  "groups": 77,
+  "counts": {
+    "source": {
+      "eval-v1": 195,
+      "train-v1": 278,
+      "types-v1": 136
+    },
+    "incidentType": {
+      "WAF_FALSE_POSITIVE": 278,
+      "WAF_MISS": 167,
+      "WEB_ATTACK_BLOCKED": 164
+    },
+    "templateId": {
+      "MANUAL_REQUIRED": 36,
+      "NO_ACTION": 309,
+      "waf-rule-block-v1": 153,
+      "waf-rule-count-v1": 111
+    },
+    "riskLevel": {
+      "CRITICAL": 167,
+      "HIGH": 11,
+      "LOW": 313,
+      "MEDIUM": 118
+    },
+    "label": {
+      "attack": 331,
+      "benign": 278
+    },
+    "attackCategory": {
+      "nosqli": 38,
+      "rfi": 16,
+      "scanner": 10,
+      "sensitive-path": 40,
+      "sqli": 61,
+      "ssrf": 24,
+      "traversal": 38,
+      "xss": 104
+    }
+  },
+  "excluded": {
+    "incidents": 118,
+    "reasons": {
+      "hold-out 계열의 규칙에 걸림": 14,
+      "값이 로그에 보이지 않음": 13,
+      "다른 분할의 값과 비슷함": 52,
+      "사람이 뺌": 1,
+      "이유 4번": 38,
+      "이유 4번인 통과 공격과 같은 요청": 19
+    }
+  },
+  "shortcuts": {
+    "기호가 5개 이상이면 공격": {
+      "training": 0.643,
+      "validation": 0.769
+    },
+    "기호·따옴표·끝 글자를 합친 요령": {
+      "training": 0.677,
+      "validation": 0.975
+    },
+    "학습의 정상에 없던 규칙이 걸리면 공격": {
+      "training": 0.644,
+      "validation": 0.771
+    },
+    "걸린 규칙 묶음을 외움": {
+      "training": 0.675,
+      "validation": 0.77
+    }
+  }
+}

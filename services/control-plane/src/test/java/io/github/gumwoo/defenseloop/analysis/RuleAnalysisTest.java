@@ -222,18 +222,20 @@ class RuleAnalysisTest {
                 refused.add(incident.get("incidentId").asString());
             }
         }
-        for (String line : Files.readAllLines(Path.of("../../training/s1-v2/records.jsonl"))) {
-            JsonNode record = JSON.readTree(line);
-            if (!record.get("answer").get("templateId").asString().startsWith("waf-")) {
-                continue;
-            }
-            responses++;
-            JsonNode request = record.get("request");
-            if (RuleAnalysis.logUnclear(request.get("evidence")
-                    .valueStream()
-                    .map(RuleAnalysisTest::item)
-                    .toList())) {
-                refused.add(request.get("incidentId").asString());
+        for (String version : List.of("s1-v2", "s1-v3")) {
+            for (String line : Files.readAllLines(Path.of("../../training", version, "records.jsonl"))) {
+                JsonNode record = JSON.readTree(line);
+                if (!record.get("answer").get("templateId").asString().startsWith("waf-")) {
+                    continue;
+                }
+                responses++;
+                JsonNode request = record.get("request");
+                if (RuleAnalysis.logUnclear(request.get("evidence")
+                        .valueStream()
+                        .map(RuleAnalysisTest::item)
+                        .toList())) {
+                    refused.add(request.get("incidentId").asString());
+                }
             }
         }
 

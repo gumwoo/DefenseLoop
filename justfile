@@ -164,28 +164,28 @@ eval-check:
     uv run --project {{agent}} python eval/build_golden.py --check
 
 # 학습할 사건마다 에이전트와 같은 방법으로 문서를 찾는다. Docker가 떠 있어야 하고 Ollama에 bge-m3가 있어야 한다
-training-documents:
-    uv run --project {{agent}} python training/build_records.py prepare
+training-documents version:
+    uv run --project {{agent}} python training/build_records.py prepare {{version}}
 
 # 로그와 확정한 정답으로 LoRA 학습 레코드를 다시 만든다
-training-records:
-    uv run --project {{agent}} python training/build_records.py build
+training-records version:
+    uv run --project {{agent}} python training/build_records.py build {{version}}
 
 # 지시문이나 지식 문서, 정답을 고친 뒤 학습 레코드를 처음부터 다시 만든다. 준비물은 training-documents와 같다
-training-rebuild: training-documents training-records
+training-rebuild version: (training-documents version) (training-records version)
 
-# 학습 레코드로 TRL이 읽는 파일을 만든다. 지시문이나 문서가 바뀌었으면 멈춘다. 예: just training-export <새 파일>
-training-export path:
-    uv run --project {{agent}} python training/build_records.py export "{{path}}"
+# 학습 레코드로 TRL이 읽는 파일을 만든다. 지시문이나 문서가 바뀌었으면 멈춘다. 예: just training-export s1-v3 <새 파일>
+training-export version path:
+    uv run --project {{agent}} python training/build_records.py export {{version}} "{{path}}"
 
 # 로컬 QLoRA 확인에 쓸 모델을 받는다. 프리셋은 desktop-0.6b(1.5GB), laptop-4b(8.1GB)다. 처음에는 PyTorch 등 2.1GB도 받는다
 qlora-download preset:
     uv run --project training python training/train_lora.py download {{preset}}
 
 # 로컬 QLoRA로 학습하고, 새 프로세스에서 어댑터를 다시 불러 견준다. folder는 새 폴더다. 모델을 내려받지 않는다
-qlora-check preset folder:
+qlora-check preset folder version="s1-v2":
     mkdir "{{folder}}"
-    just training-export "{{folder}}/records.jsonl"
+    just training-export {{version}} "{{folder}}/records.jsonl"
     uv run --project training python training/train_lora.py train {{preset}} "{{folder}}/records.jsonl" "{{folder}}"
     uv run --project training python training/train_lora.py reload {{preset}} "{{folder}}/records.jsonl" "{{folder}}"
 
@@ -206,9 +206,12 @@ training-check:
       training/vllm_check.py training/test_vllm_check.py training/record_mlflow.py training/test_record_mlflow.py \
       eval/app_impact.py eval/golden.py eval/build_golden.py {{agent}}/tests/postgres.py \
       waf/requests/generate.py waf/requests/eval_v1.py waf/requests/eval_v1_values.py \
-      waf/requests/train_v1.py waf/requests/train_v1_values.py
+      waf/requests/train_v1.py waf/requests/train_v1_values.py \
+      waf/requests/types_v1.py waf/requests/types_v1_values.py
     uv run --project {{agent}} pytest -q -p no:cacheprovider training
-    uv run --project {{agent}} python training/build_records.py build --check
+    for version in s1-v2 s1-v3; do
+      uv run --project {{agent}} python training/build_records.py build $version --check
+    done
 
 # 로그 폭주 시험에 쓸 가짜 CloudWatch Logs 서버를 띄운다. 예: just flood-server <새 폴더> --start-in 120
 flood-server folder *options:

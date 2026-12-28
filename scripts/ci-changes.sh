@@ -28,7 +28,7 @@ rule_measurements='experiments/probe-coraza-policy-reload/results/'
 # 학습 레코드의 답을 검증기와 로그 판정에 넣어 보고(TrainingAnswerTest, RuleAnalysisTest), 입력을 서버의 로그 파서와 대조한다(GoldenEvidenceTest).
 # 평가 정답 세트의 근거를 서버의 로그 파서와 대조한다(GoldenEvidenceTest). 정답 세트가 원자료에서 다시 만들어지는지도 본다(just eval-check).
 eval_records='experiments/run-eval-v1-local/results/'
-train_records='experiments/run-train-v1-local/results/'
+train_records='experiments/run-(train|types)-v1-local/results/'
 decide control-plane "^(services/control-plane/|docs/design/|scripts/console-login\.py$|apps/console/src/generated/openapi\.json$|deploy/overlays/local/coraza|deploy/overlays/local/shop/|deploy/base/shop/|deploy/base/network-policy-executor/|policies/|waf/requests/generated/|eval/golden-v1/|training/s1-v|$eval_records|$train_records|$rule_measurements|$aws_measurements|$aws_rules)"
 # 요청 세트 생성기와 정상 요청에 걸린 규칙 목록은 agent의 uv 환경으로 검사한다(just reqset-check). 목록은 측정 기록, WAF 이미지,
 # 미니 스택의 관리형 규칙 그룹 버전과 대조한다. 평가 채점기(eval/)도 같은 환경으로 검사한다(just eval-check). 채점기 테스트는 A2의 점수표가 그대로인지 본다.

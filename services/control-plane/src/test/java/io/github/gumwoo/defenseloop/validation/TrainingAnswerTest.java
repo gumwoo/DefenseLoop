@@ -11,7 +11,8 @@ import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
-import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -22,14 +23,14 @@ import tools.jackson.databind.json.JsonMapper;
  */
 class TrainingAnswerTest {
 
-    private static final Path RECORDS = Path.of("../../training/s1-v2/records.jsonl");
     private static final JsonMapper JSON = JsonMapper.builder().build();
 
-    @Test
-    void everyAnswerIsAcceptedOrLeftToAPersonAsItSays() throws IOException {
+    @ParameterizedTest
+    @ValueSource(strings = {"s1-v2", "s1-v3"})
+    void everyAnswerIsAcceptedOrLeftToAPersonAsItSays(String version) throws IOException {
         PlanValidator validator = new PlanValidator(GoldenAnswerTest.allowedTemplates());
         List<String> unexpected = new ArrayList<>();
-        List<String> records = Files.readAllLines(RECORDS);
+        List<String> records = Files.readAllLines(Path.of("../../training", version, "records.jsonl"));
         for (String line : records) {
             JsonNode record = JSON.readTree(line);
             JsonNode answer = record.get("answer");

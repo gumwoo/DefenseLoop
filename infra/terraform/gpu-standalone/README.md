@@ -30,7 +30,7 @@
 | `g6.2xlarge` | 1.20208        | 1.2258           | 3.68  | 7.35  | 49.03  |
 | `g5.xlarge`  | 1.237          | 1.2607           | 3.78  | 7.56  | 50.43  |
 
-7~8단계를 합친 상한은 GPU 40시간이다. 학습 회차 한 번은 약 3시간으로 예측하고 6시간을 넘기지 않는다.
+7~8단계를 합친 상한은 GPU 40시간이다. 레코드 한 판을 학습하는 회차는 약 3시간으로 예측하고 6시간을 넘기지 않는다. 두 판을 함께 학습하면 더 걸린다([아래](#두-판을-모두-학습할-때)).
 
 ## 켜기 전 확인
 
@@ -40,7 +40,7 @@
 - [ ] `just training-check`가 통과한다.
 - [ ] `python scripts/aws-leftover-check.py`에 남은 것이 없다.
 - [ ] Session Manager 플러그인이 있다(`session-manager-plugin --version`).
-- [ ] 앞으로 4시간쯤 볼 수 있다.
+- [ ] 앞으로 4시간쯤 볼 수 있다. 두 판을 학습하면 7시간쯤이다.
 
 ## 회차 순서표
 
@@ -57,9 +57,22 @@
 
 누적 비용은 시간을 긴 쪽으로 잡아 더했다. 멈춘다는 것은 다음 단계로 가지 않고, 기록을 받고, 서버를 지운다는 뜻이다. 원인이 뻔하면 30분까지는 켠 채로 고친다("고친 코드로 다시"). 넘으면 지우고 PC에서 고친다.
 
+### 두 판을 모두 학습할 때
+
+표는 `s1-v2` 한 판의 것이다. [`s1-v3`](../../../training/s1-v3/README.md)까지 한 회차에 학습할지는 아직 정하지 않았다. 한다면 `s1-v2`로 3~4단계를 끝낸 뒤 판 이름만 바꿔 3~4단계를 되풀이한다. 짧은 확인도 판마다 통과해야 한다. 앞 단계가 끝나고 30분 안에 다음 단계를 시작하지 않으면 서버가 꺼진다.
+
+| 더하는 단계                   | 시간(예측) |
+| ----------------------------- | ---------- |
+| `s1-v3`의 짧은 확인           | 10~15분    |
+| `s1-v3`의 본 학습과 vLLM 확인 | 115~160분  |
+
+- 회차 전체는 4시간 25분~6시간, 긴 쪽으로 6.1 USD다(예측, `g6.xlarge`). 학습 건수(548건)에 `s1-v2`와 같은 한 건 3.5~5초를 곱하고, 학습 말고 드는 시간은 `s1-v2`와 같은 20분으로 뒀다.
+- **`max_hours`를 8로 올리고 띄운다.** 기본값 6시간은 켜진 때부터 세는데, 결과를 받을 때까지 긴 쪽으로 5시간 45분이라 여유가 15분뿐이다. 위의 6시간 상한도 이때는 다시 정해야 한다.
+- `s1-v2`의 본 학습에서 실제로 걸린 시간으로 둘째 학습의 시간을 다시 계산하고 시작한다. 남은 시간이 모자라면 `s1-v2`의 결과만 받고 지운다.
+
 ### 1. 띄우기
 
-1. `terraform.tfvars.example`을 `terraform.tfvars`로 복사해 계정 ID와 커밋을 넣는다. 이 파일은 git에 올라가지 않는다.
+1. `terraform.tfvars.example`을 `terraform.tfvars`로 복사해 계정 ID와 커밋을 넣는다. 두 판을 학습하면 `max_hours = 8`도 한 줄 넣는다. 이 파일은 git에 올라가지 않는다.
 2. `aws login --profile defenseloop`
 3. `just aws-plan gpu-standalone`. 추가 9, 변경 0, 삭제 0이어야 한다.
 4. 사람이 plan을 검토하고 적용한다.
@@ -94,7 +107,7 @@ SSM 세션은 [20분 동안 입력이 없으면 끊긴다](https://docs.aws.amaz
 ### 3. 짧은 확인
 
 ```sh
-systemd-run --unit=round --collect bash /opt/defenseloop/training/gpu-round.sh check
+systemd-run --unit=round --collect bash /opt/defenseloop/training/gpu-round.sh check s1-v2
 journalctl -fu round
 ```
 
@@ -104,10 +117,10 @@ journalctl -fu round
 
 ### 4. 본 학습
 
-`training/s1-v2`는 그 회차에 쓸 레코드 폴더로 바꾼다. `training/build_records.py`가 만드는 폴더와 다르면 스크립트가 멈춘다.
+`s1-v2`는 레코드의 판이다(`training/` 아래의 폴더 이름). 같은 판의 짧은 확인을 통과해야 시작한다. 내보낸 데이터와 폴더가 서로 다른 판이면 스크립트가 멈춘다.
 
 ```sh
-systemd-run --unit=round --collect bash /opt/defenseloop/training/gpu-round.sh full training/s1-v2
+systemd-run --unit=round --collect bash /opt/defenseloop/training/gpu-round.sh full s1-v2
 journalctl -fu round
 ```
 
@@ -121,7 +134,7 @@ journalctl -fu round
 aws s3 sync s3://<bucket>/ <저장소 밖의 폴더> --profile defenseloop --region ap-northeast-2
 ```
 
-`full-<시각>` 폴더에 아래가 모두 있는지 본다.
+`full-<판>-<시각>` 폴더에 아래가 모두 있는지 본다.
 
 - `adapter/adapter_model.safetensors`(약 0.13GB, 계산), `adapter/adapter_config.json`
 - `result.json`(학습 기록과 판정), `vllm.json`과 `vllm.log`(vLLM 확인), `log.txt`(전체 출력), `gpu.csv`(5초마다의 GPU 사용량), `records.jsonl`
@@ -129,7 +142,7 @@ aws s3 sync s3://<bucket>/ <저장소 밖의 폴더> --profile defenseloop --reg
 MLflow에 적는다. 서버를 띄우지 않고 이 PC의 SQLite 파일에 쓴다.
 
 ```sh
-just training-record <받은 폴더>/full-<시각> <저장소 밖의 MLflow 폴더>
+just training-record <받은 폴더>/full-<판>-<시각> <저장소 밖의 MLflow 폴더>
 ```
 
 보려면 그 폴더에서 `uvx mlflow==3.19.0 ui --backend-store-uri sqlite:///mlflow.db`를 돌린다. 어댑터는 커밋하지 않는다. `result.json`과 `vllm.json`은 `experiments/run-lora-gpu/results/`에 옮긴다.

@@ -1,16 +1,21 @@
 import copy
 import json
 import re
+import shutil
 from collections import defaultdict
+from dataclasses import replace
 from itertools import combinations
+from pathlib import Path
 from typing import Any
 
 import build_records as records
 import pytest
-from build_golden import Case, read_jsonl
-from build_records import Labeled
+import types_v1
+from build_golden import Case, eval_v1, read_jsonl, read_logs, rules_of
+from build_golden import known as count
+from build_records import VERSIONS, Labeled, Version
 from defenseloop_agent.analysis import FIELDS, messages, response_schema, with_documents
-from defenseloop_agent.generated.analysis_request import AnalysisRequest
+from defenseloop_agent.generated.analysis_request import AnalysisRequest, EvidenceItem
 from defenseloop_agent.generated.analysis_result import AnalysisResult
 from defenseloop_agent.knowledge import load
 from defenseloop_agent.search import SOURCE, route_matches
@@ -18,18 +23,22 @@ from defenseloop_agent.search import SOURCE, route_matches
 RUN = records.ROOT / "experiments" / "run-agent-v1-local" / "inputs"
 
 
-@pytest.fixture(scope="module")
-def made() -> list[dict[str, Any]]:
-    return read_jsonl(records.OUT / "records.jsonl")
+@pytest.fixture(scope="module", params=VERSIONS)
+def version(request: pytest.FixtureRequest) -> Version:
+    return VERSIONS[request.param]
 
 
 @pytest.fixture(scope="module")
-def incidents() -> list[Labeled]:
-    return records.labeled(records.read_decisions())[0]
+def made(version: Version) -> list[dict[str, Any]]:
+    return read_jsonl(version.folder / "records.jsonl")
 
 
-def asked_of(record: dict[str, Any]) -> AnalysisRequest:
-    documents = records.read_documents()
+@pytest.fixture(scope="module")
+def incidents(version: Version) -> list[Labeled]:
+    return records.labeled(version, records.read_decisions(version))[0]
+
+
+def asked_of(record: dict[str, Any], documents: dict[str, EvidenceItem]) -> AnalysisRequest:
     request = AnalysisRequest.model_validate(record["request"])
     return with_documents(request, [documents[id_] for id_ in record["documentIds"]])
 
@@ -43,12 +52,13 @@ def without_times(asked: AnalysisRequest) -> AnalysisRequest:
     return asked.model_copy(update={"evidence": evidence})
 
 
-def test_messages_are_what_the_agent_sends(made: list[dict[str, Any]]) -> None:
+def test_messages_are_what_the_agent_sends(version: Version, made: list[dict[str, Any]]) -> None:
     """시각과 문서의 순서만 빼고, 분석 에이전트를 학습 분할에 돌리려고 만들어 둔 입력과 글자까지 같다."""
-    retrieval = json.loads((records.OUT / "retrieval.json").read_text(encoding="utf-8"))
+    retrieval = json.loads((version.folder / "retrieval.json").read_text(encoding="utf-8"))
     # 에이전트 실험의 입력을 다른 문서로 다시 만들면 문서는 견줄 수 없다. 로그는 그래도 견준다.
     same_documents = (RUN / "snapshot.txt").read_text(encoding="utf-8").strip() == retrieval["snapshot"]
     sent = {row["incidentId"]: AnalysisRequest.model_validate(row) for row in read_jsonl(RUN / "train.jsonl")}
+    known = records.read_documents(version)
     compared = 0
     for record in made:
         if record["source"] == "eval-v1" and len(record["testIds"]) == 1:
@@ -60,19 +70,19 @@ def test_messages_are_what_the_agent_sends(made: list[dict[str, Any]]) -> None:
             documents = [found[id_] for id_ in record["documentIds"] if same_documents]
             logs = given.model_copy(update={"evidence": [i for i in given.evidence if i.source != SOURCE]})
             expected = messages(without_times(with_documents(logs, documents)))
-            made_now = asked_of(record if same_documents else record | {"documentIds": []})
+            made_now = asked_of(record if same_documents else record | {"documentIds": []}, known)
             assert messages(without_times(made_now)) == expected
             compared += 1
     assert compared > 0
 
 
-def test_documents_are_decided_by_the_log_alone(made: list[dict[str, Any]]) -> None:
+def test_documents_are_decided_by_the_log_alone(version: Version, made: list[dict[str, Any]]) -> None:
     """문서나 그 순서가 로그 말고 다른 것에 따라 달라지면, 문서만 보고 정답을 맞힐 수 있다."""
     chunks = {chunk.evidence_id: chunk for chunk in load(records.AGENT / "knowledge")}
-    retrieval = json.loads((records.OUT / "retrieval.json").read_text(encoding="utf-8"))
+    retrieval = json.loads((version.folder / "retrieval.json").read_text(encoding="utf-8"))
     if records.knowledge_version(chunks.values()) != retrieval["knowledge"]:
         pytest.skip("레코드를 만든 뒤에 지식 문서가 바뀌었다")
-    assert all(item.content == chunks[id_].content for id_, item in records.read_documents().items())
+    assert all(item.content == chunks[id_].content for id_, item in records.read_documents(version).items())
 
     same_log: dict[Any, list[str]] = {}
     searched: dict[Any, list[list[str]]] = defaultdict(list)
@@ -100,9 +110,10 @@ def test_documents_are_decided_by_the_log_alone(made: list[dict[str, Any]]) -> N
         assert not any((second, first) in pairs for first, second in pairs)
 
 
-def test_answers_fit_the_schema_given_to_the_model(made: list[dict[str, Any]]) -> None:
+def test_answers_fit_the_schema_given_to_the_model(version: Version, made: list[dict[str, Any]]) -> None:
+    documents = records.read_documents(version)
     for record in made:
-        answer, schema = record["answer"], response_schema(asked_of(record))
+        answer, schema = record["answer"], response_schema(asked_of(record, documents))
         AnalysisResult.model_validate(answer)
         assert "uncertainty" not in answer
         choices = schema["properties"]
@@ -121,8 +132,8 @@ def test_answers_fit_the_schema_given_to_the_model(made: list[dict[str, Any]]) -
         assert list(written["findings"][0]) == list(finding)
 
 
-def test_the_basis_of_the_answer_is_not_given_to_the_model(made: list[dict[str, Any]]) -> None:
-    documents = records.read_documents()
+def test_the_basis_of_the_answer_is_not_given_to_the_model(version: Version, made: list[dict[str, Any]]) -> None:
+    documents = records.read_documents(version)
     for record in made:
         changed = copy.deepcopy(record) | {"basis": {}, "group": "", "source": "", "testIds": []}
         assert records.conversation(changed, documents) == records.conversation(record, documents)
@@ -152,19 +163,110 @@ def test_every_reason_excludes_the_incidents_it_describes(incidents: list[Labele
     assert not any(4 in i.label.get("manualReasons", []) for i in kept)
 
 
-def test_unconfirmed_answers_are_not_used(tmp_path: Any, monkeypatch: pytest.MonkeyPatch) -> None:
-    (tmp_path / "decisions.json").write_text('{"confirmed": false}', encoding="utf-8")
-    monkeypatch.setattr(records, "OUT", tmp_path)
-    with pytest.raises(SystemExit, match="확정하지 않은"):
-        records.build()
+def test_adding_a_set_leaves_the_earlier_records_as_they_were() -> None:
+    """두 판을 견주면 더한 유형의 효과가 나와야 한다. 앞의 사건이 하나라도 달라지면 무엇의 효과인지 모른다."""
+    before, after = (read_jsonl(VERSIONS[name].folder / "records.jsonl") for name in ("s1-v2", "s1-v3"))
+    assert [record for record in after if record["source"] != "types-v1"] == before
+    documents = records.read_documents(VERSIONS["s1-v3"])
+    assert all(documents[id_] == item for id_, item in records.read_documents(VERSIONS["s1-v2"]).items())
+    before, after = (read_jsonl(VERSIONS[name].folder / "excluded.jsonl") for name in ("s1-v2", "s1-v3"))
+    assert [row for row in after if row["source"] != "types-v1"] == before
 
 
-def test_mistaken_decisions_are_not_ignored() -> None:
-    decisions = records.read_decisions()
+def test_a_later_set_does_not_count_toward_earlier_answers(monkeypatch: pytest.MonkeyPatch) -> None:
+    """기능 전체가 걸렸는지는 정상 요청을 세어 정한다. 나중에 보낸 것까지 세면 앞의 정답이 바뀔 수 있다."""
+    version = VERSIONS["s1-v3"]
+    types = {eval_v1.test_id(item) for item in types_v1.build_items()}
+    counted: list[set[str]] = []
+
+    def known(raw: Any, requests: list[Any], decisions: Any) -> Any:
+        logged = {id_ for logs in raw.logs.values() for id_ in logs}
+        counted.append(types & (logged | {eval_v1.test_id(item) for item in requests}))
+        return count(raw, requests, decisions)
+
+    monkeypatch.setattr("build_golden.known", known)
+    records.labeled(version, records.read_decisions(version))
+    assert [bool(found) for found in counted] == [False, True]
+
+
+def test_values_like_another_split_of_the_new_types_are_left_out(monkeypatch: pytest.MonkeyPatch) -> None:
+    """새 유형의 검증 요청도 다른 분할이다. 비슷한 값을 배우면 검증 점수의 뜻이 없어진다."""
+    version = VERSIONS["s1-v3"]
+    found, _ = records.labeled(version, records.read_decisions(version))
+    new = next(i for i in found if i.source == "types-v1" and i.case.items[0].typed)
+    assert records.SIMILAR not in records.reasons_to_exclude(found)[new.case.id]
+    copied = replace(new.case.items[0], split="validation")
+    monkeypatch.setattr("types_v1.build_items", lambda: [copied])
+    assert records.SIMILAR in records.reasons_to_exclude(found)[new.case.id]
+
+
+def test_the_new_types_come_from_the_training_split_only() -> None:
+    made = read_jsonl(VERSIONS["s1-v3"].folder / "records.jsonl")
+    training = {eval_v1.test_id(item) for item in types_v1.build_items() if item.split == "train"}
+    used = {id_ for record in made if record["source"] == "types-v1" for id_ in record["testIds"]}
+    assert used and used <= training
+
+
+@pytest.fixture
+def sent(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    """고쳐 볼 수 있게 옮겨 둔 새 유형 세트의 기록."""
+    folder = tmp_path / "results"
+    shutil.copytree(records.TYPES_RAW, folder)
+    monkeypatch.setattr(records, "TYPES_RAW", folder)
+    return folder
+
+
+def test_requests_that_look_like_the_holdout_lose_both_runs(sent: Path) -> None:
+    """관측에서만 932에 걸리고 차단에서는 다른 규칙이 먼저 막은 요청도 함께 빠져야 한다."""
+    version = VERSIONS["s1-v3"]
+    decisions = records.read_decisions(version)
+    found, _ = records.labeled(version, decisions)
+    new = [i.case for i in found if i.source == "types-v1"]
+    attack = next(case for case in new if case.label == "attack").test_ids[0]
+    bundle = next(case for case in new if len(case.items) > 1)
+    benign, *others = bundle.test_ids
+    other_split = next(eval_v1.test_id(i) for i in types_v1.build_items() if i.split == "validation")
+    rows = [{"testId": id_, "set": "types-v1-train"} for id_ in (attack, benign)]
+    rows.append({"testId": other_split, "set": "types-v1-validation"})
+    (sent / "rules.json").write_text(json.dumps({"excluded": rows}), encoding="utf-8")
+
+    kept, left_out = records.labeled(version, decisions)
+    used = {id_ for i in kept for id_ in i.case.test_ids}
+    assert used.isdisjoint({attack, benign})
+    assert used >= set(others)
+    dropped = [(i.case.mode, reasons) for i, reasons in left_out if i.case.test_ids == [attack]]
+    assert dropped == [("observe", [records.HOLDOUT]), ("block", [records.HOLDOUT])]
+
+
+def test_the_rules_file_says_what_the_logs_say() -> None:
+    seen = read_logs(records.TYPES_RAW / "observe" / "types-v1-train")
+    hit = [id_ for id_, log in seen.items() if any(r.startswith("932") for r in rules_of(log))]
+    assert sorted(records.holdout_requests()) == sorted(hit)
+
+
+def test_records_of_an_unfinished_run_are_not_used(sent: Path) -> None:
+    (sent / "rules.json").unlink()
+    decisions = records.read_decisions(VERSIONS["s1-v3"])
+    with pytest.raises(SystemExit, match=r"rules\.json이 없다"):
+        records.labeled(VERSIONS["s1-v3"], decisions)
+    records.labeled(VERSIONS["s1-v2"], decisions)
+
+
+@pytest.mark.parametrize("confirmed", ["false", '"false"'])
+def test_unconfirmed_answers_are_not_used(tmp_path: Path, confirmed: str) -> None:
+    (tmp_path / "decisions.json").write_text(f'{{"confirmed": {confirmed}}}', encoding="utf-8")
+    version = replace(VERSIONS["s1-v2"], folder=tmp_path)
+    for command in (records.build, records.prepare, lambda version: records.export(version, tmp_path / "train.jsonl")):
+        with pytest.raises(SystemExit, match="확정하지 않은"):
+            command(version)
+
+
+def test_mistaken_decisions_are_not_ignored(version: Version) -> None:
+    decisions = records.read_decisions(version)
     with pytest.raises(SystemExit, match="overrides"):
-        records.labeled(decisions | {"overrides": {"없는 사건": {"manualReasons": [2]}}})
+        records.labeled(version, decisions | {"overrides": {"없는 사건": {"manualReasons": [2]}}})
     with pytest.raises(SystemExit, match="excludedRequests"):
-        records.labeled(decisions | {"excludedRequests": {"없는 요청": ""}})
+        records.labeled(version, decisions | {"excludedRequests": {"없는 요청": ""}})
 
 
 def test_same_input_with_different_answers_is_found(made: list[dict[str, Any]]) -> None:
@@ -174,11 +276,36 @@ def test_same_input_with_different_answers_is_found(made: list[dict[str, Any]]) 
     assert records.contradictions([made[0], twin]) == [[made[0]["answer"]["incidentId"], "twin"]]
 
 
-def test_export_stops_when_the_prompt_has_changed(tmp_path: Any, monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(records, "prompt_version", lambda: "prompt-changed")
-    with pytest.raises(SystemExit, match="promptVersion"):
-        records.export(tmp_path / "train.jsonl")
+@pytest.mark.parametrize(
+    ("name", "changed"),
+    [("promptVersion", ("prompt_version", lambda: "x")), ("knowledge", ("knowledge_version", lambda _: "x"))],
+)
+def test_export_stops_when_the_prompt_or_documents_have_changed(
+    tmp_path: Path, version: Version, name: str, changed: tuple[str, Any], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(records, *changed)
+    with pytest.raises(SystemExit, match=name):
+        records.export(version, tmp_path / "train.jsonl")
     assert not list(tmp_path.iterdir())
+
+
+def test_export_stops_when_the_folder_is_mixed_up(tmp_path: Path) -> None:
+    """한 회차에 두 판을 학습한다. 파일이 섞이면 어느 데이터로 만든 어댑터인지 알 수 없다."""
+    one, other = VERSIONS["s1-v2"], VERSIONS["s1-v3"]
+    folder = tmp_path / other.folder.name
+    shutil.copytree(other.folder, folder)
+    mixed = replace(other, folder=folder)
+    records.export(mixed, tmp_path / "train.jsonl")
+    for name in ("records.jsonl", "documents.jsonl"):
+        shutil.copy(one.folder / name, folder / name)
+        with pytest.raises(SystemExit, match="files"):
+            records.export(mixed, tmp_path / "again.jsonl")
+        shutil.copy(other.folder / name, folder / name)
+    for name in ("records.jsonl", "documents.jsonl", "manifest.json"):
+        shutil.copy(one.folder / name, folder / name)
+    with pytest.raises(SystemExit, match="version"):
+        records.export(mixed, tmp_path / "again.jsonl")
+    assert not (tmp_path / "again.jsonl").exists()
 
 
 def test_memorizing_scores_are_measured_on_other_groups() -> None:

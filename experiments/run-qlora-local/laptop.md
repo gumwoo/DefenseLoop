@@ -37,7 +37,7 @@ git clone https://github.com/gumwoo/DefenseLoop.git
 cd ~/DefenseLoop
 export UV_FROZEN=1 PYTHONUTF8=1
 just qlora-download laptop-4b
-just training-export "$HOME/records-test.jsonl"
+just training-export s1-v2 "$HOME/records-test.jsonl"
 ```
 
 - 약 10.2GB를 받는다. 제한 시간이 있는 도구라면 백그라운드로 돌린다. 끊기면 `cd ~/DefenseLoop`부터 다시 돌린다.
