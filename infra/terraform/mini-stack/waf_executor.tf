@@ -2,7 +2,7 @@
 resource "aws_iam_role" "waf_executor" {
   name = "${local.name}-waf-executor"
 
-  # 이 계정에서 sts:AssumeRole 권한을 가진 주체만 쓸 수 있다. EKS에서는 Pod Identity로 바꾼다.
+  # 이 계정에서 sts:AssumeRole 권한을 가진 주체만 쓸 수 있다. EKS에서는 이 역할 대신 eks-stack의 Pod Identity 역할을 쓴다.
   assume_role_policy = jsonencode({
     Version = "2012-10-17"
     Statement = [{

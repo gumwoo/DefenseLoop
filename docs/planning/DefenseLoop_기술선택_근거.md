@@ -177,7 +177,7 @@
 
 ### 2-7. 워크로드 ID·시크릿: EKS Pod Identity + Kubernetes Secret
 
-- **결정(2026-12-24 변경)**: 시크릿은 ASCP 대신 Kubernetes Secret으로 넣는다. 사람이 회차를 시작할 때 만들고, 값은 Git에 올리지 않는다. 지금 `deploy/overlays/aws/vllm.yaml`이 게이트웨이 키를 받는 방법과 같다. AWS 권한은 Pod Identity로 준다.
+- **결정(2026-12-24 변경)**: 시크릿은 ASCP 대신 Kubernetes Secret으로 넣는다. 사람이 회차를 시작할 때 만들고, 값은 Git에 올리지 않는다. 지금 `deploy/overlays/aws/vllm.yaml`이 게이트웨이 키를 받는 방법과 같다. RDS 소유 계정의 비밀번호만 RDS가 만들어 Secrets Manager에 둔다(2026-12-28, [문서](https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/rds-secrets-manager.html)). AWS 권한은 Pod Identity로 준다.
 - **이유**
   - 안전: executor 서비스 계정을 WAF / GitOps(S2를 할 때) / NetworkPolicy로 나누고 각각 다른 권한을 준다. Pod 하나에는 서비스 계정을 하나만 붙일 수 있으므로 실행기도 셋을 각각 다른 Pod로 띄운다. 지금 코드에 있는 것은 WAF executor(AWS WAF, Coraza)와 NetworkPolicy executor다. EKS에서 WAF executor는 특정 Web ACL ARN의 `GetWebACL`·`UpdateWebACL`과, 재검증이 읽을 WAF 로그 그룹 하나의 `FilterLogEvents`만 갖는다. 관리형 규칙 그룹을 쓰면 `managedruleset` 리소스의 `UpdateWebACL`도 필요하다([공개 사례](https://github.com/aws-samples/amazon-cloudfront-waf-secretsmanager/issues/3), 미니 스택 회차에서 확인).
   - Pod Identity는 세션 태그(네임스페이스·서비스 계정)로 IAM 조건을 걸 수 있다. 역할이 잘못 공유돼도 권한이 넓어지지 않는다(확인, EKS 문서).
@@ -204,9 +204,11 @@
 
 - **전제**: DefenseLoop에는 사용자 요청이 지나가지 않는다. 인프라를 정하는 것은 트래픽이 아니라 권한 격리, 사건 유실 방지, 정책을 바꾸는 중의 장애 복구, GPU 비용이다.
 - **공격받는 앱은 EKS 밖에 둔다**: 미니 스택(Internal ALB + AWS WAF → Juice Shop)을 그대로 쓴다. 일부러 취약하게 만든 앱을 관리 VPC에 두지 않고, 미니 스택 1회차에서 확인한 구성을 다시 만들지 않는다.
-- **VPC 연결은 WAF 실행기가 보내는 요청에만 쓴다**: 재검증과, 정책이 켜졌는지 묻는 표지 요청이다. 지금 ALB 보안 그룹은 미니 스택 EC2에서 온 요청만 받으므로 새로 열어야 한다.
+- **VPC 연결은 WAF 실행기가 보내는 요청에만 쓴다**: 재검증과, 정책이 켜졌는지 묻는 표지 요청이다. 미니 스택의 ALB 보안 그룹은 미니 스택 EC2에서 온 요청만 받으므로 새로 열어야 한다.
   - 보안 그룹만으로는 WAF 실행기 Pod를 가려낼 수 없다. Pod가 다른 VPC로 보내는 요청은 기본으로 노드의 주소로 나가고(확인, 2026-12-24, [EKS 문서](https://docs.aws.amazon.com/eks/latest/userguide/external-snat.html)), Pod마다 보안 그룹을 주는 기능은 t 계열 인스턴스를 지원하지 않는다(확인, 2026-12-24, [EKS 문서](https://docs.aws.amazon.com/eks/latest/userguide/security-groups-for-pods.html)). ALB는 노드에서 온 것까지만 가리고, 어느 Pod가 보낼 수 있는지는 NetworkPolicy와 ClusterNetworkPolicy로 막는다.
-  - 연결 방식은 정하지 않았다. 비용은 만드는 요금이 없는 VPC 피어링으로 계산했다(확인, 2026-12-24, [VPC 문서](https://docs.aws.amazon.com/vpc/latest/peering/what-is-vpc-peering.html)).
+  - VPC 피어링으로 잇는다(2026-12-28). VPC가 둘뿐이고 만드는 요금이 없다(확인, 2026-12-24, [VPC 문서](https://docs.aws.amazon.com/vpc/latest/peering/what-is-vpc-peering.html)). Transit Gateway는 연결마다 시간당 요금이 나온다(확인, 2026-12-28, [문서](https://docs.aws.amazon.com/vpc/latest/tgw/what-is-transit-gateway.html)).
+  - ALB는 EKS 노드에 붙인 보안 그룹에서 온 요청만 받는다(2026-12-28). 이 그룹은 규칙이 없는 표지이고 `mgmt-base`에 둔다. EKS가 만드는 보안 그룹은 클러스터를 다시 만들면 바뀐다. 서브넷 주소로 열면 그 서브넷에 있는 것이 모두 들어온다.
+- **스택끼리는 상태 파일의 출력을 읽는다(2026-12-28)**: 상태가 모두 한 PC에 있다. 값을 손으로 옮겨 적지 않는다. 만들 때는 `mini-stack`, `mgmt-base`, `eks-stack` 순이고 지울 때는 반대다.
 - **같은 이미지를 역할별로 따로 띄운다**: control-plane, 로그 수집기, 실행기들은 코드를 여러 서비스로 쪼개지 않고 설정(프로필)만 바꿔 띄운다. Pod Identity는 서비스 계정 하나에 역할 하나라(확인, [EKS 문서](https://docs.aws.amazon.com/eks/latest/userguide/pod-identities.html)), 한 프로세스로 띄우면 콘솔 API까지 Web ACL을 바꾸는 권한을 갖는다. 서비스를 쪼개면 사건 전이와 작업 완료를 한 트랜잭션에 묶은 구조(4-4)를 다시 만들어야 한다.
 - **취약점 수집은 네 번째 역할로 둔다(2026-12-24)**: KEV·EPSS·CVE List·NVD를 받으려면 인터넷에 나가야 한다. 로그 수집기에 합치면 WAF 로그를 읽는 권한을 가진 Pod에, control-plane에 두면 승인을 받는 Pod에 인터넷을 열게 된다. S1 루프에는 필요 없어 로컬 기본 구성에는 띄우지 않는다.
 - **실행기는 노드마다 하나씩 두 개를 띄운다**: 노드가 갑자기 끊기면 Kubernetes는 그것을 알아챈 뒤 기본으로 5분(`tolerationSeconds=300`)을 기다렸다가 Pod를 옮긴다(확인, 2026-12-24, [Kubernetes 문서](https://kubernetes.io/docs/concepts/scheduling-eviction/taint-and-toleration/)). 작업 큐는 lease 30초가 지나면 다른 워커가 이어받으므로, 다른 노드에 이미 떠 있는 실행기가 있어야 5분을 기다리지 않는다. 두 Pod가 서로 다른 노드에 놓이도록 배치 규칙을 건다.
