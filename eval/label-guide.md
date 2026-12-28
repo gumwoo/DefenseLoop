@@ -306,8 +306,10 @@ v0 실행 결과에 적용하면 다음과 같다. 로컬 Coraza에서 한 번 �
 | `MEDIUM` | 결정에 쓴 필드는 확인됐지만 보조 정보가 비어 있다(예: NVD 보강 누락). 또는 앱 영향만 모르고 6절 1번의 예외로 차단을 고른다 |
 | `HIGH`   | 등급, 대상, 템플릿을 정하는 데 쓰는 필드가 `unknown`이거나 근거끼리 맞지 않는다                                            |
 
-`HIGH`의 조건은 6절 1·2번과 같고, 1번의 예외는 들지 않는다. 그래서 `templateId`가 `MANUAL_REQUIRED`가 아니면서 `uncertainty`가 `HIGH`인 정답은 만들지 않는다. 대응을 고른 답이 `HIGH`면 [검증기](../docs/design/plan-validation.md)가 거절해 사람에게 넘긴다.
+`HIGH`의 조건은 6절 1·2번과 같고, 1번의 예외는 들지 않는다. 그래서 `templateId`가 `MANUAL_REQUIRED`가 아니면서 `uncertainty`가 `HIGH`인 정답은 만들지 않는다.
 6절 1번의 예외가 `MEDIUM`인 것도 같은 이유다. 앱 영향을 모르므로 `LOW`는 아니지만, 승인과 재검증이 있어 차단을 제안할 수 있다.
+
+모델에게는 이 값을 묻지 않고, [검증기](../docs/design/plan-validation.md)도 이 값으로 답을 거절하지 않는다(2026-12-27, [ADR-015](../docs/adr/ADR-015-uncertainty-from-the-log.md)). 대응을 고른 답을 거절할지는 control-plane이 사건의 WAF 로그로 정한다.
 
 ## 8. 정답 출처와 재라벨링
 

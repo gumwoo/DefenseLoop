@@ -123,7 +123,7 @@ def impact_alone_is_no_reason(findings: Mapping[str, str]) -> bool:
 
 
 def expected_uncertainty(findings: Mapping[str, str], reasons: Iterable[int]) -> Uncertainty:
-    """라벨 기준서 7절. 대응을 고른 답이 HIGH면 control-plane의 검증기가 거절하므로, 그런 정답은 만들지 않는다."""
+    """라벨 기준서 7절. HIGH는 대응을 정할 근거가 모자란다는 뜻이라, 대응을 고른 정답에는 쓰지 않는다."""
     if {1, 2} & set(reasons):
         return Uncertainty.HIGH
     return Uncertainty.MEDIUM if impact_alone_is_no_reason(findings) else Uncertainty.LOW
