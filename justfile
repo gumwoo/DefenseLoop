@@ -215,6 +215,70 @@ training-check:
       uv run --project {{agent}} python training/build_records.py build $version --check
     done
 
+# 모델마다 한 번 물어 이름과 답의 형식을 본다. 에이전트의 MODEL_NAME을 바꾸기 전에 돌린다. MODEL_URL과 MODEL_API_KEY를 넣는다
+model-ready +models:
+    uv run --project {{agent}} python release/ask.py check {{models}}
+
+# 비교에 쓸 사건에 문서를 찾아 붙인다. 고정 테스트와 hold-out은 회차 직전에 한 번만 만든다. Docker와 Ollama(bge-m3)가 떠 있어야 한다
+release-prepare folder="experiments/run-a4-a5-gpu":
+    uv run --project {{agent}} python release/ask.py prepare "{{folder}}"
+
+# 고른 후보를 배포해도 되는지 다시 판정한다. 0 통과, 1 불통과, 2 확인하지 못함
+release-gate folder="experiments/run-a4-a5-gpu":
+    uv run --project {{agent}} python release/gate.py judge "{{folder}}"
+
+# 운영에서 모델이 분석한 사건을 저장소 밖의 새 폴더로 내보낸다. DATABASE_URL과 EMBEDDING_URL을 넣는다. DB는 읽기만 한다
+shadow-export folder limit="100":
+    uv run --project {{agent}} python release/shadow.py export "{{folder}}" --limit {{limit}}
+
+# 내보낸 사건을 후보 모델에게 묻고 운영의 답과 갈린 사건을 적는다. MODEL_URL과 MODEL_API_KEY를 넣는다
+shadow-ask folder model:
+    uv run --project {{agent}} python release/ask.py ask "{{folder}}" shadow "{{model}}"
+    uv run --project {{agent}} python release/shadow.py report "{{folder}}" "{{model}}"
+
+# 가짜 모델과 실제 Model Gateway(nginx)로 비교부터 판정까지 연습한다. 판정은 "확인하지 못함"이어야 한다. Docker가 떠 있어야 한다
+release-rehearsal:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    run() { uv run --project {{agent}} python "release/$1.py" "${@:2}"; }
+    folder=$(mktemp -d)
+    if command -v cygpath >/dev/null; then folder=$(cygpath -m "$folder"); fi
+    trap 'run serve down; rm -rf "$folder"' EXIT
+    MODEL_API_KEY="Aa$(openssl rand -hex 16)"
+    export MODEL_API_KEY MODEL_URL=http://127.0.0.1:8080/v1
+    mkdir -p "$folder/round/inputs" "$folder/s1-v2" "$folder/s1-v3"
+    cp experiments/run-agent-v1-local/inputs/{validation.jsonl,snapshot.txt} "$folder/round/inputs/"
+    adapters=()
+    for version in s1-v2 s1-v3; do
+      echo "$version" >"$folder/$version/adapter_model.safetensors"
+      adapters+=("$version=$folder/$version")
+    done
+    run serve up "$folder/round" "${adapters[@]}" --fake
+    run serve exposure "$folder/round" | tail -n 1
+    mapfile -t models < <(run serve names "${adapters[@]}" | tr -d '\r')
+    models=("Qwen/Qwen3-4B-Instruct-2507" "${models[@]}")
+    run ask check "${models[@]}"
+    for ids in 1 2 3; do
+      for model in "${models[@]}"; do run ask ask "$folder/round" validation "$model" --ids $ids | tail -n 1; done
+    done
+    run gate choose "$folder/round"
+    code=0
+    run gate judge "$folder/round" || code=$?
+    [ "$code" = 2 ] || { echo "연습의 판정이 2(확인하지 못함)가 아니라 $code다"; exit 1; }
+
+# 비교 실행기, 릴리스 게이트, shadow 검사. Docker가 떠 있어야 한다
+release-check:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    cfg={{agent}}/pyproject.toml
+    uv run --project {{agent}} ruff format --check --config "$cfg" release experiments/run-agent-v1-local/run.py
+    uv run --project {{agent}} ruff check --config "$cfg" release experiments/run-agent-v1-local/run.py
+    # 가져다 쓰는 파일도 함께 준다. 폴더가 나뉘어 있어 이름만으로는 찾지 못한다.
+    uv run --project {{agent}} mypy --strict release/*.py experiments/run-agent-v1-local/run.py \
+      eval/golden.py eval/score.py eval/compare.py training/train_lora.py training/vllm_check.py \
+      {{agent}}/tests/postgres.py {{agent}}/tests/test_search.py
+    uv run --project {{agent}} pytest -q -p no:cacheprovider release
+
 # 로그 폭주 시험에 쓸 가짜 CloudWatch Logs 서버를 띄운다. 예: just flood-server <새 폴더> --start-in 120
 flood-server folder *options:
     uv run --project {{agent}} python experiments/run-log-flood-local/log_server.py "{{folder}}" {{options}}
@@ -718,4 +782,4 @@ aws-leftover-check:
     uv run --project {{agent}} python scripts/aws-leftover-check.py
 
 # CI 필수 검사와 같은 내용
-check: fmt-check lint test gen-check reqset-check eval-check training-check flood-check probe-check tf-check manifests-check dup
+check: fmt-check lint test gen-check reqset-check eval-check training-check release-check flood-check probe-check tf-check manifests-check dup
