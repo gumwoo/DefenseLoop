@@ -1,0 +1,59 @@
+# 정해 둔 리비전의 파일을 Hugging Face에서 받아 해시를 확인한다. 이미 받은 파일은 해시만 다시 본다.
+# vLLM과 임베딩 서버는 인터넷에 나가지 못한다. 나가는 일은 이 Job만 한다.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: model-files
+  namespace: serving
+spec:
+  backoffLimit: 2
+  activeDeadlineSeconds: 3600
+  template:
+    metadata:
+      labels:
+        app: model-files
+    spec:
+      restartPolicy: Never
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      nodeSelector:
+        defenseloop/node: gpu
+      tolerations:
+        - key: nvidia.com/gpu
+          operator: Exists
+          effect: NoSchedule
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        fsGroup: 10001 # 새 볼륨은 root 것이라 이것이 없으면 쓰지 못한다
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: download
+          image: python:3.14.11-slim-trixie@sha256:6d1ef73b35eb9aa9e2e268517bc82e2e8ec7a74dbac397b46c70b020331084d0
+          command: ["python", "-I", "-B", "-u", "/download/download.py", "/models"]
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          resources:
+            requests:
+              cpu: 100m
+              memory: 128Mi
+            limits:
+              memory: 512Mi
+          volumeMounts:
+            - name: download
+              mountPath: /download
+              readOnly: true
+            - name: model-weights
+              mountPath: /models
+      volumes:
+        - name: download
+          configMap:
+            name: download-models
+        - name: model-weights
+          persistentVolumeClaim:
+            claimName: model-weights

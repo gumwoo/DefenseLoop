@@ -1,0 +1,19 @@
+# 승인한 LoRA 어댑터를 기본 모델과 함께 올린다. 요청의 model 이름으로 둘 가운데 하나를 고른다.
+# ADAPTER_NAME 두 곳을 릴리스 게이트를 통과한 어댑터의 이름으로 바꾼다. 파일은 just eks-adapter가 같은 이름의 폴더에 넣는다.
+# 어댑터의 rank는 16까지다(--max-lora-rank의 기본값). 학습 설정도 16이다(training/train_lora.py).
+apiVersion: kustomize.config.k8s.io/v1alpha1
+kind: Component
+patches:
+  - target:
+      kind: Deployment
+      name: vllm
+    patch: |-
+      - op: add
+        path: /spec/template/spec/containers/0/args/-
+        value: --enable-lora
+      - op: add
+        path: /spec/template/spec/containers/0/args/-
+        value: --lora-modules
+      - op: add
+        path: /spec/template/spec/containers/0/args/-
+        value: ADAPTER_NAME=/models/adapters/ADAPTER_NAME

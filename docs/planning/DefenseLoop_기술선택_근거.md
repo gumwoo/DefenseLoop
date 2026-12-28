@@ -20,6 +20,7 @@
 | Policy Assistant | 채택·보조(security-opensource.md) | 대안(선택) | 성숙도 미확인, 프로브의 실측이 기준(6-4) |
 | ASCP | 채택(platform-infra.md) | 필요해지면 검토 | vLLM Pod에도 IAM 역할을 붙여야 한다. 시크릿이 몇 개뿐이라 Kubernetes Secret으로 충분(2-7) |
 | Argo CD | 채택(platform-infra.md) | S2를 할 때만. kind에서 먼저 | S2가 아니면 계속 배포할 것이 없다(2-5) |
+| kube-prometheus-stack | 채택(platform-infra.md) | Prometheus와 Grafana만 직접 띄움 | 지표를 읽을 곳이 둘뿐이라 Operator, Alertmanager, 노드 지표가 쓰이지 않는다(2-8) |
 
 ## 0. 판단 기준
 
@@ -47,7 +48,7 @@
 | 브랜치 전략 | GitHub Flow(main + 짧은 작업 브랜치, squash merge) | — | Git Flow |
 | PR 자동 검증 | GitHub Actions CI, Dependabot, CodeQL, Secret scanning + push protection | — | 유료 AI 리뷰 봇 |
 | 워크로드 ID·시크릿 | EKS Pod Identity + Kubernetes Secret | IRSA, ASCP, External Secrets Operator | 노드 역할 권한 |
-| 관측 | kube-prometheus-stack(회차 동안만) + CloudWatch Logs(WAF) | Amazon Managed Prometheus/Grafana | Container Insights 중심 |
+| 관측 | Prometheus + Grafana(회차 동안만) + CloudWatch Logs(WAF) | kube-prometheus-stack, Amazon Managed Prometheus/Grafana | Container Insights 중심 |
 | 운영 DB | RDS PostgreSQL 단일 AZ, 클러스터 밖 | 클러스터 안 PostgreSQL | Multi-AZ |
 | WAF | AWS WAF (Internal ALB) | Coraza + OWASP CRS | ModSecurity 신규 도입 |
 | NetworkPolicy 엔진 | VPC CNI + ClusterNetworkPolicy | Cilium, Calico | — |
@@ -136,7 +137,6 @@
 - **선택하지 않은 대안**
   - EKS 관리형 Argo CD: 서울 0.034799 USD/시간 + Application당 0.001726 USD/시간(확인). 운영은 줄지만 Argo CD를 직접 다루는 경험이 사라지고 IAM Identity Center 연동이 필요할 수 있다(미확인).
   - Flux: CLI·CRD 중심이라 시연용 UI가 약하다.
-- **주의**: kube-prometheus-stack CRD가 커서 Argo CD sync에 `ServerSideApply=true`가 필요하다(차트 README).
 
 ### 2-6. CI 인증과 공급망: GitHub Actions OIDC + 버전·digest 고정
 
@@ -179,23 +179,25 @@
 
 ### 2-7. 워크로드 ID·시크릿: EKS Pod Identity + Kubernetes Secret
 
-- **결정(2026-12-24 변경)**: 시크릿은 ASCP 대신 Kubernetes Secret으로 넣는다. 사람이 회차를 시작할 때 만들고, 값은 Git에 올리지 않는다. 지금 `deploy/overlays/aws/vllm.yaml`이 게이트웨이 키를 받는 방법과 같다. RDS 소유 계정의 비밀번호만 RDS가 만들어 Secrets Manager에 둔다(2026-12-28, [문서](https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/rds-secrets-manager.html)). AWS 권한은 Pod Identity로 준다.
+- **결정(2026-12-24 변경)**: 시크릿은 ASCP 대신 Kubernetes Secret으로 넣는다. 사람이 회차를 시작할 때 `just eks-roles`로 만들고, 값은 Git에 올리지 않는다. RDS 소유 계정의 비밀번호만 RDS가 만들어 Secrets Manager에 두고(2026-12-28, [문서](https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/rds-secrets-manager.html)), 같은 명령이 읽어 Secret으로 옮긴다. Terraform 상태 파일에는 비밀번호가 남지 않는다. AWS 권한은 Pod Identity로 준다.
 - **이유**
   - 안전: executor 서비스 계정을 WAF / GitOps(S2를 할 때) / NetworkPolicy로 나누고 각각 다른 권한을 준다. Pod 하나에는 서비스 계정을 하나만 붙일 수 있으므로 실행기도 셋을 각각 다른 Pod로 띄운다. 지금 코드에 있는 것은 WAF executor(AWS WAF, Coraza)와 NetworkPolicy executor다. EKS에서 WAF executor는 특정 Web ACL ARN의 `GetWebACL`·`UpdateWebACL`과, 재검증이 읽을 WAF 로그 그룹 하나의 `FilterLogEvents`만 갖는다. 관리형 규칙 그룹을 쓰면 `managedruleset` 리소스의 `UpdateWebACL`도 필요하다([공개 사례](https://github.com/aws-samples/amazon-cloudfront-waf-secretsmanager/issues/3), 미니 스택 회차에서 확인).
   - Pod Identity는 세션 태그(네임스페이스·서비스 계정)로 IAM 조건을 걸 수 있다. 역할이 잘못 공유돼도 권한이 넓어지지 않는다(확인, EKS 문서).
   - NetworkPolicy executor는 정해 둔 네임스페이스에서 이름을 정한 NetworkPolicy만 읽고 고치고([매니페스트](../../deploy/base/network-policy-executor/permissions.yaml)) AWS 권한이 없다. GitOps executor는 배포 저장소의 Git 쓰기만 갖는다. AWS 권한도 Kubernetes 변경 권한도 없고, 실제 배포는 Argo CD가 한다. WAF executor는 EKS에서 Kubernetes 권한이 없다. 로컬 kind에서는 Coraza 정책이 든 ConfigMap 하나를 읽고 고치는 권한과, 재검증에 쓸 Pod 로그를 읽는 권한을 갖는다([ConfigMap](../../deploy/overlays/local/waf-executor.yaml), [로그](../../deploy/overlays/local/roles/waf-executor.yaml)).
   - 시크릿이 DB 비밀번호, 콘솔 계정의 비밀번호 해시, 게이트웨이 키, S2를 하면 배포 저장소의 Git 자격 증명 정도다. EKS는 Kubernetes 1.28부터 API 데이터를 모두 기본으로 봉투 암호화해 etcd에 넣는다(확인, 2026-12-24, [EKS 문서](https://docs.aws.amazon.com/eks/latest/userguide/envelope-encryption.html)).
-- **노드 자격 증명 막기**: Pod Identity를 써도 Pod는 노드의 인스턴스 역할을 물려받을 수 있다. 노드의 IMDS를 IMDSv2만 받게 하고 hop limit을 1로 둔다(확인, 2026-12-24, [EKS 모범 사례](https://docs.aws.amazon.com/eks/latest/best-practices/identity-and-access-management.html)). `hostNetwork` Pod에는 이 제한이 듣지 않으므로 우리 Pod에는 쓰지 않는다. EBS 드라이버는 hop limit 1에서 노드 정보를 읽게 `hostNetwork`를 켠다([문서](https://docs.aws.amazon.com/eks/latest/userguide/ebs-csi.html)).
+- **노드 자격 증명 막기**: Pod Identity를 써도 Pod는 노드의 인스턴스 역할을 물려받을 수 있다. 노드의 IMDS를 IMDSv2만 받게 하고 hop limit을 1로 둔다(확인, 2026-12-24, [EKS 모범 사례](https://docs.aws.amazon.com/eks/latest/best-practices/identity-and-access-management.html)). `hostNetwork` Pod에는 이 제한이 듣지 않으므로 우리 Pod에는 쓰지 않는다. 네임스페이스에 Pod Security `restricted`를 걸어 그런 Pod를 API 서버가 거절하게 한다(2026-12-28). `kube-system`에는 걸지 않는다. VPC CNI처럼 노드의 네트워크를 쓰는 AWS 애드온이 있다. EBS 드라이버도 hop limit 1에서 노드 정보를 읽게 `hostNetwork`를 켠다([문서](https://docs.aws.amazon.com/eks/latest/userguide/ebs-csi.html)).
 - **한계**: 봉투 암호화는 etcd에 저장된 값을 지킨다. Kubernetes API로 Secret을 읽을 권한이 있는 계정에는 그대로 보인다. 그래서 어느 역할의 서비스 계정에도 Secret 읽기 권한을 주지 않고, 필요한 Secret만 Pod에 마운트한다.
 - **선택하지 않은 대안**: ASCP는 시크릿을 파일로 마운트해 Kubernetes Secret 사본을 남기지 않는다. 대신 시크릿을 받는 Pod의 서비스 계정마다 IAM 역할이 있어야 해서([AWS 문서](https://docs.aws.amazon.com/secretsmanager/latest/userguide/ascp-pod-identity-integration.html)), 게이트웨이 키를 받는 vLLM Pod에도 역할이 붙는다. 모델에 클라우드 권한을 주지 않는다는 원칙(기획서 4절)과 어긋난다. IRSA는 세션 태그를 지원하지 않는다. External Secrets Operator는 K8s Secret으로 동기화하고, 2025-08 유지보수 인력 부족으로 릴리스를 멈춘 이력이 있다(현재 재개).
 - **제외**: 노드 인스턴스 역할에 권한 부여. 노드의 모든 Pod가 같은 권한을 갖게 된다.
 - **재검토 조건**: 회차 중에 시크릿을 자동으로 바꿔야 하거나 클러스터를 계속 띄워 두게 되면 ASCP를 다시 검토한다.
 
-### 2-8. 관측: kube-prometheus-stack + CloudWatch Logs(WAF 로그 한정)
+### 2-8. 관측: Prometheus + Grafana + CloudWatch Logs(WAF 로그 한정)
 
 - **결정(2026-12-24 변경)**: Prometheus와 Grafana는 회차 동안에만 띄우고 상시 운영하지 않는다. 모으는 것은 vLLM 지표, GPU 점유(DCGM exporter), 작업 큐 지표다. 로그 유실률, 적용·롤백 성공률, 중복 변경 수, 모델 출력 형식 오류율은 Prometheus가 아니라 DB와 실험 기록에서 계산한다. DCGM exporter가 필요한 것은 실험 C가 GPU 점유를 재는데, vLLM 지표에는 KV cache 사용률만 있고 GPU 메모리와 사용률이 없기 때문이다. 작업 큐 지표는 아직 내보내지 않는다. control-plane에 Prometheus 레지스트리가 없다.
+- **결정(2026-12-28 변경)**: kube-prometheus-stack을 쓰지 않고 Prometheus와 Grafana를 매니페스트로 직접 띄운다([매니페스트](../../deploy/overlays/aws/monitoring/kustomization.yaml)). 읽을 곳이 Model Gateway의 메트릭 포트와 DCGM exporter 둘로 정해져 있어 주소를 설정에 적으면 된다. 그러면 Kubernetes API를 읽는 권한도 필요 없다. 기록은 Pod와 함께 사라지므로 실험이 끝나면 쓸 값을 조회해 저장소에 남긴다.
 - **이유**: vLLM `/metrics`(TTFT, 큐 대기, KV cache)와 애플리케이션 지표를 PromQL로 재현 가능하게 남기는 것이 실험의 핵심이다. 클러스터 자원 외 비용이 없고 내부망으로 옮기기 쉽다.
 - **선택하지 않은 대안**
+  - kube-prometheus-stack: Prometheus Operator, Alertmanager, node-exporter, kube-state-metrics가 함께 온다. 48시간 동안 볼 지표에 쓰이지 않는다. 경보나 늘어나는 대상을 다뤄야 하면 다시 본다.
   - Amazon Managed Prometheus: 샘플 수만큼 비용이 늘어난다. 활성 시계열 5,000개·15초 수집이면 월 약 74 USD(계산, 가정 기반).
   - Container Insights 중심: 인프라 지표는 좋지만 vLLM 커스텀 지표·비교 대시보드에는 Prometheus가 필요하다.
 - **라이선스 주의**: Grafana는 AGPL-3.0이다(확인). 내부 사용에는 문제가 없지만 기술 스택 표에 "Apache"로 쓰면 틀린다.
@@ -212,6 +214,7 @@
   - ALB는 EKS 노드에 붙인 보안 그룹에서 온 요청만 받는다(2026-12-28). 이 그룹은 규칙이 없는 표지이고 `mgmt-base`에 둔다. EKS가 만드는 보안 그룹은 클러스터를 다시 만들면 바뀐다. 서브넷 주소로 열면 그 서브넷에 있는 것이 모두 들어온다.
 - **콘솔은 `kubectl port-forward`로 연다(2026-12-28)**: 쓰는 사람이 한 명이라 로드밸런서와 인증서를 두지 않는다. API 서버는 이 PC의 공인 IP(/32)와 VPC 안에서만 열린다.
 - **노드 사이의 암호화는 정하지 않았다**: 에이전트와 Model Gateway 사이는 HTTP다. EC2는 양쪽이 지원하는 유형이면 같은 VPC의 인스턴스 사이 트래픽을 저절로 암호화한다(확인, 2026-12-28, [EC2 문서](https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/data-protection.html)). `g6.xlarge`, `g5.xlarge`, `m6i.large`는 지원하고 t3 계열은 지원하지 않는다(확인, 2026-12-28 EC2 API 조회). CPU 노드를 `m6i.large`로 하면 인증서를 관리하지 않아도 된다. CPU 노드 크기와 함께 정한다.
+- **앱 이미지는 GHCR에 공개로 둔다(2026-12-28)**: 코드가 공개라 이미지에도 숨길 것이 없고, 공개 패키지는 요금이 없다(확인, [GitHub 문서](https://docs.github.com/en/billing/concepts/product-billing/github-packages)). ECR을 쓰면 지울 것이 하나 는다. 매니페스트에는 digest를 적는다.
 - **스택끼리는 상태 파일의 출력을 읽는다(2026-12-28)**: 상태가 모두 한 PC에 있다. 값을 손으로 옮겨 적지 않는다. 만들 때는 `mini-stack`, `mgmt-base`, `eks-stack` 순이고 지울 때는 반대다.
 - **같은 이미지를 역할별로 따로 띄운다**: control-plane, 로그 수집기, 실행기들은 코드를 여러 서비스로 쪼개지 않고 설정(프로필)만 바꿔 띄운다. Pod Identity는 서비스 계정 하나에 역할 하나라(확인, [EKS 문서](https://docs.aws.amazon.com/eks/latest/userguide/pod-identities.html)), 한 프로세스로 띄우면 콘솔 API까지 Web ACL을 바꾸는 권한을 갖는다. 서비스를 쪼개면 사건 전이와 작업 완료를 한 트랜잭션에 묶은 구조(4-4)를 다시 만들어야 한다.
 - **취약점 수집은 네 번째 역할로 둔다(2026-12-24)**: KEV·EPSS·CVE List·NVD를 받으려면 인터넷에 나가야 한다. 로그 수집기에 합치면 WAF 로그를 읽는 권한을 가진 Pod에, control-plane에 두면 승인을 받는 Pod에 인터넷을 열게 된다. S1 루프에는 필요 없어 로컬 기본 구성에는 띄우지 않는다.
@@ -274,6 +277,7 @@
   - Calico: VPC CNI의 정책 기능과 충돌한다고 문서에 적혀 있다. 둘 중 하나만 써야 한다.
 - **주의(확인)**: VPC CNI v1.21.1 이상 사용(문서 간 표기 차이로 높은 쪽 선택). EC2 Linux 노드만 지원, Pod 이름 접두사 공유 문제, 서드파티 정책 엔진과 동시 사용 금지.
 - **strict 모드**: 표준 모드에서는 새 Pod가 정책이 걸리기 전까지 모든 통신이 열린 채로 뜬다. strict 모드는 모두 막힌 채로 뜬다. 대신 CoreDNS를 포함해 Pod가 닿아야 하는 곳마다 정책이 있어야 한다(확인, 2026-12-24, [EKS 문서](https://docs.aws.amazon.com/eks/latest/userguide/cni-network-policy-configure.html)). 표준 모드로 정했다(2026-12-28). strict 모드는 CoreDNS와 EBS 드라이버처럼 AWS가 관리하는 것에도 정책을 직접 써야 해서, 48시간 회차의 첫머리에서 막힐 위험이 크다. 대신 새 Pod가 뜬 직후 잠깐은 통신이 열려 있을 수 있다.
+- **Admin 정책은 `priority`를 나눠 쓴다(2026-12-28)**: EKS에서는 번호가 작은 정책이 이기고, 번호가 같으면 Deny가 이긴다(확인, 소스와 시험 코드를 읽음, [aws-network-policy-agent v1.6.0](https://github.com/aws/aws-network-policy-agent/blob/v1.6.0/test/integration/clusternetworkpolicy/rules_preceedence_test.go)). kind에서 쓴 정책처럼 "몇 곳 허용, 나머지 차단"을 한 정책에 적으면 허용한 곳까지 막힌다. 그래서 에이전트의 경계를 번호가 다른 정책 둘로 나눴다([매니페스트](../../deploy/overlays/aws/cluster/cluster-network-policies.yaml)). EKS에서는 아직 보지 않았다.
 - **kind에서의 차이**: EKS의 ClusterNetworkPolicy는 `networking.k8s.aws/v1alpha1`이다(확인, 2026-12-24, [EKS 문서](https://docs.aws.amazon.com/eks/latest/userguide/cni-network-policy.html)). kind에는 Kubernetes SIG의 [kube-network-policies](https://github.com/kubernetes-sigs/kube-network-policies)를 따로 설치해야 하고, 그쪽 CRD는 `policy.networking.k8s.io` 그룹이다(확인, 2026-12-24). 같은 매니페스트를 두 곳에 그대로 쓸 수 없고, kind에서 통과해도 EKS에서 다시 봐야 한다. kind에 v1.2.0을 넣어 보니 네임스페이스 정책을 다 열어도 Admin tier의 Deny가 막았다(실측, 2026-12-25, [원자료](../../experiments/run-kind-isolation/README.md)). kind의 기본 CNI(kindnet)도 네임스페이스 정책을 따로 집행해서, Admin의 Accept가 네임스페이스 정책의 차단을 이기는지는 아직 모른다.
 - **한계**: Pod는 노드의 커널을 함께 쓴다. 이 정책들은 네트워크 경로를 막을 뿐, 컨테이너를 벗어난 공격까지 막지는 못한다. NetworkPolicy는 L4(포트) 단위다. HTTP 경로 제한은 할 수 없으므로 경로 제한은 프록시가 맡는다(5-2 참고).
 
@@ -427,7 +431,7 @@
 
 - **이유**
   - bge-m3: MIT, 입력 8,192 토큰, 한·영 다국어, dense·sparse 동시 출력(llm-stack.md).
-  - TEI로 생성 모델과 분리해 서빙한다. 생성 모델 장애가 검색까지 멈추지 않는다. 로컬에서는 같은 OpenAI 호환 API를 주는 Ollama의 `bge-m3`를 쓴다. 색인할 때와 모델 이름이 다르면 검색을 거절한다.
+  - TEI로 생성 모델과 분리해 서빙한다. 생성 모델 장애가 검색까지 멈추지 않는다. EKS에서는 GPU 노드에 따로 띄우고 CPU로 계산한다(2026-12-28). 에이전트는 vLLM이 떠 있을 때만 일하므로 GPU 노드가 꺼져 있을 때 검색만 되는 것은 쓸 데가 없고, CPU 노드를 그만큼 키우지 않아도 된다. 로컬에서는 같은 OpenAI 호환 API를 주는 Ollama의 `bge-m3`를 쓴다. 색인할 때와 모델 이름이 다르면 검색을 거절한다.
   - pgvector: 문서 조각이 수백 개라 별도 저장소도, 벡터 색인(HNSW)도 필요 없다. 모두 비교한다([근거 문서 검색](../design/evidence-search.md)). RAG 근거와 감사 기록을 같은 DB·같은 ID 체계로 묶는다.
   - 비용: 기존 DB 외 추가 0.
 - **선택하지 않은 대안**

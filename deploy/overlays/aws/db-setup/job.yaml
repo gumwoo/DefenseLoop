@@ -1,0 +1,77 @@
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: db-setup
+  namespace: defenseloop
+spec:
+  backoffLimit: 0
+  activeDeadlineSeconds: 600
+  template:
+    metadata:
+      labels:
+        app: db-setup
+        database: client
+    spec:
+      restartPolicy: Never
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: psql
+          # 로컬 DB와 같은 이미지다. 여기서는 psql만 쓴다.
+          image: pgvector/pgvector:0.8.6-pg17@sha256:cf134a767f474095eeba57e0117be8e568e011a63f33fbf252f14c9b760f8e6f
+          command: ["sh", "/setup/setup.sh"]
+          env:
+            - name: PGHOST
+              value: postgres
+            - name: PGDATABASE
+              value: defenseloop
+            - name: PGUSER
+              value: defenseloop
+            - name: PGSSLMODE
+              value: require
+            - name: PGPASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: postgres-credentials
+                  key: password
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          resources:
+            requests:
+              cpu: 50m
+              memory: 32Mi
+            limits:
+              memory: 128Mi
+          volumeMounts:
+            - name: setup
+              mountPath: /setup
+              readOnly: true
+            - name: passwords
+              mountPath: /passwords
+              readOnly: true
+            - name: tmp # 셸이 여러 줄 입력(<<)을 여기에 잠깐 쓴다
+              mountPath: /tmp
+      volumes:
+        - name: setup
+          configMap:
+            name: db-setup
+        - name: passwords
+          projected:
+            sources:
+              - secret: { name: db-control-plane, items: [{ key: password, path: control-plane }] }
+              - secret: { name: db-log-collector, items: [{ key: password, path: log-collector }] }
+              - secret: { name: db-waf-executor, items: [{ key: password, path: waf-executor }] }
+              - secret: { name: db-network-policy-executor, items: [{ key: password, path: network-policy-executor }] }
+              - secret: { name: db-agent, items: [{ key: password, path: agent }] }
+              - secret: { name: db-knowledge-indexer, items: [{ key: password, path: knowledge-indexer }] }
+        - name: tmp
+          emptyDir: {}

@@ -1,10 +1,18 @@
-# AWS(EKS) 오버레이. 지금은 AI 서빙 영역만 있다.
-# base와 ALB, Pod Identity 같은 나머지는 EKS 1회차를 준비하면서 넣는다(개발계획 5단계).
+# AI 서빙 영역: vLLM과 Model Gateway, 임베딩 서버. GPU 노드를 켜고 모델 파일을 채운 뒤 적용한다(just eks-serving).
+# 나머지는 폴더로 나눴다. 적용하는 순서는 infra/terraform/eks-stack/README.md에 있다.
+# - cluster: 네임스페이스와 통신 경계
+# - db-setup, roles: DB 계정과 역할별 Pod
+# - models: 모델 파일이 든 볼륨
+# - monitoring: Prometheus와 Grafana
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 resources:
   - vllm.yaml
+  - embeddings.yaml
   - network-policies.yaml
+# 승인한 어댑터의 이름을 lora/kustomization.yaml에 채우고 켠다. 어댑터 폴더가 볼륨에 없으면 vLLM이 뜨지 않는다.
+# components:
+#   - lora
 configMapGenerator:
   - name: model-gateway
     namespace: serving

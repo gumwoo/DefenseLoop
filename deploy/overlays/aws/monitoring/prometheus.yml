@@ -1,0 +1,9 @@
+global:
+  scrape_interval: 5s # 부하 시험의 짧은 구간을 보려고 기본값(1분)보다 자주 읽는다
+scrape_configs:
+  - job_name: vllm
+    static_configs:
+      - targets: ["model-gateway.serving:8081"]
+  - job_name: dcgm
+    static_configs:
+      - targets: ["dcgm-exporter:9400"]

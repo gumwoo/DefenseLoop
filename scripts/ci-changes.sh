@@ -40,5 +40,5 @@ migrations='services/control-plane/src/main/resources/db/migration/'
 decide agent "^(services/agent/|$migrations|$aws_rules|waf/requests/|eval/|training/|policies/|deploy/base/shop/|deploy/overlays/local/coraza\.yaml$|infra/terraform/mini-stack/variables\.tf$|$eval_records|$train_records|experiments/run-agent-v1-local/inputs/|experiments/run-eval-v1-local/a2-validation/|experiments/run-log-flood-local/|experiments/run-types-v1-local/|experiments/run-(eval|train)-v1-local/run\.py$|$rule_measurements|$aws_measurements)"
 # prettier는 저장소 전체를 보므로 console 작업에서 항상 돈다. 여기서는 eslint·tsc·next build만 정한다.
 decide console '^(apps/console/|package\.json$|package-lock\.json$)'
-# mini-stack은 Juice Shop 이미지를 deploy/base에서 읽는다.
-decide infra '^(infra/|deploy/base/juice-shop\.yaml$)'
+# mini-stack은 Juice Shop 이미지를 deploy/base에서 읽는다. AWS 오버레이는 deploy/base와 deploy/overlays/local을 가져다 바꾼다(just manifests-check).
+decide infra '^(infra/|deploy/)'

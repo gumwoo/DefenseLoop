@@ -103,6 +103,7 @@ jobs:
           terraform_wrapper: false
       - uses: extractions/setup-just@53165ef7e734c5c07cb06b3c8e7b647c5aa16db3 # v4
       - run: just tf-check
+      - run: just manifests-check
 
   duplication:
     if: github.event_name == 'pull_request'

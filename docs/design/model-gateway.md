@@ -7,11 +7,11 @@ vLLM 앞에서 경로와 키를 확인하는 프록시다. vLLM과 같은 Pod에
 
 ## 무엇을 여는가
 
-| 포트        | 여는 요청                                     | 키    | 닿을 수 있는 곳(NetworkPolicy)                      |
-| ----------- | --------------------------------------------- | ----- | --------------------------------------------------- |
-| 8080 추론   | `POST /v1/chat/completions`, `GET /v1/models` | 확인  | `defenseloop`의 `app: agent`                        |
-| 8081 메트릭 | `GET /metrics`                                | 안 봄 | `monitoring`의 `app.kubernetes.io/name: prometheus` |
-| 8000 vLLM   | 루프백에만 열린다. 같은 Pod의 nginx만 닿는다  | —     | 없음                                                |
+| 포트        | 여는 요청                                     | 키    | 닿을 수 있는 곳(NetworkPolicy)   |
+| ----------- | --------------------------------------------- | ----- | -------------------------------- |
+| 8080 추론   | `POST /v1/chat/completions`, `GET /v1/models` | 확인  | `defenseloop`의 `app: agent`     |
+| 8081 메트릭 | `GET /metrics`                                | 안 봄 | `monitoring`의 `app: prometheus` |
+| 8000 vLLM   | 루프백에만 열린다. 같은 Pod의 nginx만 닿는다  | —     | 없음                             |
 
 | 상황                           | 응답                                                                     |
 | ------------------------------ | ------------------------------------------------------------------------ |
@@ -22,7 +22,7 @@ vLLM 앞에서 경로와 키를 확인하는 프록시다. vLLM과 같은 Pod에
 | 300초 동안 vLLM이 답하지 않음  | 504. 답을 보내던 중이면 200인 채로 끊긴다                                |
 
 - 동시 요청 수와 요청 하나가 만드는 답의 수(`n`)는 제한하지 않는다. 기준으로 삼을 측정이 아직 없다. 실험 C에서 잰 뒤 정한다. `n`은 vLLM의 `VLLM_MAX_N_SEQUENCES`로 줄인다(v0.35.0의 기본값은 16,384).
-- 프록시와 에이전트 사이는 TLS가 아니다. 기획서 9절은 TLS도 두기로 했으므로 EKS 회차를 준비할 때 정한다.
+- 프록시와 에이전트 사이는 TLS가 아니다. 기획서 9절은 TLS도 두기로 했다. CPU 노드의 유형에 따라 EC2가 노드 사이를 저절로 암호화하므로 노드 크기를 고를 때 함께 정한다([기술선택 근거](../planning/DefenseLoop_기술선택_근거.md) 2-9절).
 - vLLM은 `serving` 네임스페이스에 따로 둔다. NetworkPolicy는 허용이 더해지기만 해서, 같은 네임스페이스끼리 여는 정책이 있으면 포트별 제한이 풀린다.
 
 ## 점검
@@ -46,12 +46,12 @@ kubectl -n serving exec deployment/vllm -c model-gateway -- sh -c 'cat /proc/net
 - 점검은 `VLLM_PATHS`에 적힌 경로를 본다. vLLM 버전을 올리면 새로 생긴 경로를 더한다.
 - 점검은 요청을 보낸 자리에서 받은 답만 안다. 다른 출처에만 열리는 설정이나 `HOSTS`에 없는 이름의 `server`는 보지 못한다. 저장소의 설정에 `location`이나 `server`가 늘었는지, 출처를 보는 지시어가 있는지는 `just model-gateway-check`가 설정의 글자로 확인한다.
 
-## EKS 회차 전에 정할 것
+## EKS 회차에서 쓰는 방법과 볼 것
 
-- **키를 넣는 방법**: Secret `model-gateway-clients`를 마운트하는 지금 방법을 그대로 쓴다(기술선택 근거 2-7절). 사람이 회차를 시작할 때 만든다. ASCP를 쓰지 않으므로 vLLM Pod의 서비스 계정에 IAM 역할을 붙이지 않는다. 노드 자격 증명(169.254.169.254)과 Pod Identity Agent(169.254.170.23)에 vLLM 컨테이너가 닿지 못하는지는 EKS에서 확인한다. 모델이 클라우드 권한에 닿지 않는다는 원칙(기획서 4절)이 걸려 있다.
+- **키를 넣는 방법**: Secret `model-gateway-clients`를 마운트하는 지금 방법을 그대로 쓴다(기술선택 근거 2-7절). 사람이 회차를 시작할 때 `just eks-roles`로 만든다. 에이전트가 받는 키(`model-gateway-key`)와 함께 만들어 둘이 어긋나지 않는다. ASCP를 쓰지 않으므로 vLLM Pod의 서비스 계정에 IAM 역할을 붙이지 않는다. 노드 자격 증명(169.254.169.254)과 Pod Identity Agent(169.254.170.23)에 vLLM 컨테이너가 닿지 못하는지는 EKS에서 확인한다. 모델이 클라우드 권한에 닿지 않는다는 원칙(기획서 4절)이 걸려 있다.
 - **키를 바꾸는 절차**: nginx는 키 파일을 시작할 때만 읽는다. Secret에서 키를 지워도 Pod를 다시 띄울 때까지 옛 키가 통과한다. GPU가 한 장이라 Pod를 다시 띄우면 모델을 읽는 동안 추론이 멈춘다.
-- **모델 파일을 넣는 방법**: Pod는 밖으로 나가지 못하게 막았다. PVC `model-weights`를 미리 채워야 한다.
-- **GPU 노드의 taint**: `vllm.yaml`에는 toleration이 없다. GPU 노드에 taint를 걸면 함께 넣어야 Pod가 뜬다.
+- **모델 파일을 넣는 방법**: Pod는 밖으로 나가지 못하게 막았다. `just eks-models`가 Hugging Face에서 정해 둔 리비전을 받아 해시를 확인하고 PVC `model-weights`에 넣는다. 인터넷에 나가는 것은 이 Job뿐이다. 학습한 어댑터는 `just eks-adapter`로 PC에서 옮긴다.
+- **LoRA 어댑터**: [`lora/`](../../deploy/overlays/aws/lora/kustomization.yaml)를 켜면 기본 모델과 어댑터를 함께 올리고, 요청의 `model` 이름으로 고른다. 이름은 릴리스 게이트를 통과한 뒤 채운다.
 - **자원 요청과 시작 시간**: `vllm.yaml`의 CPU, 메모리, startupProbe 값은 예측이다. 재고 고친다.
 - **읽기 전용 루트**: vLLM 컨테이너에 쓰기 가능한 곳은 `/home/vllm`, `/tmp`, `/dev/shm`뿐이다. 실제 이미지가 다른 곳에 쓰는지는 띄워 봐야 안다.
 - **vLLM이 여는 다른 포트**: vLLM은 GPU가 한 장이어도 PyTorch의 gloo 그룹을 만들고, 소스를 보면 gloo는 호스트 이름의 주소(Pod IP)에 포트를 연다. 그래서 `GLOO_SOCKET_IFNAME=lo`로 루프백에 열게 했다. 실제 vLLM으로는 확인하지 않았다. 그래도 밖으로 열린 포트가 있으면 위의 소켓 점검이 실패한다.

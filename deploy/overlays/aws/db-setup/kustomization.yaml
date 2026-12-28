@@ -1,0 +1,10 @@
+# RDS는 프라이빗 서브넷에 있어 이 PC에서 닿지 않는다. DB 계정과 자산을 넣는 일은 클러스터 안의 Job이 한다(just eks-roles).
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - job.yaml
+configMapGenerator:
+  - name: db-setup
+    namespace: defenseloop
+    files:
+      - setup.sh
