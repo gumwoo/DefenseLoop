@@ -79,7 +79,7 @@ def right(main: int, kept: int = 88, recall: int = 0) -> dict[str, int]:
     ("v2", "v3", "chosen"),
     [
         ([right(60)] * 3, [right(50)] * 3, "v2"),
-        ([right(60), right(60), right(50)], [right(50)] * 3, "v3"),  # 한 벌이 같다
+        ([right(60), right(60), right(50)], [right(50)] * 3, "v3"),  # 한 번은 같다
         ([right(50)] * 3, [right(60)] * 3, "v3"),
         ([right(60)] * 3, [right(60)] * 3, "v3"),
         ([right(60, kept=87)] * 3, [right(50)] * 3, "v3"),  # 제한을 더 어긴 후보는 뒤로 미룬다

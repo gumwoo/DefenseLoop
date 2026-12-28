@@ -55,7 +55,7 @@ DB 비밀번호와 게이트웨이 키는 사람이 넣지 않는다. `just eks-
 7. GPU를 켠다. `TF_VAR_gpu_node_count=1 just aws-plan eks-stack`. 리소스는 노드 그룹 하나의 `desired_size`만 바뀌어야 한다. 적용한다.
 8. `just eks-models`: 모델 파일 10.35GB를 볼륨에 받는다.
 9. 어댑터를 쓰면 `just eks-adapter <이름> <폴더>`로 넣고, 같은 이름을 `lora/kustomization.yaml`에 적고 루트 `kustomization.yaml`의 `components`를 켠다. 이름은 릴리스 게이트가 쓴 것 그대로다. 끝 12자리가 가중치의 sha256과 다르면 올리기 전에 멈추고, vLLM도 뜨지 않는다.
-10. `just eks-serving` → `just eks-knowledge-index` → `just eks-roles agent`. 이제 에이전트가 vLLM으로 분석한다. 기본 모델과 어댑터는 함께 떠 있고, `MODEL_NAME`을 바꿔 `just eks-roles agent`를 다시 돌리면 바뀐다. 바꾸기 전에 `kubectl --context defenseloop-eks -n serving port-forward service/model-gateway 8090:8080`을 열고, `MODEL_URL=http://127.0.0.1:8090/v1`과 `MODEL_API_KEY`(Secret `model-gateway-key`)를 넣어 `just model-ready <이름>`으로 이름을 확인한다([전환과 되돌리기](../../../docs/design/model-release.md#전환과-되돌리기)).
+10. `just eks-serving` → `just eks-knowledge-index` → `just eks-roles agent`. 이제 에이전트가 vLLM으로 분석한다. 기본 모델과 어댑터는 함께 떠 있고, `MODEL_NAME`을 바꿔 `just eks-roles agent`를 다시 돌리면 바뀐다. 바꾸기 전에 `kubectl --context defenseloop-eks -n serving port-forward service/model-gateway 8090:8080`을 열고, `MODEL_URL=http://127.0.0.1:8090/v1`과 `MODEL_API_KEY`(Secret `model-gateway-key`)를 넣어 `just model-ready <이름>`으로 이름을 확인한다([전환과 롤백](../../../docs/design/model-release.md#전환과-롤백)).
 11. 정책을 적용하는 중에 Pod와 CPU 노드를 죽여 본다. 모니터링까지 한 대에 몰리면 메모리가 모자랄 수 있어 그 전에 한다([계산](../../../experiments/run-kind-usage/README.md)). 노드를 죽이는 방법은 아직 정하지 않았다. 노드 그룹이 새 노드를 먼저 띄우면 한 대에 모두 모이지 않을 수 있다(예측).
 12. 실험 C를 할 때 `just eks-monitoring`과 `just eks-grafana`.
 

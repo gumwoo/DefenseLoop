@@ -1,4 +1,4 @@
-"""운영에서 모델이 분석한 사건을 후보 모델에게 다시 묻고, 답이 갈린 사건을 적는다.
+"""운영에서 모델이 분석한 사건을 후보 모델에게 다시 묻고, 답이 달라진 사건을 적는다.
 
 답은 파일에만 남아 대응으로 이어지지 않는다.
 
@@ -33,7 +33,7 @@ from score import TARGET_KIND, table, utf8_output  # noqa: E402
 REQUESTS = ROOT / "waf/requests/eval-v1/requests.jsonl"
 COMPARED = {"incidentType": "유형", "riskLevel": "위험도", "templateId": "대응"}
 
-# 사건마다 모델이 마지막으로 쓴 분석. 규칙으로 만든 분석은 견줄 답이 아니다.
+# 사건마다 모델이 마지막으로 쓴 분석. 규칙으로 만든 분석은 비교할 답이 아니다.
 ANSWERED = """
 SELECT DISTINCT ON (r.incident_id) r.incident_id::text AS incident, i.source_asset_id AS asset, r.raw, r.received_at,
        c.model, c.prompt_version, c.knowledge_snapshot
@@ -116,11 +116,11 @@ def report(folder: Path, model: str) -> str:
             changed.append((row["incidentId"], before["model"], ", ".join(differ)))
     lines = [
         f"# shadow: {model}\n",
-        f"- 다시 물은 사건 {len(answers)}건, 답이 갈린 사건 {len(changed)}건",
+        f"- 다시 물은 사건 {len(answers)}건, 답이 달라진 사건 {len(changed)}건",
         f"- 후보의 답이 계약에 맞지 않거나 없음 {broken}건",
-        f"- 운영 때와 지시문이나 문서의 판이 다른 사건 {elsewhere}건. 모델 때문에 갈렸다고 할 수 없다",
+        f"- 운영 때와 지시문이나 문서의 버전이 다른 사건 {elsewhere}건. 모델 때문에 달라졌다고 할 수 없다",
         "- 정답이 없으므로 어느 쪽이 맞는지는 사람이 본다. 채택 조건으로 쓰지 않는다",
-        *(table(["사건", "운영 모델", "갈린 것(운영 → 후보)"], changed) if changed else []),
+        *(table(["사건", "운영 모델", "달라진 것(운영 → 후보)"], changed) if changed else []),
     ]
     return "\n".join(lines)
 
@@ -131,7 +131,7 @@ def main() -> None:
     exporting = commands.add_parser("export", help="분석이 끝난 사건을 파일로 내보낸다")
     exporting.add_argument("folder", type=Path)
     exporting.add_argument("--limit", type=int, default=100, help="최근 사건부터 이만큼")
-    reporting = commands.add_parser("report", help="운영의 답과 후보의 답을 견준다")
+    reporting = commands.add_parser("report", help="운영의 답과 후보의 답을 비교한다")
     reporting.add_argument("folder", type=Path)
     reporting.add_argument("model")
     args = parser.parse_args()

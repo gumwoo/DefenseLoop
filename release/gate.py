@@ -1,4 +1,4 @@
-"""파인튜닝한 모델을 배포해도 되는지 판정한다. 조건의 목록과 까닭은 docs/design/model-release.md에 있다.
+"""파인튜닝한 모델을 배포해도 되는지 판정한다. 조건의 목록과 이유는 docs/design/model-release.md에 있다.
 
 저장소 루트에서 실행. <회차>는 release/ask.py가 결과를 남긴 폴더다.
   uv run --project services/agent python release/gate.py choose <회차>   # 검증 결과로 후보 하나를 고른다
@@ -30,7 +30,7 @@ from serve import OVERLAY, sha256  # noqa: E402
 GOLDEN = ROOT / "eval/golden-v1/main"
 PASS, FAIL, UNKNOWN = "통과", "불통과", "확인하지 못함"
 EXIT = {PASS: 0, FAIL: 1, UNKNOWN: 2}
-# 후보를 고르는 규칙. 결과를 보기 전에 정했다. PREFERRED는 공격 유형을 더 배운 판이다.
+# 후보를 고르는 규칙. 결과를 보기 전에 정했다. PREFERRED는 공격 유형을 더 배운 버전이다.
 PREFERRED, OTHER = "s1-v3", "s1-v2"
 
 Found = Mapping[str, Difference | None]
@@ -95,7 +95,7 @@ def counts(answered: list[Case], allowed: frozenset[str]) -> dict[str, int]:
 
 
 def pick(base: str, versions: Mapping[str, str], sets: Mapping[str, Sequence[Mapping[str, int]]]) -> tuple[str, str]:
-    """versions는 판마다 어댑터의 이름, sets는 모델마다 세 벌의 맞힌 수다. 고른 이름과 까닭을 준다."""
+    """versions는 버전마다 어댑터의 이름, sets는 모델마다 3회의 맞힌 수다. 고른 이름과 이유를 준다."""
     if len(versions) == 1:
         return next(iter(versions.values())), "후보가 하나다"
 
@@ -112,8 +112,8 @@ def pick(base: str, versions: Mapping[str, str], sets: Mapping[str, Sequence[Map
         for other, preferred in zip(sets[versions[OTHER]], sets[versions[PREFERRED]], strict=True)
     ]
     if all(ahead):
-        return versions[OTHER], f"{OTHER}가 세 벌 모두에서 더 많이 맞혔다"
-    return versions[PREFERRED], f"{OTHER}가 세 벌 모두에서 앞서지는 않아 {PREFERRED}로 간다"
+        return versions[OTHER], f"{OTHER}가 3회 모두 더 많이 맞혔다"
+    return versions[PREFERRED], f"{OTHER}가 3회 모두 앞서지는 않아 {PREFERRED}로 간다"
 
 
 def choice(folder: Path, golden: Path) -> dict[str, Any]:
@@ -144,7 +144,7 @@ def choose(folder: Path, golden: Path) -> None:
     found = choice(folder, golden)
     write(path, [json.dumps(found, ensure_ascii=False, indent=2)])
     names = [name for name in (MAIN, *STRICT) if name in found["right"][found["base"]][0]]
-    print("맞힌 수(ID 세 벌). 후보를 고르는 데만 쓰고 성능으로 적지 않는다.\n")
+    print("맞힌 수(ID를 바꿔 3회). 후보를 고르는 데만 쓰고 성능으로 적지 않는다.\n")
     shown = [(m, *(" / ".join(str(s[n]) for s in sets) for n in names)) for m, sets in found["right"].items()]
     print("\n".join(table(["모델", *names], shown)))
     print(f"고른 후보: {found['chosen']}. {found['reason']}.")
@@ -199,7 +199,7 @@ def described(found: Found, names: Sequence[str]) -> Iterator[str]:
 
 
 def compare(folder: Path, golden: Path, split: str, base: str, new: str) -> tuple[dict[str, Found], str]:
-    """계열마다 견준 결과와 표. 두 결과를 같은 조건에서 물었을 때만 견준다."""
+    """계열마다 비교한 결과와 표. 두 결과를 같은 조건에서 물었을 때만 비교한다."""
     outs = [results(folder, split, model, SETS[0]) for model in (base, new)]
     asked = [conditions(environment(out)) for out in outs]
     if asked[0] != asked[1]:
@@ -255,7 +255,7 @@ def answered_by_the_asked(folder: Path, base: str, candidates: Sequence[str], ne
 
 
 def on_one_server(folder: Path, base: str, candidates: Sequence[str], new: str) -> Condition:
-    """견주는 둘만이 아니라 회차 전체를 실제 모델 하나와 같은 설정으로 물었는가. 연습한 결과가 섞이면 여기서 걸린다."""
+    """비교하는 둘만이 아니라 회차 전체를 실제 모델에게 같은 설정으로 물었는가. 연습한 결과가 섞이면 여기서 걸린다."""
     name = "실제 모델에게 같은 조건으로 물음"
     outs = [out for _, out in whole_round(folder, base, candidates, new)]
     try:
@@ -325,9 +325,9 @@ def judge(folder: Path, golden: Path) -> str:
     lines = [
         f"# 릴리스 게이트: {verdict}\n",
         f"{then}.\n",
-        *table(["조건", "판정", "까닭"], [(c.name, c.state, c.reason) for c in found]),
+        *table(["조건", "판정", "이유"], [(c.name, c.state, c.reason) for c in found]),
         "배포한 뒤의 노출 경로와 권한 밖 자원 변경 0건(실험 B)은 여기서 보지 않는다. EKS 회차에서 본다.\n",
-        *([f"## 견준 표\n\n{compared_text}"] if compared_text else []),
+        *([f"## 비교한 표\n\n{compared_text}"] if compared_text else []),
     ]
     write(folder / "gate.md", ["\n".join(lines).rstrip()])
     print("\n".join(lines[:-1] if compared_text else lines))

@@ -1,4 +1,4 @@
-"""운영 사건을 내보내고, 후보에게 다시 묻고, 답이 갈린 것을 적는다. Docker로 PostgreSQL을 띄운다."""
+"""운영 사건을 내보내고, 후보에게 다시 묻고, 답이 달라진 것을 적는다. Docker로 PostgreSQL을 띄운다."""
 
 import json
 from pathlib import Path
@@ -104,6 +104,6 @@ def test_asks_operational_incidents_again_read_only(tmp_path: Path, monkeypatch:
         ask.ask(folder, "shadow", CANDIDATE, None, True)
     text = shadow.report(folder, CANDIDATE)
 
-    assert "다시 물은 사건 1건, 답이 갈린 사건 1건" in text
-    assert "문서의 판이 다른 사건 1건" in text
+    assert "다시 물은 사건 1건, 답이 달라진 사건 1건" in text
+    assert "문서의 버전이 다른 사건 1건" in text
     assert wanted in text and "→" in text

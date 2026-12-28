@@ -684,7 +684,7 @@ eks-models:
     kubectl --context {{eks_context}} apply -k deploy/overlays/aws/models
     just _eks-job serving model-files
 
-# 학습한 어댑터를 볼륨에 넣는다. name은 릴리스 게이트가 쓴 이름(a5-<판>-<가중치 sha256의 앞 12자리>), folder는 adapter_config.json이 든 폴더다. just eks-models를 먼저 돌린다.
+# 학습한 어댑터를 볼륨에 넣는다. name은 릴리스 게이트가 쓴 이름(a5-<버전>-<가중치 sha256의 앞 12자리>), folder는 adapter_config.json이 든 폴더다. just eks-models를 먼저 돌린다.
 eks-adapter name folder:
     #!/usr/bin/env bash
     set -euo pipefail
