@@ -14,10 +14,8 @@ import hashlib
 import json
 import os
 import re
-import shutil
 import subprocess
 import sys
-import tempfile
 import time
 import urllib.request
 from collections.abc import Sequence
@@ -37,6 +35,7 @@ FAKE = ROOT / "release/fake_vllm.py"
 # 연습에서만 쓴다. 가짜 서버는 어느 버전에서나 돈다
 FAKE_IMAGE = os.environ.get("FAKE_VLLM_IMAGE", "python:3.14.11-slim-trixie")
 GATEWAY, VLLM = "release-gateway", "release-vllm"
+SECRETS = "/etc/nginx/secrets"
 INFERENCE, METRICS = "127.0.0.1:8080", "127.0.0.1:8081"
 START_LIMIT = 15 * 60  # 배포의 startupProbe와 같다
 LOCKED = ["--read-only", "--cap-drop", "ALL", "--security-opt", "no-new-privileges"]
@@ -106,13 +105,16 @@ def base_name(found: dict[str, Any]) -> str:
     return next(str(flag).removeprefix(prefix) for flag in found["flags"] if flag.startswith(prefix))
 
 
-def gateway_command(found: dict[str, Any], secrets: Path) -> list[str]:
+def gateway_command(found: dict[str, Any]) -> list[str]:
+    """nginx는 키 파일을 시작할 때 읽는다. 키가 디스크에 남지 않게 메모리에 두고, 들어올 때까지 기다린다."""
     published = [part for a in (INFERENCE, METRICS) for part in ("--publish", f"{a}:{a.rpartition(':')[2]}")]
     config = f"{OVERLAY / 'model-gateway.conf'}:/etc/model-gateway/nginx.conf:ro"
     return [
         *("docker", "run", "--detach", "--name", GATEWAY, *published, "--user", "101:101", *LOCKED),
-        *("--tmpfs", "/tmp:mode=1777", "--volume", config, "--volume", f"{secrets}:/etc/nginx/secrets:ro"),
-        *(found["gateway"], "nginx", "-c", "/etc/model-gateway/nginx.conf", "-g", "daemon off;"),
+        *("--tmpfs", "/tmp:mode=1777", "--tmpfs", f"{SECRETS}:uid=101,gid=101,mode=0700", "--volume", config),
+        *("--entrypoint", "sh", found["gateway"], "-c"),
+        f"until [ -f {SECRETS}/clients.map ]; do sleep 0.1; done; "
+        "exec nginx -c /etc/model-gateway/nginx.conf -g 'daemon off;'",
     ]
 
 
@@ -123,8 +125,10 @@ def key() -> str:
     return given
 
 
-def docker(*args: str) -> str:
-    done = subprocess.run(["docker", *args], capture_output=True, text=True, encoding="utf-8", errors="replace")
+def docker(*args: str, given: str | None = None) -> str:
+    done = subprocess.run(
+        ["docker", *args], input=given, capture_output=True, text=True, encoding="utf-8", errors="replace"
+    )
     if done.returncode:
         raise SystemExit(f"docker {args[0]} 실패: {done.stderr.strip()}")
     return done.stdout
@@ -136,19 +140,12 @@ def up(folder: Path, given: Sequence[str], fake: bool) -> None:
     down()
     for one in adapters:
         readable(Path(one["folder"]))
-    outer = Path(tempfile.mkdtemp(prefix="release-gateway-"))
     started = time.monotonic()
-    try:
-        # nginx는 다른 사용자로 돈다. 안의 폴더만 붙이고, 이 서버의 다른 사용자는 바깥 폴더의 권한(0700)이 막는다.
-        secrets = outer / "secrets"
-        secrets.mkdir()
-        (secrets / "clients.map").write_text(clients, encoding="utf-8", newline="\n")
-        readable(secrets)
-        subprocess.run(gateway_command(found, secrets), check=True)
-        subprocess.run((fake_command if fake else vllm_command)(found, adapters), check=True)
-        wait()
-    finally:
-        shutil.rmtree(outer, ignore_errors=True)  # nginx는 키 파일을 시작할 때만 읽는다
+    subprocess.run(gateway_command(found), check=True)
+    put = f"cat > {SECRETS}/new && mv {SECRETS}/new {SECRETS}/clients.map"
+    docker("exec", "--interactive", GATEWAY, "sh", "-c", put, given=clients)
+    subprocess.run((fake_command if fake else vllm_command)(found, adapters), check=True)
+    wait()
     server = {
         "startedAt": datetime.now().astimezone().isoformat(timespec="seconds"),
         "startSeconds": round(time.monotonic() - started),
