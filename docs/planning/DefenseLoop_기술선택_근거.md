@@ -404,8 +404,8 @@
 
 - **이유**
   - 기술: 표준 경로다. 결과 어댑터가 vLLM `--lora-modules`에 그대로 들어간다.
-  - 성능·메모리: Unsloth 가이드 기준 Qwen3.5-4B bf16 LoRA는 10GB다(확인, Unsloth 환경 수치). 24GB GPU라면 4B는 4비트 양자화 없이 학습할 수 있는 크기다(예측, 순수 PEFT 수치는 실측 필요).
-  - 버전 고정: Windows(개인 PC)와 Linux(GPU 서버)를 `training/uv.lock` 하나로 고정한다. 학습 설정을 고른 까닭은 [실험 문서](../../experiments/run-lora-gpu/README.md)에 있다.
+  - 성능·메모리: Unsloth 가이드 기준 Qwen3.5-4B bf16 LoRA는 10GB다(확인, Unsloth 환경 수치). 24GB GPU라면 4B는 4비트 양자화 없이 학습할 수 있는 크기다. 순수 PEFT로 Qwen3-4B를 학습하니(batch 1, 최대 5,501토큰, r 16) PyTorch 할당은 최대 11.03GB, GPU 전체는 12.38GB였다([실측](../../experiments/run-lora-gpu/README.md#결과)).
+  - 버전 고정: Windows(개인 PC)와 Linux(GPU 서버)를 `training/uv.lock` 하나로 고정한다. 학습 설정을 고른 이유는 [실험 문서](../../experiments/run-lora-gpu/README.md)에 있다.
   - 학습과 서빙 조건 일치: QLoRA는 4비트 베이스에서 학습하고 서빙은 bf16 베이스에서 한다. bf16 LoRA는 이 차이가 없다.
 - **선택하지 않은 대안**
   - QLoRA 고정: 메모리 이득이 4B에서는 필수가 아니고, Qwen3.5 계열에는 권장되지 않는다. 메모리·성능 비교군으로만 둔다.
@@ -444,7 +444,7 @@
 ### 5-8. 실험 추적: MLflow / LLM 관측: Prometheus + Grafana
 
 - **이유**: MLflow는 Apache-2.0이고 self-host 비용이 없다. 모델·데이터·프롬프트 버전과 평가 결과를 한곳에 묶는다. LLM 지표는 이미 쓰는 Prometheus로 충분하다.
-- **쓰는 방법**: 서버를 띄우지 않고 개인 PC의 SQLite 파일에 바로 적는다. GPU 서버는 회차마다 지우고 기록하는 사람도 한 명이라, 서버에서는 JSON만 남기고 내려받아 적는다([스크립트](../../training/record_mlflow.py)). MLflow는 [클라이언트가 DB에 직접 적는 것을 지원한다](https://mlflow.org/docs/latest/self-hosting/architecture/backend-store.md)(확인, 실제로 적어 보지는 않았다). 여럿이 보거나 실행이 많아지면 서버를 다시 검토한다.
+- **쓰는 방법**: 서버를 띄우지 않고 개인 PC의 SQLite 파일에 바로 적는다. GPU 서버는 쓰고 나면 지우고 기록하는 사람도 한 명이라, 서버에서는 JSON만 남기고 내려받아 적는다([스크립트](../../training/record_mlflow.py)). MLflow는 [클라이언트가 DB에 직접 적는 것을 지원한다](https://mlflow.org/docs/latest/self-hosting/architecture/backend-store.md)(확인, 2026-12-28에 두 학습을 적어 봤다). 여럿이 보거나 실행이 많아지면 서버를 다시 검토한다.
 - **선택하지 않은 대안**
   - W&B: 무료 self-host 플랜이 기업 사용을 금지한다(llm-stack.md).
   - Langfuse: 저장소 4종이 필요해 1인 운영에 무겁다.
@@ -570,7 +570,6 @@ GPU를 상시 켜면 g6.xlarge만 722.41 USD로 합계가 약 두 배가 된다(
 ## 9. 남은 미확인 (구현 중 확인)
 
 - AWS WAF 로그 단가와 로그 전달 지연
-- 순수 HF PEFT로 Qwen3-4B bf16 LoRA·QLoRA 학습 시 실제 VRAM
 - g6·g5의 vLLM 실측 처리량과 콜드스타트 시간
 - g4dn(T4)의 bf16 지원 여부
 - 서울 g6.xlarge Spot 가용성
