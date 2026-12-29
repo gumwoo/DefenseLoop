@@ -73,7 +73,7 @@ function payload() {
   const id = () => number(pick(ACCOUNTS));
   const data = () => mixed("id", id, id);
   const text = mixed("data", data, () => (oneIn(2) ? data() : pick(JUNK)));
-  const bytes = Buffer.from(oneIn(300) ? text.replace("{", "{" + namesWithTheSameHash(400)) : text);
+  const bytes = Buffer.from(oneIn(300) ? "{" + namesWithTheSameHash(400) + text.slice(1) : text);
   if (oneIn(8)) {
     bytes[random(bytes.length)] = pick([0xff, 0xc0, 0x80, 0x00, 0x20, 0x22]);
   }
