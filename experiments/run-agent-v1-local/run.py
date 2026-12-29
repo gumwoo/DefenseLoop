@@ -18,7 +18,7 @@ import subprocess
 import sys
 import urllib.request
 import uuid
-from collections.abc import Iterable, Iterator
+from collections.abc import Iterable, Iterator, Mapping
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
@@ -56,14 +56,20 @@ def incidents(split: str) -> Iterator[AnalysisRequest]:
 
 
 def prepare(folder: Path, splits: Iterable[str]) -> None:
+    attach_documents(folder, {split: incidents(split) for split in splits})
+
+
+def attach_documents(folder: Path, sets: Mapping[str, Iterable[AnalysisRequest]]) -> str:
+    """세트마다 문서를 찾아 붙여 쓰고, 문서의 버전을 준다."""
     embedder = HttpEmbedder(EMBEDDING_URL, "bge-m3")
     with migrated_database() as url, connect(url) as conn:
         indexed = index(conn, embedder, load(AGENT / "knowledge"))
-        for split in splits:
-            found = [add_knowledge(conn, embedder, incident)[0] for incident in incidents(split)]
+        for split, asks in sets.items():
+            found = [add_knowledge(conn, embedder, incident)[0] for incident in asks]
             write(folder / f"{split}.jsonl", (incident.model_dump_json() for incident in found))
             print(f"{split} {len(found)}건", flush=True)
     write(folder / "snapshot.txt", [indexed.snapshot])
+    return indexed.snapshot
 
 
 def renamed(asked: AnalysisRequest, pick: random.Random) -> tuple[AnalysisRequest, dict[str, str]]:
