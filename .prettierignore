@@ -19,6 +19,7 @@ apps/console/src/generated/
 eval/golden-v1/main/
 eval/golden-v1/app/
 eval/golden-v1/review/
+eval/external-v1/manifest.json
 experiments/run-eval-v1-local/results/
 experiments/run-eval-v1-local/a2-validation/
 experiments/run-types-v1-local/results/

@@ -1,0 +1,52 @@
+{
+  "version": "external-v1",
+  "labelledBy": "ai",
+  "checkedByPerson": false,
+  "guide": "label-guide-v2",
+  "counts": {
+    "attack": {
+      "sqli": {
+        "observe": 8,
+        "block": 7
+      },
+      "xss": {
+        "observe": 7,
+        "block": 8
+      },
+      "path": {
+        "observe": 5,
+        "block": 5
+      },
+      "file": {
+        "observe": 8,
+        "block": 7
+      },
+      "remote": {
+        "observe": 0,
+        "block": 1
+      },
+      "unseen": {
+        "observe": 20,
+        "block": 20
+      }
+    },
+    "benign": {
+      "benign": {
+        "observe": 29,
+        "block": 29
+      }
+    }
+  },
+  "casesSha256": "0d4d42fd206730ee71909720d093410439c245bce608913bf5e6fe03c0bd27c6",
+  "candidatesSha256": "61eed2dbb5c41fe2f3a418ae6e47a2728ce2e3ab9a429ccd705e943de2bc1bd8",
+  "chosenSha256": "dbdc66562186347593d21b5cca1797b40639014866d80071900bf09ef42ae18f",
+  "sourceSha256": {
+    "zenodo": "3c4c976f58cd2da61a543a237ede770529ceee59cdb09295a5998d420a8b30b8",
+    "wcp": "58faee18c54229759287a574f6f8cb1e3b951fa135e403ea9a679d2b18efd778",
+    "httpparams": "a4e62ba13435ad3dd583c5790db2175629020fc41c56e1b26baa02a9ae45f03d",
+    "gotestwaf": "079e00ccf7e3b0c12f1e319b75d7329cc31c9cd8db9699242752bd98cc55b10f",
+    "crs-tests": "ae3e8dcb54586b6596541dcbfb1dc3c94d9843dac7b88b476442c0c1cd49de12",
+    "nuclei": "1f4baa0993a5e168a41a49f444a09eae038a31fadeeba859c95b45ca3071a9ed"
+  },
+  "coraza": "ghcr.io/coreruleset/coraza-crs:4.31.0-caddy-alpine-202612180712@sha256:e863ed82a374d5811e0cbce551dc5aa5a5f4114b5e42a34e9bf94c3bcd76479a"
+}
