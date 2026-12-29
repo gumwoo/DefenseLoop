@@ -1,7 +1,7 @@
 {
   "version": "external-v1",
   "labelledBy": "ai",
-  "checkedByPerson": false,
+  "checkedByPerson": "first-judgement",
   "guide": "label-guide-v2",
   "counts": {
     "attack": {

@@ -82,7 +82,7 @@ def test_only_the_source_and_hashes_are_kept(made: tuple[Path, Path]) -> None:
     files = {"candidatesSha256": made[0] / "candidates.jsonl", "chosenSha256": made[1]}
     assert all(found[key] == hashlib.sha256(path.read_bytes()).hexdigest() for key, path in files.items())
     assert (found["guide"], found["coraza"]) == (labels.GUIDE, "image@sha256:0")
-    assert (found["labelledBy"], found["checkedByPerson"]) == ("ai", False)
+    assert (found["labelledBy"], found["checkedByPerson"]) == ("ai", "first-judgement")
     assert set(found["sourceSha256"]) == {"crs-tests", "wcp"}
     assert found["casesSha256"] == hashlib.sha256(written.encode()).hexdigest()
 
@@ -177,4 +177,4 @@ def test_the_committed_set_is_the_one_that_was_frozen() -> None:
     assert all(list(case) == KEYS for case in cases)
     assert all(re.fullmatch(r"[0-9a-f]{64}", case[key]) for case in cases for key in ("requestSha256", "logSha256"))
     assert len({case["requestSha256"] for case in cases}) == len({case["testId"] for case in cases}) == len(cases)
-    assert (manifest["labelledBy"], manifest["checkedByPerson"]) == ("ai", False)
+    assert (manifest["labelledBy"], manifest["checkedByPerson"]) == ("ai", "first-judgement")

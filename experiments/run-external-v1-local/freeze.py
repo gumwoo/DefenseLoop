@@ -95,7 +95,7 @@ def frozen(folder: Path, chosen: Path) -> tuple[str, str]:
     manifest = {
         "version": "external-v1",
         "labelledBy": "ai",
-        "checkedByPerson": False,
+        "checkedByPerson": "first-judgement",  # 첫 AI의 판정 318건. 그 뒤에 바뀐 것은 AI만 봤다.
         "guide": labels.GUIDE,
         "counts": counted(cases),
         "casesSha256": hashlib.sha256(written.encode()).hexdigest(),
