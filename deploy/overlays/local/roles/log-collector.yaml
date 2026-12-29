@@ -42,6 +42,11 @@ spec:
                 secretKeyRef:
                   name: db-log-collector
                   key: password
+            - name: WAF_LOG_ACCOUNT_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: waf-log-account
+                  key: key
           # 서비스 사이 통신도 시험할지. just local-shop이 만든다. 없으면 WAF 로그만 읽는다.
           envFrom:
             - configMapRef:

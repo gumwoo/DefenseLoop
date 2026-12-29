@@ -14,7 +14,7 @@ import org.springframework.util.Assert;
 /** 로컬 Coraza의 로그를 읽는 곳. defenseloop.waflog.coraza 설정이 있을 때만 만든다. */
 @Configuration(proxyBeanMethods = false)
 @ConditionalOnProperty("defenseloop.waflog.coraza.asset-id")
-@EnableConfigurationProperties(CorazaPodLogsConfiguration.Properties.class)
+@EnableConfigurationProperties({CorazaPodLogsConfiguration.Properties.class, AccountTokens.class})
 class CorazaPodLogsConfiguration {
 
     /**

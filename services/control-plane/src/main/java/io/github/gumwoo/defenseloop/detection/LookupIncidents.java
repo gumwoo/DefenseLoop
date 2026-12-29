@@ -12,6 +12,7 @@ import io.github.gumwoo.defenseloop.waflog.LookupRequests.Repeated;
 import io.github.gumwoo.defenseloop.waflog.LookupRequests.Seen;
 import io.github.gumwoo.defenseloop.waflog.LookupRequests.Total;
 import io.github.gumwoo.defenseloop.waflog.LookupRequests.Value;
+import io.github.gumwoo.defenseloop.waflog.WafLogFormat;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.OffsetDateTime;
@@ -39,11 +40,12 @@ import tools.jackson.databind.json.JsonMapper;
  */
 class LookupIncidents {
 
-    /** 처음 기준을 넘었을 때의 근거. 사건이 열려 있는 동안 바뀌는 수는 lookup_incident_client에 있다. 조회한 값은 넣지 않는다. 읽는 쪽은 analysis의 LookupRuleAnalysis다. */
+    /** 처음 기준을 넘었을 때의 근거. 사건이 열려 있는 동안 바뀌는 수는 lookup_incident_client에 있다. 조회한 값과 계정은 넣지 않는다. 읽는 쪽은 analysis의 LookupRuleAnalysis다. */
     private record LookupLog(
             String api,
             String method,
             String path,
+            boolean account,
             String client,
             Instant exceededAt,
             Instant lastAt,
@@ -167,7 +169,7 @@ class LookupIncidents {
      * @return 먼저 넘은 순서
      */
     private List<Exceeded> exceeded(Endpoint endpoint, List<Repeated> arrived, Instant endedAt) {
-        return properties.limits().stream()
+        return properties.limits(endpoint).stream()
                 .flatMap(limit -> exceeded(endpoint, limit, arrived, endedAt))
                 .collect(Collectors.toMap(
                         Exceeded::client, it -> it, BinaryOperator.minBy(Comparator.comparing(Exceeded::at))))
@@ -325,7 +327,7 @@ class LookupIncidents {
         Exceeded first = exceeded.getFirst();
         UUID id = incidents.add(
                 "lookup:%s:%s:%d".formatted(waf.source(), endpoint.id(), number),
-                "대량 조회: " + endpoint.method() + " " + endpoint.path(),
+                title(endpoint),
                 waf.appAssetId(),
                 waf.wafAssetId());
         jdbc.sql("INSERT INTO lookup_incident (incident_id, source, api) VALUES (:id, :source, :api)")
@@ -341,6 +343,7 @@ class LookupIncidents {
                         endpoint.id(),
                         endpoint.method(),
                         endpoint.path(),
+                        endpoint.account(),
                         first.client(),
                         first.at(),
                         total.last(),
@@ -355,8 +358,20 @@ class LookupIncidents {
                 id,
                 ACTOR,
                 "대상 WAF가 등록된 자산이 아님(" + waf.wafAssetId() + ")",
-                "IP 하나가 %s 안에 서로 다른 값을 %d가지 넘게 조회함"
-                        .formatted(text(first.limit().window()), first.limit().values()));
+                reason(endpoint, first.limit()));
+    }
+
+    /** 앱이 토큰을 받아 줬는지 모를 때가 있어 "여러 계정 접근"이라고 쓰지 않는다. */
+    private static String title(Endpoint endpoint) {
+        return (endpoint.account() ? "여러 계정 번호 사용: " : "대량 조회: ") + endpoint.method() + " " + endpoint.path();
+    }
+
+    private String reason(Endpoint endpoint, Limit limit) {
+        if (!endpoint.account()) {
+            return "IP 하나가 %s 안에 서로 다른 값을 %d가지 넘게 조회함".formatted(text(limit.window()), limit.values());
+        }
+        String reason = "IP 하나가 %s 안에 서로 다른 계정 번호가 적힌 토큰을 %d가지 넘게 보냄".formatted(text(limit.window()), limit.values());
+        return waf.source() == WafLogFormat.AWS_WAF ? reason + ". 앱이 받아 줬는지는 확인하지 못함" : reason;
     }
 
     private static String text(Duration window) {

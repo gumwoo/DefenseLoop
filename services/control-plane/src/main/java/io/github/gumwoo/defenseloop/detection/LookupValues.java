@@ -45,22 +45,32 @@ class LookupValues {
                 .toList();
     }
 
-    /** @return 목록의 API가 아니거나, 앱에 닿지 않았거나, 조회 값이나 IP가 없으면 빈 값 */
+    /** @return 목록의 API가 아니거나, 앱에 닿지 않았거나, 조회 값(계정)이나 IP가 없으면 빈 값 */
     Optional<Lookup> of(Ungrouped request) {
-        if (!request.rules().action().equals("ALLOW")
-                || request.path() == null
-                || request.query() == null
-                || request.clientIp() == null) {
+        if (!request.rules().action().equals("ALLOW") || request.path() == null || request.clientIp() == null) {
             return Optional.empty();
         }
         return endpoints.stream()
                 .filter(endpoint -> sameMethod(endpoint.method(), request.method())
                         && samePath(normalized(endpoint.path()), request.path()))
-                .flatMap(endpoint -> value(request.query(), endpoint.query())
-                        .map(value ->
-                                new Lookup(request.id(), endpoint.id(), client(request.clientIp()), sha256(value)))
+                .flatMap(endpoint -> valueSha256(endpoint, request)
+                        .map(value -> new Lookup(request.id(), endpoint.id(), client(request.clientIp()), value))
                         .stream())
                 .findFirst();
+    }
+
+    private static Optional<String> valueSha256(Endpoint endpoint, Ungrouped request) {
+        if (endpoint.account()) {
+            return refused(request.responseStatus()) ? Optional.empty() : Optional.ofNullable(request.accountHmac());
+        }
+        return request.query() == null
+                ? Optional.empty()
+                : value(request.query(), endpoint.query()).map(LookupValues::sha256);
+    }
+
+    /** 앱이 거절한 토큰은 아무 번호나 적은 것일 수 있어 세지 않는다. 응답 코드를 모르면(AWS WAF) 거절했다고 보지 않는다. */
+    private static boolean refused(Integer status) {
+        return status != null && status >= 300 && status != 304;
     }
 
     private static boolean sameMethod(String expected, String method) {

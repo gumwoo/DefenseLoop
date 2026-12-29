@@ -14,6 +14,7 @@ import java.util.List;
 import java.util.Properties;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.config.YamlPropertiesFactoryBean;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
@@ -30,7 +31,10 @@ class AwsWafLogsConfigurationTest {
 
     private final ApplicationContextRunner context = new ApplicationContextRunner()
             .withUserConfiguration(AwsWafLogsConfiguration.class)
-            .withBean(WafLogIngest.class, () -> mock(WafLogIngest.class));
+            .withBean(WafLogIngest.class, () -> mock(WafLogIngest.class))
+            .withPropertyValues(
+                    "defenseloop.waflog.account.key=test-account-key-0123456789",
+                    "defenseloop.waflog.account.claim=data.id");
 
     private final ApplicationContextRunner aws = context.withPropertyValues(
             PREFIX + "asset-id=asset-aws", PREFIX + "region=ap-northeast-2", PREFIX + "log-group=aws-waf-logs-lab");
@@ -74,6 +78,20 @@ class AwsWafLogsConfigurationTest {
         context.withPropertyValues(PREFIX + "asset-id=asset-aws", PREFIX + "region=ap-northeast-2")
                 .run(started ->
                         assertThat(started).getFailure().hasStackTraceContaining(PREFIX + "log-group is required"));
+    }
+
+    /** 키 없이 뜨면 여러 계정으로 접근해도 하나도 세지 않으면서 조용히 돈다. */
+    @ParameterizedTest
+    @CsvSource({
+        "key=, key is required",
+        "key=too-short, key is required",
+        "claim=, claim is required",
+        "claim=data..id, claim is required"
+    })
+    void failsToStartWithoutTheAccountSettings(String setting, String message) {
+        aws.withPropertyValues("defenseloop.waflog.account." + setting)
+                .run(app ->
+                        assertThat(app).getFailure().hasStackTraceContaining("defenseloop.waflog.account." + message));
     }
 
     /** 이 PC에 진짜 자격 증명이 있어도 시험용 서버로 가는 요청에는 쓰지 않는다. */

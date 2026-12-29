@@ -40,6 +40,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.context.ApplicationContext;
 import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -60,6 +61,8 @@ class LookupIncidentsTest {
     private static final String IP = "192.0.2.1";
     private static final String OTHER_IP = "192.0.2.2";
     private static final Instant START = Instant.parse("2026-12-23T00:00:00Z");
+    private static final String ACCOUNT_PATH = "/api/Addresss";
+    private static final Limit TEN_MINUTES = new Limit(Duration.ofMinutes(10), 10);
     private static final Limit SHORT = new Limit(Duration.ofMinutes(30), 10);
     private static final Limit DAY = new Limit(Duration.ofHours(24), 50);
     private static final JsonMapper JSON = JsonMapper.builder().build();
@@ -77,6 +80,9 @@ class LookupIncidentsTest {
 
     @Autowired
     WafLogIngest ingest;
+
+    @Autowired
+    ApplicationContext app;
 
     @Autowired
     IncidentRequests requests;
@@ -142,27 +148,18 @@ class LookupIncidentsTest {
             assertThat(item.source()).isEqualTo("LOOKUP");
             assertThat(item.content()).doesNotContain("user1", "%40", "@");
             assertThat(JSON.readTree(item.content()))
-                    .isEqualTo(JSON.valueToTree(new TreeMap<>(Map.of(
-                            "api",
-                            api,
-                            "method",
-                            "GET",
-                            "path",
-                            PATH,
-                            "client",
-                            IP,
-                            "exceededAt",
-                            minutes(0).plusSeconds(10).toString(),
-                            "lastAt",
-                            minutes(0).plusSeconds(11).toString(),
-                            "requests",
-                            12,
-                            "values",
-                            12,
-                            "limitSeconds",
-                            1800,
-                            "limitValues",
-                            10))));
+                    .isEqualTo(JSON.valueToTree(new TreeMap<>(Map.ofEntries(
+                            Map.entry("api", api),
+                            Map.entry("method", "GET"),
+                            Map.entry("path", PATH),
+                            Map.entry("account", false),
+                            Map.entry("client", IP),
+                            Map.entry("exceededAt", minutes(0).plusSeconds(10).toString()),
+                            Map.entry("lastAt", minutes(0).plusSeconds(11).toString()),
+                            Map.entry("requests", 12),
+                            Map.entry("values", 12),
+                            Map.entry("limitSeconds", 1800),
+                            Map.entry("limitValues", 10)))));
         });
     }
 
@@ -533,6 +530,108 @@ class LookupIncidentsTest {
         assertThat(all()).isEmpty();
     }
 
+    // ---- 토큰에 적힌 계정 번호
+
+    /** 이 API에만 적은 기준을 쓴다. 같은 계정으로 다시 온 요청과 앱이 거절한 토큰은 수를 늘리지 않는다. */
+    @Test
+    void elevenAccountsInTenMinutesMakeAnIncident() {
+        accounts(minutes(0), 1, 10, 200);
+        accounts(minutes(1), 1, 10, 200);
+        accounts(minutes(2), 11, 30, 401);
+        runAccounts(WafLogFormat.CORAZA_AUDIT_JSON);
+        assertThat(all()).isEmpty();
+
+        accounts(minutes(9), 31, 31, 200);
+        runAccounts(WafLogFormat.CORAZA_AUDIT_JSON);
+
+        Incident incident = all().getFirst();
+        assertThat(incident)
+                .extracting(Incident::title, Incident::state)
+                .containsExactly("여러 계정 번호 사용: GET " + ACCOUNT_PATH, "TRIAGED");
+        assertThat(clientsOf(incident))
+                .containsExactly(new Client(IP, minutes(9), TEN_MINUTES.window(), 10, minutes(9), 21, 11));
+        assertThat(reasons(incident)).containsExactly("IP 하나가 10분 안에 서로 다른 계정 번호가 적힌 토큰을 10가지 넘게 보냄");
+        assertThat(evidence.collectedFor(incident.id())).singleElement().satisfies(item -> {
+            assertThat(JSON.readTree(item.content()).path("account").asBoolean())
+                    .isTrue();
+            assertThat(item.content()).doesNotContainPattern("[0-9a-f]{64}");
+        });
+    }
+
+    /** AWS WAF 로그로는 앱이 토큰을 받아 줬는지 모른다. */
+    @Test
+    void awsIncidentSaysThatTheAppMayHaveRefused() {
+        accounts(minutes(0), 1, 11, 200);
+        jdbc.sql("UPDATE waf_event SET source = 'AWS_WAF', response_status = NULL WHERE grouped_at IS NULL")
+                .update();
+        runAccounts(WafLogFormat.AWS_WAF);
+
+        assertThat(reasons(all().getFirst()))
+                .containsExactly("IP 하나가 10분 안에 서로 다른 계정 번호가 적힌 토큰을 10가지 넘게 보냄. 앱이 받아 줬는지는 확인하지 못함");
+    }
+
+    /** 남기면 계정마다 무엇을 봤는지 쌓인다. 셀 요청의 것만 조회 값 자리로 옮긴다. */
+    @Test
+    void hashOfTheAccountIsClearedWhenGrouped() {
+        String other = "/other/" + api;
+        String token = CorazaLog.bearer("{\"data\":{\"id\":7}}");
+        WafLogIngest reading = CorazaLog.readingAccounts(app);
+        WafIncidentsTest.store(reading, CorazaLog.withToken(IP, minutes(0), other, token, 200));
+        accounts(minutes(0), 7, 7, 200);
+        String hashes = "SELECT count(account_hmac) FROM waf_event WHERE path = ? OR path = ?";
+        String counted = "SELECT count(lookup_value_sha256) FROM waf_event WHERE path = ? OR lookup_api = ?";
+        assertThat(count(hashes, other, ACCOUNT_PATH)).isEqualTo(2);
+
+        runAccounts(WafLogFormat.CORAZA_AUDIT_JSON);
+        assertThat(count(hashes, other, ACCOUNT_PATH)).isZero();
+        assertThat(count(counted, other, api)).isEqualTo(1);
+    }
+
+    private int count(String sql, Object... params) {
+        return jdbc.sql(sql).params(params).query(Integer.class).single();
+    }
+
+    /** from번부터 to번까지의 계정으로 1초에 하나씩 연다. */
+    private void accounts(Instant start, int from, int to, int status) {
+        WafIncidentsTest.store(
+                CorazaLog.readingAccounts(app),
+                IntStream.rangeClosed(from, to)
+                        .mapToObj(id -> CorazaLog.withToken(
+                                IP,
+                                start.plusSeconds(id - from),
+                                ACCOUNT_PATH,
+                                CorazaLog.bearer("{\"data\":{\"id\":" + id + "}}"),
+                                status))
+                        .collect(Collectors.joining("\n")));
+    }
+
+    private void runAccounts(WafLogFormat format) {
+        Endpoint endpoint = new Endpoint(api, "GET", ACCOUNT_PATH, null, true, List.of(TEN_MINUTES, DAY));
+        Waf from = new Waf(format, WAF, APP);
+        new WafIncidents(
+                        from,
+                        new Limits(Duration.ofHours(1), 20, 10),
+                        new LookupValues(List.of(endpoint)),
+                        requests,
+                        lookupRequests,
+                        evidence,
+                        incidents,
+                        transitions,
+                        jdbc,
+                        transaction)
+                .update();
+        new LookupIncidents(
+                        from,
+                        new LookupProperties(List.of(SHORT), List.of(endpoint)),
+                        lookupRequests,
+                        evidence,
+                        incidents,
+                        transitions,
+                        jdbc,
+                        transaction)
+                .update();
+    }
+
     // ---- 도우미
 
     private static Waf waf(String assetId) {
@@ -540,7 +639,7 @@ class LookupIncidentsTest {
     }
 
     private static Endpoint endpoint(String id) {
-        return new Endpoint(id, "GET", PATH, "email");
+        return new Endpoint(id, "GET", PATH, "email", false, List.of());
     }
 
     /** 요청에서 값을 뽑기까지. */

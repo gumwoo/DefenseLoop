@@ -3,6 +3,7 @@ package io.github.gumwoo.defenseloop.waflog;
 import java.util.List;
 import tools.jackson.core.JacksonException;
 import tools.jackson.core.StreamReadConstraints;
+import tools.jackson.core.TokenStreamFactory;
 import tools.jackson.core.json.JsonFactory;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
@@ -12,12 +13,13 @@ final class JsonFields {
 
     /**
      * WAF 로그 전용 매퍼. Coraza는 요청 헤더 이름을 JSON 키로 남기는데 Jackson 기본값은 키를 50,000자까지만 받는다. 그보다 긴 헤더 이름 하나로 감사 줄 전체가
-     * 거절되지 않게 키도 문자열 값과 같은 한도로 둔다.
+     * 거절되지 않게 키도 문자열 값과 같은 한도로 둔다. 해시가 같은 헤더 이름 수백 개로도 거절되지 않게, 그 수를 세는 기능은 끈다.
      */
     private static final JsonMapper JSON = JsonMapper.builder(JsonFactory.builder()
                     .streamReadConstraints(StreamReadConstraints.builder()
                             .maxNameLength(StreamReadConstraints.DEFAULT_MAX_STRING_LEN)
                             .build())
+                    .disable(TokenStreamFactory.Feature.CANONICALIZE_PROPERTY_NAMES)
                     .build())
             .build();
 

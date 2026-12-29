@@ -139,7 +139,9 @@ class RoleStartupTest {
                 "defenseloop.waflog.coraza.token=test-token",
                 "defenseloop.waflog.coraza.namespace=lab",
                 "defenseloop.waflog.coraza.pod-label=app=coraza",
-                "defenseloop.waflog.coraza.container=coraza"
+                "defenseloop.waflog.coraza.container=coraza",
+                "defenseloop.waflog.account.key=test-account-key-0123456789",
+                "defenseloop.waflog.account.claim=data.id"
             })
     @AutoConfigureMockMvc
     @ActiveProfiles("log-collector")
@@ -174,7 +176,9 @@ class RoleStartupTest {
                 "defenseloop.waflog.coraza.token=test-token",
                 "defenseloop.waflog.coraza.namespace=lab",
                 "defenseloop.waflog.coraza.pod-label=app=coraza",
-                "defenseloop.waflog.coraza.container=coraza"
+                "defenseloop.waflog.coraza.container=coraza",
+                "defenseloop.waflog.account.key=test-account-key-0123456789",
+                "defenseloop.waflog.account.claim=data.id"
             })
     @AutoConfigureMockMvc
     @ActiveProfiles("waf-executor")

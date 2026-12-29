@@ -20,6 +20,9 @@ defenseloop:
       config-map: coraza-policy
       waf-url: ${CORAZA_WAF_URL}
   waflog:
+    account: # 토큰에서 계정 번호를 꺼내 이 키로 해시한다. 키는 just control-plane-run이 띄울 때마다 새로 만든다. DB도 그때 새로 생긴다
+      key: ${WAF_LOG_ACCOUNT_KEY}
+      claim: data.id
     coraza:
       asset-id: asset-coraza-crs
       kubernetes-url: ${CORAZA_KUBERNETES_URL}

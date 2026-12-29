@@ -39,6 +39,19 @@ class LookupRuleAnalysisTest {
         assertThat(analyze(null, "{}").result().getImpactScope()).isEmpty();
     }
 
+    /** 할 일이 다르다. 조회 권한이 아니라 서명 키와 토큰을 확인해야 한다. */
+    @Test
+    void accountsAreCheckedDifferently() {
+        RuleAnalysis.Answer answer =
+                analyze(SHOP, "{\"method\": \"GET\", \"path\": \"/addresses\", \"account\": true}");
+
+        assertThat(answer.result().getIncidentType()).isEqualTo(IncidentType.LOOKUP_ENUMERATION);
+        assertThat(answer.handedOver()).contains("여러 계정 번호 사용", "서명 키가 유출됐는지");
+        assertThat(analyze(SHOP, "{\"method\": \"GET\", \"path\": \"/lookup\", \"account\": false}")
+                        .handedOver())
+                .doesNotContain("계정 번호");
+    }
+
     @ParameterizedTest
     @ValueSource(strings = {"", "null", "[]", "{}", "{\"method\": \"GET\"}", "{\"path\": \"/lookup\"}"})
     void unreadableEvidenceIsNotGuessed(String content) {

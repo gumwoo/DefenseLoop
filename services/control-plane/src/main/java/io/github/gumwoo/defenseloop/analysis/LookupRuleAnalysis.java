@@ -15,11 +15,15 @@ import java.util.UUID;
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.json.JsonMapper;
 
-/** 대량 조회로 만든 사건의 분석. 기준을 넘었는지는 탐지가 이미 정했다. 자동으로 적용할 대응이 없어 늘 사람에게 넘긴다. */
+/** 대량 조회와 여러 계정 번호 사용으로 만든 사건의 분석. 기준을 넘었는지는 탐지가 이미 정했다. 자동으로 적용할 대응이 없어 늘 사람에게 넘긴다. */
 final class LookupRuleAnalysis {
 
-    /** 근거(LOOKUP)의 내용에서 쓰는 값. 쓰는 쪽은 detection의 LookupIncidents다. */
-    private record LookupLog(String method, String path) {}
+    /**
+     * 근거(LOOKUP)의 내용에서 쓰는 값. 쓰는 쪽은 detection의 LookupIncidents다.
+     *
+     * @param account 조회 값이 아니라 토큰에 적힌 계정 번호를 센 것이면 true. 이 값을 넣기 전에 만든 근거에는 없다
+     */
+    private record LookupLog(String method, String path, Boolean account) {}
 
     static final String SOURCE = "LOOKUP";
 
@@ -51,8 +55,12 @@ final class LookupRuleAnalysis {
         result.setFindings(List.of(finding(FIELD, log.method() + " " + log.path(), ids)));
         result.setIncidentType(IncidentType.LOOKUP_ENUMERATION);
         result.setRiskLevel(RiskLevel.HIGH);
-        // 조회에 성공했는지, 권한이 있는 조회였는지는 WAF 로그에 없다.
+        // 권한이 있는 조회였는지, 토큰이 위조인지는 WAF 로그에 없다.
         result.setUncertainty(Uncertainty.HIGH);
+        if (Boolean.TRUE.equals(log.account())) {
+            return new Answer(
+                    result, "여러 계정 번호 사용에는 자동으로 적용할 대응이 없음. 정상으로 발급한 토큰인지, 서명 키가 유출됐는지, 여럿이 함께 쓰는 IP인지 직접 확인해야 함");
+        }
         return new Answer(result, "대량 조회에는 자동으로 적용할 대응이 없음. 기준을 넘은 IP와 앱의 조회 권한을 직접 확인해야 함");
     }
 

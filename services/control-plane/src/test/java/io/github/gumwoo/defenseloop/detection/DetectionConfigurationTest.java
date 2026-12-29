@@ -10,6 +10,7 @@ import io.github.gumwoo.defenseloop.waflog.IncidentRequests;
 import io.github.gumwoo.defenseloop.waflog.LookupRequests;
 import io.github.gumwoo.defenseloop.waflog.WafLogSource;
 import java.time.Duration;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Properties;
 import java.util.stream.Stream;
@@ -99,7 +100,7 @@ class DetectionConfigurationTest {
         fails("max-open-paths must be positive", "defenseloop.detection.max-open-paths=0");
     }
 
-    /** 기준값의 근거는 docs/design/lookup-incident.md에 있다. 값을 바꾸면 그 문서도 고친다. */
+    /** 기준값의 근거는 docs/design/lookup-incident.md와 account-access-incident.md에 있다. 값을 바꾸면 그 문서도 고친다. */
     @Test
     void shippedLookupLimits() {
         enabled.withBean(WafLogSource.class, () -> logsOf("asset-coraza-crs")).run(app -> {
@@ -107,7 +108,27 @@ class DetectionConfigurationTest {
             assertThat(lookups.limits())
                     .containsExactly(new Limit(Duration.ofMinutes(30), 10), new Limit(Duration.ofHours(24), 50));
             assertThat(lookups.endpoints())
-                    .containsExactly(new Endpoint("security-question", "GET", "/rest/user/security-question", "email"));
+                    .containsExactly(
+                            new Endpoint(
+                                    "security-question",
+                                    "GET",
+                                    "/rest/user/security-question",
+                                    "email",
+                                    false,
+                                    List.of()),
+                            new Endpoint(
+                                    "address-list",
+                                    "GET",
+                                    "/api/Addresss",
+                                    null,
+                                    true,
+                                    List.of(
+                                            new Limit(Duration.ofMinutes(10), 10),
+                                            new Limit(Duration.ofHours(24), 50))));
+            assertThat(lookups.endpoints())
+                    .extracting(lookups::limits)
+                    .containsExactly(
+                            lookups.limits(), lookups.endpoints().getLast().limits());
         });
     }
 
@@ -135,6 +156,19 @@ class DetectionConfigurationTest {
         fails("path must start with / and have no query or variable: a", with(endpoint, 2, "path=/a/{id}"));
         fails("query must be a parameter name without brackets: a", with(endpoint, 3, "query="));
         fails("query must be a parameter name without brackets: a", with(endpoint, 3, "query=q[]"));
+        fails("exactly one of query and account is required: a", Arrays.copyOf(endpoint, 3));
+        fails(
+                "exactly one of query and account is required: a",
+                Stream.concat(Stream.of(endpoint), Stream.of(lookup + "endpoints[0].account=true"))
+                        .toArray(String[]::new));
+        fails(
+                "window must be at least 1m",
+                Stream.concat(
+                                Stream.of(endpoint),
+                                Stream.of(
+                                        lookup + "endpoints[0].limits[0].window=59s",
+                                        lookup + "endpoints[0].limits[0].values=1"))
+                        .toArray(String[]::new));
         fails("limit", lookup + "limit=1");
         fails(
                 "id must be unique",

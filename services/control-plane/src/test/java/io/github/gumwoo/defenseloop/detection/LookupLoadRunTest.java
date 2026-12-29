@@ -95,7 +95,7 @@ class LookupLoadRunTest {
     }
 
     private Map<String, Object> run(Load load) {
-        Endpoint endpoint = new Endpoint(load.name(), "GET", "/lookup/" + load.name(), "email");
+        Endpoint endpoint = new Endpoint(load.name(), "GET", "/lookup/" + load.name(), "email", false, List.of());
         List<Limit> shippedLimits = Binder.get(environment)
                 .bind("defenseloop.detection.lookup", LookupProperties.class)
                 .get()

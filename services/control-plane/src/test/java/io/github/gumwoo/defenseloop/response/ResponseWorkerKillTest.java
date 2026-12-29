@@ -265,7 +265,9 @@ class ResponseWorkerKillTest {
                         Map.entry("defenseloop.waflog.coraza.token", "test-token"),
                         Map.entry("defenseloop.waflog.coraza.namespace", "lab"),
                         Map.entry("defenseloop.waflog.coraza.pod-label", "app=coraza"),
-                        Map.entry("defenseloop.waflog.coraza.container", "coraza"))
+                        Map.entry("defenseloop.waflog.coraza.container", "coraza"),
+                        Map.entry("defenseloop.waflog.account.key", "test-account-key-0123456789"),
+                        Map.entry("defenseloop.waflog.account.claim", "data.id"))
                 .forEach((name, value) -> arguments.add("--" + name + "=" + value));
         // Windows의 명령줄 길이 제한에 걸리지 않게 파일로 넘긴다.
         Path file = Files.write(

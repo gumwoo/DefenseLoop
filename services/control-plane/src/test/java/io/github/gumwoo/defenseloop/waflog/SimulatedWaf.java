@@ -142,7 +142,9 @@ public final class SimulatedWaf implements AutoCloseable {
                                 "headers",
                                 exchange.getRequestHeaders().entrySet().stream()
                                         .collect(Collectors.toMap(
-                                                header -> header.getKey().toLowerCase(), Map.Entry::getValue)))),
+                                                header -> header.getKey().toLowerCase(), Map.Entry::getValue))),
+                        "response",
+                        Map.of("status", blocked ? 0 : 200)),
                 "messages",
                 messages));
     }

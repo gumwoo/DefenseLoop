@@ -15,6 +15,9 @@ defenseloop:
       waf-url: ${AWS_WAF_URL}
       probe-urls: ${AWS_WAF_PROBE_URLS}
   waflog:
+    account: # 토큰에서 계정 번호를 꺼내 이 키로 해시한다. 키는 just control-plane-run이 띄울 때마다 새로 만든다. DB도 그때 새로 생긴다
+      key: ${WAF_LOG_ACCOUNT_KEY}
+      claim: data.id
     aws-waf:
       asset-id: asset-aws-waf
       region: ${AWS_WAF_REGION}

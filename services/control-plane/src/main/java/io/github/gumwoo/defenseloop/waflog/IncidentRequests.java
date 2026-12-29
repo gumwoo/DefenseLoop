@@ -22,6 +22,8 @@ public class IncidentRequests {
      * @param testId 시험 ID. 없으면 null
      * @param firstOfTestId 같은 시험 ID의 이벤트 가운데 가장 이르면 true. 시험 ID가 없으면 false
      * @param clientIp 요청을 보낸 IP. 없으면 null
+     * @param accountHmac {@link WafEvent#accountHmac}
+     * @param responseStatus {@link WafEvent#responseStatus}
      */
     public record Ungrouped(
             long id,
@@ -32,6 +34,8 @@ public class IncidentRequests {
             String path,
             String query,
             String clientIp,
+            String accountHmac,
+            Integer responseStatus,
             RequestRules.Request rules) {}
 
     /**
@@ -65,6 +69,7 @@ public class IncidentRequests {
     /** 이른 요청부터 limit개. */
     public List<Ungrouped> ungrouped(WafLogFormat source, int limit) {
         return jdbc.sql("SELECT e.id, e.occurred_at, e.test_id, e.http_method, e.path, e.query, e.client_ip, "
+                        + "e.account_hmac, e.response_status, "
                         + RequestRules.COLUMNS
                         + """
                         , e.test_id IS NOT NULL AND NOT EXISTS (
@@ -87,14 +92,23 @@ public class IncidentRequests {
                         rs.getString("path"),
                         rs.getString("query"),
                         rs.getString("client_ip"),
+                        rs.getString("account_hmac"),
+                        rs.getObject("response_status", Integer.class),
                         RequestRules.request(rs)))
                 .list();
     }
 
-    /** @param incidentId 이 이벤트를 센 사건. 사건으로 만들지 않는 이벤트면 null */
+    /**
+     * 계정의 해시는 여기서 비운다. 남기면 계정마다 무엇을 봤는지 쌓인다. 셀 요청의 것은 그 전에 {@link LookupRequests#mark}가 옮겨 적는다.
+     *
+     * @param incidentId 이 이벤트를 센 사건. 사건으로 만들지 않는 이벤트면 null
+     */
     public void markGrouped(Collection<Long> eventIds, UUID incidentId) {
-        jdbc.sql(
-                        "UPDATE waf_event SET grouped_at = now(), incident_id = CAST(:incidentId AS uuid) WHERE id = ANY(:ids)")
+        jdbc.sql("""
+                        UPDATE waf_event
+                        SET grouped_at = now(), incident_id = CAST(:incidentId AS uuid), account_hmac = NULL
+                        WHERE id = ANY(:ids)
+                        """)
                 .param("incidentId", incidentId)
                 .param("ids", eventIds.toArray(Long[]::new))
                 .update();

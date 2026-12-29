@@ -21,6 +21,9 @@ defenseloop:
       config-map: coraza-policy
       waf-url: http://coraza.lab:8080
   waflog:
+    account: # 토큰에서 계정 번호를 꺼내 이 키로 해시한다. 두 역할이 같은 로그를 저장하므로 키도 같다(Secret waf-log-account)
+      key: ${WAF_LOG_ACCOUNT_KEY}
+      claim: data.id
     coraza:
       asset-id: asset-coraza-crs
       kubernetes-url: https://kubernetes.default.svc

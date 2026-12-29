@@ -164,7 +164,7 @@ class DatabaseRolesTest {
                 log_collector INSERT lookup_incident_client
                 log_collector INSERT lookup_minute
                 log_collector INSERT network_incident
-                log_collector INSERT waf_event(action,client_ip,http_method,labels,matched_data,matched_rules,occurred_at,path,query,rate_based_rules,source,source_event_id,terminating_group_rule_id,terminating_rule_id,terminating_rule_type,test_id,web_acl_id)
+                log_collector INSERT waf_event(account_hmac,action,client_ip,http_method,labels,matched_data,matched_rules,occurred_at,path,query,rate_based_rules,response_status,source,source_event_id,terminating_group_rule_id,terminating_rule_id,terminating_rule_type,test_id,web_acl_id)
                 log_collector INSERT waf_incident
                 log_collector INSERT waf_log_read
                 log_collector SELECT asset(id)
@@ -183,7 +183,7 @@ class DatabaseRolesTest {
                 log_collector UPDATE incident(state,state_changed_at,updated_at)
                 log_collector UPDATE lookup_incident_client(last_at,request_count,value_count)
                 log_collector UPDATE lookup_minute(first_at,last_at,request_count)
-                log_collector UPDATE waf_event(grouped_at,incident_id,lookup_api,lookup_client,lookup_pending,lookup_value_sha256)
+                log_collector UPDATE waf_event(account_hmac,grouped_at,incident_id,lookup_api,lookup_client,lookup_pending,lookup_value_sha256)
                 log_collector UPDATE waf_incident(attached_count,request_count)
                 log_collector UPDATE waf_log_read(read_until,started_at)
                 network_policy_executor INSERT analysis_result
@@ -225,7 +225,7 @@ class DatabaseRolesTest {
                 waf_executor INSERT policy_write_intent
                 waf_executor INSERT replay
                 waf_executor INSERT replay_request
-                waf_executor INSERT waf_event(action,client_ip,http_method,labels,matched_data,matched_rules,occurred_at,path,query,rate_based_rules,source,source_event_id,terminating_group_rule_id,terminating_rule_id,terminating_rule_type,test_id,web_acl_id)
+                waf_executor INSERT waf_event(account_hmac,action,client_ip,http_method,labels,matched_data,matched_rules,occurred_at,path,query,rate_based_rules,response_status,source,source_event_id,terminating_group_rule_id,terminating_rule_id,terminating_rule_type,test_id,web_acl_id)
                 waf_executor SELECT analysis_result
                 waf_executor SELECT event_publication
                 waf_executor SELECT evidence

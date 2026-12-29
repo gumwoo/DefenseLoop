@@ -118,6 +118,7 @@ Kubernetes 밖에서는 프로필 이름을 틀리게 적어도(`waf_executor` �
 - 실행기에도 로그를 읽는 권한이 있다. 재검증이 WAF 로그로 판정하는데 Pod 하나에는 서비스 계정을 하나만 붙일 수 있다. 로그 수집기는 정책을 고치지 못한다.
 - 역할별 Pod 가운데 Kubernetes 권한이 없는 것에는 토큰도 붙이지 않는다. 토큰을 쓰는 세 역할은 Pod에 붙은 토큰 파일을 부를 때마다 다시 읽는다. kubelet이 만료 전에 새 토큰으로 바꾼다.
 - 소유 계정의 비밀번호는 PostgreSQL Pod와 control-plane Pod의 초기화 컨테이너에만 있다. 초기화 컨테이너가 이 계정으로 `MigrateDatabase`를 돌린다. 나머지 비밀번호는 `just local-roles`가 처음 한 번 만들어 역할마다 다른 Secret에 넣고, Pod에는 자기 것만 준다.
+- WAF 로그의 [계정 번호를 해시하는 키](account-access-incident.md#2-계정-번호는-비밀-키를-넣은-해시hmac-sha256로만-남긴다)도 처음 한 번 만든다. 로그 수집기와 WAF 실행기가 같은 로그를 저장하므로 이것만 Secret 하나(`waf-log-account`)를 함께 쓴다.
 - 에이전트에는 인증이 없다. 그래서 control-plane에서 온 연결만 받는다.
 - 이 PC와 API 서버의 주소는 띄울 때 알아내 정책에 채운다. NetworkPolicy에는 이름을 쓸 수 없고, 주소는 PC마다 다르다. kind 노드의 주소가 바뀌면 `just local-roles`를 다시 돌린다. 이 PC의 주소는 `host.docker.internal`이라 Docker Desktop에서만 된다.
 - 모델 서버는 포트 11435, 임베딩 서버는 11434다. 둘을 나눈 까닭과 띄우는 방법은 [실험 기록](../../experiments/run-agent-v1-local/README.md)에 있다.

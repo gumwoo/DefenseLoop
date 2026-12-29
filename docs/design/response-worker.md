@@ -106,6 +106,7 @@
 | `defenseloop.execution.coraza.*`                      | 없음             | Coraza 연결. 없으면 어댑터를 만들지 않는다                                                                                             |
 | `defenseloop.execution.aws-waf.*`                     | 없음             | AWS WAF 연결([WAF 어댑터](waf-adapter.md)). `aws` 프로필이 넣는다. 정상 요청 규칙 파일이 없으면 앱이 시작하지 않는다                   |
 | `defenseloop.waflog.coraza.*`                         | 없음             | Coraza 로그를 읽는 연결. 어댑터가 있는데 없으면 시작하지 않는다                                                                        |
+| `defenseloop.waflog.account.*`                        | 없음             | 토큰의 [계정 번호를 해시하는 키와 번호가 있는 자리](account-access-incident.md). WAF 로그를 읽는데 없으면 시작하지 않는다              |
 | `defenseloop.waflog.aws-waf.*`                        | 없음             | AWS WAF 로그를 읽는 연결([WAF 로그 수집](waf-log-ingest.md)). 어댑터가 있는데 없으면 시작하지 않는다                                   |
 
 어댑터가 하나도 없으면 워커는 작업을 가져가지 않는다. 검증을 통과한 사건은 `PROPOSED`에, 작업은 `READY`에 머문다. `local` 프로필에는 어댑터 설정이 없다. `just control-plane-run`은 메모리 안의 흉내 WAF를 붙여 띄운다.

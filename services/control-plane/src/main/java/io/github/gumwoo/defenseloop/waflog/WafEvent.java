@@ -22,6 +22,8 @@ import java.util.regex.Pattern;
  * @param rateBasedRules AWS가 평가한 속도 기반 규칙. 걸린 규칙만이 아니다
  * @param labels AWS 라벨. Coraza는 빈 목록
  * @param request 요청 요약. 값은 요청을 보낸 쪽이 쓴 문자열이다
+ * @param accountHmac 토큰에 적힌 계정 번호의 해시({@link AccountTokens}). 읽지 못했으면 null
+ * @param responseStatus 앱의 응답 코드. AWS WAF 로그에는 없어 null
  * @param webAclId AWS {@code webaclId}(필드 설명은 GUID, 문서 예시는 ARN). Coraza는 null
  */
 public record WafEvent(
@@ -38,10 +40,14 @@ public record WafEvent(
         List<RateBasedRule> rateBasedRules,
         List<String> labels,
         RequestSummary request,
+        String accountHmac,
+        Integer responseStatus,
         String webAclId) {
 
     /** 시험 요청과 로그를 잇는 헤더(소문자). 헤더 이름은 대소문자를 가리지 않는다. */
     static final String TEST_ID_HEADER = "x-defenseloop-test-id";
+
+    static final String AUTHORIZATION_HEADER = "authorization";
 
     private static final Pattern TEST_ID = Pattern.compile("[A-Za-z0-9][A-Za-z0-9._-]{0,127}");
 

@@ -57,11 +57,11 @@ class WafEventStore {
                 INSERT INTO waf_event (source, source_event_id, occurred_at, test_id, action, terminating_rule_id,
                                        terminating_rule_type, terminating_group_rule_id, matched_rules,
                                        matched_data, rate_based_rules, labels, http_method, path, query,
-                                       client_ip, web_acl_id)
+                                       client_ip, account_hmac, response_status, web_acl_id)
                 VALUES (:source, :sourceEventId, :occurredAt, :testId, :action, :terminatingRuleId,
                         :terminatingRuleType, :terminatingGroupRuleId, CAST(:matchedRules AS jsonb),
                         CAST(:matchedData AS jsonb), CAST(:rateBasedRules AS jsonb), CAST(:labels AS jsonb),
-                        :method, :path, :query, :clientIp, :webAclId)
+                        :method, :path, :query, :clientIp, :accountHmac, :responseStatus, :webAclId)
                 ON CONFLICT (source, source_event_id) DO NOTHING
                 """, events.stream().map(this::parameters).toArray(SqlParameterSource[]::new));
         // 줄마다 1(넣음)이나 0(이미 있음)이다. 드라이버의 reWriteBatchedInserts를 켜면 이 수를 알 수 없다. 기본은 꺼져 있다.
@@ -86,6 +86,8 @@ class WafEventStore {
                 .addValue("path", event.request().path())
                 .addValue("query", event.request().query())
                 .addValue("clientIp", event.request().clientIp())
+                .addValue("accountHmac", event.accountHmac())
+                .addValue("responseStatus", event.responseStatus())
                 .addValue("webAclId", event.webAclId());
     }
 }

@@ -20,7 +20,7 @@ import software.amazon.awssdk.auth.credentials.StaticCredentialsProvider;
 /** AWS WAF의 로그를 읽는 곳. defenseloop.waflog.aws-waf 설정이 있을 때만 만든다. */
 @Configuration(proxyBeanMethods = false)
 @ConditionalOnProperty("defenseloop.waflog.aws-waf.asset-id")
-@EnableConfigurationProperties(AwsWafLogsConfiguration.Properties.class)
+@EnableConfigurationProperties({AwsWafLogsConfiguration.Properties.class, AccountTokens.class})
 class AwsWafLogsConfiguration {
 
     private static final Logger log = LoggerFactory.getLogger(AwsWafLogsConfiguration.class);

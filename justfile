@@ -390,6 +390,9 @@ control-plane-run env=".env" profiles="local":
     while IFS='=' read -r name value; do
       export "$name=$value"
     done < <(tr -d '\r' < "{{env}}" | grep -E '^(CONSOLE_[A-Z]+_PASSWORD_HASH|NVD_API_KEY)=' || true)
+    # WAF 로그의 계정 번호를 해시하는 키. DB가 새로 생기므로 키도 새로 만든다. WAF 로그를 읽는 프로필(kind, aws)만 쓴다.
+    WAF_LOG_ACCOUNT_KEY=$(head -c 24 /dev/urandom | base64 | tr -d '/+=')
+    export WAF_LOG_ACCOUNT_KEY
     cd {{control_plane}} && ./gradlew bootTestRun --args='--spring.profiles.active={{profiles}}'
 
 # just local-up을 먼저 돌린다. Coraza는 http://localhost:18090으로 부른다(IP로 부르면 920350에 걸린다). 실행기와 로그 읽기 토큰은 8시간 뒤 끝나므로 그 뒤에는 다시 띄운다.
@@ -470,6 +473,9 @@ local-roles analysis="rules" env=".env":
       sql <<<"SELECT 'CREATE ROLE $account' WHERE NOT EXISTS (SELECT FROM pg_roles WHERE rolname = '$account') \gexec
     ALTER ROLE $account LOGIN PASSWORD '$password';"
     done
+    # WAF 로그의 계정 번호를 해시하는 키. 바꾸면 하루 동안 한 계정이 둘로 세어질 수 있어 처음 한 번만 만든다.
+    k get secret waf-log-account >/dev/null 2>&1 || k create secret generic waf-log-account \
+      --from-literal=key="$(head -c 24 /dev/urandom | base64 | tr -d '/+=')"
     k create secret generic console-accounts --from-literal=operator="$operator" --from-literal=auditor="$auditor" \
       --dry-run=client -o yaml | k apply -f -
     k create configmap analysis --from-literal="$setting" --dry-run=client -o yaml | k apply -f -
@@ -668,6 +674,8 @@ eks-roles analysis="rules" env=".env" normal="policies/aws-managed-normal-reques
     for role in control-plane log-collector waf-executor network-policy-executor agent knowledge-indexer; do
       k get secret "db-$role" >/dev/null 2>&1 || k create secret generic "db-$role" --from-literal=password="$(random)"
     done
+    # WAF 로그의 계정 번호를 해시하는 키. 로그 수집기와 WAF 실행기가 함께 쓴다.
+    k get secret waf-log-account >/dev/null 2>&1 || k create secret generic waf-log-account --from-literal=key="$(random)"
     k get secret model-gateway-key >/dev/null 2>&1 || k create secret generic model-gateway-key --from-literal=key="$(random)"
     key=$(k get secret model-gateway-key -o jsonpath='{.data.key}' | base64 -d)
     kubectl --context {{eks_context}} -n serving create secret generic model-gateway-clients --dry-run=client -o yaml \

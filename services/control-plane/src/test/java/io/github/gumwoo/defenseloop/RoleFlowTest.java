@@ -7,6 +7,7 @@ import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpsServer;
 import io.github.gumwoo.defenseloop.execution.ConfigMapApi;
 import io.github.gumwoo.defenseloop.execution.NetworkPolicyApi;
+import io.github.gumwoo.defenseloop.waflog.CorazaLog;
 import io.github.gumwoo.defenseloop.waflog.SimulatedWaf;
 import java.io.IOException;
 import java.net.URI;
@@ -132,7 +133,9 @@ class RoleFlowTest {
                 "defenseloop.waflog.coraza.token", "test-token",
                 "defenseloop.waflog.coraza.namespace", "lab",
                 "defenseloop.waflog.coraza.pod-label", "app=coraza",
-                "defenseloop.waflog.coraza.container", "coraza");
+                "defenseloop.waflog.coraza.container", "coraza",
+                "defenseloop.waflog.account.key", "test-account-key-0123456789",
+                "defenseloop.waflog.account.claim", "data.id");
         run(
                 "control-plane",
                 Map.of(
@@ -355,6 +358,18 @@ class RoleFlowTest {
                 .as("실행기에 맡긴 일이 없다")
                 .isZero();
         assertThat(decide(operator, "incidents/" + incident + "/close")).isEqualTo(204);
+
+        // 토큰에 적힌 계정 번호도 센다. 해시할 키가 로그를 읽는 코드까지 가지 않으면 하나도 세지 않는다.
+        for (int id = 1; id <= 11; id++) {
+            assertThat(send(
+                            "/api/Addresss",
+                            "benign-0002",
+                            "Authorization",
+                            CorazaLog.bearer("{\"data\":{\"id\":" + id + "}}")))
+                    .isEqualTo(200);
+        }
+        await().atMost(Duration.ofSeconds(60))
+                .until(() -> read(operator, "incidents").contains("여러 계정 번호 사용: GET /api/Addresss"));
         assertThat(policies).isEmpty();
     }
 
@@ -576,14 +591,14 @@ class RoleFlowTest {
         return send(path + "?q=x", "attack-0001");
     }
 
-    private int send(String uri, String requestId) throws IOException, InterruptedException {
+    private int send(String uri, String requestId, String... headers) throws IOException, InterruptedException {
         try (HttpClient client = HttpClient.newHttpClient()) {
-            return client.send(
-                            HttpRequest.newBuilder(waf.url().resolve(uri))
-                                    .header("X-DefenseLoop-Test-Id", UUID.randomUUID() + "-" + requestId)
-                                    .build(),
-                            BodyHandlers.discarding())
-                    .statusCode();
+            HttpRequest.Builder request = HttpRequest.newBuilder(waf.url().resolve(uri))
+                    .header("X-DefenseLoop-Test-Id", UUID.randomUUID() + "-" + requestId);
+            if (headers.length > 0) {
+                request.headers(headers);
+            }
+            return client.send(request.build(), BodyHandlers.discarding()).statusCode();
         }
     }
 
