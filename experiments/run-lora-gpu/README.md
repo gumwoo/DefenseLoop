@@ -2,7 +2,7 @@
 
 Qwen3-4B-Instruct-2507을 학습 레코드([`s1-v2`](../../training/s1-v2/README.md), [`s1-v3`](../../training/s1-v3/README.md))로 LoRA 학습하고, 어댑터를 vLLM에 올린다. **2026-12-28에 두 버전을 모두 학습했고 기준을 전부 통과했다([결과](#결과)).** 아래 기준과 예측은 학습 전에 정했고 값을 고치지 않았다. 서버를 띄우고 지우는 순서는 [gpu-standalone](../../infra/terraform/gpu-standalone/README.md)에 있다.
 
-여기서는 학습이 됐는지와 vLLM에 올라가는지만 본다. A5가 A4보다 나은지는 8단계에서 같은 서버 설정으로 비교한다. 정답 세트의 test와 hold-out은 열지 않는다.
+여기서는 학습이 됐는지와 vLLM에 올라가는지만 본다. A5가 A4보다 나은지는 [8단계](../run-a4-a5-gpu/README.md#결과)에서 같은 서버 설정으로 비교했다. 정답 세트의 test와 hold-out은 열지 않는다.
 
 ## 두 단계로 나눠 실행한다
 
@@ -91,7 +91,7 @@ Qwen3-4B-Instruct-2507을 학습 레코드([`s1-v2`](../../training/s1-v2/README
 ![s1-v2와 s1-v3의 training loss와 validation loss](loss.svg)
 
 - 두 버전 모두 training loss가 12~14 step 만에 0.05 아래로 내려갔고 그 뒤로 0.04를 넘지 않았다. validation loss도 함께 내려가, 눈에 띄는 overfitting은 보이지 않는다. 그래프는 [`plot_loss.py`](plot_loss.py)가 `results/`를 읽어 그린다.
-- **어느 쪽이 나은지는 여기서 알 수 없다.** validation set이 달라 validation loss끼리 비교하지 않는다. loss가 작은 것도 답의 형식이 서로 비슷해 쉽게 내려가서일 수 있다. 처음 보는 사건을 얼마나 잘 푸는지는 8단계에서 잰다.
+- **어느 쪽이 나은지는 여기서 알 수 없다.** validation set이 달라 validation loss끼리 비교하지 않는다. loss가 작은 것도 답의 형식이 서로 비슷해 쉽게 내려가서일 수 있다. 8단계에서는 두 버전에 검증 88건을 묻고, 고른 `s1-v3`에만 처음 보는 사건을 물었다.
 - vLLM의 판정 수가 다른 것은 "학습 환경과 같은 응답"을 최저 토큰 확률이 0.7을 넘을 때만 판정하기 때문이다. `s1-v2`는 0.08이라 적기만 했고, `s1-v3`는 0.85라 판정했다. 두 번 모두 validation 레코드로 물었다.
 - **학습 환경과 응답이 같다는 것은 정답이라는 뜻이 아니다.** 두 버전에 같은 사건을 물었는데, `s1-v3`의 응답은 정답과 같았고 `s1-v2`의 응답은 달랐다. `s1-v2`는 `wafDecision`을 `unknown`이 아니라 `matched`로 읽어, 사람에게 넘길 사건(`MANUAL_REQUIRED`)에 규칙 차단(`waf-rule-block-v1`)을 골랐다. 한 건이라 어느 쪽이 낫다는 근거는 되지 않는다.
 - `check`도 두 버전 모두 통과했다. 레코드당 5.6초(중앙값)였다. 두 `check`는 같은 레코드 8건을 같은 seed로 학습했는데도 마지막 epoch의 평균 loss가 0.006과 0.008, 최저 토큰 확률이 0.75와 0.64로 갈렸다. 데이터 버전의 차이가 아니라 실행할 때마다 생기는 차이다. 8단계에서 두 어댑터의 작은 점수 차이를 볼 때도 이 점을 생각해야 한다.

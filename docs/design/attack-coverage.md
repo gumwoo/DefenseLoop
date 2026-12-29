@@ -2,7 +2,7 @@
 
 실무에서 들어오는 웹 공격 가운데 우리 학습 데이터에 없는 유형을 찾고, 무엇을 얼마나 더할지와 밖에서 가져온 자료로 어떻게 시험할지를 정한 설계안이다. 2026-12-27에 조사했다.
 
-**최소안으로 정했다**([ADR-016](../adr/ADR-016-attack-types-to-train.md)). 두 레코드는 모두 학습했다([결과](../../experiments/run-lora-gpu/README.md#결과)). 외부 자료는 2026-12-28에 받아 [외부와 끊긴 Coraza로 보냈고](../../experiments/run-external-v1-local/README.md), 후보의 [라벨을 확인해](../../experiments/run-external-v1-local/README.md#라벨-확인) 공격 96건과 정상 58건을 남겼다. AI의 첫 판정은 사람이 검수했고, 새 AI 검토자 둘이 다시 보고 정했다. 2026-12-29에 [시험 세트로 고정했고](../../eval/external-v1/README.md), 아직 어떤 모델에도 묻지 않았다.
+**최소안으로 정했다**([ADR-016](../adr/ADR-016-attack-types-to-train.md)). 두 레코드는 모두 학습했다([결과](../../experiments/run-lora-gpu/README.md#결과)). 외부 자료는 2026-12-28에 받아 [외부와 끊긴 Coraza로 보냈고](../../experiments/run-external-v1-local/README.md), 후보의 [라벨을 확인해](../../experiments/run-external-v1-local/README.md#라벨-확인) 공격 96건과 정상 58건을 남겼다. AI의 첫 판정은 사람이 검수했고, 새 AI 검토자 둘이 다시 보고 정했다. 2026-12-29에 [시험 세트로 고정했고](../../eval/external-v1/README.md), 같은 날 기본 모델과 `s1-v3`에게 물었다([점수](../../experiments/run-a4-a5-gpu/README.md#외부-시험-세트-154건)).
 
 **라벨 기준서를 [v2](../../eval/label-guide.md)로 고쳤고 [생성기와 검사](../../waf/requests/README.md#새-유형-세트-types-v1)를 만들었다.** 요청 126건은 2026-12-28에 사람이 라벨을 확정하고 PC의 Coraza로 보냈다. **걸린 규칙이 모두 예측과 같았다**([실행](../../experiments/run-types-v1-local/README.md)). 그 로그로 [`s1-v3`](../../training/s1-v3/README.md) 609건을 만들었다. "예측"이라고 쓴 것은 보내기 전에 규칙 원문으로 짐작한 값이다.
 
