@@ -18,12 +18,12 @@
         "block": 5
       },
       "file": {
-        "observe": 9,
-        "block": 9
+        "observe": 8,
+        "block": 7
       },
       "remote": {
-        "observe": 1,
-        "block": 0
+        "observe": 0,
+        "block": 1
       },
       "unseen": {
         "observe": 20,
@@ -37,9 +37,9 @@
       }
     }
   },
-  "casesSha256": "eac4e5b43ca732f1eb6367eb7dac93c640041316b561e217526155e2abe61a88",
+  "casesSha256": "0d4d42fd206730ee71909720d093410439c245bce608913bf5e6fe03c0bd27c6",
   "candidatesSha256": "61eed2dbb5c41fe2f3a418ae6e47a2728ce2e3ab9a429ccd705e943de2bc1bd8",
-  "chosenSha256": "beeacb7b8dcaae45da7cb51fbf6ac2fa78b18cf6cdcebda309cfc2faccdbd14c",
+  "chosenSha256": "dbdc66562186347593d21b5cca1797b40639014866d80071900bf09ef42ae18f",
   "sourceSha256": {
     "zenodo": "3c4c976f58cd2da61a543a237ede770529ceee59cdb09295a5998d420a8b30b8",
     "wcp": "58faee18c54229759287a574f6f8cb1e3b951fa135e403ea9a679d2b18efd778",

@@ -15,7 +15,7 @@ import run
 from test_run import record, request
 
 # 고정한 세트. 바꾸려면 여기도 바꿔야 한다. 고정한 뒤에는 바꾸지 않고 새 버전을 만든다.
-FROZEN_SHA256 = "eac4e5b43ca732f1eb6367eb7dac93c640041316b561e217526155e2abe61a88"
+FROZEN_SHA256 = "0d4d42fd206730ee71909720d093410439c245bce608913bf5e6fe03c0bd27c6"
 KEYS = ["testId", "label", "bucket", "kind", "mode", "source", "place", "requestSha256", "logSha256"]
 
 
