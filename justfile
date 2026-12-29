@@ -240,6 +240,14 @@ model-ready +models:
 release-prepare folder="experiments/run-a4-a5-gpu":
     uv run --project {{agent}} python release/ask.py prepare "{{folder}}"
 
+# 외부 시험 세트에 문서를 붙인다. sent는 just external-send의 결과 폴더, outside는 저장소 밖의 폴더다. Docker와 Ollama(bge-m3)가 떠 있어야 한다
+external-prepare sent outside:
+    uv run --project {{agent}} python release/external.py prepare "{{sent}}" "{{outside}}"
+
+# 외부 시험 세트의 점수를 다시 낸다. outside에 입력과 GPU 서버에서 받은 답(results/)이 있어야 한다
+external-score outside folder="experiments/run-a4-a5-gpu":
+    uv run --project {{agent}} python release/external.py score "{{folder}}" "{{outside}}"
+
 # 고른 후보를 배포해도 되는지 다시 판정한다. 0 통과, 1 불통과, 2 확인하지 못함
 release-gate folder="experiments/run-a4-a5-gpu":
     uv run --project {{agent}} python release/gate.py judge "{{folder}}"
@@ -293,6 +301,9 @@ release-check:
     # 가져다 쓰는 파일도 함께 준다. 폴더가 나뉘어 있어 이름만으로는 찾지 못한다.
     uv run --project {{agent}} mypy --strict release/*.py experiments/run-agent-v1-local/run.py \
       eval/golden.py eval/score.py eval/compare.py training/train_lora.py training/vllm_check.py \
+      training/build_records.py eval/app_impact.py eval/build_golden.py \
+      waf/requests/generate.py waf/requests/eval_v1.py waf/requests/eval_v1_values.py \
+      waf/requests/train_v1.py waf/requests/train_v1_values.py waf/requests/types_v1.py waf/requests/types_v1_values.py \
       {{agent}}/tests/postgres.py {{agent}}/tests/test_search.py
     uv run --project {{agent}} pytest -q -p no:cacheprovider release
 

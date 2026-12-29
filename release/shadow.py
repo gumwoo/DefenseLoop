@@ -21,7 +21,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(ROOT / "eval"), str(ROOT / "release")]
 
-from ask import ONCE, SHADOW, Row, results, valid  # noqa: E402
+from ask import ONCE, SHADOW, Row, outside_git, results, valid  # noqa: E402
 from defenseloop_agent import embeddings  # noqa: E402
 from defenseloop_agent.analysis import add_knowledge  # noqa: E402
 from defenseloop_agent.embeddings import Embedder  # noqa: E402
@@ -76,8 +76,7 @@ def exported(conn: Connection, embedder: Embedder, limit: int) -> Iterator[tuple
 
 
 def export(conn: Connection, embedder: Embedder, folder: Path, limit: int) -> None:
-    if any((parent / ".git").exists() for parent in folder.resolve().parents):
-        raise SystemExit("운영 로그가 들어가므로 저장소 밖의 폴더를 준다.")
+    outside_git(folder)
     if folder.exists():
         raise SystemExit(f"이미 있는 폴더다: {folder}")
     conn.execute("SET default_transaction_read_only = on")

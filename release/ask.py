@@ -4,7 +4,9 @@
   uv run --project services/agent python release/ask.py prepare <회차>
   uv run --project services/agent python release/ask.py check <모델>...
   uv run --project services/agent python release/ask.py ask <회차> <분할> <모델> [--ids 1] [--no-documents]
+  uv run --project services/agent python release/ask.py ask <회차> external <모델> --ids 1 --outside <저장소 밖의 폴더>
 
+외부 시험 세트(external)의 입력과 답에는 공격 값이 있어 저장소 밖의 폴더에 둔다. 입력은 release/external.py가 만든다.
 prepare만 Docker(PostgreSQL)와 Ollama(bge-m3)가 필요하다. 어느 명령도 정답을 읽지 않는다.
 """
 
@@ -41,6 +43,8 @@ ONCE = ("test", "holdout")  # 모델마다 한 번만 묻는 분할(eval/dataset
 SETS = (1, 2, 3)  # 검증 사건의 ID를 새로 뽑는 수. 운영과 같은 모양의 ID다. ONCE는 첫째로만 묻는다
 GOLDEN_SPLITS = ("validation", *ONCE)
 SHADOW = "shadow"
+EXTERNAL = "external"  # 외부 시험 세트. 한 번만 묻지만 게이트의 조건이 아니라서 ONCE에 넣지 않는다
+PINNED = ROOT / "eval/external-v1/inputs.json"  # 외부 시험 세트에 문서를 붙인 입력의 해시와 문서의 버전
 SAMPLE = LOCAL / "inputs/validation.jsonl"
 # 이 값이 달라도 같은 조건으로 본다. 모델은 비교하려는 것이고, 나머지는 잰 때마다 다르다.
 MAY_DIFFER = ("model", "served", "date", "commit", "startedAt", "startSeconds", "driver", "calls")
@@ -108,8 +112,9 @@ def check(names: Iterable[str]) -> None:
         raise SystemExit(1)
 
 
-def environment(folder: Path, split: str, model: HttpModel, up: Row, ids: int | None, documents: bool) -> Row:
-    inputs = folder / "inputs" / f"{split}.jsonl"
+def environment(
+    folder: Path, split: str, inputs: Path, knowledge: str, model: HttpModel, up: Row, ids: int | None, documents: bool
+) -> Row:
     server = folder / "server.json"
     commit = subprocess.run(["git", "rev-parse", "HEAD"], cwd=ROOT, capture_output=True, text=True, check=True)
     return {
@@ -121,7 +126,7 @@ def environment(folder: Path, split: str, model: HttpModel, up: Row, ids: int | 
         "model": model.model,
         "served": up,
         "promptVersion": prompt_version(),
-        "knowledge": (folder / "inputs/snapshot.txt").read_text(encoding="utf-8").strip(),
+        "knowledge": knowledge,
         "inputsSha256": hashlib.sha256(inputs.read_bytes()).hexdigest(),
         "temperature": 0,
         "seed": model.seed,
@@ -172,14 +177,12 @@ def resumed(out: Path, now: Row) -> tuple[list[Row], list[Row]]:
 
 
 def allowed_once(folder: Path, name: str, ids: int | None, documents: bool) -> None:
-    """고정 테스트와 hold-out은 기본 모델과, 먼저 골라 둔 후보에게만 한 번씩 묻는다."""
+    """고정 테스트, hold-out, 외부 시험 세트는 기본 모델과, 먼저 골라 둔 후보에게만 한 번씩 묻는다."""
     if ids != SETS[0] or not documents:
-        raise SystemExit(f"고정 테스트와 hold-out은 문서를 붙이고 --ids {SETS[0]}로만 묻는다.")
+        raise SystemExit(f"한 번만 묻는 세트는 문서를 붙이고 --ids {SETS[0]}로만 묻는다.")
     path = folder / "choice.json"
     if not path.exists():
-        raise SystemExit(
-            "후보를 고르기 전에는 고정 테스트와 hold-out을 묻지 않는다. release/gate.py choose를 먼저 돌린다."
-        )
+        raise SystemExit("후보를 고르기 전에는 한 번만 묻는 세트를 묻지 않는다. release/gate.py choose를 먼저 돌린다.")
     choice = json.loads(path.read_text(encoding="utf-8"))
     if name not in (choice["base"], choice["chosen"]):
         raise SystemExit(f"{name}은 고른 후보({choice['chosen']})도 기본 모델도 아니다.")
@@ -191,24 +194,59 @@ def same_as_validation(folder: Path, now: Row) -> None:
     env = results(folder, "validation", base, SETS[0]) / "env.json"
     before = round_conditions(json.loads(env.read_text(encoding="utf-8")))
     if differ := [name for name, value in round_conditions(now).items() if value != before.get(name)]:
-        raise SystemExit(f"조건이 검증 때와 다르다({', '.join(differ)}). 고정 테스트와 hold-out을 묻지 않는다.")
+        raise SystemExit(f"조건이 검증 때와 다르다({', '.join(differ)}). 한 번만 묻는 세트를 묻지 않는다.")
 
 
-def ask(folder: Path, split: str, name: str, ids: int | None, documents: bool) -> None:
-    if split in ONCE:
+def outside_git(folder: Path) -> None:
+    if any((parent / ".git").exists() for parent in (folder.resolve(), *folder.resolve().parents)):
+        raise SystemExit("공격 값이나 운영 로그가 들어가므로 저장소 밖의 폴더를 준다.")
+
+
+def pinned(inputs: Path) -> Row:
+    """외부 시험 세트의 입력이 저장소에 해시를 적어 둔 것인지 본다. 옮기다 잘린 파일로 한 번뿐인 시험을 쓰지 않는다."""
+    outside_git(inputs)
+    found: Row = json.loads(PINNED.read_text(encoding="utf-8"))
+    if not inputs.exists() or hashlib.sha256(inputs.read_bytes()).hexdigest() != found["inputsSha256"]:
+        raise SystemExit(f"{inputs}가 없거나 {PINNED.name}에 적은 입력이 아니다.")
+    return found
+
+
+def asked_before(folder: Path, name: str, out: Path) -> list[str]:
+    """외부 시험 세트의 답은 회차 폴더 밖에 있다. 답을 두고 온 채 처음부터 다시 묻지 않게, 물은 모델을 회차에 적는다."""
+    record = folder / EXTERNAL / "asked.txt"
+    before = record.read_text(encoding="utf-8").splitlines() if record.exists() else []
+    if name in before and not (out / "env.json").exists():
+        raise SystemExit(f"{name}에게 이미 물었는데 그 답이 {out}에 없다. 받아 둔 답을 되돌려 놓는다.")
+    return before
+
+
+def ask(folder: Path, split: str, name: str, ids: int | None, documents: bool, outside: Path | None = None) -> None:
+    if (split == EXTERNAL) != (outside is not None):
+        raise SystemExit(f"--outside는 {EXTERNAL}을 물을 때만, 그때는 꼭 준다.")
+    once = split in (*ONCE, EXTERNAL)
+    if once:
         allowed_once(folder, name, ids, documents)
-    asks = [AnalysisRequest.model_validate(row) for row in rows(folder / "inputs" / f"{split}.jsonl")]
-    if split in GOLDEN_SPLITS:
+    home = outside or folder  # 입력과 답을 두는 곳. 회차의 서버 기록과 고른 후보는 늘 folder에 있다
+    inputs = home / "inputs" / f"{split}.jsonl"
+    if outside:
+        knowledge = pinned(inputs)["knowledge"]
+    else:
+        knowledge = (folder / "inputs/snapshot.txt").read_text(encoding="utf-8").strip()
+    asks = [AnalysisRequest.model_validate(row) for row in rows(inputs)]
+    if split != SHADOW:
         known = {chunk.evidence_id for chunk in load(AGENT / "knowledge")}
         if old := {e.id for asked in asks for e in asked.evidence if e.source == SOURCE} - known:
             raise SystemExit(f"입력에 지금 문서에 없는 조각이 {len(old)}개 있다. prepare를 다시 돌린다.")
 
     model, up = connected(name)
-    now = environment(folder, split, model, up, ids, documents)
-    if split in ONCE:
+    now = environment(folder, split, inputs, knowledge, model, up, ids, documents)
+    if once:
         same_as_validation(folder, now)
-    out = results(folder, split, name, ids, documents)
+    out = results(home, split, name, ids, documents)
+    before = asked_before(folder, name, out) if outside else [name]
     answers, calls = resumed(out, now)
+    if name not in before:  # 답을 둘 곳을 만든 뒤에 적는다. 그 사이에 멈춰도 다시 부르면 이어 간다
+        write(folder / EXTERNAL / "asked.txt", [*before, name])
     pick = None if ids is None else random.Random(ids)
     questions = [question(asked, documents, pick) for asked in asks]  # 이어서 물을 때도 같은 ID가 나오게 모두 만든다
     if [row["incidentId"] for row in answers] != [q.incident for q in questions[: len(answers)]]:
@@ -243,17 +281,18 @@ def main() -> None:
     checking.add_argument("models", nargs="+")
     asking = commands.add_parser("ask", help="한 분할의 사건을 모두 묻는다")
     asking.add_argument("folder", type=Path)
-    asking.add_argument("split", choices=(*GOLDEN_SPLITS, SHADOW))
+    asking.add_argument("split", choices=(*GOLDEN_SPLITS, SHADOW, EXTERNAL))
     asking.add_argument("model")
     asking.add_argument("--ids", type=int, help="사건 ID와 로그 ID를 이 수로 새로 뽑는다")
     asking.add_argument("--no-documents", action="store_true", help="검색한 문서를 빼고 묻는다")
+    asking.add_argument("--outside", type=Path, help=f"{EXTERNAL}의 입력과 답을 두는 저장소 밖의 폴더")
     args = parser.parse_args()
     if args.command == "prepare":
         prepare(args.folder / "inputs", args.splits)
     elif args.command == "check":
         check(args.models)
     else:
-        ask(args.folder, args.split, args.model, args.ids, not args.no_documents)
+        ask(args.folder, args.split, args.model, args.ids, not args.no_documents, args.outside)
 
 
 if __name__ == "__main__":
