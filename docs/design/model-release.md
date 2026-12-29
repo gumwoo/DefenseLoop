@@ -1,6 +1,6 @@
 # 모델 비교와 릴리스 게이트
 
-기본 모델(A4)과 우리 데이터로 학습한 어댑터(A5)를 같은 조건으로 재고, 어댑터를 배포해도 되는지 판정하는 방법이다. 코드는 [`release/`](../../release)에 있다. **실제 모델로는 아직 돌리지 않았다.** 가짜 모델로 비교, 후보 고르기, 판정, 전환, 롤백을 차례로 돌려 봤다.
+기본 모델(A4)과 우리 데이터로 학습한 어댑터(A5)를 같은 조건으로 재고, 어댑터를 배포해도 되는지 판정하는 방법이다. 코드는 [`release/`](../../release)에 있다. 2026-12-29에 실제 모델로 비교, 후보 고르기, 판정까지 돌렸고 **불통과라 기본 모델을 유지한다**([결과](../../experiments/run-a4-a5-gpu/README.md#결과)). 전환과 롤백은 가짜 모델로만 돌려 봤다.
 
 - 정한 이유는 [ADR-017](../adr/ADR-017-release-gate-and-adapter-switch.md)에 있다.
 - 개선과 악화의 기준은 [채점 방법 4절](../../eval/scoring.md)이다. 여기서 새로 만들지 않는다.
@@ -98,7 +98,7 @@ EKS에서는 [`deploy/overlays/aws/lora/`](../../deploy/overlays/aws/lora/kustom
 
 ## GPU 회차 순서
 
-시간과 비용은 **모두 예측**이다. 한 건에 10초, `g6.xlarge`의 시간당 1.0133 USD([단가](../../infra/terraform/gpu-standalone/README.md#비용))로 계산했다.
+표의 시간과 비용은 **모두 예측**이다. 한 건에 10초, `g6.xlarge`의 시간당 1.0133 USD([단가](../../infra/terraform/gpu-standalone/README.md#비용))로 계산했다. 2026-12-29에 실제로 걸린 시간은 2단계 2시간 12분, 3단계 1시간 30분, 4단계 47분이다([회차 기록](../../infra/terraform/gpu-standalone/README.md#회차-기록)).
 
 | 단계                              | 시간(예측) | 누적 비용(예측) | 멈출 조건                                            |
 | --------------------------------- | ---------- | --------------- | ---------------------------------------------------- |
@@ -141,7 +141,7 @@ ls -d /opt/defenseloop-runs/full-*/adapter
 
 [학습 기록의 SHA-256](../../experiments/run-lora-gpu/README.md#결과)으로 만들면 이름은 `a5-s1-v2-bb4934c16481`과 `a5-s1-v3-72a311268751`이다. 2단계를 시작하면 이름이 나온다. 다르면 멈춘다.
 
-서버를 새로 만들면 준비에 15~25분이 더 들고(2026-12-28에는 10분 걸렸다), 어댑터를 서버로 보낼 방법이 필요하다. 서버의 역할은 S3에 올리기만 할 수 있다. 사람이 만든 presigned URL로 받는 방법이 있어 보이지만 해 보지 않았다.
+서버를 새로 만들면 준비에 15~25분이 더 들고(2026-12-28에는 10분 걸렸다), 어댑터를 서버로 보낼 방법이 필요하다. 서버의 역할은 S3에 올리기만 할 수 있다. 4단계의 입력처럼 presigned URL로 받는 방법이 있지만, 어댑터로는 해 보지 않았다.
 
 **2. 검증.** 끊겨도 같은 명령을 다시 부르면 이어 간다.
 
@@ -165,7 +165,7 @@ journalctl -fu round
 
 서버를 새로 만들어 이어 갈 때는 S3에 올라간 `compare-<단계>-<시각>/` 가운데 가장 늦은 것의 `round/`를 먼저 되돌려 놓는다. 없이 시작하면 고정 테스트를 두 번 묻게 된다. 4단계를 이어 갈 때는 가장 늦은 `compare-external-<시각>/`에서 `round/`와 함께 `external-results/`도 `/opt/defenseloop-runs/external/results`로 되돌린다.
 
-**4. 외부 시험 세트.** 입력 파일 하나(`inputs/external.jsonl`)를 서버의 `/opt/defenseloop-runs/external/inputs/`에 먼저 넣는다. 저장소에 없는 파일이라 `git`으로는 오지 않는다. 서버의 역할은 S3에 올리기만 할 수 있으므로, 사람이 PC에서 버킷에 올리고 [presigned URL](https://docs.aws.amazon.com/AmazonS3/latest/userguide/using-presigned-url.html)을 만들어 서버에서 받는다. **해 보지 않은 방법이다.** URL은 만든 자격 증명이 끝나면 정한 시간보다 먼저 끝난다. `aws login`으로 얻은 것은 임시 자격 증명이므로 받기 직전에 만든다.
+**4. 외부 시험 세트.** 입력 파일 하나(`inputs/external.jsonl`)를 서버의 `/opt/defenseloop-runs/external/inputs/`에 먼저 넣는다. 저장소에 없는 파일이라 `git`으로는 오지 않는다. 서버의 역할은 S3에 올리기만 할 수 있으므로, 사람이 PC에서 버킷에 올리고 [presigned URL](https://docs.aws.amazon.com/AmazonS3/latest/userguide/using-presigned-url.html)을 만들어 서버에서 받는다. 2026-12-29에 이 방법으로 넣었다. PC에서 `aws ssm send-command`로 명령을 보낼 때는 `-o`의 경로가 그대로인지 먼저 출력해 본다. Git Bash가 `/opt/...`를 Windows 경로로 바꾸면 파일로 저장되지 않고 값이 화면과 명령 기록에 나온다([있었던 일](../../experiments/run-a4-a5-gpu/README.md#외부-시험-세트의-값이-작업-화면에-나왔다)). 인자는 `MSYS_NO_PATHCONV=1`, 환경 변수는 `MSYS2_ENV_CONV_EXCL='*'`로 막는다. URL은 만든 자격 증명이 끝나면 정한 시간보다 먼저 끝난다. `aws login`으로 얻은 것은 임시 자격 증명이므로 받기 직전에 만든다.
 
 ```sh
 # PC
@@ -192,10 +192,8 @@ journalctl -fu round
 
 ## 확인하지 못한 것
 
-- Linux 서버에서 vLLM이 어댑터를 읽는지. 7단계의 vLLM은 root로 띄워 읽었다. 여기서는 배포처럼 다른 사용자(2000)로 띄우며, 권한만 Docker 볼륨에서 확인했다.
-- 실제 vLLM에 어댑터 둘을 함께 올려 묻는 것. 하나씩 올리는 것은 7단계에서 [확인했다](../../experiments/run-lora-gpu/README.md#결과).
-- 한 건에 걸리는 시간. 10초는 가정이다.
-- vLLM이 요청의 스키마를 모두 지키는지. 시작할 때 한 건으로 보고, 어긴 답은 "제한 준수"에 드러난다.
-- `gpu-compare.sh`가 GPU 서버에서 끝까지 도는지. PC에서는 GPU, S3, 종료 명령을 빼고 가짜 모델로 돌렸다.
+2026-12-29의 회차에서 GPU 서버로 끝까지 도는 것, 어댑터 둘을 함께 올려 묻는 것, 한 건에 걸리는 시간, 모든 답이 스키마를 지키는 것을 확인했다. 남은 것은 아래와 같다.
+
+- 실제 모델로 하는 전환과 롤백, shadow. 어댑터를 채택하지 않아 하지 않았다.
+- 회차가 도중에 끊겼을 때 이어 묻는 것. 이번에는 끊기지 않았다.
 - 같은 요청에 늘 같은 답이 나오는지. vLLM은 [기본 설정에서 보장하지 않는다](https://docs.vllm.ai/en/v0.35.0/usage/reproducibility/).
-- [외부 시험 세트](../../eval/external-v1/README.md)의 점수. 묻기와 채점은 가짜 모델로만 돌려 봤다. 입력을 서버로 보내는 방법도 해 보지 않았다.
