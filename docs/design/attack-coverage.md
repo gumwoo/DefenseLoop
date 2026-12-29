@@ -2,7 +2,7 @@
 
 실무에서 들어오는 웹 공격 가운데 우리 학습 데이터에 없는 유형을 찾고, 무엇을 얼마나 더할지와 밖에서 가져온 자료로 어떻게 시험할지를 정한 설계안이다. 2026-12-27에 조사했다.
 
-**최소안으로 정했다**([ADR-016](../adr/ADR-016-attack-types-to-train.md)). 두 레코드는 모두 학습했다([결과](../../experiments/run-lora-gpu/README.md#결과)). 외부 자료는 2026-12-28에 받아 [외부와 끊긴 Coraza로 보냈고](../../experiments/run-external-v1-local/README.md), 후보의 라벨은 아직 사람이 확인하지 않았다.
+**최소안으로 정했다**([ADR-016](../adr/ADR-016-attack-types-to-train.md)). 두 레코드는 모두 학습했다([결과](../../experiments/run-lora-gpu/README.md#결과)). 외부 자료는 2026-12-28에 받아 [외부와 끊긴 Coraza로 보냈고](../../experiments/run-external-v1-local/README.md), 후보의 [라벨을 확인해](../../experiments/run-external-v1-local/README.md#라벨-확인) 공격 101건과 정상 58건을 남겼다. AI가 판정했고 사람은 확인하지 않았다. 아직 시험 세트로 고정하지 않았다.
 
 **라벨 기준서를 [v2](../../eval/label-guide.md)로 고쳤고 [생성기와 검사](../../waf/requests/README.md#새-유형-세트-types-v1)를 만들었다.** 요청 126건은 2026-12-28에 사람이 라벨을 확정하고 PC의 Coraza로 보냈다. **걸린 규칙이 모두 예측과 같았다**([실행](../../experiments/run-types-v1-local/README.md)). 그 로그로 [`s1-v3`](../../training/s1-v3/README.md) 609건을 만들었다. "예측"이라고 쓴 것은 보내기 전에 규칙 원문으로 짐작한 값이다.
 
@@ -203,7 +203,7 @@ RFI와 SSRF에도 남는 요령이 있다. `.php?`, `.txt?`, `169.254.169.254`�
 | [HttpParamsDataset](https://github.com/Morzeux/HttpParamsDataset)                                             | MIT                            | 공격 11,763, 정상 19,304. 저장소 697KB              | sqlmap 같은 도구로 만듦. 저장소는 2016년에 생겼다                                  | 도구가 만든 값이라 공격인 것은 분명하다. SQL Injection이 92%다                                                                                          | SQL Injection, XSS, 경로 조작            |
 | [CRS 회귀 테스트](https://github.com/coreruleset/coreruleset/tree/v4.31.0/tests/regression/tests)             | Apache-2.0                     | 930·931·933·934·944 폴더 61개 파일, 1,356,586바이트 | 규칙을 만든 사람이 규칙마다 씀                                                     | **그대로 믿으면 안 된다.** "이 규칙에 걸려야 한다"는 표시이고 공격이라는 뜻이 아니다                                                                    | RFI, SSRF, 코드 주입                     |
 | [GoTestWAF](https://github.com/wallarm/gotestwaf/tree/master/testcases)                                       | MIT                            | 부풀린 파일을 빼면 29개 파일, 16,871바이트          | 업체가 유형마다 몇 건씩 씀                                                         | 공격은 믿을 만하다. 유형마다 2~28건으로 적고, 정상 47건은 글이라 규칙에 거의 안 걸릴 것                                                                 | 코드 주입에 보탬                         |
-| [nuclei-templates](https://github.com/projectdiscovery/nuclei-templates/tree/main/http/exposures)의 노출 파일 | MIT                            | `files` 159, `configs` 221, `backups` 11개 항목     | 스캐너가 실제로 찾는 경로                                                          | 경로 탐색인 것은 분명하다. 공개해도 되는 파일은 사람이 뺀다                                                                                             | 민감 파일 경로                           |
+| [nuclei-templates](https://github.com/projectdiscovery/nuclei-templates/tree/main/http/exposures)의 노출 파일 | MIT                            | `files` 159, `configs` 221, `backups` 11개 항목     | 스캐너가 실제로 찾는 경로                                                          | 경로 탐색인 것은 분명하다. 공개해도 되는 파일은 라벨을 확인할 때 뺀다                                                                                   | 민감 파일 경로                           |
 
 공개된 자료라 기본 모델이 사전학습에서 봤을 수 있다. ModSecurity 로그만 기본 모델(Qwen3-4B-Instruct-2507, 2025-08-05 등록)보다 늦은 2025-09-22에 공개됐다. 그래서 점수는 자료마다도 나눠 적는다.
 
@@ -224,7 +224,7 @@ SANS ISC의 URL 목록은 실제 공격이지만 비영리 조건(CC BY-NC-SA 4.
    - 요청에 개인정보나 토큰이 보이는 것. ModSecurity 로그의 익명 토큰도 뺀다. 실제 요청에 없던 값이다
 4. 규칙에 걸린 값이 비슷한 것은 하나만 남기고 정한 난수로 줄 세운다. 정상은 한 사이트에서, ModSecurity 로그의 공격은 유형마다 한 IP에서 3건까지만 둔다. 유형과 자료를 번갈아 놓아, 앞에서부터 읽으면 한쪽에 몰리지 않게 한다.
 5. 관측과 차단을 반반으로 정한다. 통과했는지로 공격을 맞히지 못하게 라벨마다 같은 비율로 나눈다.
-6. 사람이 앞에서부터 읽고 라벨을 확인한다. 애매하면 빼고 그 수를 적는다. 묶음마다 정한 건수가 차면 멈춘다. 이때 모델의 답은 보지 않는다.
+6. 라벨을 확인한다. 공격은 AI 두 개가 앞에서부터 따로 판정한다. 갈린 것과 둘 다 맞음인 것은 앞의 답을 모르는 AI 검토자 둘이 다시 판정해, 둘 다 맞음인 것만 남긴다. 정상은 AI 하나가 맞음이라고 한 것을 다른 검토자 둘이 같은 방법으로 다시 본다. 애매하면 빼고 그 수를 적는다. 묶음마다 앞에서부터 정한 건수까지만 쓴다. 이때 시험할 모델의 답은 보지 않는다. **처음에는 사람이 모두 읽기로 했으나 사람이 확인하지 않았다**([절차와 건수](../../experiments/run-external-v1-local/README.md#라벨-확인)).
 7. 요청의 출처(커밋, 파일, 줄)와 해시만 커밋해 고정한다. `s1-v3`로 학습하기 전에, 늦어도 어느 모델이든 채점하기 전에 한다.
 
 ### 크기
@@ -237,7 +237,7 @@ SANS ISC의 URL 목록은 실제 공격이지만 비영리 조건(CC BY-NC-SA 4.
 | 정상                                                   | 120  | ±7.1%p               |
 
 - 구간은 95% Wilson 구간의 반폭이고 계산값이다. [30건보다 작으면 참고로만 본다](../../eval/dataset-size.md)는 규칙 때문에 묶음마다 40건으로 뒀다. 유형 하나하나의 점수는 참고다.
-- **건수는 목표이고 상한이다.** 2026-12-28에 보내 보니 [후보](../../experiments/run-external-v1-local/README.md#결과)가 RFI·SSRF는 19건으로 1건 모자라고 나머지는 목표보다 많다. 사람이 읽으면서 더 빠질 수 있다. 모자라면 있는 만큼 쓰고 건수를 적는다. 만들어 채우지 않는다.
+- **건수는 목표이고 상한이다.** 2026-12-28에 보내 보니 [후보](../../experiments/run-external-v1-local/README.md#결과)가 RFI·SSRF는 19건으로 1건 모자라고 나머지는 목표보다 많다. 2026-12-29에 [라벨을 확인하고](../../experiments/run-external-v1-local/README.md#라벨-확인) 남은 것은 공격 101건과 정상 58건이다. 이미 배운 유형과 배우지 않은 유형은 40건씩 찼다. 정상은 62건 모자라 정답률 80%일 때 구간이 ±10.1%p로 넓어진다(계산값). 이번에 더하는 유형은 민감 파일 경로 20건과 SSRF 1건뿐이라 30건에 못 미치고, RFI·SSRF는 재지 못한다. 모자라면 있는 만큼 쓰고 건수를 적는다. 만들어 채우지 않는다.
 - 배우지 않은 유형의 후보는 PHP 119, Java 48, Node.js 42, 템플릿 13, XXE 9건이다. 거의 모두 CRS 테스트에서 왔다. 유형을 번갈아 읽어 한쪽에 몰리지 않게 한다.
 
 ### 채점
@@ -310,4 +310,3 @@ RFI·SSRF 정상은 지점 4곳에 규칙 묶음 6가지를 하나씩 보낸 24�
 - AIONCLOUD와 Threatstealth의 집계 방법. Threatstealth는 이 글 말고 확인할 자료를 찾지 못했다.
 - ISC 표는 경로와 쿼리만 보고 이 조사에서 나눈 것이다. 이틀만 봤고, 목록에 URL 1,000개만 나오는 기준은 페이지에 적혀 있지 않다.
 - 검증하면서 CRS의 `930130.yaml` 가운데 14번과 15번 시험을 봤다. 둘 다 정상 경로다. 외부 시험에서 뺀다.
-- 외부 자료의 후보 가운데 사람이 공격이나 정상으로 확정할 수 있는 것이 몇 건인지.

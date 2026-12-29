@@ -103,6 +103,14 @@ reqset:
 external-send folder out:
     uv run --project {{agent}} python -I experiments/run-external-v1-local/run.py "{{folder}}" "{{out}}"
 
+# external-send의 후보를 읽고 라벨을 확인할 화면(labels.html)을 그 결과 폴더에 만든다
+external-labels out:
+    uv run --project {{agent}} python -I experiments/run-external-v1-local/labels.py "{{out}}"
+
+# 따로 판정한 답 둘이 갈린 후보와, 둘 다 맞음인 후보의 표본만 담은 화면(review.html)을 첫 답이 있는 폴더에 만든다
+external-review out first second:
+    uv run --project {{agent}} python -I experiments/run-external-v1-local/labels.py "{{out}}" --judged "{{first}}" "{{second}}"
+
 # 정상 요청에 걸린 규칙 목록(policies/)을 측정 기록에서 만든다
 normal-request-rules:
     uv run --project {{agent}} python waf/requests/normal_request_rules.py
