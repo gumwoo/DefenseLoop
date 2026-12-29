@@ -12,6 +12,9 @@ defenseloop:
     waf-asset-id: asset-flood-waf
     app-asset-id: asset-flood-app
   waflog:
+    account: # 합성 로그에는 토큰이 없다. 설정이 없으면 시작하지 않아 아무 값이나 적는다
+      key: flood-test-account-key-000
+      claim: data.id
     aws-waf:
       asset-id: asset-flood-waf
       region: ap-northeast-2

@@ -6,8 +6,10 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.function.UnaryOperator;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.stereotype.Service;
 
 /** 줄 단위 WAF 로그를 읽어 {@link WafEvent}로 저장한다. */
@@ -23,9 +25,12 @@ public class WafLogIngest {
     private final AwsWafLogParser aws;
     private final WafEventStore store;
 
-    WafLogIngest(WafEventStore store) {
-        this.coraza = new CorazaAuditLogParser();
-        this.aws = new AwsWafLogParser();
+    /** @param accounts WAF 로그를 읽는 역할에만 있다. 이 빈은 로그를 읽지 않는 역할에서도 만들어진다 */
+    WafLogIngest(WafEventStore store, ObjectProvider<AccountTokens> accounts) {
+        AccountTokens tokens = accounts.getIfAvailable();
+        UnaryOperator<String> accountHmac = tokens == null ? authorization -> null : tokens::hmacOrNull;
+        this.coraza = new CorazaAuditLogParser(accountHmac);
+        this.aws = new AwsWafLogParser(accountHmac);
         this.store = store;
     }
 

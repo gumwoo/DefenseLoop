@@ -13,6 +13,7 @@ import java.util.HexFormat;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.function.UnaryOperator;
 import tools.jackson.databind.JsonNode;
 
 /** AWS WAF 로그 한 줄을 이벤트로 바꾼다. 필드는 AWS WAF 개발자 안내서의 "Log fields for protection pack (web ACL) traffic"을 따른다. */
@@ -23,6 +24,12 @@ final class AwsWafLogParser {
      * 값이 INSERT까지 가서 묶음을 멈추지 않게 하려는 것이다.
      */
     private static final long MAX_TIMESTAMP = 253_402_300_799_999L;
+
+    private final UnaryOperator<String> accountHmac;
+
+    AwsWafLogParser(UnaryOperator<String> accountHmac) {
+        this.accountHmac = accountHmac;
+    }
 
     /** 빈 줄이면 빈 값, 아니면 이벤트를 돌려준다. */
     Optional<WafEvent> parse(String line) {
@@ -101,7 +108,7 @@ final class AwsWafLogParser {
                 WafLogFormat.AWS_WAF,
                 recordKey(record),
                 Instant.ofEpochMilli(timestamp),
-                testId(http),
+                WafEvent.testIdOrNull(header(http, WafEvent.TEST_ID_HEADER)),
                 action,
                 terminatingRuleId,
                 terminatingRuleType,
@@ -111,6 +118,8 @@ final class AwsWafLogParser {
                 rateBased,
                 labels,
                 request,
+                accountHmac.apply(header(http, WafEvent.AUTHORIZATION_HEADER)),
+                null,
                 JsonFields.optionalString(root, "webaclId")));
     }
 
@@ -186,12 +195,12 @@ final class AwsWafLogParser {
         }
     }
 
-    /** AWS는 헤더를 {name, value} 목록으로 남긴다. */
-    private static String testId(JsonNode http) {
+    /** AWS는 헤더를 {name, value} 목록으로 남긴다. 이름이 같은 것이 여럿이면 처음 것을 준다. */
+    private static String header(JsonNode http, String expected) {
         for (JsonNode header : JsonFields.array(http, "headers")) {
             String name = JsonFields.optionalString(header, "name");
-            if (name != null && name.equalsIgnoreCase(WafEvent.TEST_ID_HEADER)) {
-                return WafEvent.testIdOrNull(JsonFields.optionalString(header, "value"));
+            if (name != null && name.equalsIgnoreCase(expected)) {
+                return JsonFields.optionalString(header, "value");
             }
         }
         return null;

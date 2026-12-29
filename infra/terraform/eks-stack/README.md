@@ -31,7 +31,7 @@ control-plane, 네트워크 정책 실행기, 에이전트, 모델과 임베딩 
 | 콘솔 계정의 비밀번호 해시 | `.env`                                                                                   | [콘솔 로그인](../../../docs/design/console-login.md)대로 만든 것을 쓴다 |
 | 어댑터 이름               | `deploy/overlays/aws/lora/kustomization.yaml`, `roles/kustomization.yaml`의 `MODEL_NAME` | 릴리스 게이트를 통과한 뒤                                               |
 
-DB 비밀번호와 게이트웨이 키는 사람이 넣지 않는다. `just eks-roles`가 처음 한 번 만들고, 소유 계정의 것은 Secrets Manager에서 읽는다.
+DB 비밀번호와 게이트웨이 키, WAF 로그의 계정 번호를 해시하는 키는 사람이 넣지 않는다. `just eks-roles`가 처음 한 번 만들고, 소유 계정의 것은 Secrets Manager에서 읽는다.
 
 ## 만들기
 

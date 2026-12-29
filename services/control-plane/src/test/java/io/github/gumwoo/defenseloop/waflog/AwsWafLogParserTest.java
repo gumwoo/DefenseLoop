@@ -19,7 +19,7 @@ class AwsWafLogParserTest {
 
     private static final JsonMapper JSON = JsonMapper.shared();
 
-    private final AwsWafLogParser parser = new AwsWafLogParser();
+    private final AwsWafLogParser parser = new AwsWafLogParser(authorization -> authorization);
 
     private WafEvent fixture(int index) {
         return parser.parse(Fixtures.lines("aws-waf.log").get(index)).orElseThrow();
@@ -279,6 +279,22 @@ class AwsWafLogParserTest {
                     .message()
                     .doesNotContain(marker);
         }
+    }
+
+    /** 앱의 응답 코드는 이 로그에 없다. */
+    @Test
+    void tokenIsReadWithoutAResponseStatus() {
+        String line = with(fixture0(), r -> {
+            r.put("responseCodeSent", 403);
+            ((ArrayNode) r.get("httpRequest").get("headers"))
+                    .addObject()
+                    .put("name", "Authorization")
+                    .put("value", "token");
+        });
+        assertThat(parser.parse(line).orElseThrow())
+                .extracting(WafEvent::accountHmac, WafEvent::responseStatus)
+                .containsExactly("token", null);
+        assertThat(fixture(0).accountHmac()).isNull();
     }
 
     private ObjectNode fixture0() {

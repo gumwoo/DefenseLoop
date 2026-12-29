@@ -11,6 +11,7 @@ import java.io.UncheckedIOException;
 import java.sql.Connection;
 import java.sql.Statement;
 import java.sql.Timestamp;
+import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
@@ -20,6 +21,7 @@ import java.util.Random;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
+import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 import java.util.stream.LongStream;
 import javax.sql.DataSource;
@@ -30,6 +32,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
+import org.springframework.context.ApplicationContext;
 import org.springframework.context.annotation.Import;
 import org.springframework.dao.DataAccessException;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -44,6 +47,9 @@ class WafLogIngestTest {
 
     @Autowired
     WafLogIngest ingest;
+
+    @Autowired
+    ApplicationContext app;
 
     @Autowired
     RequestRules requestRules;
@@ -294,6 +300,44 @@ class WafLogIngestTest {
                         .query(String.class)
                         .list())
                 .isEqualTo(ids);
+    }
+
+    /** 토큰과 계정 번호는 어디에도 남지 않고, 읽지 못하는 토큰이 와도 다음 줄까지 저장한다. */
+    @Test
+    void onlyTheHashOfTheAccountIsStored(CapturedOutput output) throws IOException {
+        String token = CorazaLog.bearer("{\"data\":{\"id\":70301,\"email\":\"kim@shop.example\"}}");
+        List<String> tokens = List.of(
+                token,
+                "Bearer a.%%%.c",
+                CorazaLog.bearer("[".repeat(100_000)),
+                CorazaLog.bearer("{\"data\":{\"id\":7,\"x\":" + "9".repeat(5_000) + "}}"));
+        String log = tokens.stream()
+                .map(value -> CorazaLog.withToken("192.0.2.1", Instant.ofEpochSecond(1), "/api/Addresss", value, 200))
+                .collect(Collectors.joining("\n"));
+
+        WafLogIngest reading = CorazaLog.readingAccounts(app);
+        assertThat(reading.ingest(WafLogFormat.CORAZA_AUDIT_JSON, new BufferedReader(new StringReader(log))))
+                .isEqualTo(new IngestResult(4, 0, 0, 0));
+
+        assertThat(jdbc.sql("SELECT account_hmac FROM waf_event ORDER BY id")
+                        .query(String.class)
+                        .list())
+                .hasSize(4)
+                .satisfiesExactly(
+                        hash -> assertThat(hash).matches("[0-9a-f]{64}"),
+                        hash -> assertThat(hash).isNull(),
+                        hash -> assertThat(hash).isNull(),
+                        hash -> assertThat(hash).matches("[0-9a-f]{64}"));
+        assertThat(jdbc.sql("SELECT DISTINCT response_status FROM waf_event")
+                        .query(Integer.class)
+                        .single())
+                .isEqualTo(200);
+        String payload = token.split("\\.")[1];
+        assertThat(jdbc.sql("SELECT string_agg(to_jsonb(e)::text, '') FROM waf_event e")
+                        .query(String.class)
+                        .single())
+                .doesNotContain(payload, "70301", "kim@shop.example");
+        assertThat(output.getAll()).doesNotContain(payload, "70301", "kim@shop.example");
     }
 
     /** 로그 수집기와 재검증은 같은 로그를 함께 넣는다. 순서가 엇갈려 서로 기다리면 DB가 하나를 취소한다. */

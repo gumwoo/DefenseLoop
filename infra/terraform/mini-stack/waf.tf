@@ -186,10 +186,22 @@ resource "aws_cloudwatch_log_resource_policy" "waf" {
   policy_document = data.aws_iam_policy_document.waf_logs.json
 }
 
-# 요청 헤더(시험 ID 헤더 포함)를 가리지 않고 남긴다. 판정기는 이 헤더로 요청과 로그를 묶는다.
+# 요청 헤더를 남긴다. 판정기는 시험 ID 헤더로 요청과 로그를 묶는다.
 resource "aws_wafv2_web_acl_logging_configuration" "main" {
   resource_arn            = aws_wafv2_web_acl.main.arn
   log_destination_configs = [aws_cloudwatch_log_group.waf.arn]
+
+  # 로그인한 요청의 토큰과 이메일이 든 헤더. Authorization은 계정 수를 세는 데 써서 남긴다(docs/design/account-access-incident.md).
+  redacted_fields {
+    single_header {
+      name = "cookie"
+    }
+  }
+  redacted_fields {
+    single_header {
+      name = "x-user-email"
+    }
+  }
 
   depends_on = [aws_cloudwatch_log_resource_policy.waf]
 }

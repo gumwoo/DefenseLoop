@@ -8,6 +8,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.function.UnaryOperator;
 import java.util.regex.MatchResult;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -46,6 +47,12 @@ final class CorazaAuditLogParser {
     /** Coraza는 값을 Go의 {@code %q}로 적는다. */
     private static final Pattern GO_ESCAPE =
             Pattern.compile("\\\\(?:x([0-9a-f]{2})|u([0-9a-f]{4})|U([0-9a-f]{8})|(.))");
+
+    private final UnaryOperator<String> accountHmac;
+
+    CorazaAuditLogParser(UnaryOperator<String> accountHmac) {
+        this.accountHmac = accountHmac;
+    }
 
     /** 감사 로그 줄이면 이벤트를, 감사 로그가 아닌 줄(Caddy 로그, 시작 메시지)이면 빈 값을 돌려준다. */
     Optional<WafEvent> parse(String line) {
@@ -87,7 +94,7 @@ final class CorazaAuditLogParser {
                 WafLogFormat.CORAZA_AUDIT_JSON,
                 id,
                 Instant.ofEpochSecond(0, nanos),
-                testId(request.path("headers")),
+                WafEvent.testIdOrNull(header(request, WafEvent.TEST_ID_HEADER)),
                 interrupted ? "BLOCK" : "ALLOW",
                 terminating >= 0 ? ruleId(messages.get(terminating)) : null,
                 null,
@@ -97,6 +104,8 @@ final class CorazaAuditLogParser {
                 List.of(),
                 List.of(),
                 summary,
+                accountHmac.apply(header(request, WafEvent.AUTHORIZATION_HEADER)),
+                status(transaction.path("response")),
                 null));
     }
 
@@ -156,17 +165,24 @@ final class CorazaAuditLogParser {
         return unusable ? "\uFFFD" : Character.toString(code);
     }
 
-    /** Coraza는 헤더를 이름 → 값 배열로 남긴다. */
-    private static String testId(JsonNode headers) {
-        for (Map.Entry<String, JsonNode> header : headers.properties()) {
-            if (header.getKey().equalsIgnoreCase(WafEvent.TEST_ID_HEADER)) {
+    /** Coraza는 헤더를 이름 → 값 배열로 남긴다. 값이 여럿이면 처음 것을 준다. */
+    private static String header(JsonNode request, String name) {
+        for (Map.Entry<String, JsonNode> header : request.path("headers").properties()) {
+            if (header.getKey().equalsIgnoreCase(name)) {
                 JsonNode values = header.getValue();
-                return values.isArray() && !values.isEmpty()
-                        ? WafEvent.testIdOrNull(JsonFields.text(values.get(0)))
-                        : null;
+                return values.isArray() && !values.isEmpty() ? JsonFields.text(values.get(0)) : null;
             }
         }
         return null;
+    }
+
+    /**
+     * 응답을 받기 전에 끝난 요청은 0으로 남는다. {@code Expect: 100-continue}로 보내면 앱이 뒤에 준 200 대신 먼저 준 100이 남는다. 둘 다 앱의 답을 알 수 없으므로
+     * null.
+     */
+    private static Integer status(JsonNode response) {
+        Long status = JsonFields.lenientLong(response, "status");
+        return status != null && status >= 200 && status <= 599 ? status.intValue() : null;
     }
 
     private static String path(String uri) {

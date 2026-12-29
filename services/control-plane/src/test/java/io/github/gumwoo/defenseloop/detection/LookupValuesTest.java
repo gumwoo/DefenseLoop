@@ -28,7 +28,12 @@ class LookupValuesTest {
     private static final String IP = "192.0.2.1";
 
     private final LookupValues values =
-            new LookupValues(List.of(new Endpoint("security-question", "GET", PATH, "email")));
+            new LookupValues(List.of(new Endpoint("security-question", "GET", PATH, "email", false, List.of())));
+
+    private static final String HMAC = "ab".repeat(32);
+
+    private final LookupValues accounts =
+            new LookupValues(List.of(new Endpoint("address-list", "GET", "/api/Addresss", null, true, List.of())));
 
     /**
      * 로컬의 Juice Shop에 보내 같은 답을 받았거나 Coraza를 거쳐 앱에 같은 요청으로 간 것이다. 역슬래시가 들고 {@code /}로 시작하는 둘은 주소 끝에 {@code #}이 있을
@@ -189,9 +194,9 @@ class LookupValuesTest {
     })
     void theLongerPathWins(String path, String query, String api) {
         LookupValues several = new LookupValues(List.of(
-                new Endpoint("home", "GET", "/", "id"),
-                new Endpoint("users", "GET", "/users", "id"),
-                new Endpoint("api-users", "GET", "/api/users", "name")));
+                new Endpoint("home", "GET", "/", "id", false, List.of()),
+                new Endpoint("users", "GET", "/users", "id", false, List.of()),
+                new Endpoint("api-users", "GET", "/api/users", "name", false, List.of())));
         assertThat(several.of(request("GET", path, query, IP, new Request("ALLOW", null, Set.of())))
                         .map(Lookup::api))
                 .isEqualTo(Optional.ofNullable(api));
@@ -212,6 +217,35 @@ class LookupValuesTest {
         assertThat(lookup("GET", PATH, "email=a", ip).orElseThrow().client()).isEqualTo(client);
     }
 
+    /** 앱이 거절한 토큰은 세지 않는다. AWS WAF 로그에는 응답 코드가 없어 그대로 센다. */
+    @ParameterizedTest
+    @CsvSource({"200, true", "204, true", "304, true", ", true", "302, false", "401, false", "500, false"})
+    void accountIsCountedUnlessTheAppRefusedTheToken(Integer status, boolean counted) {
+        assertThat(accounts.of(accountRequest("ALLOW", HMAC, status)))
+                .isEqualTo(counted ? Optional.of(new Lookup(1, "address-list", IP, HMAC)) : Optional.empty());
+    }
+
+    @Test
+    void requestWithoutAReadableAccountOrBlockedByTheWafIsNotCounted() {
+        assertThat(accounts.of(accountRequest("ALLOW", null, 200))).isEmpty();
+        assertThat(accounts.of(accountRequest("BLOCK", HMAC, null))).isEmpty();
+    }
+
+    private static Ungrouped accountRequest(String action, String hmac, Integer status) {
+        return new Ungrouped(
+                1,
+                Instant.EPOCH,
+                null,
+                false,
+                "GET",
+                "/api/Addresss",
+                null,
+                IP,
+                hmac,
+                status,
+                new Request(action, null, Set.of()));
+    }
+
     private static List<String> probed(String file) throws IOException {
         return Files.readAllLines(Path.of("../../experiments/probe-lookup-spellings/results/" + file));
     }
@@ -228,6 +262,6 @@ class LookupValuesTest {
     }
 
     private static Ungrouped request(String method, String path, String query, String ip, Request rules) {
-        return new Ungrouped(1, Instant.EPOCH, null, false, method, path, query, ip, rules);
+        return new Ungrouped(1, Instant.EPOCH, null, false, method, path, query, ip, null, null, rules);
     }
 }

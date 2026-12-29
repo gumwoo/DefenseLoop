@@ -6,12 +6,16 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import io.github.gumwoo.defenseloop.waflog.WafEvent.MatchedData;
 import io.github.gumwoo.defenseloop.waflog.WafEvent.MatchedRule;
 import io.github.gumwoo.defenseloop.waflog.WafEvent.RequestSummary;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.time.Instant;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import org.junit.jupiter.api.Test;
+import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 import tools.jackson.databind.node.ArrayNode;
 import tools.jackson.databind.node.ObjectNode;
@@ -20,7 +24,7 @@ class CorazaAuditLogParserTest {
 
     private static final JsonMapper JSON = JsonMapper.shared();
 
-    private final CorazaAuditLogParser parser = new CorazaAuditLogParser();
+    private final CorazaAuditLogParser parser = new CorazaAuditLogParser(authorization -> authorization);
 
     /** 시험 ID → 이벤트. 시험 ID가 없는 이벤트는 "none". */
     private Map<String, WafEvent> fixtureEvents() {
@@ -334,6 +338,54 @@ class CorazaAuditLogParserTest {
 
         assertThat(parser.parse(JSON.writeValueAsString(root)).orElseThrow().testId())
                 .isEqualTo("mixed-case-001");
+    }
+
+    @Test
+    void tokenAndResponseStatusAreRead() {
+        ObjectNode root = (ObjectNode) JSON.readTree(sqliLine());
+        assertThat(parser.parse(sqliLine()).orElseThrow())
+                .as("앱에 닿지 않은 요청의 응답 코드는 0으로 남는다")
+                .extracting(WafEvent::accountHmac, WafEvent::responseStatus)
+                .containsExactly(null, null);
+        assertThat(fixtureEvents().get("benign-flow-001").responseStatus()).isEqualTo(200);
+
+        String line = with(root, t -> {
+            ((ObjectNode) t.get("request").get("headers"))
+                    .putArray("Authorization")
+                    .add("first")
+                    .add("second");
+            t.putObject("response").put("status", 401);
+        });
+        assertThat(parser.parse(line).orElseThrow())
+                .extracting(WafEvent::accountHmac, WafEvent::responseStatus)
+                .containsExactly("first", 401);
+        for (String status : List.of("100", "199", "600", "-1", "2e2", "null", "\"\"", "99999999999999999999", "{}")) {
+            String odd = with(root, t -> t.putObject("response").set("status", JSON.readTree(status)));
+            assertThat(parser.parse(odd).orElseThrow().responseStatus())
+                    .as(status)
+                    .isNull();
+        }
+    }
+
+    /**
+     * 토큰은 그대로 두고 헤더를 바꿔 실제 Coraza와 Juice Shop에 보낸 것(experiments/probe-account-tokens). 앱이 주소를 줬는데 줄을 버리거나 거절된 요청으로 읽으면,
+     * 그 헤더로 세기를 피할 수 있다.
+     */
+    @Test
+    void requestTheShopAnsweredIsNotReadAsRefused() throws IOException {
+        List<String> sent = Files.readAllLines(Path.of("../../experiments/probe-account-tokens/results/coraza.jsonl"));
+        assertThat(sent).hasSize(7);
+        for (String line : sent) {
+            JsonNode request = JSON.readTree(line);
+            String name = request.get("name").asString();
+            WafEvent event = parser.parse(request.get("log").asString()).orElseThrow();
+            assertThat(event.accountHmac()).as(name).startsWith("Bearer ");
+            if (name.equals("account-refused")) {
+                assertThat(event.responseStatus()).isEqualTo(401);
+            } else {
+                assertThat(event.responseStatus()).as(name).isIn(200, null);
+            }
+        }
     }
 
     private void assertRejected(String line) {

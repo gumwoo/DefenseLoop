@@ -35,7 +35,7 @@ class GoldenEvidenceTest {
     @Test
     void evidenceIsWhatTheServerWouldAttach() throws IOException {
         Map<JsonNode, Integer> expected = new HashMap<>();
-        CorazaAuditLogParser parser = new CorazaAuditLogParser();
+        CorazaAuditLogParser parser = new CorazaAuditLogParser(authorization -> null);
         for (String run : List.of("observe", "block")) {
             for (String split : List.of("test", "validation", "holdout", "train")) {
                 for (String line :
@@ -61,7 +61,7 @@ class GoldenEvidenceTest {
     @ValueSource(strings = {"s1-v2", "s1-v3"})
     void trainingInputIsWhatTheServerWouldAttach(String version) throws IOException {
         Set<JsonNode> expected = new HashSet<>();
-        CorazaAuditLogParser parser = new CorazaAuditLogParser();
+        CorazaAuditLogParser parser = new CorazaAuditLogParser(authorization -> null);
         for (String run : List.of("observe", "block")) {
             for (Path folder : List.of(
                     RECORDS.resolve(run).resolve("train"),

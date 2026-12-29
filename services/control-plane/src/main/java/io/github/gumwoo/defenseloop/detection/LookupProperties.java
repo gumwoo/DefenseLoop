@@ -9,7 +9,7 @@ import org.springframework.util.Assert;
 /**
  * 대량 조회를 셀 API와 기준값(policies/lookup-endpoints.yaml). 잘못 적으면 아무것도 세지 않는 채로 조용히 뜨므로 시작하지 않게 한다.
  *
- * @param limits 하나만 넘어도 사건으로 만든다
+ * @param limits 하나만 넘어도 사건으로 만든다. API에 따로 적으면 그것을 쓴다
  */
 @ConfigurationProperties(prefix = "defenseloop.detection.lookup", ignoreUnknownFields = false)
 record LookupProperties(
@@ -33,9 +33,17 @@ record LookupProperties(
     /**
      * @param id 사건과 근거에 남는 이름
      * @param method GET이면 HEAD도 센다
-     * @param query 조회 값이 든 쿼리 이름
+     * @param query 조회 값이 든 쿼리 이름. account를 켜면 적지 않는다
+     * @param account 쿼리 대신 토큰에 적힌 계정 번호를 센다
+     * @param limits 이 API에만 쓰는 기준. 비어 있으면 공통 기준을 쓴다
      */
-    record Endpoint(String id, String method, String path, String query) {
+    record Endpoint(
+            String id,
+            String method,
+            String path,
+            String query,
+            @DefaultValue("false") boolean account,
+            @DefaultValue List<Limit> limits) {
 
         Endpoint {
             Assert.hasText(id, "defenseloop.detection.lookup.endpoints: id is required");
@@ -50,7 +58,10 @@ record LookupProperties(
                     "defenseloop.detection.lookup.endpoints: path must start with / and have no query or variable: "
                             + id);
             Assert.isTrue(
-                    query != null && query.matches("[^\\s\\[\\]&=]+"),
+                    account == (query == null),
+                    "defenseloop.detection.lookup.endpoints: exactly one of query and account is required: " + id);
+            Assert.isTrue(
+                    account || query.matches("[^\\s\\[\\]&=]+"),
                     "defenseloop.detection.lookup.endpoints: query must be a parameter name without brackets: " + id);
         }
     }
@@ -69,5 +80,9 @@ record LookupProperties(
                                 .count()
                         == endpoints.size(),
                 "defenseloop.detection.lookup.endpoints: method and path must be unique");
+    }
+
+    List<Limit> limits(Endpoint endpoint) {
+        return endpoint.limits().isEmpty() ? limits : endpoint.limits();
     }
 }

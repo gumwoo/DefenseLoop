@@ -25,6 +25,9 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.ssl.DefaultSslBundleRegistry;
+import org.springframework.boot.ssl.SslBundle;
+import org.springframework.boot.ssl.SslBundles;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import org.springframework.context.annotation.Import;
@@ -132,6 +135,26 @@ class CorazaPodLogsTest {
         new ApplicationContextRunner()
                 .withUserConfiguration(CorazaPodLogsConfiguration.class)
                 .run(context -> assertThat(context).hasNotFailed().doesNotHaveBean(WafLogSource.class));
+    }
+
+    @Test
+    void doesNotStartWithoutTheAccountKey() {
+        String prefix = "defenseloop.waflog.coraza.";
+        new ApplicationContextRunner()
+                .withUserConfiguration(CorazaPodLogsConfiguration.class)
+                .withBean(WafLogIngest.class, () -> ingest)
+                .withBean(SslBundles.class, () -> new DefaultSslBundleRegistry("kubernetes", SslBundle.of(null)))
+                .withPropertyValues(
+                        prefix + "asset-id=asset-coraza",
+                        prefix + "kubernetes-url=https://127.0.0.1:1",
+                        prefix + "ssl-bundle=kubernetes",
+                        prefix + "token=test-token",
+                        prefix + "namespace=lab",
+                        prefix + "pod-label=app=coraza",
+                        prefix + "container=coraza")
+                .run(context -> assertThat(context)
+                        .getFailure()
+                        .hasStackTraceContaining("defenseloop.waflog.account.key is required"));
     }
 
     private WafLogSource source() {

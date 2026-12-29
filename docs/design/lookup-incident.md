@@ -4,6 +4,7 @@ WAF 규칙에 걸리지 않는 조회 요청이라도 서로 다른 대상을 �
 
 - 이렇게 정한 이유와 고르지 않은 방법은 [ADR-018](../adr/ADR-018-bulk-lookup-by-distinct-values.md)에 짧게 있다.
 - 구현은 `detection` 모듈이다. [`LookupValues`](../../services/control-plane/src/main/java/io/github/gumwoo/defenseloop/detection/LookupValues.java)가 요청에서 조회 값을 뽑고, [`LookupIncidents`](../../services/control-plane/src/main/java/io/github/gumwoo/defenseloop/detection/LookupIncidents.java)가 세어 사건을 만든다. 규칙 사건과 같은 [`WafLogWatch`](../../services/control-plane/src/main/java/io/github/gumwoo/defenseloop/detection/WafLogWatch.java)가 1분마다 부른다.
+- 조회 값 대신 토큰에 적힌 계정 번호를 세는 API도 이 코드로 센다. 다른 점은 [IP 하나가 접근한 계정 수로 사건 만들기](account-access-incident.md)에 있다.
 - 볼 API와 기준값은 [`policies/lookup-endpoints.yaml`](../../policies/lookup-endpoints.yaml)에, 테이블은 [`V18__lookup_incident.sql`](../../services/control-plane/src/main/resources/db/migration/V18__lookup_incident.sql)에 있다.
 - 탐지(`defenseloop.detection.enabled`)를 켜면 함께 켜진다. 따로 켜는 설정은 없다.
 - 2026-12-28에 만들었다. 자동 테스트로 확인했고, kind의 Coraza에 요청을 보내 사건이 생기는 것도 봤다([확인한 것](#확인한-것)).
@@ -55,7 +56,7 @@ defenseloop:
 | **파일에 적은 API만 본다(고름)**           | 개인정보를 주는 API만 사건이 된다 | 적지 않은 API는 보지 못한다                                                          |
 | 숫자가 든 경로(`{n}`)를 자동으로 모두 본다 | 목록을 관리하지 않아도 된다       | 상품 목록을 훑는 검색 엔진도 사건이 된다. `?email=`처럼 쿼리로 조회하는 API는 빠진다 |
 
-`response-templates.yaml`처럼 Spring 설정으로 읽는다. 기준값을 환경마다 바꿀 수 있고 새 파서를 만들지 않아도 된다. 잘못 적으면 아무것도 세지 않으면서 조용히 뜨므로, 탐지를 켠 앱은 다음이 있으면 시작하지 않는다: 모르는 키, 빈 목록, `{id}` 같은 변수가 든 경로, 대괄호가 든 쿼리 이름, 메서드와 경로가 같은 API 둘, `HEAD`로 적은 API, 1분보다 짧은 기간.
+`response-templates.yaml`처럼 Spring 설정으로 읽는다. 기준값을 환경마다 바꿀 수 있고 새 파서를 만들지 않아도 된다. 잘못 적으면 아무것도 세지 않으면서 조용히 뜨므로, 탐지를 켠 앱은 다음이 있으면 시작하지 않는다: 모르는 키, 빈 목록, `{id}` 같은 변수가 든 경로, 대괄호가 든 쿼리 이름, `query`와 `account`를 둘 다 적거나 둘 다 빠뜨린 API, 메서드와 경로가 같은 API 둘, `HEAD`로 적은 API, 1분보다 짧은 기간.
 
 ### 3. IP 하나가 30분에 10가지, 또는 24시간에 50가지를 넘으면 사건으로 만든다
 
@@ -76,7 +77,7 @@ IP를 여럿이 쓰는 경우도 따져 봤다. [대형 온라인 서비스의 �
 **실제 사고였다면 걸렸는가.** 한 번에 한 명씩 조회했다고 가정한 계산이고, 실제 요청 기록은 공개되지 않았다.
 
 - 교보증권은 14시간 29분 동안 992명이다. 어떻게 나눠 조회했든 IP 3개까지는 30분 기준, 19개까지는 24시간 기준에 걸린다. IP가 하나이고 고르게 조회했다면 약 9분 만에 걸린다.
-- [쿠팡](https://zdnet.co.kr/view/?no=20260210140029)은 209일 동안 IP 2,313개로 계정 3,367만여 개다. IP 하나에 하루 평균 약 70개라 24시간 기준은 넘지만, 고르게 나눴다면 30분에 1~2개라 30분 기준에는 걸리지 않는다. 24시간 기준을 함께 두는 이유다. 속도만 비교한 것이다. 쿠팡 공격은 위조한 인증 토큰을 썼으므로 URL의 조회 값을 세는 이 규칙으로 찾았을 것이라는 뜻은 아니다.
+- [쿠팡](https://zdnet.co.kr/view/?no=20260210140029)은 209일 동안 IP 2,313개로 계정 3,367만여 개다. IP 하나에 하루 평균 약 70개라 24시간 기준은 넘지만, 고르게 나눴다면 30분에 1~2개라 30분 기준에는 걸리지 않는다. 24시간 기준을 함께 두는 이유다. 속도만 비교한 것이다. 쿠팡 공격은 위조한 인증 토큰을 썼으므로 URL의 조회 값을 세는 이 규칙으로 찾았을 것이라는 뜻은 아니다. 토큰에 적힌 계정을 세는 규칙은 [따로 계산했다](account-access-incident.md#쿠팡-사고였다면-걸렸는가).
 
 **전체 합계 기준은 두지 않는다.** 모든 IP를 합친 수는 서비스 이용자 수에 따라 달라져서, 다른 곳의 값을 가져올 수 없다. Cloudflare는 세션 약 1만 개와 비교하고, [건강보험심사평가원 지침](<https://repository.hira.or.kr/bitstream/2019.oak/3412/2/%EA%B0%9C%EC%9D%B8%EC%A0%95%EB%B3%B4%20%EC%83%81%EC%8B%9C%EB%AA%A8%EB%8B%88%ED%84%B0%EB%A7%81%20%EC%9A%B4%EC%98%81%20%EC%A7%80%EC%B9%A8(2023%EB%85%849%EC%9B%94).pdf>)은 직원마다 최근 30일의 표준편차와 비교한다. 우리에게는 비교할 기록이 없다. 실제 트래픽이 쌓이면 그 값으로 정한다.
 
@@ -123,7 +124,7 @@ IP를 여럿이 쓰는 경우도 따져 봤다. [대형 온라인 서비스의 �
 ### 6. 모델에게 묻지 않고 사람에게 넘긴다
 
 - 세어서 정하는 일이라 모델이 할 판단이 없다. `WAF_LOG` 근거가 없는 사건은 지금도 [에이전트에게 묻지 않고](analysis-agent.md) 규칙으로 분석한다.
-- 분석 결과의 유형은 새 값 `LOOKUP_ENUMERATION`, 위험도와 불확실성은 `HIGH`, 대응은 `MANUAL_REQUIRED`다. 불확실성이 높은 것은 조회에 성공했는지, 권한이 있는 조회였는지 WAF 로그로 알 수 없어서다. 사건은 `MANUAL_REQUIRED`에서 사람을 기다린다([규칙으로 하는 분석](rule-analysis.md#대량-조회로-만든-사건)).
+- 분석 결과의 유형은 새 값 `LOOKUP_ENUMERATION`, 위험도와 불확실성은 `HIGH`, 대응은 `MANUAL_REQUIRED`다. 불확실성이 높은 것은 권한이 있는 조회였는지 WAF 로그로 알 수 없어서다. 조회 값을 세는 API는 조회에 성공했는지도 보지 않는다. 사건은 `MANUAL_REQUIRED`에서 사람을 기다린다([규칙으로 하는 분석](rule-analysis.md#대량-조회로-만든-사건)).
 - 유형을 더해도 모델에게 주는 스키마와 `promptVersion`은 바뀌지 않는다. 에이전트가 고를 수 있는 유형을 코드에서 네 가지로 좁힌다. 생성된 타입에 이 값을 더해 `prompt_version()`을 계산해 보니 지금과 같았다. 그래서 8단계 모델 비교에 영향이 없다. 단, 스키마의 `description`은 모델에게 가므로 유형 설명은 지금처럼 `$comment`에 적는다.
 - 모델이 WAF 사건에 이 유형으로 답하면 검증기가 거절한다. `NETWORK_POLICY_VIOLATION`은 대상 자산의 종류로 가리지만, 규칙 사건과 대량 조회 사건은 대상이 모두 WAF라 그렇게 가릴 수 없다. 그래서 검증기에 근거의 소스도 넘겨서 가린다([`INCIDENT_TYPE_MISMATCH`](plan-validation.md#규칙)).
 
