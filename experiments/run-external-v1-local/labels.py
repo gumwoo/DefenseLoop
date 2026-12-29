@@ -255,12 +255,18 @@ def drawn(rows: list[Row], seed: str) -> list[Row]:
     return sorted(rows, key=lambda row: run.sources.digest(f"{seed}:{row['testId']}"))
 
 
-def review(folder: Path, first: Path, second: Path) -> tuple[Row, str]:
+def review(folder: Path, first: Path, second: Path, missing_asked: bool = False) -> tuple[Row, str]:
     """화면에 넣을 자료와 고른 목록. 두 판정과, 갈린 것인지 표본인지는 목록에만 적고 화면에는 넣지 않는다."""
     data = sheet(folder)
     judged = [json.loads(path.read_text(encoding="utf-8")) for path in (first, second)]
     if any((one["run"], one["guide"]) != (data["run"], data["guide"]) for one in judged):
         sys.exit("다른 후보나 기준서로 답한 판정이다")
+    # 지금 문구와 같을 필요는 없다. 옛 문구로 갈린 것을 고친 문구로 다시 볼 수 있다.
+    wording = {one.get("asked") for one in judged}
+    if len(wording) > 1:
+        sys.exit("두 판정의 기준 문구가 서로 다르다. 답이 갈린 것이 문구 때문일 수 있다")
+    if None in wording and not missing_asked:
+        sys.exit("기준 문구의 해시가 없는 판정이다. 같은 문구로 답한 것이 확실하면 --allow-missing-asked를 붙인다")
     one, two = (found["answers"] for found in judged)
     disputed: list[Row] = []
     agreed: list[Row] = []
@@ -314,12 +320,16 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("folder", type=Path, help="just external-send의 결과 폴더")
     parser.add_argument("--judged", type=Path, nargs=2, metavar="답.json", help="따로 판정한 답 둘")
+    parser.add_argument(
+        "--allow-missing-asked", action="store_true", help="두 판정에 모두 기준 문구의 해시가 없어도 받는다"
+    )
     args = parser.parse_args()
     folder = args.judged[0].parent if args.judged else args.folder
     run.outside_git(folder)
     template = (HERE / "labels.html").read_text(encoding="utf-8")
     if args.judged:
-        data, listed = review(args.folder, *args.judged)
+        first, second = args.judged
+        data, listed = review(args.folder, first, second, missing_asked=args.allow_missing_asked)
         kept = folder / "review.json"
         if kept.exists() and kept.read_text(encoding="utf-8") != listed:
             sys.exit(f"내용이 다른 목록이 이미 있다. 답한 것이 있으면 그 목록이 있어야 되돌린다: {kept}")

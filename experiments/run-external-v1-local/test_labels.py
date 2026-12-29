@@ -126,6 +126,7 @@ def judged(tmp_path: Path) -> tuple[Path, Path, Path]:
     logs = {req.id: [record(req, ["942100"])] for _, _, req in rows}
     run.write_results(out, ordered, {"observe": logs, "block": logs})
     same = {"run": hashlib.sha256((out / "candidates.jsonl").read_bytes()).hexdigest(), "guide": labels.GUIDE}
+    same["asked"] = "0" * 64  # 지금 문구가 아니다. 문구를 고친 뒤에 옛 문구로 갈린 것을 다시 볼 수 있어야 한다.
     first = {**dict.fromkeys(labels.BUCKETS, ""), "sqli": "yyyaa" + "y" * 40 + "an", "unseen": "yya", "benign": "ypy"}
     second = {**first, "sqli": "anpyy" + "y" * 40 + "na", "unseen": "aay"}
     del second["benign"]
@@ -171,7 +172,12 @@ def test_a_review_does_not_tell_which_candidates_were_disputed(judged: tuple[Pat
 
 @pytest.mark.parametrize(
     ("change", "message"),
-    [({"run": "0"}, "다른 후보"), ({"guide": "v9"}, "다른 후보"), ({"answers": {"sqli": "y"}}, "건수가 다르다")],
+    [
+        ({"run": "0"}, "다른 후보"),
+        ({"guide": "v9"}, "다른 후보"),
+        ({"asked": "1" * 64}, "기준 문구가 서로 다르다"),
+        ({"answers": {"sqli": "y"}}, "건수가 다르다"),
+    ],
 )
 def test_a_review_is_not_made_from_answers_that_do_not_match(
     judged: tuple[Path, Path, Path], change: dict[str, Any], message: str
@@ -180,6 +186,32 @@ def test_a_review_is_not_made_from_answers_that_do_not_match(
     second.write_text(json.dumps({**json.loads(second.read_text(encoding="utf-8")), **change}), encoding="utf-8")
     with pytest.raises(SystemExit, match=message):
         labels.review(*judged)
+
+
+def without_asked(path: Path) -> None:
+    found = json.loads(path.read_text(encoding="utf-8"))
+    del found["asked"]
+    path.write_text(json.dumps(found), encoding="utf-8")
+
+
+def test_answers_that_do_not_say_the_wording_are_taken_only_when_told(
+    judged: tuple[Path, Path, Path], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    out, first, second = judged
+    told = ["labels.py", str(out), "--judged", str(first), str(second), "--allow-missing-asked"]
+    # 한쪽에만 없으면 같은 문구인지 알 수 없으므로 허용해도 받지 않는다.
+    without_asked(second)
+    monkeypatch.setattr(sys, "argv", told)
+    with pytest.raises(SystemExit, match="기준 문구가 서로 다르다"):
+        labels.main()
+    without_asked(first)
+    monkeypatch.setattr(sys, "argv", told[:-1])
+    with pytest.raises(SystemExit, match="기준 문구의 해시가 없는"):
+        labels.main()
+    assert not (first.parent / "review.json").exists()
+    monkeypatch.setattr(sys, "argv", told)
+    labels.main()
+    assert (first.parent / "review.json").exists()
 
 
 def test_a_review_is_written_next_to_the_first_answers(
