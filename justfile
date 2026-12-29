@@ -111,6 +111,10 @@ external-labels out:
 external-review out first second *options:
     uv run --project {{agent}} python -I experiments/run-external-v1-local/labels.py "{{out}}" --judged "{{first}}" "{{second}}" {{options}}
 
+# 라벨을 확인하고 고른 후보를 외부 시험 세트로 고정한다(eval/external-v1). 이미 고정했으면 그대로인지만 본다
+external-freeze out chosen:
+    uv run --project {{agent}} python -I experiments/run-external-v1-local/freeze.py "{{out}}" "{{chosen}}"
+
 # 정상 요청에 걸린 규칙 목록(policies/)을 측정 기록에서 만든다
 normal-request-rules:
     uv run --project {{agent}} python waf/requests/normal_request_rules.py

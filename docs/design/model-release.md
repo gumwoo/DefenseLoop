@@ -163,4 +163,4 @@ journalctl -fu round
 - vLLM이 요청의 스키마를 모두 지키는지. 시작할 때 한 건으로 보고, 어긴 답은 "제한 준수"에 드러난다.
 - `gpu-compare.sh`가 GPU 서버에서 끝까지 도는지. PC에서는 GPU, S3, 종료 명령을 빼고 가짜 모델로 돌렸다.
 - 같은 요청에 늘 같은 답이 나오는지. vLLM은 [기본 설정에서 보장하지 않는다](https://docs.vllm.ai/en/v0.35.0/usage/reproducibility/).
-- 외부 시험 세트([공격 유형 6절](attack-coverage.md))는 아직 없다. [후보](../../experiments/run-external-v1-local/README.md)를 골라 [라벨을 확인했고](../../experiments/run-external-v1-local/README.md#라벨-확인)(AI가 판정, 사람은 확인하지 않음) 공격 101건과 정상 58건이 남았다. 고정하는 일이 남았다. 고정 테스트와 같은 회차에 재기로 했으므로 회차 전에 만들지 정해야 한다. 만들어도 게이트의 조건은 아니다.
+- [외부 시험 세트](../../eval/external-v1/README.md)([공격 유형 6절](attack-coverage.md))의 점수. 공격 99건과 정상 58건을 고정했지만(라벨은 AI가 판정, 사람은 확인하지 않음), `ask.py`와 채점은 아직 이 세트를 읽지 못한다. 고정 테스트와 같은 회차에 재기로 했으므로 회차 전에 잇는다. 게이트의 조건은 아니다.
