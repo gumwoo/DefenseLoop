@@ -5,7 +5,7 @@
   3. 비슷한 요청은 하나만 남기고, 한 IP나 한 사이트에서 뽑는 수를 제한한다
   4. 남은 것을 차단(내용 규칙이 막음)으로 한 번 더 보내고, 사람이 읽을 순서를 정한다
 
-여기서 정하는 라벨과 유형은 자료가 말하는 것이다. 정답은 사람이 확인한다. 요청의 값은 화면에 나오지 않는다.
+여기서 정하는 라벨과 유형은 자료가 말하는 것이다. 정답은 따로 확인한다(labels.py). 요청의 값은 화면에 나오지 않는다.
 결과에는 공격 값이 그대로 들어 있어 git 저장소 안의 폴더는 받지 않는다. 떠 있는 kind에는 보내지 않는다.
 
 저장소 루트에서 실행: just external-send <자료 폴더> <새 결과 폴더>
@@ -377,9 +377,13 @@ def summary(ordered: list[Row]) -> Row:
     return result
 
 
-def prepare(folder: Path, out: Path) -> None:
+def outside_git(out: Path) -> None:
     if any((parent / ".git").exists() for parent in (out.resolve(), *out.resolve().parents)):
         sys.exit("결과에는 공격 값이 그대로 들어 있다. git 저장소 밖의 폴더를 준다.")
+
+
+def prepare(folder: Path, out: Path) -> None:
+    outside_git(out)
     if out.exists() and any(out.iterdir()):
         sys.exit(f"결과 폴더가 비어 있지 않다. 새 폴더를 준다: {out}")
     if not (folder / "SOURCES.txt").is_file():

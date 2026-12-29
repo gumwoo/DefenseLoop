@@ -1,0 +1,561 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; style-src 'unsafe-inline'; script-src 'sha256-SCRIPT_HASH'; base-uri 'none'; form-action 'none'"
+    />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>외부 test set 라벨 확인</title>
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        color: #1b1d1f;
+        background: #fff;
+        font:
+          16px/1.6 Pretendard,
+          system-ui,
+          "Apple SD Gothic Neo",
+          "Malgun Gothic",
+          sans-serif;
+        word-break: keep-all;
+      }
+      main {
+        max-width: 760px;
+        margin: 0 auto;
+        padding: 20px 16px 200px;
+      }
+      h1 {
+        margin: 24px 0 4px;
+        font-size: 24px;
+        line-height: 1.35;
+      }
+      h1:focus {
+        outline: none;
+      }
+      h2 {
+        margin: 28px 0 8px;
+        font-size: 16px;
+      }
+      p {
+        margin: 0;
+      }
+      .top {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px 16px;
+        align-items: center;
+        justify-content: space-between;
+      }
+      .note {
+        color: #585f66;
+        font-size: 14px;
+      }
+      .value {
+        margin: 0;
+        padding: 10px 12px;
+        background: #f3f4f6;
+        border-radius: 6px;
+        font:
+          14px/1.6 ui-monospace,
+          Consolas,
+          monospace;
+        overflow-wrap: anywhere;
+        white-space: pre-wrap;
+        word-break: normal;
+        unicode-bidi: isolate;
+      }
+      mark {
+        color: inherit;
+        background: #ffd84d;
+      }
+      .row {
+        margin-top: 10px;
+      }
+      .row > .note {
+        overflow-wrap: anywhere;
+      }
+      #fields .row {
+        display: grid;
+        grid-template-columns: 200px minmax(0, 1fr);
+        gap: 0 12px;
+        margin: 0;
+        padding: 5px 0;
+        border-top: 1px solid #e3e6ea;
+      }
+      #fields .value {
+        padding: 0;
+        background: none;
+      }
+      @media (max-width: 560px) {
+        #fields .row {
+          grid-template-columns: minmax(0, 1fr);
+        }
+      }
+      dl {
+        display: grid;
+        grid-template-columns: 72px 1fr;
+        gap: 6px 12px;
+        margin: 0;
+        font-size: 15px;
+      }
+      dt {
+        font-weight: 600;
+      }
+      dd {
+        margin: 0;
+      }
+      button,
+      select,
+      summary {
+        min-height: 44px;
+        font: inherit;
+      }
+      button,
+      select {
+        padding: 0 14px;
+        color: inherit;
+        background: #fff;
+        border: 1px solid #8a9199;
+        border-radius: 6px;
+        cursor: pointer;
+      }
+      button:hover {
+        background: #f3f4f6;
+      }
+      button[aria-pressed="true"] {
+        color: #fff;
+        background: #1f4fd1;
+        border-color: #1f4fd1;
+      }
+      button:disabled {
+        color: #6b7280;
+        cursor: default;
+      }
+      :focus-visible {
+        outline: 3px solid #1f4fd1;
+        outline-offset: 2px;
+      }
+      summary {
+        display: flex;
+        align-items: center;
+        font-weight: 600;
+        cursor: pointer;
+      }
+      summary::after {
+        margin-left: auto;
+        color: #585f66;
+        font-size: 14px;
+        font-weight: 400;
+        content: "펼치기";
+      }
+      details[open] > summary::after {
+        content: "접기";
+      }
+      details {
+        margin-top: 20px;
+        border-top: 1px solid #d5d9de;
+      }
+      textarea {
+        width: 100%;
+        min-height: 132px;
+        padding: 10px 12px;
+        border: 1px solid #8a9199;
+        border-radius: 6px;
+        font:
+          14px/1.6 ui-monospace,
+          Consolas,
+          monospace;
+      }
+      .tools {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        margin-top: 8px;
+      }
+      table {
+        width: 100%;
+        margin-top: 12px;
+        border-collapse: collapse;
+        font-size: 15px;
+      }
+      th,
+      td {
+        padding: 8px 4px;
+        border-bottom: 1px solid #d5d9de;
+        text-align: right;
+      }
+      th:first-child,
+      td:first-child {
+        text-align: left;
+      }
+      .bar {
+        position: fixed;
+        inset: auto 0 0;
+        padding: 10px 16px calc(10px + env(safe-area-inset-bottom));
+        background: #fff;
+        border-top: 1px solid #d5d9de;
+      }
+      .bar > div {
+        display: grid;
+        grid-template-columns: repeat(4, 1fr);
+        gap: 8px;
+        max-width: 728px;
+        margin: 0 auto;
+      }
+      .bar button {
+        min-height: 52px;
+        padding: 0 4px;
+        font-weight: 600;
+      }
+      [hidden] {
+        display: none !important;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <div class="top">
+        <label>
+          묶음
+          <select id="bucket"></select>
+        </label>
+        <div>
+          <button id="back" type="button">이전 건</button>
+          <button id="forward" type="button">다음 건</button>
+        </div>
+      </div>
+      <p id="lost" class="note" role="alert" hidden>
+        이 브라우저에는 답이 저장되지 않습니다. 창을 닫기 전에 아래에서 답을 복사해 두세요.
+      </p>
+
+      <p id="unread" class="note" role="alert" hidden>
+        이 브라우저에 저장된 답을 읽지 못해 처음부터 시작합니다. 저장된 글은 지우지 않고 따로 남겨 두었습니다.
+      </p>
+
+      <section id="reading">
+        <h1 id="question" tabindex="-1"></h1>
+        <p id="progress" class="note"></p>
+        <details open>
+          <summary>답하는 기준</summary>
+          <dl id="guide"></dl>
+        </details>
+        <h2>규칙에 걸린 부분</h2>
+        <div id="hits"></div>
+        <h2>요청 전체</h2>
+        <p class="note">모델에는 경로와 쿼리, 규칙에 걸린 부분만 줍니다. 헤더와 본문은 보지 못합니다.</p>
+        <div id="fields"></div>
+        <details>
+          <summary>풀지 않은 원문</summary>
+          <pre id="raw" class="value"></pre>
+        </details>
+        <p id="from" class="note row"></p>
+      </section>
+
+      <section id="finished" hidden>
+        <h1 id="ending" tabindex="-1"></h1>
+        <p id="ending-note" class="note"></p>
+        <div class="tools"><button id="next" type="button"></button></div>
+      </section>
+
+      <details id="answers">
+        <summary>진행 상황과 답</summary>
+        <table>
+          <thead>
+            <tr>
+              <th scope="col">묶음</th>
+              <th scope="col">맞음</th>
+              <th scope="col">애매함</th>
+              <th scope="col">틀림</th>
+              <th scope="col">개인정보</th>
+            </tr>
+          </thead>
+          <tbody id="table"></tbody>
+        </table>
+        <h2><label for="text">답</label></h2>
+        <textarea id="text" spellcheck="false"></textarea>
+        <div class="tools">
+          <button id="copy" type="button">답 복사</button>
+          <button id="save" type="button">파일로 저장</button>
+          <button id="load" type="button">적은 답 불러오기</button>
+        </div>
+        <p id="said" class="note" role="status"></p>
+      </details>
+    </main>
+
+    <div id="bar" class="bar">
+      <div id="codes"></div>
+    </div>
+
+    <script type="application/json" id="data">
+      "DATA"
+    </script>
+    <script>
+      const $ = (id) => document.getElementById(id);
+      const data = JSON.parse($("data").textContent);
+      const key = `external-labels-${data.run}-${data.guide}-${data.asked}`;
+      const codes = { y: "맞음", a: "애매함", n: "틀림", p: "개인정보" };
+      const count = (text, code) => text.split(code).length - 1;
+      const total = (found) => Object.values(found).join("").length;
+      const all = data.buckets.reduce((sum, { items }) => sum + items.length, 0);
+      let answers = read(stored()) ?? Object.fromEntries(data.buckets.map(({ name }) => [name, ""]));
+      let bucket = data.buckets.find((one) => !done(one)) ?? data.buckets[0];
+      let at = answers[bucket.name].length;
+      let shownAt = 0;
+
+      function stored() {
+        try {
+          return localStorage.getItem(key);
+        } catch {
+          return null;
+        }
+      }
+
+      /** 답을 적은 글에서 답. 다른 후보나 다른 기준으로 답한 것이거나 모양이 틀리면 null */
+      function read(text) {
+        try {
+          const found = JSON.parse(text);
+          const good =
+            found.run === data.run &&
+            found.guide === data.guide &&
+            found.asked === data.asked &&
+            data.buckets.every(
+              ({ name, items }) => /^[yanp]*$/.test(found.answers[name]) && found.answers[name].length <= items.length,
+            );
+          return good ? Object.fromEntries(data.buckets.map(({ name }) => [name, found.answers[name]])) : null;
+        } catch {
+          return null;
+        }
+      }
+
+      function written() {
+        return JSON.stringify({ run: data.run, guide: data.guide, asked: data.asked, answers });
+      }
+
+      function keep() {
+        try {
+          localStorage.setItem(key, written());
+        } catch {
+          $("lost").hidden = false;
+        }
+      }
+
+      function done({ name, target, items }) {
+        return (target && count(answers[name], "y") >= target) || answers[name].length >= items.length;
+      }
+
+      function make(tag, text, name) {
+        const made = document.createElement(tag);
+        made.textContent = text;
+        if (name) made.className = name;
+        return made;
+      }
+
+      /** 값을 글자로만 넣고, 규칙에 걸린 조각에 색을 칠한다. */
+      function value(text, parts) {
+        const box = make("pre", "", "value");
+        const lower = text.toLowerCase();
+        const same = lower.length === text.length; // 소문자로 바꾸면 길이가 달라지는 글자가 있으면 그대로 찾는다.
+        const low = same ? lower : text;
+        const spots = [];
+        for (const part of parts.map((one) => (same ? one.trim().toLowerCase() : one.trim())).filter(Boolean)) {
+          for (let from = low.indexOf(part); from >= 0; from = low.indexOf(part, from + part.length)) {
+            spots.push([from, from + part.length]);
+          }
+        }
+        let end = 0;
+        for (const [from, to] of spots.sort((a, b) => a[0] - b[0])) {
+          if (to <= end) continue;
+          box.append(text.slice(end, Math.max(from, end)), make("mark", text.slice(Math.max(from, end), to)));
+          end = to;
+        }
+        box.append(text.slice(end) || (end ? "" : "(빈 값)"));
+        return box;
+      }
+
+      /** 걸린 조각이 값에 그대로 없으면(규칙이 값을 풀어서 봤으면) 조각을 따로 적는다. */
+      function hit({ rule, message, where, part, value: text }) {
+        const box = value(text, [part]);
+        const label = [rule, message, where].filter(Boolean).join(" · ");
+        if (!text) box.textContent = "(로그에 걸린 부분이 없음)";
+        const made = row(label, box);
+        if (part.trim() && !box.querySelector("mark")) made.append(make("p", `걸린 조각: ${part}`, "note"));
+        return made;
+      }
+
+      function row(label, box) {
+        const made = make("div", "", "row");
+        made.append(make("p", label, "note"), box);
+        return made;
+      }
+
+      function show(focus = true) {
+        const mine = answers[bucket.name];
+        const reading = at < mine.length || !done(bucket);
+        $("reading").hidden = $("bar").hidden = !reading;
+        $("finished").hidden = reading;
+        $("back").disabled = at === 0;
+        $("forward").disabled = at >= mine.length;
+        $("bucket").value = bucket.name;
+        const yes = count(mine, "y");
+        if (reading) {
+          const item = bucket.items[at];
+          const [title, right, unclear, wrong] = data.kinds[item.kind];
+          $("question").textContent = `${title}이 맞습니까?`;
+          $("progress").textContent = bucket.target
+            ? `${at + 1}번째 후보 · 맞음 ${yes}건 / 목표 ${bucket.target}건 · 후보 ${bucket.items.length}건`
+            : `${at + 1}번째 후보 · 이 묶음 ${bucket.items.length}건 · 전체 ${all}건 중 ${total(answers)}건 확인`;
+          $("guide").replaceChildren(
+            ...[
+              [codes.y, right],
+              [codes.a, `${unclear} 경로와 쿼리, 규칙에 걸린 부분만 봐서는 가를 수 없는 것도 애매함입니다.`],
+              [codes.n, wrong],
+              [codes.p, "이름, 이메일, 전화번호, 주소, 로그인 정보처럼 한 사람을 가리키는 값이 있습니다."],
+            ].flatMap(([name, text]) => [make("dt", name), make("dd", text)]),
+          );
+          const parts = item.hits.map(({ part }) => part).filter((part) => part.trim().length > 1);
+          $("hits").replaceChildren(...item.hits.map(hit));
+          $("fields").replaceChildren(
+            ...item.fields.map(([place, name, text], number) =>
+              row(number ? `${place} ${name}` : `${item.method} ${place}`, value(text, parts)),
+            ),
+          );
+          $("raw").textContent = item.raw;
+          $("from").textContent = `출처: ${item.from}`;
+          for (const button of $("codes").children) {
+            button.setAttribute("aria-pressed", String(mine[at] === button.dataset.code));
+          }
+        } else {
+          const left = data.buckets.find((one) => !done(one));
+          $("ending").textContent = left ? `${bucket.title} 확인을 마쳤습니다.` : "모든 묶음의 확인을 마쳤습니다.";
+          $("ending-note").textContent = !bucket.target
+            ? `전체 ${all}건 중 ${total(answers)}건을 확인했습니다.`
+            : yes >= bucket.target
+              ? `맞음이 목표 ${bucket.target}건을 채웠습니다.`
+              : `후보를 모두 읽었고 맞음은 ${yes}건입니다. 목표보다 ${bucket.target - yes}건 적지만 그대로 씁니다.`;
+          $("next").textContent = left ? `${left.title} 확인하기` : "답 복사하기";
+        }
+        $("table").replaceChildren(
+          ...data.buckets.map(({ name, title, target }) => {
+            const line = make("tr", "");
+            const cells = [`${count(answers[name], "y")}${target ? ` / 목표 ${target}` : ""}`, ..."anp"].map(
+              (cell, number) => make("td", number ? String(count(answers[name], cell)) : cell),
+            );
+            line.append(make("td", title), ...cells);
+            return line;
+          }),
+        );
+        $("text").value = written();
+        shownAt = performance.now();
+        if (focus) {
+          scrollTo(0, 0);
+          $(reading ? "question" : "ending").focus({ preventScroll: true });
+        }
+      }
+
+      function answer(code) {
+        const mine = answers[bucket.name];
+        if (at >= mine.length && done(bucket)) return;
+        if (performance.now() - shownAt < 400) return; // 두 번 누르면 읽지 않은 다음 후보에 답이 붙는다.
+        answers[bucket.name] = mine.slice(0, at) + code + mine.slice(at + 1);
+        at += 1;
+        keep();
+        $("said").textContent = "";
+        show();
+      }
+
+      function go(name) {
+        bucket = data.buckets.find((one) => one.name === name);
+        at = answers[name].length;
+        show();
+      }
+
+      function move(step) {
+        at = Math.max(0, Math.min(at + step, answers[bucket.name].length));
+        show();
+      }
+
+      async function copy() {
+        $("answers").open = true;
+        $("text").select();
+        try {
+          await navigator.clipboard.writeText(written());
+          $("said").textContent = "답을 복사했습니다.";
+        } catch {
+          $("said").textContent = "복사하지 못했습니다. 위의 글을 직접 복사해 주세요.";
+        }
+      }
+
+      for (const { name, title } of data.buckets) $("bucket").append(new Option(title, name));
+      for (const [number, [code, name]] of Object.entries(codes).entries()) {
+        const button = make("button", name);
+        button.type = "button";
+        button.dataset.code = code;
+        button.title = `키보드 ${number + 1}`;
+        button.addEventListener("click", () => answer(code));
+        $("codes").append(button);
+      }
+      $("bucket").addEventListener("change", (event) => go(event.target.value));
+      $("back").addEventListener("click", () => move(-1));
+      $("forward").addEventListener("click", () => move(1));
+      $("copy").addEventListener("click", copy);
+      $("next").addEventListener("click", () => {
+        const left = data.buckets.find((one) => !done(one));
+        if (left) go(left.name);
+        else copy();
+      });
+      $("save").addEventListener("click", () => {
+        const link = make("a", "");
+        link.href = URL.createObjectURL(new Blob([written()], { type: "application/json" }));
+        link.download = "external-labels.json";
+        link.click();
+        setTimeout(() => URL.revokeObjectURL(link.href), 60_000);
+        $("said").textContent = "external-labels.json으로 내려받습니다.";
+      });
+      $("load").addEventListener("click", () => {
+        const found = read($("text").value.trim());
+        const lost = found && Object.keys(answers).some((name) => !found[name].startsWith(answers[name]));
+        const ask = () =>
+          confirm(`지금 답 ${total(answers)}건을 지우고 적은 답 ${total(found)}건으로 바꿉니다. 바꾸시겠습니까?`);
+        if (lost && !ask()) {
+          $("said").textContent = "답을 바꾸지 않았습니다.";
+          return;
+        }
+        if (found) {
+          answers = found;
+          keep();
+          go((data.buckets.find((one) => !done(one)) ?? data.buckets[0]).name);
+        }
+        $("said").textContent = found
+          ? "답을 불러왔습니다."
+          : "불러오지 못했습니다. 이 화면에서 복사한 답이 맞는지 확인해 주세요.";
+      });
+      addEventListener("keydown", (event) => {
+        if (event.repeat || event.ctrlKey || event.metaKey || event.altKey) return;
+        if (event.target.matches("textarea, select")) return;
+        const code = Object.keys(codes)[Number(event.key) - 1];
+        if (code) answer(code);
+        else if (event.key === "ArrowLeft") move(-1);
+        else if (event.key === "ArrowRight") move(1);
+      });
+      // 창을 두 개 열면 나중에 답한 쪽을 따른다.
+      addEventListener("storage", (event) => {
+        if (event.key !== key) return;
+        answers = read(event.newValue) ?? answers;
+        at = Math.min(at, answers[bucket.name].length);
+        show(false);
+      });
+      const before = stored();
+      if (before !== null && !read(before)) {
+        localStorage.setItem(`${key}-unread`, before);
+        $("unread").hidden = false;
+      }
+      if (before === null) keep(); // 저장할 수 없는 브라우저면 여기서 알린다.
+      show();
+    </script>
+  </body>
+</html>
