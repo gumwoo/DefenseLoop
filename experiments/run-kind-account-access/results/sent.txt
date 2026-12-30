@@ -1,0 +1,26 @@
+$ date +%T && python kind_check.py 1 10 10; date +%T
+03:46:22
+Forwarding from 127.0.0.1:18090 -> 8080
+account 1: 200, addresses 1
+account 2: 200, addresses 2
+account 3: 200, addresses 1
+account 4: 200, addresses 1
+account 5: 200, addresses 0
+account 6: 200, addresses 0
+account 7: 200, addresses 0
+account 8: 200, addresses 0
+account 9: 200, addresses 0
+account 10: 200, addresses 0
+counted accounts in 10 min: 10 (waited 26s)
+by client: 127.0.0.1|10|10
+incidents: none
+03:46:50
+
+$ date +%T && python kind_check.py 11 11 11; date +%T
+03:47:01
+Forwarding from 127.0.0.1:18090 -> 8080
+account 11: 200, addresses 0
+counted accounts in 10 min: 11 (waited 51s)
+by client: 127.0.0.1|11|11
+incidents: 9ca0b040-eb7b-415d-ae8d-d364547c8b1f|여러 계정 번호 사용: GET /api/Addresss|MANUAL_REQUIRED||2026-12-29 18:47:46.520085+00
+03:47:52
