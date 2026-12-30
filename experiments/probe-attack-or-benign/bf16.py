@@ -44,12 +44,14 @@ sys.path.insert(0, str(ROOT / "eval"))
 from score import read_answer  # noqa: E402
 
 
-def learned(version: str) -> list[Row]:
-    """실제로 학습한 레코드 가운데 공격과 정상이 넷째 항목에서 갈리는 것."""
+def learned(version: str, held_from: str | None = None) -> list[Row]:
+    """실제로 학습한 레코드 가운데 공격과 정상이 넷째 항목에서 갈리는 것.
+
+    held_from을 주면 그 버전의 학습에서 떼어 둔 validation 그룹을 뺀다. 재학습은 s1-v3와 같은 그룹을 뗀다.
+    """
     folder = ROOT / "training" / version
-    run = json.loads((ROOT / f"experiments/run-lora-gpu/results/full-{version}-result.json").read_text("utf-8"))[
-        "train"
-    ]
+    result = ROOT / f"experiments/run-lora-gpu/results/full-{held_from or version}-result.json"
+    run = json.loads(result.read_text("utf-8"))["train"]
     held = {group["group"] for group in run["data"]["validation"]}
     documents = {row["id"]: row for row in rows(folder / "documents.jsonl")}
     found = []
