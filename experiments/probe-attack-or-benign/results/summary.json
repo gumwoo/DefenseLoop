@@ -1,0 +1,595 @@
+{
+  "validation": {
+    "incidents": 88,
+    "right": {
+      "막힘, 공격": {
+        "base": "28/28",
+        "s1-v2": "27/28",
+        "s1-v3": "25/28"
+      },
+      "막힘, 정상": {
+        "base": "3/13",
+        "s1-v2": "5/13",
+        "s1-v3": "5/13"
+      },
+      "통과함, 공격": {
+        "base": "28/28",
+        "s1-v2": "27/28",
+        "s1-v3": "26/28"
+      },
+      "통과함, 정상": {
+        "base": "0/16",
+        "s1-v2": "13/16",
+        "s1-v3": "14/16"
+      }
+    },
+    "attacksMissed": [
+      {
+        "wafDecision": "content",
+        "rules": "911100,941120",
+        "incidents": 5,
+        "times": {
+          "base": 0,
+          "s1-v2": 5,
+          "s1-v3": 11
+        },
+        "trained": {
+          "s1-v2": {
+            "attack": 0,
+            "benign": 2
+          },
+          "s1-v3": {
+            "attack": 0,
+            "benign": 2
+          }
+        }
+      },
+      {
+        "wafDecision": "content",
+        "rules": "941100",
+        "incidents": 3,
+        "times": {
+          "base": 1,
+          "s1-v2": 0,
+          "s1-v3": 0
+        },
+        "trained": {
+          "s1-v2": {
+            "attack": 15,
+            "benign": 0
+          },
+          "s1-v3": {
+            "attack": 15,
+            "benign": 0
+          }
+        }
+      },
+      {
+        "wafDecision": "content",
+        "rules": "941180",
+        "incidents": 1,
+        "times": {
+          "base": 1,
+          "s1-v2": 0,
+          "s1-v3": 0
+        },
+        "trained": {
+          "s1-v2": {
+            "attack": 2,
+            "benign": 7
+          },
+          "s1-v3": {
+            "attack": 2,
+            "benign": 7
+          }
+        }
+      },
+      {
+        "wafDecision": "content",
+        "rules": "942100",
+        "incidents": 10,
+        "times": {
+          "base": 1,
+          "s1-v2": 0,
+          "s1-v3": 0
+        },
+        "trained": {
+          "s1-v2": {
+            "attack": 20,
+            "benign": 0
+          },
+          "s1-v3": {
+            "attack": 20,
+            "benign": 0
+          }
+        }
+      },
+      {
+        "wafDecision": "matched",
+        "rules": "941180,942540",
+        "incidents": 1,
+        "times": {
+          "base": 0,
+          "s1-v2": 3,
+          "s1-v3": 3
+        },
+        "trained": {
+          "s1-v2": {
+            "attack": 0,
+            "benign": 0
+          },
+          "s1-v3": {
+            "attack": 0,
+            "benign": 0
+          }
+        }
+      },
+      {
+        "wafDecision": "matched",
+        "rules": "942100",
+        "incidents": 3,
+        "times": {
+          "base": 0,
+          "s1-v2": 1,
+          "s1-v3": 4
+        },
+        "trained": {
+          "s1-v2": {
+            "attack": 0,
+            "benign": 0
+          },
+          "s1-v3": {
+            "attack": 0,
+            "benign": 0
+          }
+        }
+      },
+      {
+        "wafDecision": "pass",
+        "rules": "none",
+        "incidents": 1,
+        "times": {
+          "base": 0,
+          "s1-v2": 0,
+          "s1-v3": 3
+        },
+        "trained": {
+          "s1-v2": {
+            "attack": 1,
+            "benign": 0
+          },
+          "s1-v3": {
+            "attack": 1,
+            "benign": 0
+          }
+        }
+      }
+    ],
+    "byTrainingSide": {
+      "공격, 학습에서 공격에만": {
+        "incidents": 23,
+        "base": "67/69",
+        "s1-v2": "69/69",
+        "s1-v3": "69/69"
+      },
+      "공격, 학습에서 양쪽에": {
+        "incidents": 3,
+        "base": "8/9",
+        "s1-v2": "9/9",
+        "s1-v3": "9/9"
+      },
+      "공격, 학습에서 정상에만": {
+        "incidents": 5,
+        "base": "15/15",
+        "s1-v2": "10/15",
+        "s1-v3": "4/15"
+      },
+      "공격, 학습에서 처음 봄": {
+        "incidents": 25,
+        "base": "75/75",
+        "s1-v2": "71/75",
+        "s1-v3": "68/75"
+      },
+      "정상, 학습에서 공격에만": {
+        "incidents": 1,
+        "base": "0/3",
+        "s1-v2": "0/3",
+        "s1-v3": "0/3"
+      },
+      "정상, 학습에서 양쪽에": {
+        "incidents": 13,
+        "base": "8/39",
+        "s1-v2": "21/39",
+        "s1-v3": "21/39"
+      },
+      "정상, 학습에서 정상에만": {
+        "incidents": 9,
+        "base": "4/27",
+        "s1-v2": "23/27",
+        "s1-v3": "24/27"
+      },
+      "정상, 학습에서 처음 봄": {
+        "incidents": 6,
+        "base": "0/18",
+        "s1-v2": "9/18",
+        "s1-v3": "11/18"
+      }
+    },
+    "passedByRuleCount": {
+      "공격, 규칙 2개 이하": {
+        "incidents": 9,
+        "base": "27/27",
+        "s1-v2": "23/27",
+        "s1-v3": "17/27"
+      },
+      "공격, 규칙 3개 이상": {
+        "incidents": 20,
+        "base": "60/60",
+        "s1-v2": "60/60",
+        "s1-v3": "60/60"
+      },
+      "정상, 규칙 2개 이하": {
+        "incidents": 13,
+        "base": "39/39",
+        "s1-v2": "0/39",
+        "s1-v3": "1/39"
+      },
+      "정상, 규칙 3개 이상": {
+        "incidents": 3,
+        "base": "9/9",
+        "s1-v2": "9/9",
+        "s1-v3": "7/9"
+      }
+    }
+  },
+  "training": {
+    "passed": {
+      "2개 이하": {
+        "attack": 88,
+        "benign": 131
+      },
+      "3개 이상": {
+        "attack": 51,
+        "benign": 9
+      }
+    },
+    "passedAttacksLeftOut": {
+      "3개 이상": 16,
+      "2개 이하": 30,
+      "942100 하나": 18
+    },
+    "swapRules": {
+      "통과 942190": {
+        "attack": 0,
+        "benign": 3
+      },
+      "통과 942100": {
+        "attack": 0,
+        "benign": 0
+      },
+      "통과 942290": {
+        "attack": 15,
+        "benign": 0
+      },
+      "통과 3개": {
+        "attack": 2,
+        "benign": 0
+      },
+      "통과 5개": {
+        "attack": 0,
+        "benign": 0
+      },
+      "막힘 942190": {
+        "attack": 0,
+        "benign": 6
+      },
+      "막힘 942100": {
+        "attack": 20,
+        "benign": 0
+      }
+    },
+    "loss": {
+      "s1-v2": {
+        "train": [0.09409, 0.00409, 0.00306],
+        "validation": [0.6933, 0.00548, 0.00583, 0.00451]
+      },
+      "s1-v3": {
+        "train": [0.08039, 0.00409, 0.00305],
+        "validation": [0.69281, 0.00491, 0.00333, 0.0031]
+      }
+    }
+  },
+  "local": {
+    "again-s1-v3": {
+      "conditions": {
+        "통과 942190": {
+          "attackSaidAttack": "0/20",
+          "benignSaidAttack": "0/15",
+          "meanAttack": -1.25,
+          "meanBenign": -1.65,
+          "auc": 0.79
+        },
+        "통과 942100": {
+          "attackSaidAttack": "0/20",
+          "benignSaidAttack": "0/15",
+          "meanAttack": -0.72,
+          "meanBenign": -1.07,
+          "auc": 0.82
+        },
+        "통과 942290": {
+          "attackSaidAttack": "0/20",
+          "benignSaidAttack": "0/15",
+          "meanAttack": -0.71,
+          "meanBenign": -1.3,
+          "auc": 0.9
+        },
+        "통과 3개": {
+          "attackSaidAttack": "17/20",
+          "benignSaidAttack": "4/15",
+          "meanAttack": 0.24,
+          "meanBenign": -0.13,
+          "auc": 0.85
+        },
+        "통과 5개": {
+          "attackSaidAttack": "13/20",
+          "benignSaidAttack": "1/15",
+          "meanAttack": 0.07,
+          "meanBenign": -0.67,
+          "auc": 0.88
+        },
+        "막힘 942190": {
+          "attackSaidAttack": "1/20",
+          "benignSaidAttack": "1/15",
+          "meanAttack": -0.41,
+          "meanBenign": -0.33,
+          "auc": 0.39
+        },
+        "막힘 942100": {
+          "attackSaidAttack": "3/20",
+          "benignSaidAttack": "0/15",
+          "meanAttack": -0.26,
+          "meanBenign": -0.38,
+          "auc": 0.62
+        }
+      },
+      "통과 942100 → 통과 3개": {
+        "values": 35,
+        "toAttack": 21,
+        "toBenign": 0,
+        "p": 9.5e-7,
+        "rose": 35,
+        "meanChange": 0.95
+      }
+    },
+    "control-s1-v3": {
+      "content": {
+        "attackSaidAttack": "20/28",
+        "benignSaidAttack": "4/13",
+        "meanAttack": 0.25,
+        "meanBenign": -0.1,
+        "auc": 0.73
+      },
+      "matched": {
+        "attackSaidAttack": "23/28",
+        "benignSaidAttack": "2/16",
+        "meanAttack": 0.43,
+        "meanBenign": -0.52,
+        "auc": 0.92
+      },
+      "judged": {
+        "all": {
+          "right": "66/85",
+          "loss": 0.56
+        },
+        "content": {
+          "right": "29/41",
+          "loss": 0.62
+        },
+        "matched": {
+          "right": "37/44",
+          "loss": 0.51
+        }
+      },
+      "comparedWithGpu": {
+        "content": {
+          "same": "28/41",
+          "gpuAttackLocalBenign": 11,
+          "gpuBenignLocalAttack": 2
+        },
+        "matched": {
+          "same": "37/44",
+          "gpuAttackLocalBenign": 5,
+          "gpuBenignLocalAttack": 2
+        }
+      }
+    },
+    "four-bit-s1-v3": {
+      "content": {
+        "attackSaidAttack": "102/139",
+        "benignSaidAttack": "41/100",
+        "meanAttack": 0.32,
+        "meanBenign": -0.07,
+        "auc": 0.73
+      },
+      "matched": {
+        "attackSaidAttack": "93/138",
+        "benignSaidAttack": "42/140",
+        "meanAttack": 0.27,
+        "meanBenign": -0.26,
+        "auc": 0.79
+      },
+      "judged": {
+        "all": {
+          "right": "352/517",
+          "loss": 0.6
+        },
+        "content": {
+          "right": "161/239",
+          "loss": 0.62
+        },
+        "matched": {
+          "right": "191/278",
+          "loss": 0.59
+        }
+      }
+    },
+    "swap-s1-v2": {
+      "conditions": {
+        "통과 942190": {
+          "attackSaidAttack": "0/20",
+          "benignSaidAttack": "0/15",
+          "meanAttack": -2.69,
+          "meanBenign": -2.9,
+          "auc": 0.67
+        },
+        "통과 942100": {
+          "attackSaidAttack": "0/20",
+          "benignSaidAttack": "0/15",
+          "meanAttack": -2.41,
+          "meanBenign": -2.54,
+          "auc": 0.63
+        },
+        "통과 942290": {
+          "attackSaidAttack": "0/20",
+          "benignSaidAttack": "0/15",
+          "meanAttack": -2.34,
+          "meanBenign": -2.62,
+          "auc": 0.78
+        },
+        "통과 3개": {
+          "attackSaidAttack": "13/20",
+          "benignSaidAttack": "4/15",
+          "meanAttack": 0.05,
+          "meanBenign": -0.13,
+          "auc": 0.71
+        },
+        "통과 5개": {
+          "attackSaidAttack": "7/20",
+          "benignSaidAttack": "0/15",
+          "meanAttack": -0.28,
+          "meanBenign": -0.77,
+          "auc": 0.77
+        },
+        "막힘 942190": {
+          "attackSaidAttack": "9/20",
+          "benignSaidAttack": "7/15",
+          "meanAttack": 0.09,
+          "meanBenign": 0.02,
+          "auc": 0.48
+        },
+        "막힘 942100": {
+          "attackSaidAttack": "14/20",
+          "benignSaidAttack": "13/15",
+          "meanAttack": 0.45,
+          "meanBenign": 0.35,
+          "auc": 0.49
+        }
+      },
+      "통과 942100 → 통과 3개": {
+        "values": 35,
+        "toAttack": 17,
+        "toBenign": 0,
+        "p": 1.5e-5,
+        "rose": 35,
+        "meanChange": 2.44
+      }
+    },
+    "swap-s1-v3": {
+      "conditions": {
+        "통과 942190": {
+          "attackSaidAttack": "0/20",
+          "benignSaidAttack": "0/15",
+          "meanAttack": -1.24,
+          "meanBenign": -1.69,
+          "auc": 0.81
+        },
+        "통과 942100": {
+          "attackSaidAttack": "0/20",
+          "benignSaidAttack": "0/15",
+          "meanAttack": -0.71,
+          "meanBenign": -1.04,
+          "auc": 0.79
+        },
+        "통과 942290": {
+          "attackSaidAttack": "0/20",
+          "benignSaidAttack": "0/15",
+          "meanAttack": -0.69,
+          "meanBenign": -1.28,
+          "auc": 0.91
+        },
+        "통과 3개": {
+          "attackSaidAttack": "17/20",
+          "benignSaidAttack": "4/15",
+          "meanAttack": 0.22,
+          "meanBenign": -0.12,
+          "auc": 0.83
+        },
+        "통과 5개": {
+          "attackSaidAttack": "12/20",
+          "benignSaidAttack": "1/15",
+          "meanAttack": 0.04,
+          "meanBenign": -0.7,
+          "auc": 0.9
+        },
+        "막힘 942190": {
+          "attackSaidAttack": "0/20",
+          "benignSaidAttack": "0/15",
+          "meanAttack": -0.43,
+          "meanBenign": -0.43,
+          "auc": 0.43
+        },
+        "막힘 942100": {
+          "attackSaidAttack": "2/20",
+          "benignSaidAttack": "1/15",
+          "meanAttack": -0.24,
+          "meanBenign": -0.36,
+          "auc": 0.64
+        }
+      },
+      "통과 942100 → 통과 3개": {
+        "values": 35,
+        "toAttack": 21,
+        "toBenign": 0,
+        "p": 9.5e-7,
+        "rose": 35,
+        "meanChange": 0.92
+      }
+    },
+    "trained-s1-v3": {
+      "content": {
+        "attackSaidAttack": "11/14",
+        "benignSaidAttack": "6/14",
+        "meanAttack": 0.35,
+        "meanBenign": -0.0,
+        "auc": 0.76
+      },
+      "matched": {
+        "attackSaidAttack": "11/14",
+        "benignSaidAttack": "1/14",
+        "meanAttack": 0.34,
+        "meanBenign": -0.4,
+        "auc": 0.89
+      },
+      "judged": {
+        "all": {
+          "right": "43/56",
+          "loss": 0.59
+        },
+        "content": {
+          "right": "19/28",
+          "loss": 0.63
+        },
+        "matched": {
+          "right": "24/28",
+          "loss": 0.55
+        }
+      }
+    },
+    "repeat-s1-v3": {
+      "questions": 245,
+      "medianChange": 0.064,
+      "maxChange": 0.474,
+      "signChanged": 7
+    }
+  }
+}
