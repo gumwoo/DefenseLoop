@@ -6,7 +6,7 @@ IP 하나가 짧은 시간에 서로 다른 계정으로 접근하면 사건으�
 - 토큰에서 계정 번호를 읽는 것은 `waflog` 모듈의 [`AccountTokens`](../../services/control-plane/src/main/java/io/github/gumwoo/defenseloop/waflog/AccountTokens.java)가 한다. 계정 번호를 대량 조회의 "서로 다른 값"으로 넣어, 창을 밀며 세는 코드와 사건 유형을 그대로 쓴다. 열은 [`V19__waf_event_account.sql`](../../services/control-plane/src/main/resources/db/migration/V19__waf_event_account.sql)에서 더했다.
 - 알 수 있는 것은 "IP 하나가 서로 다른 계정 번호를 적은 토큰을 많이 보냈다"까지다. 토큰이 위조인지, AWS에서는 앱이 받아 줬는지도 알 수 없다.
 - **기준값의 근거가 약하다.** IP당 이용자 수의 기준을 숫자로 공개한 제품은 있지만 그 숫자를 정한 측정 근거는 찾지 못했다. 이용자가 많은 서비스에서는 통신사 IP가 기준을 넘을 수 있다. 지금은 시험 환경에서 동작을 보이는 데까지만 쓸 수 있다.
-- 2026-12-29에 만들었다. 자동 테스트로만 확인했고, 실제 WAF를 거쳐 사건이 생기는 것은 아직 보지 않았다([확인한 것](#확인한-것)).
+- 2026-12-29에 만들었다. 자동 테스트로 확인했고, kind의 Coraza에 서명 없는 토큰을 보내 사건이 생기는 것도 봤다([확인한 것](#확인한-것)).
 
 ## 왜 필요한가
 
@@ -150,9 +150,11 @@ AWS WAF가 [헤더를 해시로 바꿔 주는 기능](https://docs.aws.amazon.co
 | 헤더를 바꿔 실제 Coraza를 거친 요청 7건                             | 앱이 답한 6건은 세고 거절한 1건은 세지 않게 읽는다([기록](../../experiments/probe-account-tokens/README.md#헤더를-바꿔-coraza를-거친-요청)) |
 | 키가 없거나 짧음                                                    | 시작하지 않는다                                                                                                                             |
 
+kind의 Coraza에 계정 번호를 바꾼 서명 없는 토큰을 보냈을 때도 10개까지는 사건이 없었고, 11번째를 보낸 뒤 44.9초에 생겼다([기록](../../experiments/run-kind-account-access/README.md)). 한 번 잰 값이다.
+
 **아직 하지 않은 것**
 
-- kind의 Coraza에 계정 10개와 11개로 보내 사건이 생기는지. 정상 토큰은 시험 계정을 가입시켜 만들고, 위조한 토큰은 이 앱이 받아 주는 서명 없는 토큰으로 따로 확인한다.
+- 실제로 로그인해 받은 토큰으로 kind의 Coraza에 보내기. 시험 계정을 가입시켜 만든다.
 - AWS WAF 로그에 `Authorization`이 남는지, `Cookie`와 `X-User-Email`이 가려지는지, 앞에 헤더 200개를 넣으면 `Authorization`이 빠지는지. EKS 회차에서 대량 조회를 확인할 때 함께 보낸다.
 
 ## 실제 서비스에 켜려면
