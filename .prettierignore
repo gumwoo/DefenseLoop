@@ -29,6 +29,7 @@ experiments/run-lora-gpu/results/
 experiments/run-a4-a5-gpu/results/
 experiments/run-a4-a5-gpu/external/
 experiments/run-a4-a5-gpu/gate.md
+experiments/probe-attack-or-benign/results/bf16/
 # 학습 레코드 생성기가 만든 파일. 출력 그대로 둔다.
 training/s1-v*/*.jsonl
 training/s1-v*/manifest.json
