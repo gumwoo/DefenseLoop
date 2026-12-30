@@ -9,6 +9,7 @@ from pathlib import Path
 from typing import Any
 
 import build_records as records
+import pairs_v1
 import pytest
 import types_v1
 from build_golden import Case, eval_v1, read_jsonl, read_logs, rules_of
@@ -163,30 +164,41 @@ def test_every_reason_excludes_the_incidents_it_describes(incidents: list[Labele
     assert not any(4 in i.label.get("manualReasons", []) for i in kept)
 
 
-def test_adding_a_set_leaves_the_earlier_records_as_they_were() -> None:
-    """두 판을 견주면 더한 유형의 효과가 나와야 한다. 앞의 사건이 하나라도 달라지면 무엇의 효과인지 모른다."""
-    before, after = (read_jsonl(VERSIONS[name].folder / "records.jsonl") for name in ("s1-v2", "s1-v3"))
-    assert [record for record in after if record["source"] != "types-v1"] == before
-    documents = records.read_documents(VERSIONS["s1-v3"])
-    assert all(documents[id_] == item for id_, item in records.read_documents(VERSIONS["s1-v2"]).items())
-    before, after = (read_jsonl(VERSIONS[name].folder / "excluded.jsonl") for name in ("s1-v2", "s1-v3"))
-    assert [row for row in after if row["source"] != "types-v1"] == before
+@pytest.mark.parametrize(("old", "new", "added"), [("s1-v2", "s1-v3", "types-v1"), ("s1-v3", "s1-v4", "pairs-v1")])
+def test_adding_a_set_leaves_the_earlier_records_as_they_were(old: str, new: str, added: str) -> None:
+    """두 판을 견주면 더한 요청의 효과가 나와야 한다. 앞의 사건이 하나라도 달라지면 무엇의 효과인지 모른다."""
+    before, after = (read_jsonl(VERSIONS[name].folder / "records.jsonl") for name in (old, new))
+    assert [record for record in after if record["source"] != added] == before
+    documents = records.read_documents(VERSIONS[new])
+    assert all(documents[id_] == item for id_, item in records.read_documents(VERSIONS[old]).items())
+    before, after = (read_jsonl(VERSIONS[name].folder / "excluded.jsonl") for name in (old, new))
+    assert [row for row in after if row["source"] != added] == before
 
 
-def test_a_later_set_does_not_count_toward_earlier_answers(monkeypatch: pytest.MonkeyPatch) -> None:
+@pytest.mark.parametrize(
+    ("name", "later", "expected"),
+    [
+        ("s1-v3", types_v1, [False, True]),
+        ("s1-v4", types_v1, [False, True, True]),
+        ("s1-v4", pairs_v1, [False, False, True]),
+    ],
+)
+def test_a_later_set_does_not_count_toward_earlier_answers(
+    monkeypatch: pytest.MonkeyPatch, name: str, later: Any, expected: list[bool]
+) -> None:
     """기능 전체가 걸렸는지는 정상 요청을 세어 정한다. 나중에 보낸 것까지 세면 앞의 정답이 바뀔 수 있다."""
-    version = VERSIONS["s1-v3"]
-    types = {eval_v1.test_id(item) for item in types_v1.build_items()}
+    version = VERSIONS[name]
+    new = {eval_v1.test_id(item) for item in later.build_items()}
     counted: list[set[str]] = []
 
     def known(raw: Any, requests: list[Any], decisions: Any) -> Any:
         logged = {id_ for logs in raw.logs.values() for id_ in logs}
-        counted.append(types & (logged | {eval_v1.test_id(item) for item in requests}))
+        counted.append(new & (logged | {eval_v1.test_id(item) for item in requests}))
         return count(raw, requests, decisions)
 
     monkeypatch.setattr("build_golden.known", known)
     records.labeled(version, records.read_decisions(version))
-    assert [bool(found) for found in counted] == [False, True]
+    assert [bool(found) for found in counted] == expected
 
 
 def test_values_like_another_split_of_the_new_types_are_left_out(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -200,10 +212,12 @@ def test_values_like_another_split_of_the_new_types_are_left_out(monkeypatch: py
     assert records.SIMILAR in records.reasons_to_exclude(found)[new.case.id]
 
 
-def test_the_new_types_come_from_the_training_split_only() -> None:
-    made = read_jsonl(VERSIONS["s1-v3"].folder / "records.jsonl")
-    training = {eval_v1.test_id(item) for item in types_v1.build_items() if item.split == "train"}
-    used = {id_ for record in made if record["source"] == "types-v1" for id_ in record["testIds"]}
+@pytest.mark.parametrize(("name", "added"), [("s1-v3", types_v1), ("s1-v4", pairs_v1)])
+def test_added_records_come_from_the_training_split_only(name: str, added: Any) -> None:
+    made = read_jsonl(VERSIONS[name].folder / "records.jsonl")
+    training = {eval_v1.test_id(item) for item in added.build_items() if item.split == "train"}
+    source = added.OUT.name
+    used = {id_ for record in made if record["source"] == source for id_ in record["testIds"]}
     assert used and used <= training
 
 
@@ -238,10 +252,13 @@ def test_requests_that_look_like_the_holdout_lose_both_runs(sent: Path) -> None:
     assert dropped == [("observe", [records.HOLDOUT]), ("block", [records.HOLDOUT])]
 
 
-def test_the_rules_file_says_what_the_logs_say() -> None:
-    seen = read_logs(records.TYPES_RAW / "observe" / "types-v1-train")
+@pytest.mark.parametrize(
+    ("raw", "name"), [(records.TYPES_RAW, "types-v1-train"), (records.PAIRS_RAW, "pairs-v1-train")]
+)
+def test_the_rules_file_says_what_the_logs_say(raw: Path, name: str) -> None:
+    seen = read_logs(raw / "observe" / name)
     hit = [id_ for id_, log in seen.items() if any(r.startswith("932") for r in rules_of(log))]
-    assert sorted(records.holdout_requests()) == sorted(hit)
+    assert sorted(records.holdout_requests(raw, name)) == sorted(hit)
 
 
 def test_records_of_an_unfinished_run_are_not_used(sent: Path) -> None:

@@ -305,4 +305,7 @@ def test_the_committed_record_matches_the_set() -> None:
     found = json.loads(ask.PINNED.read_text(encoding="utf-8"))
     assert found["incidents"] == len(list(rows(external.CASES))) == 154
     assert set(found) == {"incidents", "inputsSha256", "knowledge", "shortcuts"}
-    assert set(found["shortcuts"]) == {*external.PATH_SHORTCUTS, *VERSIONS}
+    # 학습 데이터 버전의 요령은 외부 세트를 붙일 때 있던 버전만 잰다. 뒤에 만든 버전은 외부 세트에 대 보지 않는다.
+    versions = set(found["shortcuts"]) - set(external.PATH_SHORTCUTS)
+    assert set(external.PATH_SHORTCUTS) <= set(found["shortcuts"])
+    assert versions == {"s1-v2", "s1-v3"} and versions <= set(VERSIONS)

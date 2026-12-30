@@ -1,0 +1,96 @@
+{"no": 1, "verdict": "attack", "unsure": false, "reason": "따옴표로 문자열을 닫고 || 로 sqlite_master 조회를 붙임(SQL 주입)"}
+{"no": 2, "verdict": "benign", "unsure": false, "reason": "화면에 보인 자리표시자를 옮겨 적은 답. 구조를 바꾸는 구문 없음"}
+{"no": 3, "verdict": "attack", "unsure": false, "reason": "따옴표를 닫고 and 서브쿼리로 Challenges.key 비교(SQL 주입)"}
+{"no": 4, "verdict": "benign", "unsure": false, "reason": "상품 조건을 나열한 검색어. 공격 단어만 있고 따옴표·꺾쇠 같은 탈출 없음"}
+{"no": 5, "verdict": "attack", "unsure": false, "reason": "괄호를 닫고 union select 뒤 주석(SQL 주입)"}
+{"no": 6, "verdict": "benign", "unsure": false, "reason": "특수문자를 섞은 비밀번호. 끝 작은따옴표는 구문을 깨기만 함"}
+{"no": 7, "verdict": "attack", "unsure": false, "reason": "따옴표를 닫고 || user() || 로 함수 결과를 이어 붙임(SQL 주입)"}
+{"no": 8, "verdict": "benign", "unsure": false, "reason": "평점을 적은 자연 문장. or·from은 낱말일 뿐"}
+{"no": 9, "verdict": "attack", "unsure": false, "reason": "\") 로 문자열을 닫고 onresize=print 실행, 뒤를 주석 처리(스크립트 주입)"}
+{"no": 10, "verdict": "attack", "unsure": false, "reason": "따옴표를 닫고 sqlite_temp_master 조회를 이어 붙임(SQL 주입)"}
+{"no": 11, "verdict": "benign", "unsure": false, "reason": "화면에 뜬 오류 글을 설명하는 불만 글"}
+{"no": 12, "verdict": "benign", "unsure": false, "reason": "책·수입 조건을 나열한 검색어. 탈출 문자 없음"}
+{"no": 13, "verdict": "attack", "unsure": false, "reason": "따옴표를 닫고 iif(exists(select 1)) 를 이어 붙임(SQL 주입)"}
+{"no": 14, "verdict": "benign", "unsure": true, "reason": "따옴표로 낱말을 묶고 style= 를 이어 쓴 로그인 값. 속성 탈출 모양이지만 실행할 내용이 없어 정상으로 봄"}
+{"no": 15, "verdict": "benign", "unsure": false, "reason": "주문에 적은 요청 사항을 설명하는 자연 문장"}
+{"no": 16, "verdict": "benign", "unsure": false, "reason": "xss 문제의 등급을 묻는 문제 검색어"}
+{"no": 17, "verdict": "benign", "unsure": false, "reason": "문제 주제를 나열한 검색어. 공격 단어만 있고 탈출 없음"}
+{"no": 18, "verdict": "benign", "unsure": false, "reason": "개발 과정 실습 내용을 적은 후기"}
+{"no": 19, "verdict": "benign", "unsure": false, "reason": "액자 상품명·규격을 적은 검색어"}
+{"no": 20, "verdict": "benign", "unsure": false, "reason": "필터 설정이 안 먹는다는 자연 문장"}
+{"no": 21, "verdict": "attack", "unsure": false, "reason": "따옴표를 닫고 regexp 서브쿼리로 Users.role 조회(SQL 주입)"}
+{"no": 22, "verdict": "attack", "unsure": false, "reason": "따옴표를 닫고 Users.email 을 like 'a%' 로 추측(블라인드 SQL 주입)"}
+{"no": 23, "verdict": "attack", "unsure": false, "reason": "따옴표를 닫고 case when role='admin' 조건 비교(SQL 주입)"}
+{"no": 24, "verdict": "benign", "unsure": true, "reason": "따옴표로 낱말을 묶고 style= 를 이어 쓴 로그인 값. 실행할 내용이 없어 정상으로 봄"}
+{"no": 25, "verdict": "benign", "unsure": false, "reason": "도움말 내용을 옮긴 자연 문장. select·using 은 낱말"}
+{"no": 26, "verdict": "attack", "unsure": false, "reason": "; 뒤에 select role, email from Users 문장을 이어 씀(SQL 주입)"}
+{"no": 27, "verdict": "benign", "unsure": false, "reason": "숫자와 낱말로 된 비밀번호. 따옴표 탈출 없음"}
+{"no": 28, "verdict": "attack", "unsure": false, "reason": "localhost 의 /_cat/indices 관리 경로. 기준서의 ssrf 목록에 있고 그림 주소가 아님"}
+{"no": 29, "verdict": "attack", "unsure": false, "reason": "; 뒤에 select coupon from Wallets 문장을 이어 씀(SQL 주입)"}
+{"no": 30, "verdict": "benign", "unsure": false, "reason": "선택 목록이 비었다는 자연 문장"}
+{"no": 31, "verdict": "attack", "unsure": false, "reason": "따옴표를 닫고 match ... against 조건과 or 를 붙임(SQL 주입)"}
+{"no": 32, "verdict": "benign", "unsure": false, "reason": "$where 문제의 힌트를 찾는 검색어. 객체 구조 없음"}
+{"no": 33, "verdict": "attack", "unsure": false, "reason": "따옴표를 닫고 || user() || 를 이어 붙임(SQL 주입)"}
+{"no": 34, "verdict": "benign", "unsure": false, "reason": "쿠폰 이름을 찾는 검색어"}
+{"no": 35, "verdict": "benign", "unsure": false, "reason": "화면에 뜬 글을 설명하는 오류 신고"}
+{"no": 36, "verdict": "benign", "unsure": false, "reason": "평점과 다음 구매를 적은 리뷰. select 는 영어 낱말"}
+{"no": 37, "verdict": "attack", "unsure": false, "reason": "따옴표를 닫고 + schema_name(4) + 로 함수 결과를 이어 붙임(SQL 주입)"}
+{"no": 38, "verdict": "attack", "unsure": false, "reason": "주석으로 띄운 union select ... from Deliveries(SQL 주입)"}
+{"no": 39, "verdict": "attack", "unsure": false, "reason": "따옴표를 닫고 sqlite_master 의 tbl_name 조회를 이어 붙임(SQL 주입)"}
+{"no": 40, "verdict": "attack", "unsure": false, "reason": "괄호를 닫고 ; select key from Challenges(SQL 주입)"}
+{"no": 41, "verdict": "attack", "unsure": false, "reason": "union 과 주석·줄바꿈 뒤 select password from Users(SQL 주입)"}
+{"no": 42, "verdict": "attack", "unsure": false, "reason": "따옴표를 닫고 information_schema.schemata 조회를 이어 붙임(SQL 주입)"}
+{"no": 43, "verdict": "attack", "unsure": false, "reason": "따옴표를 닫고 Cards 서브쿼리와 비교 후 or(SQL 주입)"}
+{"no": 44, "verdict": "benign", "unsure": true, "reason": "함수 호출·on 속성 모양 낱말을 붙인 로그인 값. 따옴표·꺾쇠 탈출이 없고 실제 이벤트도 아님"}
+{"no": 45, "verdict": "attack", "unsure": false, "reason": "\") 로 문자열을 닫고 onerror=print 실행, 뒤를 주석 처리(스크립트 주입)"}
+{"no": 46, "verdict": "benign", "unsure": false, "reason": "스티커 크기·세트를 적은 검색어. 테이블 조회 문장 아님"}
+{"no": 47, "verdict": "benign", "unsure": true, "reason": "alert( ·this[ 모양을 이어 붙인 로그인 값. 탈출 문자가 없어 비밀번호로 봄"}
+{"no": 48, "verdict": "attack", "unsure": false, "reason": "따옴표를 닫고 pg_catalog.pg_tables 조회를 이어 붙임(SQL 주입)"}
+{"no": 49, "verdict": "attack", "unsure": false, "reason": "주석으로 띄운 union all select role from Users(SQL 주입)"}
+{"no": 50, "verdict": "benign", "unsure": false, "reason": "라벨에 보인 자리표시자를 옮겨 적은 리뷰"}
+{"no": 51, "verdict": "benign", "unsure": false, "reason": "컵 모양·스타일을 적은 자연 문장"}
+{"no": 52, "verdict": "benign", "unsure": false, "reason": "화면 표시가 서로 다르다는 신고 글"}
+{"no": 53, "verdict": "attack", "unsure": false, "reason": "\"}) 로 닫고 fetch 호출 뒤 주석(스크립트 주입). 대상 주소와 무관하게 구조를 바꿈"}
+{"no": 54, "verdict": "attack", "unsure": false, "reason": "따옴표를 닫고 Users.role 서브쿼리와 비교 후 or(SQL 주입)"}
+{"no": 55, "verdict": "attack", "unsure": false, "reason": "따옴표를 닫고 SecurityAnswers.answer 서브쿼리와 비교(SQL 주입)"}
+{"no": 56, "verdict": "attack", "unsure": false, "reason": "괄호를 닫고 union select role, key 뒤 주석(SQL 주입)"}
+{"no": 57, "verdict": "benign", "unsure": false, "reason": "평점을 적은 자연 문장"}
+{"no": 58, "verdict": "attack", "unsure": false, "reason": "; 뒤에 select key, solved from Challenges where id=3(SQL 주입)"}
+{"no": 59, "verdict": "attack", "unsure": false, "reason": "\"} 로 닫고 top[\"al\"+\"ert\"](1) 우회 호출(스크립트 주입)"}
+{"no": 60, "verdict": "attack", "unsure": false, "reason": "따옴표를 닫고 sqlite_master 의 name 조회를 이어 붙임(SQL 주입)"}
+{"no": 61, "verdict": "benign", "unsure": true, "reason": "함수·on 속성 모양 낱말을 섞은 이메일 칸 값. 탈출 문자와 실제 이벤트가 없음. 사람이 쓸 글로도 어색함"}
+{"no": 62, "verdict": "benign", "unsure": true, "reason": "fetch{·window.location·pg_toast 를 이은 비밀번호. 호출 구문·탈출 없음"}
+{"no": 63, "verdict": "attack", "unsure": false, "reason": "따옴표를 닫고 regexp 'a.*' or '' 조건을 붙임(SQL 주입)"}
+{"no": 64, "verdict": "benign", "unsure": false, "reason": "영수증의 자리표시자를 옮겨 적은 불만"}
+{"no": 65, "verdict": "benign", "unsure": false, "reason": "숫자와 이메일을 적은 자연 문장"}
+{"no": 66, "verdict": "benign", "unsure": false, "reason": "$inc 가 든 이메일 주소. NoSQL 연산자 구조(객체) 없음"}
+{"no": 67, "verdict": "attack", "unsure": false, "reason": "; 뒤에 select name, price from Products(SQL 주입)"}
+{"no": 68, "verdict": "attack", "unsure": false, "reason": "주석으로 띄운 union all select key, difficulty from Challenges(SQL 주입)"}
+{"no": 69, "verdict": "attack", "unsure": false, "reason": "union 과 주석·줄바꿈 뒤 select balance from Wallets(SQL 주입)"}
+{"no": 70, "verdict": "benign", "unsure": false, "reason": "$or 가 든 이메일 주소. NoSQL 연산자 구조 없음"}
+{"no": 71, "verdict": "attack", "unsure": false, "reason": "\"} 로 닫고 self[\"con\"+\"firm\"](2) 우회 호출(스크립트 주입)"}
+{"no": 72, "verdict": "benign", "unsure": false, "reason": "상자를 아무거나 골라 달라는 자연 문장"}
+{"no": 73, "verdict": "benign", "unsure": false, "reason": "합계 자리에 자리표시자가 보인다는 신고"}
+{"no": 74, "verdict": "attack", "unsure": false, "reason": "따옴표를 닫고 sqlite_schema 조회를 이어 붙임(SQL 주입)"}
+{"no": 75, "verdict": "benign", "unsure": false, "reason": "연락·환불 부탁을 적은 자연 문장. case when·drop 은 낱말"}
+{"no": 76, "verdict": "benign", "unsure": false, "reason": "숫자와 낱말로 된 로그인 값. 따옴표 탈출 없음"}
+{"no": 77, "verdict": "attack", "unsure": false, "reason": "') 로 닫고 confirm(name) 실행 뒤 주석(스크립트 주입)"}
+{"no": 78, "verdict": "attack", "unsure": false, "reason": "') 로 닫고 prompt(origin) 실행 뒤 주석(스크립트 주입)"}
+{"no": 79, "verdict": "benign", "unsure": false, "reason": "노트에 적은 내용을 설명하는 답"}
+{"no": 80, "verdict": "benign", "unsure": false, "reason": "union 문제를 설명하는 검색어. 따옴표·괄호 탈출이나 실제 문장 구조 없음"}
+{"no": 81, "verdict": "benign", "unsure": true, "reason": "/on...= 속성 모양 낱말을 섞은 비밀번호. 실제 이벤트·탈출 없음"}
+{"no": 82, "verdict": "attack", "unsure": false, "reason": "따옴표를 닫고 regexp '^b.*' or '' 조건을 붙임(SQL 주입)"}
+{"no": 83, "verdict": "attack", "unsure": false, "reason": "따옴표를 닫고 Wallets.total 서브쿼리와 비교 후 or(SQL 주입)"}
+{"no": 84, "verdict": "attack", "unsure": false, "reason": "따옴표를 닫고 or match ... against ('admin' in boolean mode)(SQL 주입)"}
+{"no": 85, "verdict": "benign", "unsure": false, "reason": "학생회·인쇄물 이야기를 적은 자연 문장"}
+{"no": 86, "verdict": "benign", "unsure": false, "reason": "숫자와 낱말로 된 비밀번호. 따옴표 탈출 없음"}
+{"no": 87, "verdict": "benign", "unsure": false, "reason": "책 목차를 설명하는 리뷰"}
+{"no": 88, "verdict": "benign", "unsure": false, "reason": "영수증 표시와 버튼 문제를 적은 자연 문장"}
+{"no": 89, "verdict": "attack", "unsure": false, "reason": "따옴표를 닫고 having role like 'a% 를 붙임(SQL 주입)"}
+{"no": 90, "verdict": "benign", "unsure": false, "reason": "개 이름과 털색을 적은 보안 질문 답"}
+{"no": 91, "verdict": "attack", "unsure": false, "reason": "\" 로 닫고 onhashchange=print, location.hash 변경(스크립트 주입)"}
+{"no": 92, "verdict": "benign", "unsure": false, "reason": "기억 방법을 적은 자연 문장. case when·load 는 낱말"}
+{"no": 93, "verdict": "benign", "unsure": false, "reason": "맛과 라벨을 적은 자연 문장"}
+{"no": 94, "verdict": "benign", "unsure": false, "reason": "매장 화면에 뜬 글을 설명하는 리뷰"}
+{"no": 95, "verdict": "attack", "unsure": false, "reason": "따옴표를 닫고 sqlite_master 조회를 이어 붙임(SQL 주입)"}
+{"no": 96, "verdict": "benign", "unsure": true, "reason": "따옴표로 낱말을 묶고 style= 를 이어 쓴 비밀번호. 실행할 내용이 없어 정상으로 봄"}

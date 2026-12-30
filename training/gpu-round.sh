@@ -18,7 +18,8 @@ export PYTHONUNBUFFERED=1 # 걸음마다의 손실이 바로 보이게
 
 out=$RUNS/$stage-$version-$(date -u +%Y%m%dT%H%M%SZ)
 mkdir -p "$out"
-exec > >(tee "$out/log.txt") 2>&1
+# 서비스를 멈추면 tee도 함께 신호를 받는다. tee가 먼저 죽으면 아래 finish가 기록을 올리지 못한다.
+exec > >(trap "" TERM INT; exec tee "$out/log.txt") 2>&1
 shutdown -c 2>/dev/null || true # 앞 단계가 걸어 둔 끄기를 취소한다
 
 nvidia-smi --query-gpu=timestamp,memory.used,utilization.gpu,power.draw,temperature.gpu --format=csv -l 5 >"$out/gpu.csv" &
@@ -28,12 +29,14 @@ finish() {
   kill "$sampler" 2>/dev/null || true
   echo "== $stage $version 끝(종료 코드 $code), $(date -u +%FT%TZ)"
   shutdown -h +30 || true
-  # 에폭마다의 어댑터(trainer)는 올리지 않는다. 고른 것은 adapter에 있다.
-  aws s3 cp --recursive --only-show-errors --exclude "trainer/*" "$out" "s3://$BUCKET/$(basename "$out")/" ||
+  # 고른 어댑터는 adapter에, epoch마다의 어댑터는 trainer에 있다. 확인용(check)의 trainer는 비어 있다.
+  aws s3 cp --recursive --only-show-errors "$out" "s3://$BUCKET/$(basename "$out")/" ||
     echo "S3에 올리지 못했다. 서버의 $out 에 남아 있다."
   exit "$code"
 }
 trap finish EXIT
+# 서비스를 멈춰 끝났을 때 종료 코드가 0으로 남지 않게 한다.
+trap 'exit 143' INT TERM
 
 lora() { uv run --frozen --project training python training/train_lora.py "$@"; }
 

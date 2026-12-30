@@ -30,6 +30,7 @@ class GoldenEvidenceTest {
     private static final Path RECORDS = Path.of("../../experiments/run-eval-v1-local/results");
     private static final Path TRAINING_RECORDS = Path.of("../../experiments/run-train-v1-local/results");
     private static final Path NEW_TYPE_RECORDS = Path.of("../../experiments/run-types-v1-local/results");
+    private static final Path PAIR_RECORDS = Path.of("../../experiments/run-pairs-v1-local/results");
     private static final JsonMapper JSON = JsonMapper.builder().build();
 
     @Test
@@ -58,7 +59,7 @@ class GoldenEvidenceTest {
 
     /** 학습 레코드는 시각만 바꿔 적는다. 나머지는 서버가 붙이는 것과 같아야 한다. */
     @ParameterizedTest
-    @ValueSource(strings = {"s1-v2", "s1-v3"})
+    @ValueSource(strings = {"s1-v2", "s1-v3", "s1-v4"})
     void trainingInputIsWhatTheServerWouldAttach(String version) throws IOException {
         Set<JsonNode> expected = new HashSet<>();
         CorazaAuditLogParser parser = new CorazaAuditLogParser(authorization -> null);
@@ -66,7 +67,8 @@ class GoldenEvidenceTest {
             for (Path folder : List.of(
                     RECORDS.resolve(run).resolve("train"),
                     TRAINING_RECORDS.resolve(run).resolve("train-v1"),
-                    NEW_TYPE_RECORDS.resolve(run).resolve("types-v1-train"))) {
+                    NEW_TYPE_RECORDS.resolve(run).resolve("types-v1-train"),
+                    PAIR_RECORDS.resolve(run).resolve("pairs-v1-train"))) {
                 for (String line : Files.readAllLines(folder.resolve("audit.jsonl"))) {
                     expected.add(withoutTime(content(parser.parse(line).orElseThrow())));
                 }

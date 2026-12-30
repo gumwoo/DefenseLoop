@@ -98,6 +98,7 @@ reqset:
     uv run --project {{agent}} python waf/requests/eval_v1.py
     uv run --project {{agent}} python waf/requests/train_v1.py
     uv run --project {{agent}} python waf/requests/types_v1.py
+    uv run --project {{agent}} python waf/requests/pairs_v1.py
 
 # 저장소 밖에 받아 둔 외부 요청을 외부와 끊긴 Coraza로 보내고 시험 후보를 고른다. 결과 폴더도 저장소 밖에 둔다
 external-send folder out:
@@ -129,17 +130,18 @@ reqset-check: reqset
     uv run --project {{agent}} mypy --strict waf/requests/generate.py waf/requests/normal_request_rules.py \
       waf/requests/eval_v1.py waf/requests/eval_v1_values.py waf/requests/test_eval_v1.py \
       waf/requests/train_v1.py waf/requests/train_v1_values.py waf/requests/test_train_v1.py \
-      waf/requests/types_v1.py waf/requests/types_v1_values.py waf/requests/test_types_v1.py
+      waf/requests/types_v1.py waf/requests/types_v1_values.py waf/requests/test_types_v1.py \
+      waf/requests/pairs_v1.py waf/requests/pairs_v1_values.py waf/requests/test_pairs_v1.py training/train_lora.py
     uv run --project {{agent}} pytest -q -p no:cacheprovider waf/requests
     uv run --project {{agent}} python waf/requests/normal_request_rules.py --check
-    # 새 유형 세트와 외부 요청을 보내는 스크립트. 여기서는 보내지 않는다.
-    for sender in experiments/run-types-v1-local experiments/run-external-v1-local; do
+    # 새 유형 세트, 빠진 짝 세트, 외부 요청을 보내는 스크립트. 여기서는 보내지 않는다.
+    for sender in experiments/run-types-v1-local experiments/run-pairs-v1-local experiments/run-external-v1-local; do
       uv run --project {{agent}} ruff format --check --config "$cfg" "$sender"
       uv run --project {{agent}} ruff check --config "$cfg" "$sender"
       MYPYPATH="$sender" uv run --project {{agent}} mypy --strict "$sender"/*.py
       uv run --project {{agent}} pytest -q -p no:cacheprovider "$sender"
     done
-    dirs=(waf/requests/generated waf/requests/eval-v1 waf/requests/train-v1 waf/requests/types-v1)
+    dirs=(waf/requests/generated waf/requests/eval-v1 waf/requests/train-v1 waf/requests/types-v1 waf/requests/pairs-v1)
     if ! git diff --quiet -- "${dirs[@]}" || [ -n "$(git ls-files --others --exclude-standard -- "${dirs[@]}")" ]; then
       echo "요청 세트가 생성기 결과와 다르다. just reqset 결과를 커밋한다." >&2
       git status --short -- "${dirs[@]}" >&2
@@ -226,9 +228,9 @@ training-check:
       eval/app_impact.py eval/golden.py eval/build_golden.py {{agent}}/tests/postgres.py \
       waf/requests/generate.py waf/requests/eval_v1.py waf/requests/eval_v1_values.py \
       waf/requests/train_v1.py waf/requests/train_v1_values.py \
-      waf/requests/types_v1.py waf/requests/types_v1_values.py
+      waf/requests/types_v1.py waf/requests/types_v1_values.py waf/requests/pairs_v1.py waf/requests/pairs_v1_values.py
     uv run --project {{agent}} pytest -q -p no:cacheprovider training
-    for version in s1-v2 s1-v3; do
+    for version in s1-v2 s1-v3 s1-v4; do
       uv run --project {{agent}} python training/build_records.py build $version --check
     done
 

@@ -8,6 +8,7 @@ waf/requests/generated/
 waf/requests/eval-v1/
 waf/requests/train-v1/
 waf/requests/types-v1/
+waf/requests/pairs-v1/
 apps/console/.next/
 apps/console/out/
 apps/console/src/generated/
@@ -23,6 +24,7 @@ eval/external-v1/manifest.json
 experiments/run-eval-v1-local/results/
 experiments/run-eval-v1-local/a2-validation/
 experiments/run-types-v1-local/results/
+experiments/run-pairs-v1-local/results/
 experiments/run-agent-v1-local/results/
 experiments/run-train-v1-local/results/
 experiments/run-lora-gpu/results/

@@ -11,6 +11,7 @@ from pathlib import Path
 from urllib.parse import parse_qsl, unquote
 
 import eval_v1
+import pairs_v1
 import pytest
 import train_v1
 import types_v1
@@ -19,7 +20,7 @@ from eval_v1 import SLOTS, Item, build_items, problems
 
 def written() -> list[Item]:
     """직접 쓴 값이 든 요청 전부. 평가용 세트, 학습용 세트, 새 유형 세트다."""
-    return [*build_items(), *train_v1.build_items(), *types_v1.build_items()]
+    return [*build_items(), *train_v1.build_items(), *types_v1.build_items(), *pairs_v1.build_items()]
 
 
 def attack(split: str, category: str, slot: str, value: object) -> Item:
@@ -250,7 +251,8 @@ def test_normal_values_keep_the_label_rules() -> None:
     for item in written():
         if item.label == "benign":
             assert not broken.search(str(item.value)), item.value
-            assert set(item.category.split("+")) <= kinds
+            # 빠진 짝을 채우는 세트는 갈래 대신 걸릴 규칙을 적는다.
+            assert set(item.category.split("+")) <= kinds or re.fullmatch(r"9\d{5}(\+9\d{5})*", item.category)
             # 앱은 검색어에 작은따옴표가 있으면 500으로 답한다.
             assert not (item.slot is SLOTS["search"] and "'" in str(item.value))
 

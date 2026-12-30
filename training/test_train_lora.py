@@ -95,7 +95,7 @@ def test_groups_come_from_the_records_that_were_exported(
 
 def test_hold_out_keeps_groups_together_and_covers_every_response(source: list[dict[str, Any]]) -> None:
     groups = [record["group"] for record in source]
-    held = lora.hold_out(groups)
+    held = lora.hold_out(groups, groups)
     assert {groups[i] for i in held}.isdisjoint(groups[i] for i in range(len(groups)) if i not in held)
     assert len(groups) * lora.VALIDATION_SHARE * 0.8 <= len(held) <= round(len(groups) * lora.VALIDATION_SHARE)
     # 검증용에 없는 대응이 있으면 그 대응을 못 배워도 검증 손실로는 모른다.
@@ -104,9 +104,24 @@ def test_hold_out_keeps_groups_together_and_covers_every_response(source: list[d
 
 def test_hold_out_does_not_depend_on_the_order() -> None:
     groups = [name for name, size in (("a", 3), ("b", 5), ("c", 2), ("d", 40)) for _ in range(size)]
-    held = Counter(groups[i] for i in lora.hold_out(groups))
+    held = Counter(groups[i] for i in lora.hold_out(groups, groups))
     groups.reverse()
-    assert held and Counter(groups[i] for i in lora.hold_out(groups)) == held
+    assert held and Counter(groups[i] for i in lora.hold_out(groups, groups)) == held
+
+
+def test_hold_out_does_not_change_when_records_are_added() -> None:
+    base = [name for name, size in (("a", 3), ("b", 5), ("c", 2), ("d", 40)) for _ in range(size)]
+    held = lora.hold_out(base, base)
+    assert held and lora.hold_out([*base, *["e"] * 30], base) == held
+
+
+def test_validation_records_are_the_ones_of_the_last_round() -> None:
+    """지난 s1-v3 학습이 뗀 61건과 같다(experiments/run-lora-gpu/results/full-s1-v3-result.json)."""
+    result = Path(__file__).parents[1] / "experiments" / "run-lora-gpu" / "results" / "full-s1-v3-result.json"
+    before = json.loads(result.read_text(encoding="utf-8"))["train"]["data"]["validation"]
+    groups = [row["group"] for row in lora.read_records(lora.VALIDATION_FROM)]
+    held = Counter(groups[i] for i in lora.hold_out(groups, groups))
+    assert held == {row["group"]: row["records"] for row in before} and held.total() == 61
 
 
 def passing() -> tuple[dict[str, Any], dict[str, Any]]:
