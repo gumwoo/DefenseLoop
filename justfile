@@ -343,6 +343,27 @@ probe-check:
     uv run --project {{agent}} mypy --strict "$dir/probe.py" "$dir/test_probe.py"
     uv run --project {{agent}} pytest -q -p no:cacheprovider "$dir"
 
+# 재학습한 어댑터에 묻고 판정하는 스크립트(experiments/run-retrain-gpu) 검사. 가져다 쓰는 원인 분석 스크립트도 함께 본다
+retrain-check:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    cfg={{agent}}/pyproject.toml
+    dir=experiments/run-retrain-gpu
+    probe=experiments/probe-attack-or-benign
+    uv run --project {{agent}} ruff format --check --config "$cfg" "$dir" "$probe"
+    uv run --project {{agent}} ruff check --config "$cfg" "$dir" "$probe"
+    # 가져다 쓰는 파일도 함께 준다. 폴더가 나뉘어 있어 이름만으로는 찾지 못한다. release/ask.py는 probe의 ask.py와
+    # 이름이 같아 주지 않는다(retrain.py가 따로 실행한다).
+    uv run --project {{agent}} mypy --strict "$dir/retrain.py" "$dir/test_retrain.py" \
+      "$probe/bf16.py" "$probe/ask.py" "$probe/tally.py" release/fake_vllm.py experiments/run-agent-v1-local/run.py \
+      eval/score.py eval/golden.py eval/build_golden.py eval/app_impact.py \
+      training/build_records.py training/train_lora.py {{agent}}/tests/postgres.py \
+      waf/requests/generate.py waf/requests/eval_v1.py waf/requests/eval_v1_values.py \
+      waf/requests/train_v1.py waf/requests/train_v1_values.py \
+      waf/requests/types_v1.py waf/requests/types_v1_values.py waf/requests/pairs_v1.py waf/requests/pairs_v1_values.py
+    uv run --project {{agent}} pytest -q -p no:cacheprovider "$dir"
+    bash -n "$dir/retrain.sh"
+
 # CRS 규칙 설명(services/agent/knowledge/crs-rules.jsonl)을 로컬 Coraza 이미지의 규칙 파일에서 만든다
 knowledge-crs:
     #!/usr/bin/env bash
@@ -823,4 +844,4 @@ aws-leftover-check:
     uv run --project {{agent}} python scripts/aws-leftover-check.py
 
 # CI 필수 검사와 같은 내용
-check: fmt-check lint test gen-check reqset-check eval-check training-check release-check flood-check probe-check tf-check manifests-check dup
+check: fmt-check lint test gen-check reqset-check eval-check training-check release-check flood-check probe-check retrain-check tf-check manifests-check dup
