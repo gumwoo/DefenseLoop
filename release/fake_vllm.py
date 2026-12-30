@@ -31,6 +31,13 @@ class FakeVllm(ThreadingHTTPServer):
         chosen = int(hashlib.sha256(json.dumps([body["model"], body["messages"]]).encode()).hexdigest(), 16)
         return json.dumps(filled(schema, schema.get("$defs", {}), chosen), ensure_ascii=False)
 
+    def likely(self, body: dict[str, Any]) -> list[dict[str, Any]]:
+        """다음 토큰의 후보 둘. experiments/probe-attack-or-benign은 항목 이름의 앞이나 값의 끝에서 끊어 묻는다."""
+        pair = ("app", "block") if body["messages"][-1]["content"].endswith('"') else ('"}', '"},{"')
+        chosen = hashlib.sha256(json.dumps([body["model"], body["messages"]]).encode()).digest()[0]
+        first = pair if chosen % 2 else pair[::-1]
+        return [{"token": first[0], "logprob": -0.1}, {"token": first[1], "logprob": -2.5}]
+
 
 @contextmanager
 def running[Fake: FakeVllm](fake: Fake) -> Iterator[Fake]:
@@ -74,6 +81,14 @@ class Handler(BaseHTTPRequestHandler):
         if self.path != "/v1/chat/completions" or not known:
             return self.reply(404, {})
         choice = {"index": 0, "message": {"content": self.server.said(body)}, "finish_reason": "stop"}
+        if body.get("logprobs"):
+            # vLLM도 둘을 함께 켜거나 --max-logprobs(기본값 20)를 넘기면 거절한다
+            if body.get("continue_final_message") == body.get("add_generation_prompt", True):
+                return self.reply(400, {"error": "continue_final_message"})
+            if body.get("top_logprobs", 0) > 20:
+                return self.reply(400, {"error": "top_logprobs"})
+            top = self.server.likely(body)
+            choice |= {"logprobs": {"content": [top[0] | {"top_logprobs": top}]}, "finish_reason": "length"}
         usage = {"prompt_tokens": 1, "completion_tokens": 1, "total_tokens": 2}
         self.reply(200, {"model": body["model"], "choices": [choice], "usage": usage})
 
