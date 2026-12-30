@@ -1,0 +1,46 @@
+{
+  "observe": {
+    "before": 180,
+    "after": 180,
+    "differs": [],
+    "textOnly": []
+  },
+  "block": {
+    "before": 180,
+    "after": 180,
+    "differs": [],
+    "textOnly": [
+      {
+        "testId": "v1-e49ec7d89bfd",
+        "before": {
+          "method": "POST",
+          "path": "/rest/user/login",
+          "query": null,
+          "action": "BLOCK",
+          "stoppedBy": "942290",
+          "matchedRules": [],
+          "matchedData": [
+            {
+              "ruleId": "942290",
+              "text": "Matched Data: $in found within ARGS_NAMES:json.password.$in.1: json.password.$in.1"
+            }
+          ]
+        },
+        "after": {
+          "method": "POST",
+          "path": "/rest/user/login",
+          "query": null,
+          "action": "BLOCK",
+          "stoppedBy": "942290",
+          "matchedRules": [],
+          "matchedData": [
+            {
+              "ruleId": "942290",
+              "text": "Matched Data: $in found within ARGS_NAMES:json.password.$in.0: json.password.$in.0"
+            }
+          ]
+        }
+      }
+    ]
+  }
+}

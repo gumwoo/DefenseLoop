@@ -73,10 +73,13 @@ class Plan:
 
 
 CHECK = Plan(epochs=5, accumulation=1, scheduler="constant", warmup=0)
-# 값을 고른 까닭은 experiments/run-lora-gpu/README.md에 있다.
-FULL = Plan(epochs=3, accumulation=8, scheduler="linear", warmup=0.1)
+# 값을 고른 이유는 experiments/run-lora-gpu/README.md에, epoch를 3에서 6으로 늘린 이유는
+# experiments/run-retrain-gpu/README.md에 있다.
+FULL = Plan(epochs=6, accumulation=8, scheduler="linear", warmup=0.1)
 RECORDS = 8  # train이 쓰는 레코드 수
 VALIDATION_SHARE = 0.1  # fit이 검증용으로 떼는 몫
+# 검증용 그룹을 고르는 레코드. 뒤 버전에 데이터를 더해도 같은 레코드로 재려고 하나로 고정한다.
+VALIDATION_FROM = Path(__file__).parent / "s1-v3" / "records.jsonl"
 LEARNING_RATE = 2e-4
 RANK = 16  # vLLM의 max_lora_rank 기본값
 TARGETS = ["q_proj", "k_proj", "v_proj", "o_proj", "gate_proj", "up_proj", "down_proj"]
@@ -122,10 +125,13 @@ def groups_of(records: Sequence[Record], source: Sequence[Record]) -> list[str]:
     return [row["group"] for row in source]
 
 
-def hold_out(groups: Sequence[str]) -> list[int]:
-    """검증용 레코드의 위치. 그룹은 통째로만 옮긴다. 해시 순서로 보면서 정한 몫을 넘지 않는 그룹을 담는다."""
-    room = round(len(groups) * VALIDATION_SHARE)
-    sizes, held = Counter(groups), set()
+def hold_out(groups: Sequence[str], base: Sequence[str]) -> list[int]:
+    """검증용 레코드의 위치. 그룹은 통째로만 옮긴다.
+
+    그룹은 base(VALIDATION_FROM의 그룹)에서 고른다. 해시 순서로 보면서 정한 몫을 넘지 않는 그룹을 담는다.
+    """
+    room = round(len(base) * VALIDATION_SHARE)
+    sizes, held = Counter(base), set()
     for group in sorted(sizes, key=lambda name: hashlib.sha256(name.encode()).hexdigest()):
         if sizes[group] <= room:
             held.add(group)
@@ -314,7 +320,7 @@ def learn(preset: Preset, data: Path, out: Path, result: Record, source: Path | 
     held: list[int] = []
     if source:
         plan, groups = FULL, groups_of(records, read_records(source))
-        held = hold_out(groups)
+        held = hold_out(groups, [row["group"] for row in read_records(VALIDATION_FROM)])
         chosen = [i for i in range(len(records)) if i not in held]
         probe = max(held, key=lambda i: lengths[i])
         manifest = json.loads((source.parent / "manifest.json").read_text(encoding="utf-8"))

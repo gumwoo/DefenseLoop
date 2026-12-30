@@ -26,6 +26,7 @@ AGENT = ROOT / "services" / "agent"
 sys.path[:0] = [str(ROOT / "eval"), str(ROOT / "waf" / "requests"), str(AGENT / "tests")]
 
 import build_golden as golden  # noqa: E402  # eval_v1을 먼저 읽어 두므로 train_v1보다 앞에 둔다
+import pairs_v1  # noqa: E402
 import train_v1  # noqa: E402
 import types_v1  # noqa: E402
 from build_golden import Case, Row, eval_v1, read_jsonl  # noqa: E402
@@ -38,6 +39,7 @@ from postgres import migrated_database  # noqa: E402
 
 TRAIN_RAW = ROOT / "experiments" / "run-train-v1-local" / "results"
 TYPES_RAW = ROOT / "experiments" / "run-types-v1-local" / "results"
+PAIRS_RAW = ROOT / "experiments" / "run-pairs-v1-local" / "results"
 EMBEDDING_URL = os.environ.get("EMBEDDING_URL", "http://127.0.0.1:11434/v1")
 ASSETS = ["asset-juice-shop"]
 # control-plane이 주는 순서다. 순서가 바뀌면 프롬프트가 달라진다.
@@ -63,11 +65,14 @@ class Version:
     """정답을 정한 라벨 기준서의 버전"""
     new_types: bool
     """새 유형 세트(types-v1)의 학습 분할도 넣는지"""
+    pairs: bool = False
+    """빠진 짝 세트(pairs-v1)의 학습 분할도 넣는지"""
 
 
 VERSIONS = {
     "s1-v2": Version(ROOT / "training" / "s1-v2", "label-guide-v1", new_types=False),
     "s1-v3": Version(ROOT / "training" / "s1-v3", "label-guide-v2", new_types=True),
+    "s1-v4": Version(ROOT / "training" / "s1-v4", "label-guide-v2", new_types=True, pairs=True),
 }
 
 
@@ -92,16 +97,16 @@ def read_decisions(version: Version) -> Row:
     return decisions
 
 
-def holdout_requests() -> list[str]:
-    """새 유형 세트의 학습 분할에서 관측이 명령 주입 규칙에 걸린 요청. 관측과 차단을 모두 쓰지 않는다(ADR-016).
+def holdout_requests(raw: Path, name: str) -> list[str]:
+    """더한 세트의 학습 분할에서 관측이 명령 주입 규칙에 걸린 요청. 관측과 차단을 모두 쓰지 않는다(ADR-016).
 
     차단에서는 다른 규칙이 먼저 막아 보이지 않을 수 있어, 사건마다 걸린 규칙으로는 다 빼지 못한다.
     """
-    path = TYPES_RAW / "rules.json"
+    path = raw / "rules.json"
     if not path.exists():
         raise SystemExit(f"{path.name}이 없다. 보내다가 멈춘 기록이라 쓰지 않는다.")
     excluded = json.loads(path.read_text(encoding="utf-8"))["excluded"]
-    return [row["testId"] for row in excluded if row["set"] == "types-v1-train"]
+    return [row["testId"] for row in excluded if row["set"] == name]
 
 
 def labeled(version: Version, decisions: Row) -> tuple[list[Labeled], list[tuple[Labeled, list[str]]]]:
@@ -113,7 +118,11 @@ def labeled(version: Version, decisions: Row) -> tuple[list[Labeled], list[tuple
     if version.new_types:
         types = [item for item in types_v1.build_items() if item.split == train_v1.SPLIT]
         sent.append(("types-v1", types, TYPES_RAW, "types-v1-train"))
-        dropped |= dict.fromkeys(holdout_requests(), HOLDOUT)
+        dropped |= dict.fromkeys(holdout_requests(TYPES_RAW, "types-v1-train"), HOLDOUT)
+    if version.pairs:
+        pairs = [item for item in pairs_v1.build_items() if item.split == train_v1.SPLIT]
+        sent.append(("pairs-v1", pairs, PAIRS_RAW, "pairs-v1-train"))
+        dropped |= dict.fromkeys(holdout_requests(PAIRS_RAW, "pairs-v1-train"), HOLDOUT)
     new = [item for _, items, _, _ in sent for item in items]
     if unknown := dropped.keys() - {eval_v1.test_id(item) for item in new}:
         raise SystemExit(f"excludedRequests나 rules.json에 새 세트에 없는 요청이 있다: {sorted(unknown)}")
@@ -161,7 +170,7 @@ def reasons_to_exclude(incidents: Sequence[Labeled]) -> dict[str, list[str]]:
     unknowable = {i.case.id for i in incidents if 4 in i.label.get("manualReasons", [])}
     passed = {tuple(i.case.test_ids) for i in incidents if i.case.id in unknowable and i.case.label == "attack"}
     typed = [item for i in incidents for item in i.case.items if item.typed]
-    others = [*eval_v1.build_items(), *types_v1.build_items()]
+    others = [*eval_v1.build_items(), *types_v1.build_items(), *pairs_v1.build_items()]
     close = {eval_v1.test_id(item) for item in train_v1.similar(typed, others)}
     found = {}
     for i in incidents:
