@@ -3,7 +3,7 @@ plugins {
     id("org.springframework.boot") version "4.2.1"
     id("io.spring.dependency-management") version "1.1.7"
     id("com.diffplug.spotless") version "8.12.0"
-    id("org.jsonschema2pojo") version "1.3.3"
+    id("org.jsonschema2pojo") version "1.3.4"
 }
 
 group = "io.github.gumwoo"
@@ -33,14 +33,14 @@ dependencies {
     implementation("org.springframework.modulith:spring-modulith-starter-jdbc")
     implementation("com.networknt:json-schema-validator:3.0.9")
     // AWS API 요청의 서명과 자격 증명. 서비스별 클라이언트는 쓰지 않는다(docs/adr/ADR-004-aws-raw-json.md).
-    implementation(platform("software.amazon.awssdk:bom:2.61.5"))
+    implementation(platform("software.amazon.awssdk:bom:2.61.8"))
     implementation("software.amazon.awssdk:auth")
     runtimeOnly("org.postgresql:postgresql")
     testImplementation("org.springframework.boot:spring-boot-starter-security-test")
     testImplementation("org.springframework.boot:spring-boot-starter-webmvc-test")
     testImplementation("org.springframework.boot:spring-boot-testcontainers")
     // 콘솔 API의 OpenAPI 문서를 테스트에서만 만든다. 실행 jar에는 들어가지 않는다.
-    testImplementation("org.springdoc:springdoc-openapi-starter-webmvc-api:3.3.0")
+    testImplementation("org.springdoc:springdoc-openapi-starter-webmvc-api:3.3.1")
     testImplementation("org.springframework.modulith:spring-modulith-starter-test")
     testImplementation("org.testcontainers:testcontainers-junit-jupiter")
     testImplementation("org.testcontainers:testcontainers-postgresql")
