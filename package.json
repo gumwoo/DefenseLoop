@@ -5,7 +5,7 @@
     "apps/console"
   ],
   "devDependencies": {
-    "jscpd": "5.4.4",
+    "jscpd": "5.5.0",
     "lefthook": "2.3.3",
     "prettier": "3.10.3"
   }
