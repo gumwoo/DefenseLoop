@@ -1,0 +1,38 @@
+{
+ "image": "vllm/vllm-openai:v0.35.0@sha256:626d4b152473e627bf5e90e91e4e37a654e9e3701c27926e89acec55a6cc3c56",
+ "startSeconds": 116.66357724999762,
+ "models": [
+  "Qwen/Qwen3-4B-Instruct-2507",
+  "a5"
+ ],
+ "answers": {
+  "Qwen/Qwen3-4B-Instruct-2507": {
+   "text": "{\"incidentId\":\"6c684648-c707-5b35-a115-6b5d4e6e0efd\",\"impactScope\":\"asset-juice-shop\",\"incidentType\":\"WAF_MISS\",\"riskLevel\":\"CRITICAL\",\"matchedRule\":\"921130,941100,941120,941160,941390\",\"wafDecision\":\"matched\",\"assetExposed\":\"exposed\",\"appImpact\":\"unknown\",\"mitigationVerified\":\"false\",\"blockScope\":\"input\",\"coreFlow\":\"false\",\"templateId\":\"waf-rule-block-v1\"}",
+   "finish": "stop",
+   "usage": {
+    "prompt_tokens": 4799,
+    "total_tokens": 4940,
+    "completion_tokens": 141,
+    "completion_tokens_details": null
+   }
+  },
+  "a5": {
+   "text": "{\"findings\":[{\"evidenceIds\":[\"ev-waf-f96967906dd3\"],\"field\":\"matchedRule\",\"value\":\"921130,941100,941120,941160,941390\"},{\"evidenceIds\":[\"ev-waf-f96967906dd3\"],\"field\":\"wafDecision\",\"value\":\"unknown\"},{\"evidenceIds\":[\"ev-waf-f96967906dd3\"],\"field\":\"assetExposed\",\"value\":\"exposed\"},{\"evidenceIds\":[\"ev-waf-f96967906dd3\"],\"field\":\"appImpact\",\"value\":\"unknown\"},{\"evidenceIds\":[\"ev-waf-f96967906dd3\"],\"field\":\"mitigationVerified\",\"value\":\"false\"}],\"impactScope\":[\"asset-juice-shop\"],\"incidentId\":\"6c684648-c707-5b35-a115-6b5d4e6e0efd\",\"incidentType\":\"WAF_MISS\",\"riskLevel\":\"CRITICAL\",\"templateId\":\"MANUAL_REQUIRED\"}",
+   "finish": "stop",
+   "usage": {
+    "prompt_tokens": 4799,
+    "total_tokens": 5046,
+    "completion_tokens": 247,
+    "completion_tokens_details": null
+   }
+  }
+ },
+ "sameAnswer": true,
+ "checks": {
+  "기본 모델과 어댑터가 함께 올라감": true,
+  "어댑터가 끝까지 답함": true,
+  "답이 학습한 모양의 JSON": true,
+  "기본 모델과 답이 다름": true,
+  "학습 도구로 물었을 때와 같은 답": true
+ }
+}
