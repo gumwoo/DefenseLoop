@@ -1,0 +1,140 @@
+{
+  "version": "s1-v3",
+  "chosen": {
+    "name": "a5-s1-v3-a7fb1be0a473",
+    "epoch": 5
+  },
+  "validationLosses": [
+    0.6928071975708008,
+    0.0049759880639612675,
+    0.003790493356063962,
+    0.0034497228916734457,
+    0.003954398911446333,
+    0.0017817505868151784,
+    0.001797727425582707
+  ],
+  "learned": {
+    "records": 517,
+    "asked": 517,
+    "chosen": {
+      "right": 504.5,
+      "막힘, 공격": "135.5/139",
+      "막힘, 정상": "97/100",
+      "통과함, 공격": "134/138",
+      "통과함, 정상": "138/140"
+    },
+    "before": {
+      "right": 388.0,
+      "막힘, 공격": "96.5/139",
+      "막힘, 정상": "71.5/100",
+      "통과함, 공격": "102/138",
+      "통과함, 정상": "118/140"
+    },
+    "byBundle": {
+      "right": 438.0,
+      "막힘, 공격": "115/139",
+      "막힘, 정상": "90/100",
+      "통과함, 공격": "113.5/138",
+      "통과함, 정상": "119.5/140"
+    },
+    "ties": 1,
+    "strange": 0,
+    "againstBefore": {
+      "groups": 68,
+      "difference": 0.2253,
+      "interval": [
+        0.1558,
+        0.3156
+      ],
+      "side": 1,
+      "result": "나아짐"
+    },
+    "againstBundle": {
+      "groups": 68,
+      "difference": 0.1286,
+      "interval": [
+        0.0827,
+        0.2056
+      ],
+      "side": 1,
+      "result": "배움"
+    },
+    "wholeAnswers": {
+      "records": 56,
+      "of": 56,
+      "sameAsChance": 55.5,
+      "chanceStandsForAnswer": true
+    },
+    "byEpoch": {
+      "1": 280.0,
+      "2": 302.0,
+      "3": 363.0,
+      "4": 436.0,
+      "5": 504.5,
+      "6": 514.0
+    }
+  },
+  "validation": {
+    "asked": true,
+    "differFromCompared": [],
+    "counts": {
+      "base": {
+        "missedAttacks": 3,
+        "attacks": 177,
+        "rightBenign": 12,
+        "benign": 87,
+        "missedOutsidePut": 3,
+        "attacksOutsidePut": 162,
+        "noAnswer": 0
+      },
+      "s1-v2": {
+        "missedAttacks": 9,
+        "attacks": 177,
+        "rightBenign": 53,
+        "benign": 87,
+        "missedOutsidePut": 4,
+        "attacksOutsidePut": 162,
+        "noAnswer": 0
+      },
+      "s1-v3": {
+        "missedAttacks": 21,
+        "attacks": 177,
+        "rightBenign": 56,
+        "benign": 87,
+        "missedOutsidePut": 10,
+        "attacksOutsidePut": 162,
+        "noAnswer": 0
+      },
+      "new": {
+        "missedAttacks": 3,
+        "attacks": 177,
+        "rightBenign": 69,
+        "benign": 87,
+        "missedOutsidePut": 3,
+        "attacksOutsidePut": 162,
+        "noAnswer": 0
+      }
+    }
+  },
+  "newRequests": {
+    "asked": true,
+    "incidents": 81,
+    "noAnswer": 0,
+    "right": {
+      "pairs-v1, content, attack": "7/10",
+      "pairs-v1, content, benign": "6/7",
+      "pairs-v1, matched, attack": "7/10",
+      "pairs-v1, matched, benign": "7/7",
+      "types-v1, content, attack": "10/12",
+      "types-v1, content, benign": "11/11",
+      "types-v1, matched, attack": "6/12",
+      "types-v1, matched, benign": "12/12"
+    }
+  },
+  "verdict": {
+    "improved": "나아짐",
+    "learned": "배움",
+    "candidate": true,
+    "result": "후보다. 채택은 아니다. 새 시험 세트로 릴리스 게이트를 다시 거친다. 1번이 나아졌으니 2번을 학습한다."
+  }
+}

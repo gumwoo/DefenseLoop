@@ -1,0 +1,59 @@
+{
+  "run": "full-s1-v3-20261231T053945Z",
+  "version": "s1-v3",
+  "recordsSha256": "c717ededfd21cb7850a146f7d9190bf132a590b317aa8c25b34416005e739aad",
+  "trainedRecords": 548,
+  "validationLosses": [
+    0.6928071975708008,
+    0.0049759880639612675,
+    0.003790493356063962,
+    0.0034497228916734457,
+    0.003954398911446333,
+    0.0017817505868151784,
+    0.001797727425582707
+  ],
+  "epochs": [
+    {
+      "epoch": 1,
+      "folder": "/opt/defenseloop-runs/full-s1-v3-20261231T053945Z/trainer/checkpoint-69",
+      "sha256": "aa35907e048ce4e54fd0099202dc9e6f6f73b462aa4660785465d3c720a11efd",
+      "validationLoss": 0.0049759880639612675
+    },
+    {
+      "epoch": 2,
+      "folder": "/opt/defenseloop-runs/full-s1-v3-20261231T053945Z/trainer/checkpoint-138",
+      "sha256": "c6dbc4297d7fac6f55d91c030bf0d63ce9e75b2332d98412cee5d9a2f18738f4",
+      "validationLoss": 0.003790493356063962
+    },
+    {
+      "epoch": 3,
+      "folder": "/opt/defenseloop-runs/full-s1-v3-20261231T053945Z/trainer/checkpoint-207",
+      "sha256": "b7fa23bc67a239d39918c5374abd760c834ecf115e344035e29bdceb6d53cf0a",
+      "validationLoss": 0.0034497228916734457
+    },
+    {
+      "epoch": 4,
+      "folder": "/opt/defenseloop-runs/full-s1-v3-20261231T053945Z/trainer/checkpoint-276",
+      "sha256": "156cf14965ba98149d68b0b1ea00480dbf0f12098985e0aaa30f0664d0cee0d7",
+      "validationLoss": 0.003954398911446333
+    },
+    {
+      "epoch": 5,
+      "folder": "/opt/defenseloop-runs/full-s1-v3-20261231T053945Z/trainer/checkpoint-345",
+      "sha256": "a7fb1be0a47310d860154b0e0013be2ce26e5e33911334ba389abc3106b21930",
+      "validationLoss": 0.0017817505868151784
+    },
+    {
+      "epoch": 6,
+      "folder": "/opt/defenseloop-runs/full-s1-v3-20261231T053945Z/trainer/checkpoint-414",
+      "sha256": "a9fd7535ab8b8f8418c5cd83683f046a129576c81b0299f2d6cca581433c57fa",
+      "validationLoss": 0.001797727425582707
+    }
+  ],
+  "chosen": {
+    "epoch": 5,
+    "folder": "/opt/defenseloop-runs/full-s1-v3-20261231T053945Z/adapter",
+    "sha256": "a7fb1be0a47310d860154b0e0013be2ce26e5e33911334ba389abc3106b21930",
+    "sameAsEpoch": true
+  }
+}
