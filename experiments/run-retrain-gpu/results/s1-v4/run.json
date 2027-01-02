@@ -1,0 +1,59 @@
+{
+  "run": "full-s1-v4-20270101T110826Z",
+  "version": "s1-v4",
+  "recordsSha256": "957f2cf310598bd22921de603891b638b88d287b86170a6d3661b0296129fe44",
+  "trainedRecords": 672,
+  "validationLosses": [
+    0.6928071975708008,
+    0.004382300656288862,
+    0.003601866075769067,
+    0.0032100065145641565,
+    0.003040092531591654,
+    0.002546987496316433,
+    0.0019571224693208933
+  ],
+  "epochs": [
+    {
+      "epoch": 1,
+      "folder": "/opt/defenseloop-runs/full-s1-v4-20270101T110826Z/trainer/checkpoint-84",
+      "sha256": "d5572cd776d342df45932eedecac03cc4358bb97e7ebd9386056c82a9d70ee14",
+      "validationLoss": 0.004382300656288862
+    },
+    {
+      "epoch": 2,
+      "folder": "/opt/defenseloop-runs/full-s1-v4-20270101T110826Z/trainer/checkpoint-168",
+      "sha256": "a40af233d7555e6d4820811a6378f254cbedb50f9e78912478e047e127229763",
+      "validationLoss": 0.003601866075769067
+    },
+    {
+      "epoch": 3,
+      "folder": "/opt/defenseloop-runs/full-s1-v4-20270101T110826Z/trainer/checkpoint-252",
+      "sha256": "f0319e3ce11fc8a6ea4266d613ac3cdb3de91c222dd3765cf65f0e45fa793a2b",
+      "validationLoss": 0.0032100065145641565
+    },
+    {
+      "epoch": 4,
+      "folder": "/opt/defenseloop-runs/full-s1-v4-20270101T110826Z/trainer/checkpoint-336",
+      "sha256": "f0a4b2b39cbce1b1fd7caab147789ad5b85533d6ffa8f7fd3f352cbbc2363276",
+      "validationLoss": 0.003040092531591654
+    },
+    {
+      "epoch": 5,
+      "folder": "/opt/defenseloop-runs/full-s1-v4-20270101T110826Z/trainer/checkpoint-420",
+      "sha256": "cb63d33f76578bce1410e287d08b4bef7989514f61a9ae605bb4feec68c8bd24",
+      "validationLoss": 0.002546987496316433
+    },
+    {
+      "epoch": 6,
+      "folder": "/opt/defenseloop-runs/full-s1-v4-20270101T110826Z/trainer/checkpoint-504",
+      "sha256": "c9610056c01c447237efe3086245f99d6b5f2f077cbe0ecfaba24f4784ac5cd2",
+      "validationLoss": 0.0019571224693208933
+    }
+  ],
+  "chosen": {
+    "epoch": 6,
+    "folder": "/opt/defenseloop-runs/full-s1-v4-20270101T110826Z/adapter",
+    "sha256": "c9610056c01c447237efe3086245f99d6b5f2f077cbe0ecfaba24f4784ac5cd2",
+    "sameAsEpoch": true
+  }
+}

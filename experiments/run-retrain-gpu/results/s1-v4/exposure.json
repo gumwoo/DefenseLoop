@@ -1,0 +1,18 @@
+{
+  "checkedAt": "2027-01-01T17:18:23+00:00",
+  "exitCode": 0,
+  "fake": false,
+  "vllmImage": "vllm/vllm-openai:v0.35.0@sha256:626d4b152473e627bf5e90e91e4e37a654e9e3701c27926e89acec55a6cc3c56",
+  "gatewayImage": "nginx:1.30.9-alpine-slim@sha256:2192246648c6f5e77d39051cc572201eca0eb006a4bad0347eeab4768415b682",
+  "gatewayConfigSha256": "02c6a8c965b6377388a1560c0a4b56302e64c4d8678446e5e40827d501f81a3a",
+  "output": [
+    "PASS  허용 11건",
+    "PASS  거절 607건",
+    "PASS  상태 413 1건",
+    "PASS  인증 실패 16건",
+    "PASS  상태 400 1건",
+    "PASS  소켓 0.0.0.0:8080 0.0.0.0:8081 1건",
+    "PASS  소켓 127.0.0.1:8000 1건",
+    "실패 0건 / 점검 638건"
+  ]
+}
